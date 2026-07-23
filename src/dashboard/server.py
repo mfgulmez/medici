@@ -27,7 +27,14 @@ def get_expected_token(password: str) -> str:
 
 
 def create_app(api_router, market_service=None) -> FastAPI:
-    app = FastAPI(title='Investment Tracker', version='1.0.0')
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        # PythonAnywhere ücretsiz sürümünde Threading ve arka plan işlemleri 
+        # (background workers) WSGI sürecini kilitleyip (deadlock) 502 hatasına yol açar.
+        # Bu yüzden zamanlayıcıyı devre dışı bırakıyoruz. (Oracle Cloud'da aktif edeceğiz)
+        yield
+
+    app = FastAPI(title='Investment Tracker', version='1.0.0', lifespan=lifespan)
 
     static_dir = os.path.join(os.path.dirname(__file__), 'static')
 

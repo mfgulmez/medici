@@ -125,7 +125,7 @@ async def get_portfolio():
         )
 
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f\'API Error: {e}\'); raise HTTPException(status_code=500, detail=\'Sunucu hatası oluştu.\')
 
 @router.get('/performance')
 async def get_performance(days: int = 30):
@@ -143,7 +143,7 @@ async def get_performance(days: int = 30):
             })
         return result
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f\'API Error: {e}\'); raise HTTPException(status_code=500, detail=\'Sunucu hatası oluştu.\')
 
 @router.get('/signals', response_model=List[SignalResponse])
 async def get_signals(active_only: bool = True):
@@ -236,7 +236,7 @@ async def get_signals(active_only: bool = True):
             
         return result
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f\'API Error: {e}\'); raise HTTPException(status_code=500, detail=\'Sunucu hatası oluştu.\')
 
 @router.get('/market', response_model=MarketResponse)
 async def get_market():
@@ -256,7 +256,7 @@ async def get_market():
             last_updated=datetime.now().isoformat()
         )
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f\'API Error: {e}\'); raise HTTPException(status_code=500, detail=\'Sunucu hatası oluştu.\')
 
 @router.get('/market/all')
 async def get_market_all():
@@ -301,7 +301,7 @@ async def get_market_all():
             'last_updated': datetime.now().isoformat(),
         }
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f\'API Error: {e}\'); raise HTTPException(status_code=500, detail=\'Sunucu hatası oluştu.\')
 
 @router.get('/market/fund_detail')
 async def get_fund_detail(code: str):
@@ -336,7 +336,7 @@ async def get_fund_detail(code: str):
             'cutoff_time': '13:30',
         }
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f\'API Error: {e}\'); raise HTTPException(status_code=500, detail=\'Sunucu hatası oluştu.\')
 
 
 @router.get('/market/historical')
@@ -392,7 +392,7 @@ async def get_historical_price(asset_code: str, date: str):
         return {"price": "0"}
 
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f\'API Error: {e}\'); raise HTTPException(status_code=500, detail=\'Sunucu hatası oluştu.\')
 
 @router.post('/trades')
 async def record_trade(trade: TradeRequest):
@@ -420,7 +420,7 @@ async def record_trade(trade: TradeRequest):
     except Exception as e:
         import traceback
         traceback.print_exc()
-        raise HTTPException(status_code=400, detail=str(e))
+        logger.error(f\'Bad Request: {e}\'); raise HTTPException(status_code=400, detail=\'Geçersiz istek.\')
 
 @router.get('/rebalance')
 async def check_rebalance():
@@ -444,7 +444,7 @@ async def check_rebalance():
             for o in orders
         ]
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f\'API Error: {e}\'); raise HTTPException(status_code=500, detail=\'Sunucu hatası oluştu.\')
 
 class BalanceRequest(BaseModel):
     amount: str
@@ -465,7 +465,7 @@ async def set_balance(req: BalanceRequest):
         _storage.set_cash_balance(amount)
         return {"status": "success", "balance": str(amount)}
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        logger.error(f\'Bad Request: {e}\'); raise HTTPException(status_code=400, detail=\'Geçersiz istek.\')
 
 
 # --- Sync Subsystem Endpoints ---
@@ -539,7 +539,7 @@ async def run_email_sync():
     except Exception as e:
         import traceback
         traceback.print_exc()
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f\'API Error: {e}\'); raise HTTPException(status_code=500, detail=\'Sunucu hatası oluştu.\')
 
 @router.get('/sync/status')
 async def get_sync_status():
@@ -571,7 +571,7 @@ async def get_sync_status():
             }
         }
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f\'API Error: {e}\'); raise HTTPException(status_code=500, detail=\'Sunucu hatası oluştu.\')
 
 @router.get('/sync/history')
 async def get_sync_history():
@@ -590,7 +590,7 @@ async def get_sync_history():
             } for l in logs
         ]
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f\'API Error: {e}\'); raise HTTPException(status_code=500, detail=\'Sunucu hatası oluştu.\')
 
 @router.get('/sync/pending')
 async def get_pending_trades():
@@ -612,7 +612,7 @@ async def get_pending_trades():
             } for t in trades
         ]
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f\'API Error: {e}\'); raise HTTPException(status_code=500, detail=\'Sunucu hatası oluştu.\')
 
 @router.post('/sync/pending/{trade_id}/approve')
 async def approve_pending_trade(trade_id: str):
@@ -643,7 +643,7 @@ async def approve_pending_trade(trade_id: str):
         _storage.update_pending_trade_status(trade_id, "approved")
         return {"status": "success", "message": f"Trade {trade_id} approved and recorded."}
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        logger.error(f\'Bad Request: {e}\'); raise HTTPException(status_code=400, detail=\'Geçersiz istek.\')
 
 @router.post('/sync/pending/{trade_id}/reject')
 async def reject_pending_trade(trade_id: str):
@@ -652,7 +652,7 @@ async def reject_pending_trade(trade_id: str):
         _storage.update_pending_trade_status(trade_id, "rejected")
         return {"status": "success", "message": f"Trade {trade_id} rejected."}
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        logger.error(f\'Bad Request: {e}\'); raise HTTPException(status_code=400, detail=\'Geçersiz istek.\')
 
 @router.post('/sync/config')
 async def save_sync_config(req: SyncConfigRequest):
@@ -678,7 +678,7 @@ async def save_sync_config(req: SyncConfigRequest):
         
         return {"status": "success", "message": "Sync configuration updated successfully."}
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        logger.error(f\'Bad Request: {e}\'); raise HTTPException(status_code=400, detail=\'Geçersiz istek.\')
 
 
 @router.get('/kap/disclosures')
@@ -707,7 +707,7 @@ async def get_kap_disclosures(limit: int = 50):
             } for d in disclosures
         ]
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        logger.error(f\'Bad Request: {e}\'); raise HTTPException(status_code=400, detail=\'Geçersiz istek.\')
 
 
 @router.post('/kap/check')
@@ -759,5 +759,5 @@ async def trigger_kap_check():
             "triggered_count": len(triggered)
         }
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        logger.error(f\'Bad Request: {e}\'); raise HTTPException(status_code=400, detail=\'Geçersiz istek.\')
 
