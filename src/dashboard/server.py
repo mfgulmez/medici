@@ -72,13 +72,18 @@ def create_app(api_router, market_service=None) -> FastAPI:
 
         return RedirectResponse(url="/login", status_code=302)
 
+    with open(os.path.join(static_dir, 'login.html'), 'r', encoding='utf-8') as f:
+        LOGIN_HTML_CONTENT = f.read()
+        
+    with open(os.path.join(static_dir, 'index.html'), 'r', encoding='utf-8') as f:
+        INDEX_HTML_CONTENT = f.read()
+
     @app.get('/login')
-    def login_page(request: Request):
+    async def login_page(request: Request):
         current_password = os.environ.get('DASHBOARD_PASSWORD', '').strip().strip("'\"")
         if not current_password:
             return RedirectResponse(url="/", status_code=302)
-        with open(os.path.join(static_dir, 'login.html'), 'r', encoding='utf-8') as f:
-            return HTMLResponse(content=f.read())
+        return HTMLResponse(content=LOGIN_HTML_CONTENT)
 
     @app.post('/login')
     async def login_action(data: LoginRequest):
@@ -106,8 +111,7 @@ def create_app(api_router, market_service=None) -> FastAPI:
     app.mount('/static', StaticFiles(directory=static_dir), name='static')
 
     @app.get('/')
-    def index():
-        with open(os.path.join(static_dir, 'index.html'), 'r', encoding='utf-8') as f:
-            return HTMLResponse(content=f.read())
+    async def index():
+        return HTMLResponse(content=INDEX_HTML_CONTENT)
 
     return app
