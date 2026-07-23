@@ -125,46 +125,6 @@ def build_app(config: AppConfig):
 
     app = create_app(api_router, market_service=market_service)
 
-    @app.on_event("startup")
-    async def start_background_scheduler():
-        import asyncio
-        from datetime import datetime
-
-        async def _scheduler_loop():
-            sched_logger = logging.getLogger("scheduler")
-            while True:
-                now = datetime.now()
-                try:
-                    # TCMB: 15:35 on weekdays
-                    if now.hour == 15 and now.minute == 35 and now.weekday() < 5:
-                        sched_logger.info("Scheduled TCMB refresh (15:35)")
-                        market_service.tcmb._xml_cache = None
-                        market_service.cache.invalidate('tcmb_all_rates')
-                        rates = market_service.tcmb.get_all_exchange_rates()
-                        market_service.cache.set('tcmb_all_rates', rates, ttl=86400)
-                        for code, rate in rates.items():
-                            market_service.cache.set(f'fx_{code}', rate, ttl=86400)
-
-                    # Gold: hourly at minute 0
-                    if now.minute == 0:
-                        sched_logger.info("Scheduled gold refresh (hourly)")
-                        market_service.cache.invalidate('gold_price')
-                        price = market_service.gold.get_gold_price()
-                        market_service.cache.set('gold_price', price, ttl=7200)
-
-                    # IPO: every 6 hours (00:05, 06:05, 12:05, 18:05)
-                    if now.hour % 6 == 0 and now.minute == 5:
-                        sched_logger.info("Scheduled IPO refresh (6-hourly)")
-                        market_service.cache.invalidate('active_ipos')
-                        market_service.get_active_ipos()
-
-                except Exception as e:
-                    sched_logger.error(f"Scheduled refresh error: {e}")
-
-                await asyncio.sleep(60)
-
-        asyncio.create_task(_scheduler_loop())
-
     return {
         'app': app,
         'storage': storage,
