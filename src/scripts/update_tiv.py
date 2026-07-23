@@ -3,7 +3,7 @@ import json
 import os
 
 # Update DB
-conn = sqlite3.connect('data/investment.db')
+conn = sqlite3.connect('data/medici.db')
 cur = conn.cursor()
 try:
     cur.execute("UPDATE trades SET asset_code='TIV' WHERE asset_code='IPB'")

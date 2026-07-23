@@ -44,7 +44,7 @@ def fetch_yahoo_history(symbol: str, start_ts: int, end_ts: int):
         return {}
 
 def main():
-    db_path = os.path.join(os.path.dirname(__file__), 'data', 'investment.db')
+    db_path = os.path.join(os.path.dirname(__file__), 'data', 'medici.db')
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
     

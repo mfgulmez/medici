@@ -4,7 +4,7 @@ import sys
 sys.path.insert(0, 'c:\\Users\\mfgul\\investment')
 
 try:
-    conn = sqlite3.connect('data/investment.db')
+    conn = sqlite3.connect('data/medici.db')
     cursor = conn.cursor()
     cursor.execute("SELECT * FROM holdings")
     print("HOLDINGS:")

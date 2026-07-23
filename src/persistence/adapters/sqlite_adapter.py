@@ -14,7 +14,7 @@ from src.core.ports import StoragePort
 class SQLiteAdapter(StoragePort):
     """
     SQLite implementation of the StoragePort.
-    Handles data persistence for the investment tracking system.
+    Handles data persistence for the medici tracking system.
     """
     def __init__(self, db_path: str):
         """

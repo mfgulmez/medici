@@ -7,7 +7,7 @@ from .ports import (
     MarketDataPort, StoragePort, NotificationPort, TradeExecutionPort
 )
 from .exceptions import (
-    InvestmentError, DataFetchError, InsufficientFundsError,
+    MediciError, DataFetchError, InsufficientFundsError,
     InvalidTradeError, ConfigurationError, StorageError
 )
 from .config import (
@@ -25,7 +25,7 @@ __all__ = [
     'MarketDataPort', 'StoragePort', 'NotificationPort', 'TradeExecutionPort',
     
     # Exceptions
-    'InvestmentError', 'DataFetchError', 'InsufficientFundsError',
+    'MediciError', 'DataFetchError', 'InsufficientFundsError',
     'InvalidTradeError', 'ConfigurationError', 'StorageError',
     
     # Config

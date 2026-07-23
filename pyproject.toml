@@ -1,5 +1,5 @@
 [project]
-name = "investment-tracker"
+name = "medici"
 version = "1.0.0"
 description = "Automated investment tracking and signal generation system for Turkish markets"
 requires-python = ">=3.11"

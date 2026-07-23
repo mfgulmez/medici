@@ -2,7 +2,7 @@ import sqlite3
 import sys
 
 try:
-    conn = sqlite3.connect('data/investment.db')
+    conn = sqlite3.connect('data/medici.db')
     cursor = conn.cursor()
     
     # Update known IPOs to have asset_type = 'IPO'

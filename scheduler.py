@@ -1,5 +1,5 @@
 """
-Investment Tracker — Scheduler
+Medici — Scheduler
 
 Runs scheduled tasks: data fetching, signal evaluation, portfolio snapshots,
 and email notifications at configured intervals.
@@ -30,7 +30,7 @@ logging.basicConfig(
 logger = logging.getLogger('scheduler')
 
 
-class InvestmentScheduler:
+class MediciScheduler:
     """Manages scheduled investment tracking tasks."""
 
     def __init__(self, components: dict):
@@ -277,7 +277,7 @@ class InvestmentScheduler:
         logger.info('=== All tasks complete ===')
 
 
-def setup_schedule(scheduler: InvestmentScheduler, config):
+def setup_schedule(scheduler: MediciScheduler, config):
     """Configure the recurring schedule."""
     report_hour = config.notifications.daily_report_hour
     report_minute = config.notifications.daily_report_minute
@@ -320,7 +320,7 @@ def main():
     """Run the scheduler in continuous mode."""
     config = load_config(CONFIG_PATH)
     components = build_app(config)
-    scheduler = InvestmentScheduler(components)
+    scheduler = MediciScheduler(components)
 
     # Check for single-shot mode (used by Windows Task Scheduler)
     if '--once' in sys.argv:

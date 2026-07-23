@@ -66,7 +66,7 @@ python scheduler.py --once
 
 ```powershell
 # Create a daily task that runs at 18:30
-schtasks /create /tn "InvestmentTracker" /tr "c:\Users\mfgul\investment\venv\Scripts\python.exe c:\Users\mfgul\investment\scheduler.py --once --daily-report" /sc daily /st 18:30
+schtasks /create /tn "Medici" /tr "c:\Users\mfgul\investment\venv\Scripts\python.exe c:\Users\mfgul\investment\scheduler.py --once --daily-report" /sc daily /st 18:30
 ```
 
 ## 📊 Strategy

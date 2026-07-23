@@ -35,7 +35,7 @@ def create_app(api_router, market_service=None) -> FastAPI:
             asyncio.create_task(asyncio.to_thread(market_service.warm_up_cache))
         yield
 
-    app = FastAPI(title='Investment Tracker', version='1.0.0', lifespan=lifespan)
+    app = FastAPI(title='Medici', version='1.0.0', lifespan=lifespan)
 
     static_dir = os.path.join(os.path.dirname(__file__), 'static')
 

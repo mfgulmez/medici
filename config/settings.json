@@ -204,7 +204,7 @@
         "watched_tickers": [],
         "min_impact_score": 0.60
     },
-    "db_path": "data/investment.db",
+    "db_path": "data/medici.db",
     "dashboard_host": "127.0.0.1",
     "dashboard_port": 8000
 }

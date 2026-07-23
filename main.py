@@ -1,5 +1,5 @@
 """
-Investment Tracker — Composition Root
+Medici — Composition Root
 
 This is the single place in the application where all concrete adapters
 are instantiated and wired together. Every other module depends only on
@@ -183,7 +183,7 @@ def build_app(config: AppConfig):
 
 def main():
     """Entry point: load config, build app, run dashboard server."""
-    logger.info('Starting Investment Tracker...')
+    logger.info('Starting Medici...')
 
     config = load_config(CONFIG_PATH)
     components = build_app(config)

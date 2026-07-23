@@ -19,7 +19,7 @@ class EmailAdapter:
     def send_alert(self, subject: str, body: str) -> None:
         """Send a plain text alert email."""
         msg = MIMEText(body, 'plain', 'utf-8')
-        msg['Subject'] = f'[Investment Alert] {subject}'
+        msg['Subject'] = f'[Medici Alert] {subject}'
         msg['From'] = self._from
         msg['To'] = self._to
         self._send(msg)
@@ -27,7 +27,7 @@ class EmailAdapter:
     def send_report(self, subject: str, html_body: str) -> None:
         """Send an HTML report email."""
         msg = MIMEMultipart('alternative')
-        msg['Subject'] = f'[Investment Report] {subject}'
+        msg['Subject'] = f'[Medici Report] {subject}'
         msg['From'] = self._from
         msg['To'] = self._to
         msg.attach(MIMEText(html_body, 'html', 'utf-8'))

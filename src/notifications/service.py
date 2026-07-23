@@ -3,7 +3,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 import os
 from src.core.ports import NotificationPort
 from src.core.models import Signal, PortfolioSnapshot, TradeAction, SignalType, KAPDisclosure
-from src.core.exceptions import InvestmentError
+from src.core.exceptions import MediciError
 
 class NotificationService:
     """Orchestrates notification delivery."""

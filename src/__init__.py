@@ -1,1 +1,1 @@
-# Investment Tracker - Automated System
+# Medici - Automated System

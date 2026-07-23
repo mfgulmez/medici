@@ -105,7 +105,7 @@ class AppConfig:
     notifications: NotificationConfig = field(default_factory=NotificationConfig)
     sync: SyncConfig = field(default_factory=SyncConfig)
     kap: KAPConfig = field(default_factory=KAPConfig)
-    db_path: str = 'data/investment.db'
+    db_path: str = 'data/medici.db'
     dashboard_host: str = '127.0.0.1'
     dashboard_port: int = 8000
 
@@ -203,7 +203,7 @@ def load_config(path: str) -> AppConfig:
                 notifications=notifications,
                 sync=sync,
                 kap=kap,
-                db_path=data.get('db_path', 'data/investment.db'),
+                db_path=data.get('db_path', 'data/medici.db'),
                 dashboard_host=data.get('dashboard_host', '127.0.0.1'),
                 dashboard_port=data.get('dashboard_port', 8000)
             )
