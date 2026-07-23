@@ -5,7 +5,7 @@ import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse, Response, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, Response, JSONResponse, RedirectResponse, HTMLResponse
 from pydantic import BaseModel
 
 try:
@@ -73,11 +73,12 @@ def create_app(api_router, market_service=None) -> FastAPI:
         return RedirectResponse(url="/login", status_code=302)
 
     @app.get('/login')
-    async def login_page(request: Request):
+    def login_page(request: Request):
         current_password = os.environ.get('DASHBOARD_PASSWORD', '').strip().strip("'\"")
         if not current_password:
             return RedirectResponse(url="/", status_code=302)
-        return FileResponse(os.path.join(static_dir, 'login.html'))
+        with open(os.path.join(static_dir, 'login.html'), 'r', encoding='utf-8') as f:
+            return HTMLResponse(content=f.read())
 
     @app.post('/login')
     async def login_action(data: LoginRequest):
@@ -105,7 +106,8 @@ def create_app(api_router, market_service=None) -> FastAPI:
     app.mount('/static', StaticFiles(directory=static_dir), name='static')
 
     @app.get('/')
-    async def index():
-        return FileResponse(os.path.join(static_dir, 'index.html'))
+    def index():
+        with open(os.path.join(static_dir, 'index.html'), 'r', encoding='utf-8') as f:
+            return HTMLResponse(content=f.read())
 
     return app
