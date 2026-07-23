@@ -1,11 +1,12 @@
 import os
 import secrets
-import base64
+import hashlib
 import logging
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, HTTPException
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, Response, JSONResponse, RedirectResponse
+from pydantic import BaseModel
 
 try:
     from dotenv import load_dotenv, find_dotenv
@@ -14,6 +15,15 @@ except Exception:
     pass
 
 logger = logging.getLogger(__name__)
+
+
+class LoginRequest(BaseModel):
+    password: str
+
+
+def get_expected_token(password: str) -> str:
+    """Generate deterministic session token from dashboard password."""
+    return hashlib.sha256(f"{password}_medici_salt_2026".encode()).hexdigest()
 
 
 def create_app(api_router, market_service=None) -> FastAPI:
@@ -30,50 +40,72 @@ def create_app(api_router, market_service=None) -> FastAPI:
 
     app = FastAPI(title='Investment Tracker', version='1.0.0', lifespan=lifespan)
 
+    static_dir = os.path.join(os.path.dirname(__file__), 'static')
+
     @app.middleware("http")
-    async def security_middleware(request: Request, call_next):
-        # Dynamically check password from environment (with fallback dotenv search)
+    async def auth_middleware(request: Request, call_next):
         current_password = os.environ.get('DASHBOARD_PASSWORD', '').strip().strip("'\"")
 
-        if current_password:
-            auth = request.headers.get("Authorization")
-            if auth and auth.startswith("Basic "):
-                try:
-                    decoded = base64.b64decode(auth[6:]).decode('utf-8', errors='ignore')
-                    if ":" in decoded:
-                        username, password = decoded.split(":", 1)
-                        u = username.strip()
-                        p = password.strip()
-                        # Accept if password is match OR if user entered password in username field
-                        if secrets.compare_digest(p, current_password) or secrets.compare_digest(u, current_password):
-                            response = await call_next(request)
-                            response.headers["X-Content-Type-Options"] = "nosniff"
-                            response.headers["X-Frame-Options"] = "DENY"
-                            response.headers["X-XSS-Protection"] = "1; mode=block"
-                            response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-                            return response
-                except Exception as e:
-                    logger.warning(f"Auth decode error: {e}")
+        # If no password set, bypass authentication completely
+        if not current_password:
+            response = await call_next(request)
+            response.headers["X-Content-Type-Options"] = "nosniff"
+            response.headers["X-Frame-Options"] = "DENY"
+            return response
 
-            return Response(
-                status_code=401,
-                headers={"WWW-Authenticate": 'Basic realm="Investment Tracker"'},
-                content="Unauthorized"
+        path = request.url.path
+
+        # Allow login endpoints and static assets without auth
+        if path in ("/login", "/favicon.ico") or path.startswith("/static/"):
+            response = await call_next(request)
+            return response
+
+        # Check session cookie
+        session_token = request.cookies.get("medici_session")
+        expected_token = get_expected_token(current_password)
+
+        if session_token and secrets.compare_digest(session_token, expected_token):
+            response = await call_next(request)
+            response.headers["X-Content-Type-Options"] = "nosniff"
+            response.headers["X-Frame-Options"] = "DENY"
+            return response
+
+        # Unauthorized access
+        if path.startswith("/api/"):
+            return JSONResponse(status_code=401, content={"detail": "Unauthorized"})
+
+        return RedirectResponse(url="/login", status_code=302)
+
+    @app.get('/login')
+    async def login_page(request: Request):
+        current_password = os.environ.get('DASHBOARD_PASSWORD', '').strip().strip("'\"")
+        if not current_password:
+            return RedirectResponse(url="/", status_code=302)
+        return FileResponse(os.path.join(static_dir, 'login.html'))
+
+    @app.post('/login')
+    async def login_action(data: LoginRequest):
+        current_password = os.environ.get('DASHBOARD_PASSWORD', '').strip().strip("'\"")
+        if not current_password:
+            return JSONResponse({"status": "ok"})
+
+        if secrets.compare_digest(data.password.strip(), current_password):
+            token = get_expected_token(current_password)
+            response = JSONResponse({"status": "ok"})
+            response.set_cookie(
+                key="medici_session",
+                value=token,
+                max_age=30 * 86400,  # 30 days
+                httponly=True,
+                samesite="lax",
+                path="/"
             )
+            return response
 
-        response = await call_next(request)
-
-        # 2. Add security headers
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["X-Frame-Options"] = "DENY"
-        response.headers["X-XSS-Protection"] = "1; mode=block"
-        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-
-        return response
+        return JSONResponse(status_code=401, content={"detail": "Hatalı şifre"})
 
     app.include_router(api_router, prefix='/api')
 
-    static_dir = os.path.join(os.path.dirname(__file__), 'static')
     app.mount('/static', StaticFiles(directory=static_dir), name='static')
 
     @app.get('/')
