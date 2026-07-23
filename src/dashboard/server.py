@@ -24,35 +24,33 @@ def create_app(api_router, market_service=None) -> FastAPI:
 
     app = FastAPI(title='Investment Tracker', version='1.0.0', lifespan=lifespan)
 
-    DASHBOARD_PASSWORD = os.environ.get('DASHBOARD_PASSWORD', '')
-
     @app.middleware("http")
     async def security_middleware(request: Request, call_next):
-        # 1. Check HTTP Basic Auth if password is set
-        if DASHBOARD_PASSWORD:
+        # 1. Check HTTP Basic Auth if password is set in environment
+        current_password = os.environ.get('DASHBOARD_PASSWORD', '').strip().strip("'\"")
+
+        if current_password:
             auth = request.headers.get("Authorization")
             if auth and auth.startswith("Basic "):
                 try:
-                    decoded = base64.b64decode(auth[6:]).decode()
-                    _, password = decoded.split(":", 1)
-                    if not secrets.compare_digest(password, DASHBOARD_PASSWORD):
-                        return Response(
-                            status_code=401,
-                            headers={"WWW-Authenticate": 'Basic realm="Investment Tracker"'},
-                            content="Unauthorized"
-                        )
-                except Exception:
-                    return Response(
-                        status_code=401,
-                        headers={"WWW-Authenticate": 'Basic realm="Investment Tracker"'},
-                        content="Unauthorized"
-                    )
-            else:
-                return Response(
-                    status_code=401,
-                    headers={"WWW-Authenticate": 'Basic realm="Investment Tracker"'},
-                    content="Unauthorized"
-                )
+                    decoded = base64.b64decode(auth[6:]).decode('utf-8', errors='ignore')
+                    if ":" in decoded:
+                        _, password = decoded.split(":", 1)
+                        if secrets.compare_digest(password.strip(), current_password):
+                            response = await call_next(request)
+                            response.headers["X-Content-Type-Options"] = "nosniff"
+                            response.headers["X-Frame-Options"] = "DENY"
+                            response.headers["X-XSS-Protection"] = "1; mode=block"
+                            response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+                            return response
+                except Exception as e:
+                    logger.warning(f"Auth decode error: {e}")
+
+            return Response(
+                status_code=401,
+                headers={"WWW-Authenticate": 'Basic realm="Investment Tracker"'},
+                content="Unauthorized"
+            )
 
         response = await call_next(request)
 
