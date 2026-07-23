@@ -2,6 +2,11 @@ import os
 import secrets
 import hashlib
 import logging
+import socket
+
+# Prevent infinite network hangs (e.g. from pytefas or external APIs)
+socket.setdefaulttimeout(15.0)
+
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.staticfiles import StaticFiles
