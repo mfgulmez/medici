@@ -30,9 +30,10 @@ def create_app(api_router, market_service=None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         if market_service:
+            import asyncio
             logger.info("Warming up market cache...")
             try:
-                market_service.warm_up_cache()
+                await asyncio.to_thread(market_service.warm_up_cache)
                 logger.info("Market cache warm-up complete.")
             except Exception as e:
                 logger.warning(f"Cache warm-up partially failed: {e}")
