@@ -7,6 +7,12 @@ from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, Response
 
+try:
+    from dotenv import load_dotenv, find_dotenv
+    load_dotenv(find_dotenv(usecwd=True))
+except Exception:
+    pass
+
 logger = logging.getLogger(__name__)
 
 
@@ -26,7 +32,7 @@ def create_app(api_router, market_service=None) -> FastAPI:
 
     @app.middleware("http")
     async def security_middleware(request: Request, call_next):
-        # 1. Check HTTP Basic Auth if password is set in environment
+        # Dynamically check password from environment (with fallback dotenv search)
         current_password = os.environ.get('DASHBOARD_PASSWORD', '').strip().strip("'\"")
 
         if current_password:
@@ -35,8 +41,11 @@ def create_app(api_router, market_service=None) -> FastAPI:
                 try:
                     decoded = base64.b64decode(auth[6:]).decode('utf-8', errors='ignore')
                     if ":" in decoded:
-                        _, password = decoded.split(":", 1)
-                        if secrets.compare_digest(password.strip(), current_password):
+                        username, password = decoded.split(":", 1)
+                        u = username.strip()
+                        p = password.strip()
+                        # Accept if password is match OR if user entered password in username field
+                        if secrets.compare_digest(p, current_password) or secrets.compare_digest(u, current_password):
                             response = await call_next(request)
                             response.headers["X-Content-Type-Options"] = "nosniff"
                             response.headers["X-Frame-Options"] = "DENY"
