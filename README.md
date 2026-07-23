@@ -1,4 +1,4 @@
-# Investment Tracker — Automated System
+# Medici
 
 An automated investment tracking and signal generation system for Turkish markets, built with a **Modular Monolith + Hexagonal (Ports & Adapters)** architecture.
 
