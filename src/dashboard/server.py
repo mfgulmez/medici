@@ -31,12 +31,8 @@ def create_app(api_router, market_service=None) -> FastAPI:
     async def lifespan(app: FastAPI):
         if market_service:
             import asyncio
-            logger.info("Warming up market cache...")
-            try:
-                await asyncio.to_thread(market_service.warm_up_cache)
-                logger.info("Market cache warm-up complete.")
-            except Exception as e:
-                logger.warning(f"Cache warm-up partially failed: {e}")
+            logger.info("Scheduling non-blocking market cache warm-up...")
+            asyncio.create_task(asyncio.to_thread(market_service.warm_up_cache))
         yield
 
     app = FastAPI(title='Investment Tracker', version='1.0.0', lifespan=lifespan)
