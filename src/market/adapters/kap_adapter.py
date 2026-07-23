@@ -1,0 +1,101 @@
+import logging
+import httpx
+from datetime import date
+from typing import List, Dict, Any, Optional
+try:
+    from bs4 import BeautifulSoup
+except ImportError:
+    BeautifulSoup = None
+
+logger = logging.getLogger(__name__)
+
+
+class KAPAdapter:
+    """Fetches public disclosures (KAP) from Borsa Istanbul / kap.org.tr."""
+
+    MEMBER_DISCLOSURE_QUERY_URL = "https://www.kap.org.tr/tr/api/disclosure/members/byCriteria"
+    ATTACHMENT_DETAIL_URL = "https://www.kap.org.tr/tr/api/notification/attachment-detail"
+
+    def __init__(self):
+        self.client = httpx.Client(
+            timeout=15.0,
+            headers={
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+            }
+        )
+
+    def fetch_recent_disclosures(self, query_date: Optional[date] = None) -> List[Dict[str, Any]]:
+        """
+        Fetch all material disclosures (category 4) for a given date.
+        If no date is provided, defaults to today.
+        """
+        target_date = query_date or date.today()
+        date_str = target_date.isoformat()
+
+        payload = {
+            "fromDate": date_str,
+            "toDate": date_str,
+            "memberType": "",
+            "mkkMemberOidList": [],
+            "inactiveMkkMemberOidList": [],
+            "disclosureClass": "",
+            "subjectList": [],
+            "isLate": "",
+            "mainSector": "",
+            "sector": "",
+            "subSector": "",
+            "marketOid": "",
+            "index": "",
+            "bdkReview": "",
+            "bdkMemberOidList": [],
+            "year": "",
+            "term": "",
+            "ruleType": "",
+            "period": "",
+            "fromSrc": False,
+            "srcCategory": "4",  # Material disclosures
+            "disclosureIndexList": []
+        }
+
+        try:
+            logger.info(f"Fetching KAP disclosures for {date_str}...")
+            response = self.client.post(self.MEMBER_DISCLOSURE_QUERY_URL, json=payload)
+            response.raise_for_status()
+            data = response.json()
+            return data
+        except Exception as e:
+            logger.error(f"Failed to fetch KAP disclosures: {e}")
+            return []
+
+    def fetch_disclosure_body(self, disclosure_index: int) -> str:
+        """
+        Fetch the detail of a disclosure and clean its HTML body.
+        """
+        url = f"{self.ATTACHMENT_DETAIL_URL}/{disclosure_index}"
+        try:
+            logger.info(f"Fetching detail for KAP disclosure {disclosure_index}...")
+            response = self.client.get(url)
+            response.raise_for_status()
+            data = response.json()
+            
+            if not data or not isinstance(data, list):
+                logger.warning(f"No detail returned for KAP disclosure {disclosure_index}")
+                return ""
+
+            body_list = data[0].get("disclosureBody", [])
+            body_html = "".join(body_list)
+
+            if not body_html.strip():
+                return ""
+
+            if BeautifulSoup is None:
+                logger.warning("BeautifulSoup not installed. Returning raw HTML body.")
+                return body_html
+
+            soup = BeautifulSoup(body_html, 'html.parser')
+            clean_text = soup.get_text(separator="\n").strip()
+            return clean_text
+
+        except Exception as e:
+            logger.error(f"Failed to fetch body for KAP disclosure {disclosure_index}: {e}")
+            return ""

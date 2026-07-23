@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Investment Tracker</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css?v=6">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="logo">
+                <span class="gradient-text">Investment Tracker</span>
+            </div>
+            <div class="actions" style="display: flex; gap: 8px;">
+                <button class="btn btn-secondary" onclick="openSyncModal()">🔄 İşCep Sync</button>
+                <button class="btn btn-primary" onclick="openTradeModal()">+ Quick Log Trade</button>
+            </div>
+        </header>
+
+        <!-- Main Dashboard Grid -->
+        <main class="dashboard-grid">
+            <!-- Top Cards: Portfolio Summary -->
+            <div class="card span-1">
+                <h3>Total Value</h3>
+                <div class="card-value skeleton" id="totalValue">---</div>
+            </div>
+            <div class="card span-1">
+                <h3>Total Return</h3>
+                <div class="card-value skeleton" id="totalReturn">---</div>
+                <div class="card-subtitle" id="totalReturnPct">---</div>
+            </div>
+            <div class="card span-1">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                    <h3 style="margin-bottom: 0;">Cash Balance</h3>
+                    <button class="btn btn-primary btn-sm" onclick="openBalanceModal()">İşlem</button>
+                </div>
+                <div class="card-value skeleton" id="cashBalance">---</div>
+            </div>
+
+            <!-- Main Charts -->
+            <div class="card span-2 chart-card">
+                <h3>Performance History</h3>
+                <canvas id="performanceChart"></canvas>
+            </div>
+            <div class="card span-1 chart-card">
+                <h3>Asset Allocation</h3>
+                <canvas id="allocationChart"></canvas>
+            </div>
+
+            <!-- Active Signals & Rebalance -->
+            <div class="card span-3 panel-card">
+                <h3>Active Signals</h3>
+                <div class="signals-list" id="signalsList">
+                    <!-- Populated by JS -->
+                    <div class="skeleton-row"></div>
+                    <div class="skeleton-row"></div>
+                </div>
+            </div>
+
+            <!-- Market Overview -->
+            <div class="card span-3 panel-card">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+                    <h3 style="margin-bottom: 0;">Market Overview</h3>
+                    <input type="text" id="marketSearch" placeholder="Search symbol or name..." 
+                        style="padding: 0.4rem 0.75rem; border-radius: 0.5rem; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.06); color: var(--text-main); font-family: var(--font-main); font-size: 0.8rem; width: 220px;"
+                        oninput="filterMarketOverview()">
+                </div>
+                <div class="market-tabs" id="marketTabs">
+                    <button class="market-tab active" onclick="switchMarketTab('currencies')">Currencies (TCMB)</button>
+                    <button class="market-tab" onclick="switchMarketTab('funds')">Mutual Funds (TEFAS)</button>
+                    <button class="market-tab" onclick="switchMarketTab('ipos')">IPOs (Halka Arz)</button>
+                </div>
+                <div class="market-overview-grid" id="marketDataList">
+                    <div class="skeleton-row"></div>
+                    <div class="skeleton-row"></div>
+                </div>
+                <div id="marketCount" style="margin-top: 0.5rem; font-size: 0.72rem; color: var(--text-muted);"></div>
+            </div>
+
+            <!-- Portfolio Holdings -->
+            <div class="card span-3 table-card">
+                <h3>Current Holdings</h3>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Asset</th>
+                            <th>Type</th>
+                            <th>Qty</th>
+                            <th>Avg Cost</th>
+                            <th>Current Price</th>
+                            <th>Value</th>
+                            <th>Unrealized P&L</th>
+                        </tr>
+                    </thead>
+                    <tbody id="holdingsTableBody">
+                        <!-- Populated by JS -->
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <!-- Balance Modal -->
+    <div class="modal-overlay" id="balanceModal">
+        <div class="modal card">
+            <div class="modal-header">
+                <h2>Bakiye İşlemi</h2>
+                <button class="close-btn" onclick="closeBalanceModal()">&times;</button>
+            </div>
+            <div id="balanceError" style="display: none; color: var(--danger); background: rgba(242, 54, 69, 0.1); border: 1px solid var(--danger); padding: 10px; border-radius: 4px; margin-bottom: 15px; font-size: 0.9rem;"></div>
+            <div class="form-group">
+                <label>Mevcut Bakiye</label>
+                <div id="balanceModalCurrent" style="font-size: 1.2rem; font-weight: 600; color: var(--accent-blue); margin-bottom: 12px;">---</div>
+            </div>
+            <div class="form-group">
+                <label>Yeni Bakiye (₺)</label>
+                <input type="text" inputmode="decimal" id="balanceInput" placeholder="İşCep bakiyenizi girin">
+            </div>
+            <button type="button" class="btn btn-primary" style="width: 100%;" onclick="submitBalance()">Bakiyeyi Güncelle</button>
+        </div>
+    </div>
+
+    <!-- Trade Modal -->
+    <div class="modal-overlay" id="tradeModal">
+        <div class="modal card">
+            <div class="modal-header">
+                <h2>Log Trade</h2>
+                <button class="close-btn" onclick="closeTradeModal()">&times;</button>
+            </div>
+            <form id="tradeForm" onsubmit="submitTrade(event)">
+                <div id="tradeError" style="display: none; color: var(--danger); background: rgba(242, 54, 69, 0.1); border: 1px solid var(--danger); padding: 10px; border-radius: 4px; margin-bottom: 15px; font-size: 0.9rem;"></div>
+                <div class="form-group">
+                    <label>Asset</label>
+                    <select id="tradeAssetSelect" required onchange="handleAssetChange()">
+                        <option value="" disabled selected>Select an asset...</option>
+                        <option value="IPB" data-type="MONEY_MARKET">İş Portföy Para Piyasası Fonu (IPB)</option>
+                        <option value="TIE" data-type="EQUITY">İş Portföy BIST 30 Endeksi HİSSE Fonu (TIE)</option>
+                        <option value="TI1" data-type="EQUITY">İş Portföy Hisse Senedi Fonu (TI1)</option>
+                        <option value="CUSTOM">Other / Custom Asset</option>
+                    </select>
+                </div>
+                
+                <div id="customAssetInputs" style="display: none;">
+                    <div class="form-group">
+                        <label>Asset Code</label>
+                        <input type="text" id="tradeAssetCode" placeholder="e.g. TI1" oninput="handleCustomAssetChange()">
+                    </div>
+                    <div class="form-group">
+                        <label>Asset Type</label>
+                        <select id="tradeAssetType">
+                            <option value="EQUITY">Equity</option>
+                            <option value="FIXED_INCOME">Fixed Income</option>
+                            <option value="MONEY_MARKET">Money Market</option>
+                            <option value="COMMODITY">Commodity</option>
+                            <option value="GOLD">Gold</option>
+                            <option value="CURRENCY">Currency</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Action</label>
+                    <select id="tradeAction" required>
+                        <option value="BUY">Buy</option>
+                        <option value="SELL">Sell</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Trade Date</label>
+                    <input type="date" id="tradeDate">
+                </div>
+                <div class="form-group">
+                    <label>Trade Price (NAV)</label>
+                    <input type="text" inputmode="decimal" id="tradePrice" oninput="updateHelperMath()">
+                    <small id="currentPriceHelper" style="color: var(--accent-blue); display: block; margin-top: 4px;"></small>
+                </div>
+                
+                <div class="trade-mode-toggle">
+                    <button type="button" class="mode-btn active" id="btnModeAmount" onclick="switchTradeMode('AMOUNT')">Tutar (TRY)</button>
+                    <button type="button" class="mode-btn" id="btnModeQuantity" onclick="switchTradeMode('QUANTITY')">Adet</button>
+                </div>
+
+                <div class="form-group" id="groupAmount">
+                    <label>Total Amount (TRY)</label>
+                    <input type="text" inputmode="decimal" id="tradeTotalAmount" oninput="updateHelperMath()">
+                    <small id="helperAmount" style="color: var(--text-muted); display: block; margin-top: 4px;"></small>
+                </div>
+                <div class="form-group" id="groupQuantity" style="display: none;">
+                    <label>Quantity (Adet)</label>
+                    <input type="text" inputmode="decimal" id="tradeQuantity" oninput="updateHelperMath()">
+                    <small id="helperQuantity" style="color: var(--text-muted); display: block; margin-top: 4px;"></small>
+                </div>
+                
+                <button type="submit" class="btn btn-primary w-100" style="margin-top: 15px;">Submit Trade</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Fund Detail Modal -->
+    <div class="modal-overlay" id="fundDetailModal">
+        <div class="modal card" style="max-width: 480px;">
+            <div class="modal-header">
+                <h2 id="fundModalTitle">Fon Detayı</h2>
+                <button class="close-btn" onclick="closeFundDetailModal()">&times;</button>
+            </div>
+            <div id="fundModalBody" style="display: flex; flex-direction: column; gap: 12px; margin-top: 10px;">
+                <!-- Populated by JS -->
+            </div>
+            <button type="button" class="btn btn-primary w-100" style="margin-top: 20px;" id="fundModalActionBtn">Hızlı Alım / Satım Yap</button>
+        </div>
+    </div>
+
+    <!-- Sync Modal -->
+    <div class="modal-overlay" id="syncModal">
+        <div class="modal card" style="max-width: 750px; width: 90%; max-height: 85vh; overflow-y: auto;">
+            <div class="modal-header">
+                <h2>İşCep E-Posta Senkronizasyonu</h2>
+                <button class="close-btn" onclick="closeSyncModal()">&times;</button>
+            </div>
+            
+            <div class="sync-status-bar" style="display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.03); padding: 12px; border-radius: 8px; margin-bottom: 20px; border: 1px solid rgba(255,255,255,0.05);">
+                <div>
+                    <span style="font-size: 0.85rem; color: var(--text-muted);">Son Senkronizasyon:</span>
+                    <span id="syncLastTime" style="font-size: 0.9rem; font-weight: 500; margin-left: 6px; color: var(--text-main);">---</span>
+                </div>
+                <div style="display: flex; gap: 8px;">
+                    <button class="btn btn-secondary btn-sm" id="btnRunSync" onclick="triggerSync()">🔄 Şimdi Eşitle</button>
+                </div>
+            </div>
+
+            <div class="sync-tabs" style="display: flex; border-bottom: 1px solid rgba(255,255,255,0.1); margin-bottom: 15px; gap: 16px;">
+                <button class="market-tab active" id="tabPendingTrades" onclick="switchSyncTab('pending')" style="background: none; border: none; padding-bottom: 8px; font-weight: 600;">Bekleyen İşlemler (<span id="pendingCount">0</span>)</button>
+                <button class="market-tab" id="tabSyncSettings" onclick="switchSyncTab('settings')" style="background: none; border: none; padding-bottom: 8px; font-weight: 600;">Bağlantı Ayarları</button>
+                <button class="market-tab" id="tabSyncHistory" onclick="switchSyncTab('history')" style="background: none; border: none; padding-bottom: 8px; font-weight: 600;">Geçmiş Logları</button>
+            </div>
+
+            <!-- Tab Content: Pending Trades -->
+            <div id="syncContentPending">
+                <div id="noPendingTrades" style="padding: 30px; text-align: center; color: var(--text-muted);">
+                    E-postadan taranmış bekleyen onaylanmamış işlem bulunmuyor.
+                </div>
+                <table class="data-table" id="pendingTradesTable" style="display: none; width: 100%;">
+                    <thead>
+                        <tr>
+                            <th>Tarih</th>
+                            <th>İşlem</th>
+                            <th>Fon Kodu</th>
+                            <th>Adet</th>
+                            <th>Fiyat (NAV)</th>
+                            <th>Tutar</th>
+                            <th>İşlem</th>
+                        </tr>
+                    </thead>
+                    <tbody id="pendingTradesBody">
+                        <!-- Populated by JS -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Tab Content: Settings -->
+            <div id="syncContentSettings" style="display: none;">
+                <form id="syncSettingsForm" onsubmit="saveSyncSettings(event)">
+                    <div id="syncSettingsMessage" style="display: none; padding: 10px; border-radius: 4px; margin-bottom: 15px; font-size: 0.9rem;"></div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                        <div class="form-group">
+                            <label>IMAP Sunucusu</label>
+                            <input type="text" id="syncImapHost" placeholder="e.g. imap.gmail.com" required>
+                        </div>
+                        <div class="form-group">
+                            <label>IMAP Port</label>
+                            <input type="number" id="syncImapPort" value="993" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>E-Posta Adresi</label>
+                        <input type="email" id="syncImapUsername" placeholder="eposta@gmail.com" required>
+                    </div>
+                    <div class="form-group">
+                        <label>E-Posta Şifresi / App Password</label>
+                        <input type="password" id="syncImapPassword" placeholder="Gmail Uygulama Şifreniz">
+                        <small style="color: var(--text-muted); display: block; margin-top: 4px; font-size: 0.75rem;">
+                            Gmail için normal şifreniz yerine Google Hesabı ayarlarınızdan alacağınız 16 haneli <b>Uygulama Şifresi</b>'ni kullanmalısınız.
+                        </small>
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; align-items: center; margin-top: 10px;">
+                        <div class="form-group">
+                            <label>Senkronizasyon Sıklığı</label>
+                            <select id="syncInterval">
+                                <option value="15">Her 15 Dakikada Bir</option>
+                                <option value="30">Her 30 Dakikada Bir</option>
+                                <option value="60" selected>Her Saatte Bir</option>
+                                <option value="180">Her 3 Saatte Bir</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="display: flex; align-items: center; gap: 8px; margin-top: 18px;">
+                            <input type="checkbox" id="syncAutoApply" style="width: auto; margin: 0;">
+                            <label for="syncAutoApply" style="margin: 0; cursor: pointer;">İşlemleri Otomatik Onayla</label>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary" style="margin-top: 20px; width: 100%;">Ayarları Kaydet</button>
+                </form>
+            </div>
+
+            <!-- Tab Content: History -->
+            <div id="syncContentHistory" style="display: none;">
+                <div id="syncLogsList" style="display: flex; flex-direction: column; gap: 10px; max-height: 250px; overflow-y: auto; padding-right: 5px;">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- IPO Detail Modal -->
+    <div class="modal-overlay" id="ipoDetailModal">
+        <div class="modal card" style="max-width: 600px; width: 90%; max-height: 85vh; overflow-y: auto;">
+            <div class="modal-header">
+                <h2 id="ipoModalTitle">Halka Arz Detayı</h2>
+                <button class="close-btn" onclick="closeIpoDetailModal()">&times;</button>
+            </div>
+            <div id="ipoModalBody" style="display: flex; flex-direction: column; gap: 15px; margin-top: 10px;">
+                <!-- Populated by JS -->
+            </div>
+            
+            <div style="margin-top: 15px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 15px;">
+                <button id="ipoModalActionBtn" class="btn btn-success" style="width: 100%;">Hızlı Alım Logla (Halka Arz)</button>
+            </div>
+            
+            <div style="margin-top: 15px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 15px;">
+                <h3 style="margin-bottom: 8px;">KAP Analizleri ve Haber Akışı</h3>
+                <div id="ipoKapList" style="display: flex; flex-direction: column; gap: 10px;">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/app.js?v=29"></script>
+</body>
+</html>
+
+
+
+

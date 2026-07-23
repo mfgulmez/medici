@@ -1,0 +1,10 @@
+Parent: em
+Grandparent: td
+Grandparent text: Halka Arz Fiyatı/Aralığı : 
+Grandparent HTML:
+<td>
+ <em>
+  Halka Arz Fiyatı/Aralığı :
+ </em>
+</td>
+

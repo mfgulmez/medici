@@ -1,0 +1,28 @@
+<div style="background-color: #1a1a2e; color: #ffffff; font-family: Arial, sans-serif; padding: 20px;">
+    <h2 style="margin-top: 0; border-bottom: 2px solid #e94560; padding-bottom: 10px;">Weekly Portfolio Report</h2>
+    {% set start_val = snapshots[0].total_value %}
+    {% set end_val = snapshots[-1].total_value %}
+    {% set diff = end_val - start_val %}
+    {% set perc = (diff / start_val * 100) if start_val > 0 else 0 %}
+    <p><strong>Starting Value:</strong> {{ start_val }}</p>
+    <p><strong>Ending Value:</strong> {{ end_val }}</p>
+    <p>
+        <strong>Weekly Return:</strong> 
+        <span style="color: {% if diff > 0 %}#4caf50{% elif diff < 0 %}#f44336{% else %}#ffffff{% endif %};">
+            {{ diff }} ({{ "%.2f"|format(perc) }}%)
+        </span>
+    </p>
+    
+    {% if signals %}
+    <h3 style="color: #e94560;">Signals Generated During Week</h3>
+    <ul>
+        {% for signal in signals %}
+        <li>{{ signal.asset_code }} - {{ signal.action.name }} ({{ signal.signal_type.name }})</li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+    
+    <div style="background-color: #16213e; padding: 10px; margin-top: 20px; border-radius: 5px;">
+        <p style="margin: 0; font-size: 12px; color: #a0a0a0;">Generated at: {{ now.strftime('%Y-%m-%d %H:%M:%S') }}</p>
+    </div>
+</div>

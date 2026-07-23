@@ -1,0 +1,132 @@
+from __future__ import annotations
+import uuid
+from decimal import Decimal
+from datetime import date, datetime
+from enum import Enum
+from dataclasses import dataclass, field
+
+class AssetType(Enum):
+    MONEY_MARKET = "MONEY_MARKET"
+    EQUITY = "EQUITY"
+    FOREIGN_EQUITY = "FOREIGN_EQUITY"
+    FIXED_INCOME = "FIXED_INCOME"
+    GOLD = "GOLD"
+    DEPOSIT = "DEPOSIT"
+    CASH = "CASH"
+    IPO = "IPO"
+    CURRENCY = "CURRENCY"
+
+class TradeAction(Enum):
+    BUY = "BUY"
+    SELL = "SELL"
+
+class SignalType(Enum):
+    DIP_BUY = "DIP_BUY"
+    PROFIT_TAKE = "PROFIT_TAKE"
+    REBALANCE = "REBALANCE"
+    SMA_CROSSOVER = "SMA_CROSSOVER"
+    RSI = "RSI"
+    RATE_CUT = "RATE_CUT"
+    IPO_ALERT = "IPO_ALERT"
+    CEILING_BREAK = "CEILING_BREAK"
+    HIGH_VOLATILITY = "HIGH_VOLATILITY"
+    TABAN_LOCKUP = "TABAN_LOCKUP"
+    CUTOFF_WARNING = "CUTOFF_WARNING"
+    KAP_ALERT = "KAP_ALERT"
+
+class MarketRegime(Enum):
+    NEUTRAL = "NEUTRAL"
+    BULL = "BULL"
+    BEAR = "BEAR"
+
+@dataclass
+class PricePoint:
+    date: date
+    price: Decimal
+
+@dataclass
+class Holding:
+    asset_code: str
+    asset_type: AssetType
+    quantity: Decimal
+    cost_basis: Decimal
+    purchase_date: date
+
+@dataclass
+class Trade:
+    asset_code: str
+    asset_type: AssetType
+    action: TradeAction
+    quantity: Decimal
+    price: Decimal
+    date: datetime
+    notes: str = ''
+    id: str | None = field(default_factory=lambda: uuid.uuid4().hex[:12])
+
+@dataclass
+class PriceSnapshot:
+    asset_code: str
+    price: Decimal
+    timestamp: datetime
+
+@dataclass
+class Signal:
+    signal_type: SignalType
+    asset_code: str
+    action: TradeAction
+    confidence: int
+    message: str
+    created_at: datetime
+    is_active: bool = True
+    id: str | None = field(default_factory=lambda: uuid.uuid4().hex[:12])
+
+@dataclass
+class PortfolioSnapshot:
+    timestamp: datetime
+    total_value: Decimal
+    holdings: dict[str, Decimal]
+    allocation: dict[str, float]
+    daily_pnl: Decimal
+
+@dataclass
+class Order:
+    asset_code: str
+    action: TradeAction
+    amount: Decimal
+    reason: str
+
+@dataclass
+class OrderResult:
+    success: bool
+    message: str
+    executed_price: Decimal | None = None
+
+@dataclass
+class AllocationTarget:
+    asset_code: str
+    asset_type: AssetType
+    target_weight: float
+    min_weight: float
+    max_weight: float
+    buy_valor_days: int = 0
+    sell_valor_days: int = 0
+    stopaj_rate: float = 0.0
+
+
+@dataclass
+class KAPDisclosure:
+    disclosure_index: int
+    stock_code: str
+    company_name: str
+    subject: str
+    summary: str
+    publish_date: datetime
+    disclosure_class: str
+    event_type: str
+    sentiment: str
+    impact_score: float
+    summary_tr: str
+    urgency: str
+    is_processed: bool = False
+    id: str | None = field(default_factory=lambda: uuid.uuid4().hex[:12])
+

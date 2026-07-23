@@ -1,0 +1,12 @@
+[project]
+name = "investment-tracker"
+version = "1.0.0"
+description = "Automated investment tracking and signal generation system for Turkish markets"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+
+[tool.coverage.run]
+source = ["src"]

@@ -1,0 +1,21 @@
+<div style="background-color: #1a1a2e; color: #ffffff; font-family: Arial, sans-serif; padding: 20px;">
+    <h2 style="margin-top: 0; border-bottom: 2px solid #e94560; padding-bottom: 10px;">
+        {% if signal.action.name == 'BUY' %}🟢 BUY{% else %}🔴 SELL{% endif %} Signal: {{ signal.asset_code }}
+    </h2>
+    <p><strong>Type:</strong> {{ signal.signal_type.name }}</p>
+    <p><strong>Action:</strong> {{ signal.action.name }}</p>
+    <p><strong>Message:</strong> {{ signal.message }}</p>
+    <p><strong>Confidence:</strong> 
+        {% if signal.confidence > 0.8 %}
+            <span style="color: #4caf50;">High ({{ "%.2f"|format(signal.confidence) }})</span>
+        {% elif signal.confidence > 0.5 %}
+            <span style="color: #ffeb3b;">Medium ({{ "%.2f"|format(signal.confidence) }})</span>
+        {% else %}
+            <span style="color: #f44336;">Low ({{ "%.2f"|format(signal.confidence) }})</span>
+        {% endif %}
+    </p>
+    <div style="background-color: #16213e; padding: 10px; margin-top: 20px; border-radius: 5px;">
+        <p style="margin: 0; font-size: 12px; color: #a0a0a0;">Generated at: {{ now.strftime('%Y-%m-%d %H:%M:%S') }}</p>
+        <p style="margin: 5px 0 0 0; font-size: 12px; color: #a0a0a0;">This is an automated signal, not financial advice. Execute via İşCep.</p>
+    </div>
+</div>

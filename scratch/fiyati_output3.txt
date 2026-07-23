@@ -1,0 +1,14 @@
+Found TR:
+<tr class="font-16 margin-bottom-20">
+ <td>
+  <em>
+   Halka Arz Fiyatı/Aralığı :
+  </em>
+ </td>
+ <td>
+  <strong class="f700">
+   20,00 TL
+  </strong>
+ </td>
+</tr>
+

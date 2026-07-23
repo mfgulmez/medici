@@ -1,0 +1,408 @@
+import sqlite3
+import json
+import os
+from decimal import Decimal
+from datetime import datetime
+from typing import List, Optional
+
+from src.core.models import (
+    Trade, Holding, PriceSnapshot, Signal, PortfolioSnapshot,
+    AssetType, TradeAction, SignalType, KAPDisclosure
+)
+from src.core.ports import StoragePort
+
+class SQLiteAdapter(StoragePort):
+    """
+    SQLite implementation of the StoragePort.
+    Handles data persistence for the investment tracking system.
+    """
+    def __init__(self, db_path: str):
+        """
+        Initialize the SQLite adapter.
+        
+        Args:
+            db_path (str): The path to the SQLite database file.
+        """
+        self.db_path = db_path
+        os.makedirs(os.path.dirname(os.path.abspath(db_path)), exist_ok=True)
+        self.conn = sqlite3.connect(db_path, check_same_thread=False)
+        self.conn.row_factory = sqlite3.Row
+        self._run_migrations()
+        try:
+            os.chmod(db_path, 0o600)
+        except OSError:
+            pass
+
+    def _run_migrations(self) -> None:
+        """Run the schema migrations in order."""
+        migrations_dir = os.path.join(
+            os.path.dirname(__file__), '..', 'migrations'
+        )
+        sql_files = sorted([f for f in os.listdir(migrations_dir) if f.endswith('.sql')])
+        for sql_file in sql_files:
+            migration_path = os.path.join(migrations_dir, sql_file)
+            with open(migration_path, 'r', encoding='utf-8') as f:
+                script = f.read()
+            with self.conn:
+                self.conn.executescript(script)
+
+    def close(self) -> None:
+        """Close the database connection."""
+        self.conn.close()
+
+    def save_trade(self, trade: Trade) -> None:
+        """Save a trade to the database."""
+        with self.conn:
+            self.conn.execute(
+                """
+                INSERT INTO trades (id, asset_code, asset_type, action, quantity, price, date, notes)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    trade.id, trade.asset_code, trade.asset_type.value,
+                    trade.action.value, str(trade.quantity), str(trade.price),
+                    trade.date.isoformat(), getattr(trade, 'notes', '')
+                )
+            )
+
+    def get_trades(self) -> List[Trade]:
+        """Retrieve all trades from the database."""
+        cur = self.conn.cursor()
+        cur.execute("SELECT * FROM trades")
+        return [
+            Trade(
+                id=row['id'],
+                asset_code=row['asset_code'],
+                asset_type=AssetType(row['asset_type']),
+                action=TradeAction(row['action']),
+                quantity=Decimal(row['quantity']),
+                price=Decimal(row['price']),
+                date=datetime.fromisoformat(row['date'])
+            ) for row in cur.fetchall()
+        ]
+
+    def save_holding(self, holding: Holding) -> None:
+        """Save or update a holding."""
+        with self.conn:
+            self.conn.execute(
+                """
+                INSERT OR REPLACE INTO holdings (asset_code, asset_type, quantity, cost_basis, purchase_date)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (
+                    holding.asset_code, holding.asset_type.value,
+                    str(holding.quantity), str(holding.cost_basis),
+                    holding.purchase_date.isoformat()
+                )
+            )
+
+    def get_holdings(self) -> List[Holding]:
+        """Retrieve all current holdings."""
+        cur = self.conn.cursor()
+        cur.execute("SELECT * FROM holdings")
+        return [
+            Holding(
+                asset_code=row['asset_code'],
+                asset_type=AssetType(row['asset_type']),
+                quantity=Decimal(row['quantity']),
+                cost_basis=Decimal(row['cost_basis']),
+                purchase_date=datetime.fromisoformat(row['purchase_date'])
+            ) for row in cur.fetchall()
+        ]
+
+    def get_holding(self, asset_code: str) -> Optional[Holding]:
+        """Retrieve a specific holding."""
+        cur = self.conn.cursor()
+        cur.execute("SELECT * FROM holdings WHERE asset_code = ?", (asset_code,))
+        row = cur.fetchone()
+        if row:
+            return Holding(
+                asset_code=row['asset_code'],
+                asset_type=AssetType(row['asset_type']),
+                quantity=Decimal(row['quantity']),
+                cost_basis=Decimal(row['cost_basis']),
+                purchase_date=datetime.fromisoformat(row['purchase_date'])
+            )
+        return None
+        
+    def delete_holding(self, asset_code: str) -> None:
+        """Delete a holding."""
+        with self.conn:
+            self.conn.execute("DELETE FROM holdings WHERE asset_code = ?", (asset_code,))
+
+    def save_price_snapshot(self, snapshot: PriceSnapshot) -> None:
+        """Save a price snapshot."""
+        with self.conn:
+            self.conn.execute(
+                """
+                INSERT INTO price_snapshots (asset_code, price, timestamp)
+                VALUES (?, ?, ?)
+                """,
+                (
+                    snapshot.asset_code, str(snapshot.price),
+                    snapshot.timestamp.isoformat()
+                )
+            )
+
+    def get_latest_price(self, asset_code: str) -> Optional[Decimal]:
+        """Get the latest recorded price for an asset."""
+        cur = self.conn.cursor()
+        cur.execute(
+            """
+            SELECT price FROM price_snapshots 
+            WHERE asset_code = ? 
+            ORDER BY timestamp DESC LIMIT 1
+            """,
+            (asset_code,)
+        )
+        row = cur.fetchone()
+        return Decimal(row['price']) if row else None
+
+    def save_signal(self, signal: Signal) -> None:
+        """Save a trading signal."""
+        with self.conn:
+            self.conn.execute(
+                """
+                INSERT INTO signals (id, signal_type, asset_code, action, confidence, message, created_at, is_active)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    signal.id, signal.signal_type.value, signal.asset_code,
+                    signal.action.value, signal.confidence, signal.message,
+                    signal.created_at.isoformat(), 1 if getattr(signal, 'is_active', True) else 0
+                )
+            )
+
+    def get_signals(self, active_only: bool = True) -> List[Signal]:
+        """Retrieve all trading signals."""
+        cur = self.conn.cursor()
+        if active_only:
+            cur.execute("SELECT * FROM signals WHERE is_active = 1")
+        else:
+            cur.execute("SELECT * FROM signals")
+        return [
+            Signal(
+                id=row['id'],
+                signal_type=SignalType(row['signal_type']),
+                asset_code=row['asset_code'],
+                action=TradeAction(row['action']),
+                confidence=row['confidence'],
+                message=row['message'],
+                created_at=datetime.fromisoformat(row['created_at']),
+                is_active=bool(row['is_active'])
+            ) for row in cur.fetchall()
+        ]
+
+    def save_portfolio_snapshot(self, snapshot: PortfolioSnapshot) -> None:
+        """Save a portfolio snapshot."""
+        with self.conn:
+            self.conn.execute(
+                """
+                INSERT INTO portfolio_snapshots (timestamp, total_value, holdings_json, allocation_json, daily_pnl)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (
+                    snapshot.timestamp.isoformat(), str(snapshot.total_value),
+                    json.dumps(snapshot.holdings, default=str), json.dumps(snapshot.allocation, default=str),
+                    str(snapshot.daily_pnl)
+                )
+            )
+
+    def get_portfolio_snapshots(self, start: Optional[datetime] = None, end: Optional[datetime] = None) -> List[PortfolioSnapshot]:
+        """Retrieve portfolio snapshots."""
+        cur = self.conn.cursor()
+        query = "SELECT * FROM portfolio_snapshots"
+        params = []
+        if start and end:
+            query += " WHERE timestamp BETWEEN ? AND ?"
+            params.extend([start.isoformat(), end.isoformat()])
+        elif start:
+            query += " WHERE timestamp >= ?"
+            params.append(start.isoformat())
+        elif end:
+            query += " WHERE timestamp <= ?"
+            params.append(end.isoformat())
+            
+        cur.execute(query, params)
+        return [
+            PortfolioSnapshot(
+                timestamp=datetime.fromisoformat(row['timestamp']),
+                total_value=Decimal(row['total_value']),
+                holdings=json.loads(row['holdings_json']),
+                allocation=json.loads(row['allocation_json']),
+                daily_pnl=Decimal(row['daily_pnl'])
+            ) for row in cur.fetchall()
+        ]
+
+    def get_price_history(self, asset_code: str, start: datetime, end: datetime) -> List[PriceSnapshot]:
+        cur = self.conn.cursor()
+        cur.execute(
+            """
+            SELECT * FROM price_snapshots 
+            WHERE asset_code = ? AND timestamp BETWEEN ? AND ?
+            ORDER BY timestamp ASC
+            """,
+            (asset_code, start.isoformat(), end.isoformat())
+        )
+        return [
+            PriceSnapshot(
+                asset_code=row['asset_code'],
+                price=Decimal(row['price']),
+                timestamp=datetime.fromisoformat(row['timestamp'])
+            ) for row in cur.fetchall()
+        ]
+
+    def get_cash_balance(self) -> Decimal:
+        """Get the current cash balance."""
+        cur = self.conn.execute("SELECT balance FROM cash_balance WHERE id = 1")
+        row = cur.fetchone()
+        if row:
+            return Decimal(row['balance'])
+        return Decimal('0')
+
+    def set_cash_balance(self, amount: Decimal) -> None:
+        """Set the cash balance (upsert)."""
+        with self.conn:
+            self.conn.execute(
+                """INSERT INTO cash_balance (id, balance, last_updated) VALUES (1, ?, ?)
+                   ON CONFLICT(id) DO UPDATE SET balance = excluded.balance, last_updated = excluded.last_updated""",
+                (str(amount), datetime.now().isoformat())
+            )
+
+    # Sync Subsystem persistence methods
+    def save_sync_log(self, log) -> None:
+        """Saves a sync log entry to the database."""
+        with self.conn:
+            self.conn.execute(
+                """
+                INSERT INTO sync_log (source, status, started_at, completed_at, summary, error_detail)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    log.source, log.status, log.started_at.isoformat(),
+                    log.completed_at.isoformat() if log.completed_at else None,
+                    log.summary, log.error_detail
+                )
+            )
+
+    def get_sync_logs(self, limit: int = 20):
+        """Retrieves recent sync log entries."""
+        from src.sync.models import SyncLog
+        cur = self.conn.cursor()
+        cur.execute(
+            "SELECT * FROM sync_log ORDER BY started_at DESC LIMIT ?",
+            (limit,)
+        )
+        return [
+            SyncLog(
+                id=row['id'],
+                source=row['source'],
+                status=row['status'],
+                started_at=datetime.fromisoformat(row['started_at']),
+                completed_at=datetime.fromisoformat(row['completed_at']) if row['completed_at'] else None,
+                summary=row['summary'],
+                error_detail=row['error_detail']
+            ) for row in cur.fetchall()
+        ]
+
+    def save_pending_trade(self, trade) -> None:
+        """Saves a pending trade to the database."""
+        with self.conn:
+            self.conn.execute(
+                """
+                INSERT INTO pending_trades (id, asset_code, asset_type, action, quantity, price, date, source, status, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET status = excluded.status
+                """,
+                (
+                    trade.id, trade.asset_code, trade.asset_type.value,
+                    trade.action.value, str(trade.quantity), str(trade.price),
+                    trade.date.isoformat(), trade.source, trade.status,
+                    trade.created_at.isoformat() if trade.created_at else datetime.now().isoformat()
+                )
+            )
+
+    def get_pending_trades(self):
+        """Retrieves all pending trades."""
+        from src.sync.models import PendingTrade
+        cur = self.conn.cursor()
+        cur.execute("SELECT * FROM pending_trades WHERE status = 'pending' ORDER BY date DESC")
+        return [
+            PendingTrade(
+                id=row['id'],
+                asset_code=row['asset_code'],
+                asset_type=AssetType(row['asset_type']),
+                action=TradeAction(row['action']),
+                quantity=Decimal(row['quantity']),
+                price=Decimal(row['price']),
+                date=datetime.fromisoformat(row['date']),
+                source=row['source'],
+                status=row['status'],
+                created_at=datetime.fromisoformat(row['created_at']) if row['created_at'] else None
+            ) for row in cur.fetchall()
+        ]
+
+    def update_pending_trade_status(self, trade_id: str, status: str) -> None:
+        """Updates status of a pending trade."""
+        with self.conn:
+            self.conn.execute(
+                "UPDATE pending_trades SET status = ? WHERE id = ?",
+                (status, trade_id)
+            )
+
+    def save_kap_disclosure(self, disc: KAPDisclosure) -> None:
+        """Save a KAP disclosure to the database."""
+        with self.conn:
+            self.conn.execute(
+                """
+                INSERT OR REPLACE INTO kap_disclosures (
+                    id, disclosure_index, stock_code, company_name, subject, summary, 
+                    publish_date, disclosure_class, event_type, sentiment, impact_score, 
+                    summary_tr, urgency, is_processed, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    disc.id, disc.disclosure_index, disc.stock_code, disc.company_name,
+                    disc.subject, disc.summary, disc.publish_date.isoformat(),
+                    disc.disclosure_class, disc.event_type, disc.sentiment,
+                    disc.impact_score, disc.summary_tr, disc.urgency,
+                    1 if disc.is_processed else 0, datetime.now().isoformat()
+                )
+            )
+
+    def get_kap_disclosures(self, limit: int = 50) -> List[KAPDisclosure]:
+        """Retrieve recent KAP disclosures."""
+        cur = self.conn.cursor()
+        cur.execute(
+            """
+            SELECT * FROM kap_disclosures 
+            ORDER BY publish_date DESC LIMIT ?
+            """,
+            (limit,)
+        )
+        return [
+            KAPDisclosure(
+                id=row['id'],
+                disclosure_index=row['disclosure_index'],
+                stock_code=row['stock_code'],
+                company_name=row['company_name'],
+                subject=row['subject'],
+                summary=row['summary'],
+                publish_date=datetime.fromisoformat(row['publish_date']),
+                disclosure_class=row['disclosure_class'],
+                event_type=row['event_type'],
+                sentiment=row['sentiment'],
+                impact_score=row['impact_score'],
+                summary_tr=row['summary_tr'],
+                urgency=row['urgency'],
+                is_processed=bool(row['is_processed'])
+            ) for row in cur.fetchall()
+        ]
+
+    def get_last_disclosure_index(self) -> int:
+        """Get the highest disclosure index stored in the database."""
+        cur = self.conn.cursor()
+        cur.execute("SELECT MAX(disclosure_index) as max_idx FROM kap_disclosures")
+        row = cur.fetchone()
+        return row['max_idx'] if row and row['max_idx'] is not None else 0
+
