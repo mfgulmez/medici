@@ -168,8 +168,8 @@
         "cache_ttl_fx": 300
     },
     "signals": {
-        "dip_buy_threshold": -0.1,
-        "profit_take_threshold": 0.2,
+        "dip_buy_atr_multiplier": 2.0,
+        "profit_take_atr_multiplier": 3.0,
         "profit_take_ratio": 0.25,
         "rsi_oversold": 30,
         "rsi_overbought": 70,
@@ -177,12 +177,12 @@
         "sma_long": 50
     },
     "notifications": {
-        "email_to": "theconquerorkings@gmail.com",
-        "email_from": "theconquerorkings@gmail.com",
+        "email_to": "",
+        "email_from": "",
         "smtp_host": "smtp.gmail.com",
         "smtp_port": 587,
         "smtp_password": "",
-        "daily_report_hour": 19,
+        "daily_report_hour": 12,
         "daily_report_minute": 0
     },
     "sync": {
@@ -193,16 +193,18 @@
         "isbank_customer_id": "",
         "isbank_password": "",
         "browser_headless": false,
+        "browser_mode": "cdp",
+        "chrome_profile_dir": "",
         "email_sync_interval_minutes": 60,
         "auto_apply_trades": false
     },
     "kap": {
         "enabled": true,
         "gemini_api_key": "",
-        "gemini_model": "gemini-flash-latest",
+        "gemini_model": "gemini-1.5-flash",
         "check_interval_minutes": 5,
         "watched_tickers": [],
-        "min_impact_score": 0.60
+        "min_impact_score": 0.6
     },
     "db_path": "data/medici.db",
     "dashboard_host": "127.0.0.1",

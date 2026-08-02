@@ -5,6 +5,7 @@ from src.core.models import PortfolioSnapshot, AssetType
 from src.core.ports import MarketDataPort
 from src.portfolio.tracker import PortfolioTracker
 from src.portfolio.models import PortfolioSummary, HoldingSummary
+from src.core.taxonomy import TaxonomyRegistry
 
 logger = logging.getLogger(__name__)
 
@@ -62,11 +63,18 @@ class PortfolioValuator:
                     current_price = Decimal('1.0')
                 elif holding.asset_type == AssetType.CURRENCY:
                     current_price = self._market.get_exchange_rate(holding.asset_code)
+                elif holding.asset_type in (AssetType.IPO, AssetType.EQUITY) and len(holding.asset_code) > 3:
+                    current_price = self._market.get_stock_price(holding.asset_code)
+                    if current_price == Decimal('0') and hasattr(self._market, 'get_fund_price'):
+                        current_price = self._market.get_fund_price(holding.asset_code)
                 else:
                     current_price = self._market.get_fund_price(holding.asset_code)
+
+                if current_price == Decimal('0'):
+                    current_price = holding.cost_basis
             except Exception as e:
                 logger.warning(f"Failed to fetch price for {holding.asset_code}: {e}")
-                continue
+                current_price = holding.cost_basis
                 
             current_value = holding.quantity * current_price
             cost = holding.quantity * holding.cost_basis
@@ -74,22 +82,10 @@ class PortfolioValuator:
             pnl_pct = float(pnl / cost) if cost > Decimal('0') else 0.0
             
             # Determine stopaj and valör parameters by asset type
-            stopaj_rate = 0.0
-            buy_val = 0
-            sell_val = 0
-            if holding.asset_type in (AssetType.MONEY_MARKET, AssetType.FIXED_INCOME, AssetType.FOREIGN_EQUITY):
-                stopaj_rate = 0.10
-                buy_val = 1 if holding.asset_type != AssetType.MONEY_MARKET else 0
-                sell_val = 3 if holding.asset_type == AssetType.FOREIGN_EQUITY else (1 if holding.asset_type == AssetType.FIXED_INCOME else 0)
-            elif holding.asset_type == AssetType.EQUITY:
-                stopaj_rate = 0.0
-                buy_val = 1
-                sell_val = 2
-            elif holding.asset_type == AssetType.GOLD:
-                stopaj_rate = 0.002
-                buy_val = 0
-                sell_val = 0
-
+            taxonomy = TaxonomyRegistry.get_taxonomy(holding.asset_type, holding.asset_code)
+            stopaj_rate = float(taxonomy.stopaj_rate)
+            buy_val = taxonomy.valor_buy_days
+            sell_val = taxonomy.valor_sell_days
             # Calculate net P&L after stopaj withholding tax
             if pnl > Decimal('0'):
                 net_pnl = pnl * (Decimal('1') - Decimal(str(stopaj_rate)))
@@ -119,9 +115,26 @@ class PortfolioValuator:
             )
             holding_summaries.append(summary)
             
-        # Include cash balance in total portfolio value
-        cash_balance = self._storage.get_cash_balance() if self._storage else Decimal('0')
-        total_value_with_cash = total_value + cash_balance
+        # Include cash balance and pending cash in total portfolio value
+        cash_balance = Decimal('0')
+        if self._storage:
+            try:
+                cb = self._storage.get_cash_balance()
+                if isinstance(cb, (Decimal, int, float, str)):
+                    cash_balance = Decimal(str(cb))
+            except Exception:
+                pass
+
+        pending_cash = Decimal('0')
+        if self._storage:
+            try:
+                pc = self._storage.get_pending_cash()
+                if isinstance(pc, (Decimal, int, float, str)):
+                    pending_cash = Decimal(str(pc))
+            except Exception:
+                pass
+        
+        total_value_with_cash = total_value + cash_balance + pending_cash
         
         allocation = {}
         if total_value_with_cash > Decimal('0'):
@@ -130,6 +143,8 @@ class PortfolioValuator:
                 allocation[summary.asset_code] = summary.weight
             if cash_balance > Decimal('0'):
                 allocation['CASH'] = float(cash_balance / total_value_with_cash)
+            if pending_cash > Decimal('0'):
+                allocation['PENDING_CASH'] = float(pending_cash / total_value_with_cash)
                 
         total_return = total_value - total_cost
         total_return_pct = float(total_return / total_cost) if total_cost > Decimal('0') else 0.0
@@ -158,6 +173,7 @@ class PortfolioValuator:
             holdings=holding_summaries,
             allocation=allocation,
             cash_balance=cash_balance,
+            pending_cash=pending_cash,
             net_total_return=net_total_return,
             net_total_return_pct=net_total_return_pct,
             total_value_usd=total_value_usd,

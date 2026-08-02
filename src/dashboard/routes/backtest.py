@@ -1,0 +1,149 @@
+from fastapi import APIRouter, HTTPException, Depends
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, field_validator
+import logging
+import os
+
+from src.dashboard.deps import get_config, get_market_service, get_backtest_service, get_backtest_service
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter()
+
+class BacktestRequest(BaseModel):
+    start_date: str
+    end_date: str
+    initial_capital: float = 100000.0
+    use_kelly: bool = True
+    use_atr: bool = True
+    funds_to_trade: list[str]
+    run_walk_forward: bool = False
+    wf_preset: str = 'turkey_standard'
+    run_monte_carlo: bool = False
+    mc_simulations: int = 500
+    accrue_cash_yield: bool = True
+    cash_yield_rate: float = 0.40
+
+    @field_validator('cash_yield_rate', mode='before')
+    @classmethod
+    def normalize_rate(cls, v):
+        try:
+            val = float(v)
+            if val > 1.0:
+                return val / 100.0
+            return val
+        except (ValueError, TypeError):
+            return v
+
+class OptimizeRequest(BaseModel):
+    start_date: str
+    end_date: str
+    initial_capital: float = 100000.0
+    funds_to_trade: list[str]
+    method: str = 'random_search'
+    objective: str = 'sharpe'
+    max_evals: int = 30
+    top_n: int = 5
+    rsi_oversold_range: list[int] = [20, 25, 30, 35]
+    dip_buy_atr_range: list[float] = [1.5, 2.0, 2.5, 3.0]
+    profit_take_atr_range: list[float] = [2.5, 3.0, 3.5, 4.0]
+    accrue_cash_yield: bool = True
+    cash_yield_rate: float = 0.40
+
+    @field_validator('cash_yield_rate', mode='before')
+    @classmethod
+    def normalize_rate(cls, v):
+        try:
+            val = float(v)
+            if val > 1.0:
+                return val / 100.0
+            return val
+        except (ValueError, TypeError):
+            return v
+
+@router.get('/backtest/report/{report_name}')
+def get_backtest_report(report_name: str):
+    """Serve backtest HTML report."""
+    reports_dir = os.path.join(os.getcwd(), "data", "reports")
+    file_path = os.path.join(reports_dir, report_name)
+    if not os.path.exists(file_path):
+        fallback = os.path.join(os.getcwd(), report_name)
+        if os.path.exists(fallback):
+            file_path = fallback
+        else:
+            raise HTTPException(status_code=404, detail="Rapor bulunamadı.")
+    return FileResponse(file_path, media_type="text/html")
+
+@router.post('/backtest/run')
+def run_backtest(req: BacktestRequest, backtest_service=Depends(get_backtest_service)):
+    return backtest_service.run_backtest(req)
+
+@router.post('/optimize/run')
+def run_optimize(req: OptimizeRequest, backtest_service=Depends(get_backtest_service)):
+    return backtest_service.run_optimization(req)
+
+@router.get('/backtest/history')
+def list_backtest_history(limit: int = 20):
+    """List saved backtest results from JSON store."""
+    from src.backtest.result_store import BacktestResultStore, _sanitize_floats
+    store = BacktestResultStore()
+    return _sanitize_floats({"status": "success", "results": store.list_results(limit=limit)})
+
+@router.get('/backtest/result/{result_id}')
+def get_backtest_result(result_id: str):
+    """Get full details of a saved backtest result."""
+    from src.backtest.result_store import BacktestResultStore, _sanitize_floats
+    store = BacktestResultStore()
+    result = store.load(result_id)
+    if not result:
+        raise HTTPException(status_code=404, detail="Backtest sonucu bulunamadı.")
+    return _sanitize_floats({"status": "success", "result": result.model_dump(mode='json')})
+
+@router.get('/backtest/compare')
+def compare_backtest_results(id1: str, id2: str):
+    """Compare two saved backtest results and return metric deltas."""
+    from src.backtest.result_store import BacktestResultStore, _sanitize_floats
+    store = BacktestResultStore()
+    comparison = store.compare(id1, id2)
+    if not comparison:
+        raise HTTPException(status_code=404, detail="Karşılaştırılacak sonuçlar bulunamadı.")
+    return _sanitize_floats({"status": "success", "comparison": comparison})
+
+class CSVExportRequest(BaseModel):
+    trades: list[dict]
+
+@router.post('/backtest/export/csv')
+def export_trades_csv(req: CSVExportRequest):
+    """Export trade log as CSV file download."""
+    import csv
+    import io
+    from fastapi.responses import StreamingResponse
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow([
+        "Trade Date", "Settlement Date", "Asset Code", "Action", 
+        "Quantity", "Price", "Commission", "Stopaj", "Net Proceeds", "P&L"
+    ])
+
+    for t in req.trades:
+        writer.writerow([
+            t.get("trade_date", ""),
+            t.get("settlement_date", ""),
+            t.get("asset_code", ""),
+            t.get("action", ""),
+            t.get("quantity", 0),
+            t.get("execution_price", 0),
+            t.get("commission", 0),
+            t.get("stopaj", 0),
+            t.get("net_proceeds", 0),
+            t.get("pnl", ""),
+        ])
+
+    output.seek(0)
+    return StreamingResponse(
+        io.BytesIO(output.getvalue().encode("utf-8")),
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=backtest_trades.csv"}
+    )
+

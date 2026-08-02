@@ -28,6 +28,7 @@ class PortfolioSummary:
     holdings: list[HoldingSummary]
     allocation: dict[str, float]  # asset_code -> weight
     cash_balance: Decimal = Decimal('0')
+    pending_cash: Decimal = Decimal('0')
     net_total_return: Decimal = Decimal('0')
     net_total_return_pct: float = 0.0
     total_value_usd: Decimal = Decimal('0')

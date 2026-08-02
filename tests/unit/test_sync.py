@@ -211,5 +211,115 @@ def test_parse_xml_ipo_trade_confirmation():
     assert t.quantity == Decimal("17")
     assert t.date == datetime(2026, 7, 21, 5, 37, 51)
 
+def test_sync_coordinator_out_of_order_trades_sorting():
+    from unittest.mock import MagicMock
+    from src.sync.coordinator import SyncCoordinator
+    from src.core.config import SyncConfig
+    
+    config = SyncConfig(auto_apply_trades=True)
+    storage = MagicMock()
+    storage.get_holdings.return_value = []
+    storage.get_cash_balance.return_value = Decimal("10000.00")
+    storage.get_trades.return_value = []
+    storage.get_pending_trades.return_value = []
+    
+    tracker = MagicMock()
+    
+    coordinator = SyncCoordinator(config=config, storage=storage, tracker=tracker)
+    
+    # Mock parser attachments: SELL dekont comes first in IMAP, BUY dekont comes second
+    date_buy = datetime(2026, 7, 20, 10, 0, 0)
+    date_sell = datetime(2026, 7, 20, 15, 0, 0)
+    
+    trade_sell = ParsedTrade(asset_code="TIE", asset_type=AssetType.EQUITY, action=TradeAction.SELL, quantity=Decimal("50"), price=Decimal("2.0"), date=date_sell)
+    trade_buy = ParsedTrade(asset_code="TIE", asset_type=AssetType.EQUITY, action=TradeAction.BUY, quantity=Decimal("100"), price=Decimal("1.5"), date=date_buy)
+    
+    with pytest.MonkeyPatch().context() as mp:
+        mp.setattr(coordinator.parser, "fetch_unread_attachments", lambda sender_filter="": [("sell.pdf", b"1"), ("buy.pdf", b"2")])
+        mp.setattr(coordinator.parser, "parse_trade_confirmation", MagicMock(side_effect=[[trade_sell], [trade_buy]]))
+        res = coordinator.run_email_sync()
+        
+    # Verify that record_trade was called for BUY first, then SELL second
+    calls = tracker.record_trade.call_args_list
+    assert len(calls) == 2
+    assert calls[0].kwargs['action'] == TradeAction.BUY
+    assert calls[0].kwargs['timestamp'] == date_buy
+    assert calls[1].kwargs['action'] == TradeAction.SELL
+    assert calls[1].kwargs['timestamp'] == date_sell
 
+def test_reconcile_and_apply_creates_pending_trades_when_auto_apply_false():
+    from unittest.mock import MagicMock
+    from src.sync.coordinator import SyncCoordinator
+    from src.core.config import SyncConfig
+    from src.core.models import AssetType, TradeAction, Holding
+    from src.sync.models import ParsedPortfolio, ParsedHolding
+    import uuid
 
+    config = SyncConfig(auto_apply_trades=False)
+    storage = MagicMock()
+    # Local DB has 10 TTE, we parse 15 TTE (quantity diff of +5 -> BUY 5)
+    # Local DB has 10 TIV, we parse 0 TIV (closed holding -> SELL 10)
+    # Local DB has 0 YAY, we parse 5 YAY (new holding -> BUY 5)
+    storage.get_holdings.return_value = [
+        Holding(asset_code="TTE", asset_type=AssetType.EQUITY, quantity=Decimal("10"), cost_basis=Decimal("100"), purchase_date=datetime.now().date()),
+        Holding(asset_code="TIV", asset_type=AssetType.EQUITY, quantity=Decimal("10"), cost_basis=Decimal("50"), purchase_date=datetime.now().date())
+    ]
+    storage.get_cash_balance.return_value = Decimal("0")
+    storage.get_trades.return_value = []
+    storage.get_pending_trades.return_value = []
+
+    tracker = MagicMock()
+    coordinator = SyncCoordinator(config=config, storage=storage, tracker=tracker)
+
+    parsed_portfolio = ParsedPortfolio(
+        holdings=[
+            ParsedHolding(asset_code="TTE", asset_type=AssetType.EQUITY, quantity=Decimal("15"), cost_basis=Decimal("110"), current_nav=Decimal("115")),
+            ParsedHolding(asset_code="YAY", asset_type=AssetType.FOREIGN_EQUITY, quantity=Decimal("5"), cost_basis=Decimal("200"), current_nav=Decimal("210"))
+        ],
+        cash_balance=Decimal("0"),
+        statement_date=datetime.now()
+    )
+
+    result = coordinator._reconcile_and_apply(parsed_portfolio, "browser", datetime.now())
+
+    # We expect 3 pending trades to be created.
+    assert result.pending_trades_created == 3
+    assert storage.save_pending_trade.call_count == 3
+    assert not tracker.sync_holding.called
+    assert not tracker.record_trade.called
+
+def test_reconcile_and_apply_records_trades_when_auto_apply_true():
+    from unittest.mock import MagicMock
+    from src.sync.coordinator import SyncCoordinator
+    from src.core.config import SyncConfig
+    from src.core.models import AssetType, TradeAction, Holding
+    from src.sync.models import ParsedPortfolio, ParsedHolding
+
+    config = SyncConfig(auto_apply_trades=True)
+    storage = MagicMock()
+    # Local DB has 15 TTE, we parse 10 TTE (quantity diff of -5 -> SELL 5)
+    storage.get_holdings.return_value = [
+        Holding(asset_code="TTE", asset_type=AssetType.EQUITY, quantity=Decimal("15"), cost_basis=Decimal("100"), purchase_date=datetime.now().date()),
+    ]
+    storage.get_cash_balance.return_value = Decimal("0")
+    storage.get_trades.return_value = []
+    storage.get_pending_trades.return_value = []
+
+    tracker = MagicMock()
+    coordinator = SyncCoordinator(config=config, storage=storage, tracker=tracker)
+
+    parsed_portfolio = ParsedPortfolio(
+        holdings=[
+            ParsedHolding(asset_code="TTE", asset_type=AssetType.EQUITY, quantity=Decimal("10"), cost_basis=Decimal("110"), current_nav=Decimal("115")),
+        ],
+        cash_balance=Decimal("0"),
+        statement_date=datetime.now()
+    )
+
+    result = coordinator._reconcile_and_apply(parsed_portfolio, "browser", datetime.now())
+
+    # We expect record_trade to be called once for SELL
+    assert tracker.record_trade.call_count == 1
+    assert storage.save_pending_trade.call_count == 0
+    # tracker.sync_holding will be called because auto_apply_trades=True
+    assert tracker.sync_holding.call_count == 1

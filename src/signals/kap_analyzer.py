@@ -7,31 +7,7 @@ from typing import Dict, Any, Optional
 logger = logging.getLogger(__name__)
 
 
-class KAPAnalyzer:
-    """Analyzes KAP disclosures using Gemini API."""
-
-    def __init__(self, api_key: str, model: str = "gemini-1.5-flash"):
-        self.api_key = api_key
-        self.model = model
-        self.client = httpx.Client(timeout=30.0)
-
-    def analyze_disclosure(
-        self, 
-        company_name: str, 
-        stock_code: str, 
-        subject: str, 
-        summary: str, 
-        body_text: str
-    ) -> Optional[Dict[str, Any]]:
-        """
-        Analyze a KAP disclosure and return a structured analysis dictionary.
-        """
-        if not self.api_key:
-            logger.warning("Gemini API key is not configured. Skipping KAP analysis.")
-            return None
-
-        # Build prompt
-        prompt = f"""
+KAP_ANALYSIS_PROMPT_TEMPLATE = """
 Sen bir Türk sermaye piyasası ve finans uzmanısın. Aşağıda paylaşılan KAP (Kamuyu Aydınlatma Platformu) bildirimini analiz et.
 Görevin, bu bildirimin şirket hissesi üzerinde olası fiyat etkisini (olumlu/olumsuz/nötr), olay türünü, aciliyet derecesini ve kısa Türkçe özetini çıkarmaktır.
 
@@ -41,7 +17,7 @@ Konu: {subject}
 Özet Başlık: {summary}
 
 BİLDİRİM METNİ:
-{body_text[:4000]}
+{body_text}
 
 KURALLAR:
 1. "event_type" şu değerlerden biri olmalıdır: "SIPARIS", "TEMETTÜ", "BIRLESME", "YONETIM_DEGISIKLIGI", "FIYAT_ISTIKRARI", "SERMAYE_ARTIRIMI", "DAVA", "DIGER".
@@ -61,6 +37,38 @@ JSON Formatı:
 }}
 """
 
+class KAPAnalyzer:
+    """Analyzes KAP disclosures using Gemini API."""
+
+    def __init__(self, api_key: str, model: str = "gemini-flash-latest", client: Optional[httpx.Client] = None):
+        self.api_key = api_key
+        self.model = model
+        self.client = client
+
+    def analyze_disclosure(
+        self, 
+        company_name: str, 
+        stock_code: str, 
+        subject: str, 
+        summary: str, 
+        body_text: str
+    ) -> Optional[Dict[str, Any]]:
+        """
+        Analyze a KAP disclosure and return a structured analysis dictionary.
+        """
+        if not self.api_key:
+            logger.warning("Gemini API key is not configured. Skipping KAP analysis.")
+            return None
+
+        # Build prompt
+        prompt = KAP_ANALYSIS_PROMPT_TEMPLATE.format(
+            company_name=company_name,
+            stock_code=stock_code,
+            subject=subject,
+            summary=summary,
+            body_text=body_text[:4000]
+        )
+
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent?key={self.api_key}"
         payload = {
             "contents": [
@@ -77,12 +85,18 @@ JSON Formatı:
 
         retries = 3
         delay = 4.0
-        response = None
+        if self.client:
+            return self._execute_request(self.client, url, payload, retries, delay, stock_code)
+        else:
+            with httpx.Client(timeout=30.0) as client:
+                return self._execute_request(client, url, payload, retries, delay, stock_code)
 
+    def _execute_request(self, client: httpx.Client, url: str, payload: dict, retries: int, delay: float, stock_code: str) -> Optional[Dict[str, Any]]:
+        response = None
         for attempt in range(retries):
             try:
                 logger.info(f"Sending KAP disclosure for {stock_code} to Gemini ({self.model}) - attempt {attempt+1}/{retries}...")
-                response = self.client.post(url, json=payload)
+                response = client.post(url, json=payload)
                 
                 if response.status_code == 429:
                     logger.warning(f"Gemini API rate limit (429) hit. Sleeping {delay}s...")

@@ -1,2 +1,0 @@
-Found 'Fiyatı': 'Halka Arz Fiyatı/Aralığı : '
-  Parent: em None

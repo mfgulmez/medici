@@ -3,7 +3,7 @@ from unittest.mock import MagicMock
 from datetime import datetime
 
 from src.core.models import SignalType, TradeAction, KAPDisclosure
-from src.signals.rules import StrategyRules
+from src.signals.rules import StrategyRules, check_kap_alert
 from src.signals.engine import SignalEngine
 
 
@@ -23,7 +23,7 @@ def test_check_kap_alert_bullish():
         summary_tr="Sirket yeni bir enerji santrali yatirimi karari almistir.",
         urgency="HIGH"
     )
-    sig = rules.check_kap_alert(disc)
+    sig = check_kap_alert(disc)
     assert sig is not None
     assert sig.signal_type == SignalType.KAP_ALERT
     assert sig.asset_code == "METEN"
@@ -49,7 +49,7 @@ def test_check_kap_alert_bearish():
         summary_tr="Sirkete yuksek tutarli bir vergi cezasi davasi acilmistir.",
         urgency="HIGH"
     )
-    sig = rules.check_kap_alert(disc)
+    sig = check_kap_alert(disc)
     assert sig is not None
     assert sig.signal_type == SignalType.KAP_ALERT
     assert sig.asset_code == "METEN"
@@ -73,16 +73,16 @@ def test_check_kap_alert_neutral():
         summary_tr="Yeni finans direktoru atanmistir.",
         urgency="LOW"
     )
-    sig = rules.check_kap_alert(disc)
+    sig = check_kap_alert(disc)
     assert sig is None
 
 
 def test_evaluate_kap_disclosures_new():
     storage = MagicMock()
     # Mock database check to return False (does not exist)
-    storage.conn.cursor().fetchone.return_value = None
+    storage.has_kap_disclosure.return_value = False
     
-    engine = SignalEngine(rules=StrategyRules(), storage=storage)
+    engine = SignalEngine(rules=StrategyRules().get_rules(), cooldown_days=5, storage=storage)
     
     adapter = MagicMock()
     adapter.fetch_disclosure_body.return_value = "Sirket yeni bir ihale kazanmistir."
@@ -116,11 +116,12 @@ def test_evaluate_kap_disclosures_new():
     )
     
     assert len(triggered) == 1
-    disc = triggered[0]
-    assert disc.disclosure_index == 999
-    assert disc.stock_code == "METEN"
-    assert disc.sentiment == "BULLISH"
-    assert disc.impact_score == 0.90
+    sig = triggered[0]
+    # After bug fix: evaluate_kap_disclosures now returns Signal objects (not KAPDisclosure)
+    assert sig.asset_code == "METEN"
+    assert sig.signal_type == SignalType.KAP_ALERT
+    assert sig.action == TradeAction.BUY
+    assert sig.confidence == 90  # impact_score 0.90 * 100
     
     # Verify saved to storage
     assert storage.save_kap_disclosure.call_count == 1

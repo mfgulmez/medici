@@ -5,6 +5,12 @@ from datetime import date, datetime
 from enum import Enum
 from dataclasses import dataclass, field
 
+class ExecutionStatus(Enum):
+    PENDING = "PENDING"
+    EXECUTED = "EXECUTED"
+    REJECTED = "REJECTED"
+    QUEUED = "QUEUED"
+
 class AssetType(Enum):
     MONEY_MARKET = "MONEY_MARKET"
     EQUITY = "EQUITY"
@@ -15,6 +21,8 @@ class AssetType(Enum):
     CASH = "CASH"
     IPO = "IPO"
     CURRENCY = "CURRENCY"
+    TEFAS_FUND = "TEFAS_FUND"
+    BES_FUND = "BES_FUND"
 
 class TradeAction(Enum):
     BUY = "BUY"
@@ -30,9 +38,10 @@ class SignalType(Enum):
     IPO_ALERT = "IPO_ALERT"
     CEILING_BREAK = "CEILING_BREAK"
     HIGH_VOLATILITY = "HIGH_VOLATILITY"
-    TABAN_LOCKUP = "TABAN_LOCKUP"
-    CUTOFF_WARNING = "CUTOFF_WARNING"
     KAP_ALERT = "KAP_ALERT"
+    MACD_CROSSOVER = "MACD_CROSSOVER"
+    BOLLINGER_BAND = "BOLLINGER_BAND"
+    STOP_LOSS = "STOP_LOSS"
 
 class MarketRegime(Enum):
     NEUTRAL = "NEUTRAL"
@@ -43,6 +52,8 @@ class MarketRegime(Enum):
 class PricePoint:
     date: date
     price: Decimal
+    high: Decimal | None = None
+    low: Decimal | None = None
 
 @dataclass
 class Holding:
@@ -94,6 +105,8 @@ class Order:
     action: TradeAction
     amount: Decimal
     reason: str
+    status: ExecutionStatus = ExecutionStatus.PENDING
+    execution_notes: str = ""
 
 @dataclass
 class OrderResult:

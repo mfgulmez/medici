@@ -5,13 +5,14 @@ from src.market.adapters.tefas_adapter import TEFASAdapter
 from src.market.adapters.tcmb_adapter import TCMBAdapter
 from src.market.adapters.gold_adapter import GoldAdapter
 from src.market.adapters.ipo_adapter import IPOAdapter
+from src.market.adapters.bist_adapter import BISTAdapter
 from src.market.cache import MarketCache
 
 
 class MarketDataService:
     """Aggregated market data service.
     
-    Combines TEFAS, TCMB, and gold data sources into a single interface.
+    Combines TEFAS, TCMB, Gold, and BIST stock data sources into a single interface.
     Implements caching to respect rate limits.
     """
     
@@ -22,6 +23,7 @@ class MarketDataService:
         gold: GoldAdapter, 
         cache: MarketCache,
         ipo: Optional[IPOAdapter] = None,
+        bist: Optional[BISTAdapter] = None,
         tracked_funds: Optional[list[str]] = None
     ):
         self.tefas = tefas
@@ -29,6 +31,7 @@ class MarketDataService:
         self.gold = gold
         self.cache = cache
         self.ipo = ipo
+        self.bist = bist or BISTAdapter()
         self.tracked_funds = tracked_funds or []
     
     def get_all_prices(self) -> dict[str, Decimal]:
@@ -37,7 +40,7 @@ class MarketDataService:
         for code in self.tracked_funds:
             prices[code] = self.get_fund_price(code)
             
-        prices['USD'] = self.get_usd_rate()
+        prices['USD'] = self.get_exchange_rate('USD')
         prices['GOLD'] = self.get_gold_price()
         
         return prices
@@ -64,21 +67,38 @@ class MarketDataService:
                 if price > 0:
                     self.cache.set(cache_key, price)
                     return price
-            else:
-                raise ValueError("Not a 3-character TEFAS fund code.")
-        except Exception as e:
-            if self.ipo:
-                try:
-                    ipo_price = self.ipo.get_ipo_price(fund_code)
-                    if ipo_price > 0:
-                        val = Decimal(str(ipo_price))
-                        self.cache.set(cache_key, val)
-                        return val
-                except Exception:
-                    pass
-            import logging
-            logging.getLogger(__name__).error(f"Error fetching fund {fund_code}: {e}")
-            
+        except Exception:
+            pass
+
+        if self.ipo:
+            try:
+                ipo_price = self.ipo.get_ipo_price(fund_code)
+                if ipo_price > 0:
+                    val = Decimal(str(ipo_price))
+                    self.cache.set(cache_key, val)
+                    return val
+            except Exception:
+                pass
+
+        return Decimal('0')
+
+    def get_stock_price(self, symbol: str) -> Decimal:
+        """Get BIST stock / IPO live trading price."""
+        if not symbol:
+            return Decimal('0')
+        sym = symbol.strip().upper().replace('.IS', '')
+        if sym in ('GLD', 'USD', 'EUR', 'TRY', 'GOLD', 'CASH', 'DEPOSIT') or len(sym) < 3:
+            return Decimal('0')
+
+        cache_key = f"stock_{sym}"
+        cached = self.cache.get(cache_key)
+        if cached is not None:
+            return cached
+        if self.bist:
+            price = self.bist.get_stock_price(sym)
+            if price > 0:
+                self.cache.set(cache_key, price, ttl=300)
+                return price
         return Decimal('0')
 
         
@@ -128,17 +148,37 @@ class MarketDataService:
     def warm_up_cache(self):
         """Pre-populate cache with all critical data on application startup."""
         import logging
+        from concurrent.futures import ThreadPoolExecutor, as_completed
         logger = logging.getLogger(__name__)
 
-        # 1. TCMB: All exchange rates (single XML fetch)
-        try:
+        # Run independent fetches concurrently: TCMB rates + TEFAS bulk funds
+        def _fetch_tcmb():
             rates = self.tcmb.get_all_exchange_rates()
             self.cache.set('tcmb_all_rates', rates, ttl=86400)
             for code, rate in rates.items():
                 self.cache.set(f'fx_{code}', rate, ttl=86400)
-            logger.info(f"TCMB: {len(rates)} exchange rates cached.")
-        except Exception as e:
-            logger.warning(f"TCMB warm-up failed: {e}")
+            return ('tcmb', len(rates))
+
+        def _fetch_tefas():
+            funds = self.tefas.get_all_fund_prices()
+            self.cache.set('tefas_all_funds', funds, ttl=900)
+            # Also seed individual fund caches for get_fund_price() fast path
+            for code, info in funds.items():
+                if info['price'] and info['price'] > 0:
+                    self.cache.set(f"fund_{code}_latest", info['price'])
+            return ('tefas', len(funds))
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            futures = [executor.submit(_fetch_tcmb), executor.submit(_fetch_tefas)]
+            for future in as_completed(futures):
+                try:
+                    source, count = future.result()
+                    if source == 'tcmb':
+                        logger.info(f"TCMB: {count} exchange rates cached.")
+                    else:
+                        logger.info(f"TEFAS: {count} fund prices cached.")
+                except Exception as e:
+                    logger.warning(f"Warm-up failed: {e}")
 
         # 2. Gold price (uses TCMB XML already in adapter cache)
         try:
@@ -161,27 +201,40 @@ class MarketDataService:
         except Exception as e:
             logger.warning(f"Policy rate warm-up failed: {e}")
 
+        # 5. BIST Stock & Index Warm-up
+        try:
+            xu100 = self.get_stock_price('XU100')
+            logger.info(f"BIST 100 Index: {xu100} cached.")
+        except Exception as e:
+            logger.warning(f"BIST warm-up failed: {e}")
+
     def get_market_summary(self) -> dict:
-        """Get a full market summary: FX, gold, fund prices, policy rate."""
+        """Get a full market summary: FX, Gold, BİST 100 Index, BİST Stocks, fund prices, policy rate."""
         summary = {
             'USD/TRY': self.get_exchange_rate('USD'),
             'Gold (Gram/TRY)': self.get_gold_price(),
+            'BIST 100 (XU100)': self.get_stock_price('XU100'),
             'policy_rate': self.get_policy_rate()
         }
         
         for code in self.tracked_funds:
-            summary[code] = self.get_fund_price(code)
+            if len(code) == 3:
+                summary[code] = self.get_fund_price(code)
+            else:
+                summary[code] = self.get_stock_price(code)
             
         return summary
 
     def get_full_market_data(self) -> dict:
-        """Get ALL available market data: all TCMB currencies + all TEFAS funds.
+        """Get ALL available market data: TCMB currencies, TEFAS funds, IPOs, BIST data.
         
         Returns {
             'policy_rate': Decimal,
             'gold': Decimal,
             'currencies': {code: rate, ...},
-            'funds': {code: {price, name, kind}, ...}
+            'funds': {code: {price, name, kind}, ...},
+            'ipos': [...],
+            'bist': {code: {price, name}, ...}
         }
         """
         import logging
@@ -193,6 +246,7 @@ class MarketDataService:
             'currencies': {},
             'funds': {},
             'ipos': self.get_active_ipos(),
+            'bist': {}
         }
         
         # TCMB: all currencies (single HTTP call)
@@ -220,6 +274,53 @@ class MarketDataService:
                 result['funds'] = funds
             except Exception as e:
                 logger.error(f"Error fetching TEFAS bulk data: {e}")
+
+        # BIST: Index & Stocks
+        cache_key = 'bist_overview'
+        cached = self.cache.get(cache_key)
+        if cached is not None and isinstance(cached, dict) and len(cached) > 0:
+            result['bist'] = cached
+        else:
+            try:
+                default_stocks = {
+                    'XU100': 'BİST 100 Endeksi',
+                    'METEN': 'Meten Portföy / Halka Arz',
+                    'THYAO': 'Türk Hava Yolları',
+                    'GARAN': 'Garanti BBVA',
+                    'AKBNK': 'Akbank',
+                    'TUPRS': 'Tüpraş',
+                    'EREGL': 'Ereğli Demir Çelik',
+                    'ASELS': 'Aselsan',
+                    'ISCTR': 'İş Bankası (C)',
+                    'YKBNK': 'Yapı Kredi Bankası'
+                }
+
+                bist_data = {}
+                
+                # 1. Warm up bulk cache if not done
+                if self.bist:
+                    self.bist.get_stock_price('XU100')
+                    
+                    # Add all actively trading BIST stocks from the bulk cache
+                    if hasattr(self.bist, '_price_cache'):
+                        for sym, (price, ts) in self.bist._price_cache.items():
+                            bist_data[sym] = {
+                                'name': default_stocks.get(sym, sym),
+                                'price': str(price)
+                            }
+
+                # 2. Add XU100 specifically
+                if self.bist:
+                    xu100_price = self.bist.get_stock_price('XU100')
+                    bist_data['XU100'] = {
+                        'name': 'BİST 100 Endeksi',
+                        'price': str(xu100_price) if xu100_price > 0 else "0.00"
+                    }
+
+                self.cache.set(cache_key, bist_data, ttl=300)
+                result['bist'] = bist_data
+            except Exception as e:
+                logger.error(f"Error fetching BIST market data: {e}")
         
         return result
 

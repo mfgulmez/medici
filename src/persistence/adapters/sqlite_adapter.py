@@ -165,6 +165,13 @@ class SQLiteAdapter(StoragePort):
                 """
                 INSERT INTO signals (id, signal_type, asset_code, action, confidence, message, created_at, is_active)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                    signal_type = excluded.signal_type,
+                    asset_code = excluded.asset_code,
+                    action = excluded.action,
+                    confidence = excluded.confidence,
+                    message = excluded.message,
+                    is_active = excluded.is_active
                 """,
                 (
                     signal.id, signal.signal_type.value, signal.asset_code,
@@ -192,6 +199,26 @@ class SQLiteAdapter(StoragePort):
                 is_active=bool(row['is_active'])
             ) for row in cur.fetchall()
         ]
+
+    def deactivate_signals_for_asset(self, asset_code: str) -> None:
+        """Deactivate all active signals for an asset once a trade is executed."""
+        with self.conn:
+            self.conn.execute("UPDATE signals SET is_active = 0 WHERE asset_code = ?", (asset_code,))
+
+    def get_latest_signal_date(self, asset_code: str, action: str) -> Optional[datetime]:
+        cur = self.conn.cursor()
+        cur.execute(
+            """
+            SELECT created_at FROM signals 
+            WHERE asset_code = ? AND action = ? 
+            ORDER BY created_at DESC LIMIT 1
+            """,
+            (asset_code, action if isinstance(action, str) else action.value)
+        )
+        row = cur.fetchone()
+        if row:
+            return datetime.fromisoformat(row['created_at'])
+        return None
 
     def save_portfolio_snapshot(self, snapshot: PortfolioSnapshot) -> None:
         """Save a portfolio snapshot."""
@@ -405,4 +432,43 @@ class SQLiteAdapter(StoragePort):
         cur.execute("SELECT MAX(disclosure_index) as max_idx FROM kap_disclosures")
         row = cur.fetchone()
         return row['max_idx'] if row and row['max_idx'] is not None else 0
+
+    def has_kap_disclosure(self, disclosure_index: int) -> bool:
+        """Check if a KAP disclosure with the given index exists."""
+        cur = self.conn.cursor()
+        cur.execute("SELECT 1 FROM kap_disclosures WHERE disclosure_index = ?", (disclosure_index,))
+        return cur.fetchone() is not None
+
+    # Pending Settlements (Valörlü İşlemler) Methods
+    def save_pending_settlement(self, id: str, trade_id: str, asset_code: str, action: str, amount: Decimal, settlement_date: str) -> None:
+        """Save a pending valör settlement."""
+        with self.conn:
+            self.conn.execute(
+                """
+                INSERT INTO pending_settlements (id, trade_id, asset_code, action, amount, settlement_date, status, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, 'PENDING', ?)
+                """,
+                (id, trade_id, asset_code, action, str(amount), settlement_date, datetime.now().isoformat())
+            )
+
+    def get_pending_settlements(self) -> List[dict]:
+        """Retrieve all active pending settlements."""
+        cur = self.conn.cursor()
+        cur.execute("SELECT * FROM pending_settlements WHERE status = 'PENDING' ORDER BY settlement_date ASC")
+        return [dict(row) for row in cur.fetchall()]
+
+    def settle_pending_settlement(self, id: str) -> None:
+        """Mark a pending settlement as SETTLED."""
+        with self.conn:
+            self.conn.execute("UPDATE pending_settlements SET status = 'SETTLED' WHERE id = ?", (id,))
+
+    def get_pending_cash(self) -> Decimal:
+        """Get total pending cash balance from active settlements."""
+        cur = self.conn.cursor()
+        cur.execute("SELECT SUM(CAST(amount AS REAL)) as total FROM pending_settlements WHERE status = 'PENDING'")
+        row = cur.fetchone()
+        if row and row['total'] is not None:
+            return Decimal(str(row['total']))
+        return Decimal('0')
+
 

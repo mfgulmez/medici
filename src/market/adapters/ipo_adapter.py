@@ -74,14 +74,37 @@ class IPOAdapter:
                         elif "İptal" in badge_text or "Ertelendi" in badge_text or "Reddedildi" in badge_text:
                             status = "CANCELLED"
                             
+                        # Force status to COMPLETED if book building date has passed
+                        if status in ("ACTIVE", "UPCOMING"):
+                            import re
+                            from datetime import datetime
+                            months_map = {
+                                'Ocak': 1, 'Şubat': 2, 'Mart': 3, 'Nisan': 4, 'Mayıs': 5, 'Haziran': 6,
+                                'Temmuz': 7, 'Ağustos': 8, 'Eylül': 9, 'Ekim': 10, 'Kasım': 11, 'Aralık': 12
+                            }
+                            match = re.search(r'(\d+)\s+([A-Za-zÇĞİÖŞÜçğıöşü]+)\s+(\d{4})', date_text)
+                            if match:
+                                day = int(match.group(1))
+                                month_str = match.group(2).capitalize()
+                                year = int(match.group(3))
+                                if month_str in months_map:
+                                    end_date = datetime(year, months_map[month_str], day).date()
+                                    if end_date < datetime.now().date():
+                                        status = "COMPLETED"
+                            
                         # Only include if there is an actual ticker (skips empty blocks)
                         if code_text:
-                            ipos.append({
+                            ipo_dict = {
                                 "company": title_text,
                                 "asset_code": code_text,
                                 "book_building_dates": date_text,
                                 "status": status,
-                            })
+                            }
+                            # Sadece aktif veya yaklaşan halka arzlar için fiyatı çek
+                            if status in ("ACTIVE", "UPCOMING"):
+                                ipo_dict["price"] = self.get_ipo_price(code_text)
+                            
+                            ipos.append(ipo_dict)
                 except Exception:
                     continue
             

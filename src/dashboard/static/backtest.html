@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Medici — Quant Backtest & Risk Analytics Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/backtest.css?v=2">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+    <!-- Header Bar -->
+    <header class="bt-header">
+        <div class="bt-brand">
+            <h1>⚡ Medici Quant Backtest Platform</h1>
+            <span class="badge">v2.5 Institutional</span>
+        </div>
+        <div class="bt-nav-actions">
+            <button class="btn btn-secondary" onclick="exportCurrentCSV()">📥 CSV İşlem İndir</button>
+            <button class="btn btn-secondary" onclick="openCompareModal()">⚖️ Karşılaştır</button>
+            <a href="/" class="btn btn-primary">← Portföy Dashboard</a>
+        </div>
+    </header>
+
+    <!-- Main Layout Grid -->
+    <div class="bt-layout">
+        
+        <!-- Sidebar Configuration & History -->
+        <aside class="bt-sidebar">
+            
+            <!-- Parameters Form -->
+            <div class="glass-card">
+                <div class="card-title">
+                    <span>⚙️ Simülasyon Parametreleri</span>
+                </div>
+                
+                <form id="btForm" onsubmit="handleBacktestRun(event)">
+                    <div class="form-group">
+                        <label>Başlangıç Tarihi</label>
+                        <input type="date" id="btStartDate" class="form-input" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Bitiş Tarihi</label>
+                        <input type="date" id="btEndDate" class="form-input" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Başlangıç Sermayesi (₺)</label>
+                        <input type="number" id="btCapital" class="form-input" value="100000" step="5000" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Test Edilecek Fonlar</label>
+                        <select id="btFunds" class="form-select" multiple style="height: 85px;">
+                            <option value="TEFAS:TIE" selected>TIE — İş BIST 30</option>
+                            <option value="TEFAS:TI3" selected>TI3 — İş Teknoloji</option>
+                            <option value="TEFAS:IPB">IPB — İş Para Piyasası</option>
+                            <option value="TEFAS:TI1">TI1 — İş Hisse Senedi</option>
+                            <option value="TEFAS:TTE">TTE — İş BIST Teknoloji</option>
+                        </select>
+                        <small style="font-size: 0.7rem; color: var(--text-muted);">Ctrl / Cmd ile çoklu seçim</small>
+                    </div>
+
+                    <!-- Risk Management Controls -->
+                    <div style="border-top: 1px solid var(--card-border); padding-top: 10px; margin-top: 10px;">
+                        <div style="font-size: 0.76rem; font-weight: 600; color: var(--accent-blue); margin-bottom: 8px;">⚖️ Pozisyon & Nemalandırma</div>
+                        
+                        <label class="checkbox-group">
+                            <input type="checkbox" id="btUseKelly" checked>
+                            <div>
+                                <div class="label-text">Kelly Kriteri</div>
+                                <div class="sub-text">Dynamic Kelly position sizing</div>
+                            </div>
+                        </label>
+
+                        <label class="checkbox-group">
+                            <input type="checkbox" id="btUseAtr" checked>
+                            <div>
+                                <div class="label-text">Risk Paritesi (ATR)</div>
+                                <div class="sub-text">Volatiliteye göre ağırlıklandırma</div>
+                            </div>
+                        </label>
+
+                        <label class="checkbox-group">
+                            <input type="checkbox" id="btAccrueCash" checked>
+                            <div>
+                                <div class="label-text">Nakit Nemalandırma (PPF)</div>
+                                <div class="sub-text">Boştaki nakde yıllık getiri ekle</div>
+                            </div>
+                        </label>
+
+                        <div class="form-group" style="margin-bottom: 6px;">
+                            <label>Yıllık Nemalandırma Oranı (%)</label>
+                            <input type="number" id="btCashRate" class="form-input" value="40.0" step="0.5" min="0" max="100">
+                        </div>
+                    </div>
+
+                    <!-- Validation Tests -->
+                    <div style="border-top: 1px solid var(--card-border); padding-top: 10px; margin-top: 10px;">
+                        <div style="font-size: 0.76rem; font-weight: 600; color: var(--accent-purple); margin-bottom: 8px;">🛡️ Overfitting Validasyonu</div>
+
+                        <label class="checkbox-group">
+                            <input type="checkbox" id="btRunWf">
+                            <div>
+                                <div class="label-text">Walk-Forward (WFE)</div>
+                                <div class="sub-text">Pencereli Out-of-Sample test</div>
+                            </div>
+                        </label>
+
+                        <label class="checkbox-group">
+                            <input type="checkbox" id="btRunMc">
+                            <div>
+                                <div class="label-text">Monte Carlo Validasyonu</div>
+                                <div class="sub-text">500 shuffling simülasyonu</div>
+                            </div>
+                        </label>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-w100" id="btnSubmitBt" style="margin-top: 12px;">
+                        🚀 Simülasyonu Çalıştır
+                    </button>
+                </form>
+
+                <!-- Progress box -->
+                <div class="progress-box" id="btProgressBox">
+                    <div style="display: flex; justify-content: space-between; font-size: 0.74rem;">
+                        <span id="btProgressText" style="color: var(--accent-cyan); font-weight: 600;">Hesaplanıyor...</span>
+                        <span id="btProgressPct" style="color: var(--text-muted);">0%</span>
+                    </div>
+                    <div class="progress-bar-bg">
+                        <div class="progress-bar-fill" id="btProgressBarFill"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Saved History List -->
+            <div class="glass-card">
+                <div class="card-title">
+                    <span>📁 Geçmiş Testler</span>
+                    <button class="btn btn-secondary btn-sm" onclick="loadHistoryList()">🔄</button>
+                </div>
+                <div class="history-list" id="historyListContainer">
+                    <div style="color: var(--text-muted); font-size: 0.75rem; text-align: center; padding: 10px;">Yükleniyor...</div>
+                </div>
+            </div>
+
+        </aside>
+
+        <!-- Main Dashboard View -->
+        <main class="bt-main">
+            
+            <!-- KPI Cards Grid -->
+            <div class="kpi-grid">
+                <div class="kpi-card" style="--kpi-color: var(--accent-emerald);">
+                    <div class="kpi-title">Toplam Getiri</div>
+                    <div class="kpi-value" id="kpiReturn">---</div>
+                    <div class="kpi-sub" id="kpiReturnSub">Net PnL</div>
+                </div>
+
+                <div class="kpi-card" style="--kpi-color: var(--danger);">
+                    <div class="kpi-title">Maks. Düşüş (Max DD)</div>
+                    <div class="kpi-value" id="kpiMaxDD">---</div>
+                    <div class="kpi-sub" id="kpiMaxDDSub">Underwater peak</div>
+                </div>
+
+                <div class="kpi-card" style="--kpi-color: var(--accent-blue);">
+                    <div class="kpi-title">Sharpe Oranı</div>
+                    <div class="kpi-value" id="kpiSharpe">---</div>
+                    <div class="kpi-sub">Risk-adjusted</div>
+                </div>
+
+                <div class="kpi-card" style="--kpi-color: var(--accent-purple);">
+                    <div class="kpi-title">Sortino Oranı</div>
+                    <div class="kpi-value" id="kpiSortino">---</div>
+                    <div class="kpi-sub">Downside risk</div>
+                </div>
+
+                <div class="kpi-card" style="--kpi-color: var(--accent-cyan);">
+                    <div class="kpi-title">Calmar Oranı</div>
+                    <div class="kpi-value" id="kpiCalmar">---</div>
+                    <div class="kpi-sub">CAGR / MaxDD</div>
+                </div>
+
+                <div class="kpi-card" style="--kpi-color: var(--warning);">
+                    <div class="kpi-title">VaR (%95 Günlük)</div>
+                    <div class="kpi-value" id="kpiVaR">---</div>
+                    <div class="kpi-sub" id="kpiCVaR">CVaR: ---</div>
+                </div>
+
+                <div class="kpi-card" style="--kpi-color: var(--accent-emerald);">
+                    <div class="kpi-title">Kazanma Oranı</div>
+                    <div class="kpi-value" id="kpiWinRate">---</div>
+                    <div class="kpi-sub" id="kpiProfitFactor">PF: ---</div>
+                </div>
+
+                <div class="kpi-card" style="--kpi-color: var(--text-main);">
+                    <div class="kpi-title">Toplam İşlem</div>
+                    <div class="kpi-value" id="kpiTradesCount">---</div>
+                    <div class="kpi-sub" id="kpiFinalVal">Son Değer: ---</div>
+                </div>
+            </div>
+
+            <!-- Advanced Overfitting Cards Container -->
+            <div id="advancedOverfitSection" style="display: none;" class="grid-2col">
+                <div class="glass-card" id="wfCard" style="border-left: 4px solid var(--accent-purple);">
+                    <div class="card-title">⚡ Walk-Forward Efficiency (WFE)</div>
+                    <div id="wfBody" style="font-size: 0.82rem;"></div>
+                </div>
+                <div class="glass-card" id="mcCard" style="border-left: 4px solid var(--accent-cyan);">
+                    <div class="card-title">🎲 Monte Carlo Validasyonu</div>
+                    <div id="mcBody" style="font-size: 0.82rem;"></div>
+                </div>
+            </div>
+
+            <!-- Main Equity Curve + Trade Markers -->
+            <div class="glass-card">
+                <div class="card-title">
+                    <span>📈 Portföy Değer Eğrisi & İşlem Noktaları (BUY 🟢 / SELL 🔴)</span>
+                    <small style="color: var(--text-muted); font-weight: 400; font-size: 0.72rem;">Multi-Benchmark karşılaştırmalı</small>
+                </div>
+                <div class="chart-container">
+                    <canvas id="chartEquity"></canvas>
+                </div>
+            </div>
+
+            <!-- Secondary Charts: Drawdown & Rolling Sharpe -->
+            <div class="grid-2col">
+                <div class="glass-card">
+                    <div class="card-title">🌊 Underwater Drawdown Analizi (%)</div>
+                    <div class="chart-container chart-container-sm">
+                        <canvas id="chartDrawdown"></canvas>
+                    </div>
+                </div>
+
+                <div class="glass-card">
+                    <div class="card-title">📊 63-Günlük Rolling Sharpe Zaman Serisi</div>
+                    <div class="chart-container chart-container-sm">
+                        <canvas id="chartRollingSharpe"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Monthly Returns Heatmap -->
+            <div class="glass-card">
+                <div class="card-title">📅 Aylık Getiri Matrisi (Heatmap)</div>
+                <div class="heatmap-wrapper">
+                    <div id="heatmapContainer">
+                        <p style="color: var(--text-muted); font-size: 0.8rem;">Henüz veri yok.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Risk Analytics & Benchmark CAPM Decomposition -->
+            <div class="grid-2col">
+                <div class="glass-card">
+                    <div class="card-title">🏆 Benchmark Kıyaslama & Beta Analizi</div>
+                    <div style="overflow-x: auto;">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Benchmark</th>
+                                    <th>Getiri</th>
+                                    <th>Alpha (α)</th>
+                                    <th>Beta (β)</th>
+                                    <th>R²</th>
+                                    <th>Info Ratio</th>
+                                </tr>
+                            </thead>
+                            <tbody id="bmTableBody">
+                                <tr><td colspan="6" style="color: var(--text-muted);">Test çalıştırılmadı.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="glass-card">
+                    <div class="card-title">🎲 Return Distribution & Statistical Risk</div>
+                    <div id="distStatsBody" style="font-size: 0.82rem; color: var(--text-secondary);">
+                        <p style="color: var(--text-muted);">Sonuç bekleniyor.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Detailed Trade Execution Log Table -->
+            <div class="glass-card">
+                <div class="card-title">
+                    <span>📝 Detaylı İşlem Günlüğü (Trade Log)</span>
+                    <div style="display: flex; gap: 8px;">
+                        <input type="text" id="tradeSearchInput" placeholder="Fon veya eylem ara..." oninput="filterTradeTable()" class="form-input" style="width: 180px; padding: 4px 8px;">
+                        <button class="btn btn-secondary btn-sm" onclick="exportCurrentCSV()">CSV İndir</button>
+                    </div>
+                </div>
+                <div style="max-height: 360px; overflow-y: auto;">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Tarih</th>
+                                <th>Valör Bitiş</th>
+                                <th>Fon koda</th>
+                                <th>Eylem</th>
+                                <th>Adet</th>
+                                <th>Fiyat</th>
+                                <th>Komisyon</th>
+                                <th>Stopaj</th>
+                                <th>Net Tutar</th>
+                                <th>PnL</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tradeTableBody">
+                            <tr><td colspan="10" style="color: var(--text-muted); text-align: center;">İşlem kaydı yok.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- Comparison Modal -->
+    <div id="compareModal" class="progress-box" style="position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 90%; max-width: 800px; z-index: 1000; background: var(--bg-color); border: 1px solid var(--accent-blue); padding: 24px; border-radius: var(--radius-lg); box-shadow: 0 20px 50px rgba(0,0,0,0.8); display: none;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+            <h3 style="color: var(--accent-blue); font-size: 1.1rem;">⚖️ Backtest Sonuç Karşılaştırması</h3>
+            <button class="btn btn-secondary btn-sm" onclick="closeCompareModal()">&times;</button>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px;">
+            <div>
+                <label style="font-size: 0.78rem; color: var(--text-muted);">1. Test (Baseline)</label>
+                <select id="compareId1" class="form-select"></select>
+            </div>
+            <div>
+                <label style="font-size: 0.78rem; color: var(--text-muted);">2. Test (Challenger)</label>
+                <select id="compareId2" class="form-select"></select>
+            </div>
+        </div>
+        <button class="btn btn-primary btn-w100" onclick="executeComparison()">Karşılaştır</button>
+        
+        <div id="compareResultsBody" style="margin-top: 16px; max-height: 300px; overflow-y: auto;"></div>
+    </div>
+
+    <script src="/static/backtest.js?v=2"></script>
+</body>
+</html>

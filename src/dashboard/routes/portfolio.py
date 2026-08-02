@@ -1,0 +1,131 @@
+from fastapi import APIRouter, HTTPException, Depends
+from typing import Any
+import logging
+from decimal import Decimal
+
+from src.dashboard.schemas import PortfolioResponse
+from src.dashboard.deps import get_portfolio_valuator, get_storage, get_rebalancer
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter()
+
+@router.get('/portfolio', response_model=PortfolioResponse)
+async def get_portfolio(
+    valuator=Depends(get_portfolio_valuator),
+    storage=Depends(get_storage)
+):
+    """Get current portfolio summary."""
+    try:
+        summary = valuator.get_portfolio_summary()
+        holdings = []
+        for h in summary.holdings:
+            holdings.append({
+                "asset_code": h.asset_code,
+                "asset_type": h.asset_type.value,
+                "quantity": str(h.quantity),
+                "cost_basis": str(h.cost_basis),
+                "current_price": str(h.current_price),
+                "current_value": str(h.current_value),
+                "pnl": str(h.pnl),
+                "pnl_pct": h.pnl_pct,
+                "weight": h.weight,
+                "net_pnl": str(h.net_pnl),
+                "net_pnl_pct": h.net_pnl_pct,
+                "buy_valor_days": h.buy_valor_days,
+                "sell_valor_days": h.sell_valor_days,
+                "stopaj_rate": h.stopaj_rate
+            })
+        
+        pending_settlements = storage.get_pending_settlements()
+        return PortfolioResponse(
+            total_value=str(summary.total_value),
+            total_cost=str(summary.total_cost),
+            total_return=str(summary.total_return),
+            total_return_pct=summary.total_return_pct,
+            holdings=holdings,
+            allocation=summary.allocation,
+            cash_balance=str(summary.cash_balance),
+            pending_cash=str(getattr(summary, 'pending_cash', Decimal('0'))),
+            pending_settlements=pending_settlements
+        )
+    except Exception as e:
+        logger.error(f'API Error: {e}')
+        raise HTTPException(status_code=500, detail='Sunucu hatası oluştu.')
+
+@router.get('/performance')
+async def get_performance(days: int = 30, storage=Depends(get_storage)):
+    """Get portfolio performance history for charting."""
+    try:
+        snapshots = storage.get_portfolio_snapshots()
+        snapshots.sort(key=lambda s: s.timestamp)
+        recent_snapshots = snapshots[-days:] if days > 0 else snapshots
+        result = []
+        for snap in recent_snapshots:
+            result.append({
+                "timestamp": snap.timestamp.isoformat(),
+                "total_value": str(snap.total_value),
+                "daily_pnl": str(snap.daily_pnl)
+            })
+        return result
+    except Exception as e:
+        logger.error(f'API Error: {e}')
+        raise HTTPException(status_code=500, detail='Sunucu hatası oluştu.')
+
+@router.get('/balance')
+async def get_balance(storage=Depends(get_storage)):
+    try:
+        return {"balance": str(storage.get_cash_balance())}
+    except Exception as e:
+        logger.error(f'API Error: {e}')
+        raise HTTPException(status_code=500, detail='Sunucu hatası oluştu.')
+
+@router.post('/balance')
+async def set_balance(data: dict, storage=Depends(get_storage)):
+    try:
+        new_balance = Decimal(str(data.get("amount", 0)))
+        if new_balance < 0:
+            raise ValueError("Bakiye negatif olamaz.")
+        storage.set_cash_balance(new_balance)
+        return {"status": "success", "balance": str(new_balance)}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f'API Error: {e}')
+        raise HTTPException(status_code=500, detail='Sunucu hatası oluştu.')
+
+from src.dashboard.schemas import TradeRequest
+from src.core.models import AssetType, TradeAction
+from src.dashboard.deps import get_portfolio_tracker
+
+@router.post('/trades')
+async def record_trade(trade: TradeRequest, tracker=Depends(get_portfolio_tracker)):
+    """Log a manual trade."""
+    try:
+        from datetime import timezone, datetime
+        dt = None
+        if trade.timestamp:
+            # handle formats like YYYY-MM-DD or ISO 
+            if 'T' in trade.timestamp:
+                dt = datetime.fromisoformat(trade.timestamp.replace('Z', '+00:00'))
+            else:
+                dt = datetime.strptime(trade.timestamp, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+                
+        new_trade = tracker.record_trade(
+            asset_code=trade.asset_code,
+            asset_type=AssetType(trade.asset_type),
+            action=TradeAction(trade.action),
+            quantity=Decimal(trade.quantity),
+            price=Decimal(trade.price),
+            notes=trade.notes,
+            timestamp=dt
+        )
+        return {"status": "success", "trade_id": new_trade.id if hasattr(new_trade, 'id') else getattr(new_trade, 'trade_id', 'unknown')}
+    except ValueError as e:
+        logger.error(f'API Error: {e}')
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        logger.error(f'API Error: {e}')
+        raise HTTPException(status_code=500, detail='Sunucu hatası oluştu.')

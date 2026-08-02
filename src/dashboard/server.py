@@ -26,16 +26,19 @@ def get_expected_token(password: str) -> str:
     return hashlib.sha256(f"{password}_medici_salt_2026".encode()).hexdigest()
 
 
-def create_app(api_router, market_service=None) -> FastAPI:
+def create_app(api_router, market_service=None, startup_callback=None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         if market_service:
             import asyncio
             logger.info("Scheduling non-blocking market cache warm-up...")
             asyncio.create_task(asyncio.to_thread(market_service.warm_up_cache))
+        if startup_callback:
+            await startup_callback()
         yield
 
     app = FastAPI(title='Medici', version='1.0.0', lifespan=lifespan)
+
 
     static_dir = os.path.join(os.path.dirname(__file__), 'static')
 
@@ -108,5 +111,9 @@ def create_app(api_router, market_service=None) -> FastAPI:
     @app.get('/')
     async def index():
         return FileResponse(os.path.join(static_dir, 'index.html'))
+
+    @app.get('/backtest')
+    async def backtest_page():
+        return FileResponse(os.path.join(static_dir, 'backtest.html'))
 
     return app

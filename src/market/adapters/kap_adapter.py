@@ -1,5 +1,7 @@
 import logging
 import httpx
+import os
+import json
 from datetime import date
 from typing import List, Dict, Any, Optional
 try:
@@ -62,6 +64,17 @@ class KAPAdapter:
             response = self.client.post(self.MEMBER_DISCLOSURE_QUERY_URL, json=payload)
             response.raise_for_status()
             data = response.json()
+            
+            # Industry Standard: Save raw payload to Data Lake before processing
+            raw_dir = os.path.join("data", "raw", "kap")
+            os.makedirs(raw_dir, exist_ok=True)
+            raw_file = os.path.join(raw_dir, f"{date_str}.json")
+            try:
+                with open(raw_file, 'w', encoding='utf-8') as f:
+                    json.dump(data, f, ensure_ascii=False, indent=2)
+            except Exception as e:
+                logger.warning(f"Could not save raw KAP data to {raw_file}: {e}")
+                
             return data
         except Exception as e:
             logger.error(f"Failed to fetch KAP disclosures: {e}")

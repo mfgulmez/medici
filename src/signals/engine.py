@@ -3,17 +3,41 @@ import logging
 from src.core.models import Signal, AssetType, MarketRegime, SignalType, TradeAction, KAPDisclosure
 from src.core.ports import StoragePort
 from src.signals.models import SignalContext
-from src.signals.rules import StrategyRules
+from src.signals.protocols import IRule
+from src.signals.rules import check_kap_alert, check_ipo_alert, DipBuyRule
 
 logger = logging.getLogger(__name__)
 
 class SignalEngine:
     """Orchestrates signal generation from all rule sources."""
     
-    def __init__(self, rules: StrategyRules, storage: StoragePort):
-        self._rules = rules
+    def __init__(self, rules: List[IRule], storage: StoragePort, cooldown_days: int = 5):
+        # Support receiving either a StrategyRules factory or a pre-built list of IRule instances
+        from src.signals.rules import StrategyRules
+        if isinstance(rules, StrategyRules):
+            self._strategy_rules = rules
+            self._rules = rules.get_rules()
+        else:
+            self._strategy_rules = None
+            self._rules = rules
         self._storage = storage
-    
+        self.cooldown_days = cooldown_days
+        
+    def _is_in_cooldown(self, sig: Signal, ctx: SignalContext) -> bool:
+        if self.cooldown_days <= 0:
+            return False
+            
+        current_dt = ctx.price_history[-1].date if ctx.price_history else sig.created_at
+        current_date = current_dt.date() if hasattr(current_dt, 'date') and callable(current_dt.date) else current_dt
+            
+        last_dt = self._storage.get_latest_signal_date(sig.asset_code, sig.action)
+        if last_dt is None:
+            return False
+            
+        last_date = last_dt.date() if hasattr(last_dt, 'date') and callable(last_dt.date) else last_dt
+        days_diff = (current_date - last_date).days
+        return 0 <= days_diff < self.cooldown_days
+
     def evaluate(self, contexts: List[SignalContext]) -> List[Signal]:
         """Run all rules against all asset contexts."""
         new_signals = []
@@ -23,38 +47,99 @@ class SignalEngine:
         active_pairs = {(s.asset_code, s.signal_type) for s in active_signals}
         
         for ctx in contexts:
+            # Check if asset currently has an active HIGH_VOLATILITY signal
+            has_active_high_vol = any(
+                s.asset_code == ctx.asset_code and s.signal_type == SignalType.HIGH_VOLATILITY 
+                for s in active_signals
+            )
+            
             # Generate potential signals
-            candidates = [
-                self._rules.check_dip_buy(ctx),
-                self._rules.check_profit_take(ctx),
-                self._rules.check_rsi(ctx),
-                self._rules.check_sma_crossover(ctx),
-                self._rules.check_rate_cut(ctx),
-            ]
-            
-            # Use TIE or general EQUITY as market proxy for volatility override
-            if ctx.asset_type == AssetType.EQUITY:
-                candidates.append(self._rules.check_volatility(ctx))
-                candidates.append(self._rules.check_taban_lockup(ctx))
-                
-            if ctx.asset_type == AssetType.IPO:
-                candidates.append(self._rules.check_ceiling_break(ctx))
-
-            
-            for sig in candidates:
+            candidates = []
+            for rule in self._rules:
+                # DipBuyRule requires special handling for high_vol
+                if isinstance(rule, DipBuyRule) and has_active_high_vol:
+                    continue
+                sig = rule.evaluate(ctx)
                 if sig is not None:
-                    # Deduplicate
-                    if (sig.asset_code, sig.signal_type) not in active_pairs:
-                        new_signals.append(sig)
-                        active_pairs.add((sig.asset_code, sig.signal_type))
+                    candidates.append(sig)
+
+            valid_candidates = [
+                sig for sig in candidates 
+                if sig is not None 
+                and (sig.asset_code, sig.signal_type) not in active_pairs
+                and not self._is_in_cooldown(sig, ctx)
+            ]
+            if valid_candidates:
+                buy_signals = [s for s in valid_candidates if s.action == TradeAction.BUY]
+                sell_signals = [s for s in valid_candidates if s.action == TradeAction.SELL]
+                
+                weights = {
+                    SignalType.HIGH_VOLATILITY: 2.0,
+                    SignalType.STOP_LOSS: 2.0,
+                    SignalType.DIP_BUY: 1.5,
+                    SignalType.PROFIT_TAKE: 1.5,
+                    SignalType.RSI: 1.0,
+                    SignalType.SMA_CROSSOVER: 1.0,
+                    SignalType.MACD_CROSSOVER: 1.0,
+                    SignalType.BOLLINGER_BAND: 1.0,
+                    SignalType.RATE_CUT: 0.8,
+                    SignalType.IPO_ALERT: 0.8,
+                    SignalType.KAP_ALERT: 1.2,
+                    SignalType.CEILING_BREAK: 1.5
+                }
+                
+                for group in (buy_signals, sell_signals):
+                    if not group:
+                        continue
                         
-        # Save new signals to storage
+                    group.sort(key=lambda s: (s.signal_type == SignalType.HIGH_VOLATILITY, s.confidence), reverse=True)
+                    best_sig = group[0]
+                    
+                    total_weight = 0.0
+                    weighted_confidence_sum = 0.0
+                    messages = []
+                    
+                    for s in group:
+                        w = weights.get(s.signal_type, 1.0)
+                        total_weight += w
+                        weighted_confidence_sum += s.confidence * w
+                        messages.append(f"[{s.signal_type.name}] {s.message}")
+                        
+                    confluence_confidence = weighted_confidence_sum / total_weight if total_weight > 0 else 0
+                    final_confidence = min(100, int(confluence_confidence))
+                    
+                    import uuid
+                    from datetime import datetime, timezone
+                    
+                    confluenced_signal = Signal(
+                        signal_type=best_sig.signal_type,
+                        asset_code=ctx.asset_code,
+                        action=best_sig.action,
+                        confidence=final_confidence,
+                        message="Confluence: " + " | ".join(messages),
+                        created_at=datetime.now(timezone.utc),
+                        is_active=True,
+                        id=str(uuid.uuid4())
+                    )
+                    
+                    new_signals.append(confluenced_signal)
+                    active_pairs.add((confluenced_signal.asset_code, confluenced_signal.signal_type))
+        # Save new signals to storage and deactivate opposing directional signals
         for sig in new_signals:
-            if hasattr(self._storage, 'save_signal'):
-                self._storage.save_signal(sig)
+            self._deactivate_conflicting_signals(sig.asset_code, sig.action)
+            self._storage.save_signal(sig)
             
         return new_signals
     
+    def _deactivate_conflicting_signals(self, asset_code: str, action: TradeAction) -> None:
+        """Deactivate opposing active signals for the given asset."""
+        opposing_action = TradeAction.SELL if action == TradeAction.BUY else TradeAction.BUY
+        active_signals = self.get_active_signals()
+        
+        for sig in active_signals:
+            if sig.asset_code == asset_code and sig.action == opposing_action:
+                self.deactivate_signal(sig.id)
+
     def evaluate_ipos(self, active_ipos: list[dict], market_regime: MarketRegime | None = None) -> List[Signal]:
         """Evaluate upcoming IPOs for alerts with market regime gating."""
         if market_regime is None:
@@ -64,29 +149,28 @@ class SignalEngine:
         active_signals = self.get_active_signals()
         active_pairs = {(s.asset_code, s.signal_type) for s in active_signals}
         
-        candidates = self._rules.check_ipo_alert(active_ipos, market_regime=market_regime)
+        candidates = check_ipo_alert(active_ipos, market_regime=market_regime)
         for sig in candidates:
             if (sig.asset_code, sig.signal_type) not in active_pairs:
                 new_signals.append(sig)
                 active_pairs.add((sig.asset_code, sig.signal_type))
                 
         for sig in new_signals:
-            if hasattr(self._storage, 'save_signal'):
-                self._storage.save_signal(sig)
+            self._deactivate_conflicting_signals(sig.asset_code, sig.action)
+            self._storage.save_signal(sig)
                 
         return new_signals
     
     def deactivate_signal(self, signal_id: str) -> None:
         """Mark a signal as inactive (acted upon or dismissed)."""
-        if hasattr(self._storage, 'get_signal') and hasattr(self._storage, 'save_signal'):
-            signal = self._storage.get_signal(signal_id)
-            if signal:
-                signal.is_active = False
-                self._storage.save_signal(signal)
+        signal = self._storage.get_signal(signal_id)
+        if signal:
+            signal.is_active = False
+            self._storage.save_signal(signal)
     
     def get_active_signals(self) -> List[Signal]:
         """Get all currently active signals."""
-        if hasattr(self._storage, 'get_signals'):
+        if getattr(self._storage, 'get_signals', None):
             return self._storage.get_signals(active_only=True)
         return []
 
@@ -119,7 +203,7 @@ class SignalEngine:
         adapter: Any, 
         analyzer: Any, 
         watched_tickers: list[str]
-    ) -> List[KAPDisclosure]:
+    ) -> List[Signal]:
         """Process raw KAP disclosures, fetch bodies, run analysis, and produce signals."""
         new_signals = []
         watched = {t.strip().upper() for t in watched_tickers if t.strip()}
@@ -138,12 +222,8 @@ class SignalEngine:
                     
                 idx = int(d["disclosureIndex"])
                 
-                # Check if already processed
-                if hasattr(self._storage, 'conn'):
-                    cur = self._storage.conn.cursor()
-                    cur.execute("SELECT 1 FROM kap_disclosures WHERE disclosure_index = ?", (idx,))
-                    if cur.fetchone():
-                        continue
+                if self._storage.has_kap_disclosure(idx):
+                    continue
 
                 # It's a new match! Fetch body
                 body_text = adapter.fetch_disclosure_body(idx)
@@ -194,17 +274,14 @@ class SignalEngine:
                     is_processed=True
                 )
                 
-                if hasattr(self._storage, 'save_kap_disclosure'):
-                    self._storage.save_kap_disclosure(disc)
+                self._storage.save_kap_disclosure(disc)
                 
-                sig = self._rules.check_kap_alert(disc)
+                sig = check_kap_alert(disc)
                 if sig:
                     if (sig.asset_code, sig.signal_type) not in active_pairs:
-                        new_signals.append(disc) # Return the disclosure instead
+                        new_signals.append(sig)  # Return the Signal, not the disclosure
                         active_pairs.add((sig.asset_code, sig.signal_type))
-                        
-                        if hasattr(self._storage, 'save_signal'):
-                            self._storage.save_signal(sig)
+                        self._storage.save_signal(sig)
                             
             except Exception as e:
                 logger.error(f"Error processing KAP disclosure {d.get('disclosureIndex')}: {e}")

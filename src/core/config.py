@@ -1,5 +1,6 @@
 import json
 import os
+from enum import Enum
 from decimal import Decimal
 from dataclasses import dataclass, field, asdict
 
@@ -50,8 +51,8 @@ class MarketConfig:
     
 @dataclass  
 class SignalConfig:
-    dip_buy_threshold: float = -0.10  # -10% from entry
-    profit_take_threshold: float = 0.20  # +20% from entry
+    dip_buy_atr_multiplier: float = 2.0  # ATR multiplier
+    profit_take_atr_multiplier: float = 3.0  # ATR multiplier
     profit_take_ratio: float = 0.25  # sell 25% on profit take
     rsi_oversold: int = 30
     rsi_overbought: int = 70
@@ -81,6 +82,8 @@ class SyncConfig:
     isbank_customer_id: str = ''
     isbank_password: str = ''
     browser_headless: bool = False
+    browser_mode: str = 'cdp'  # 'cdp' (real Chrome) or 'stealth' (Playwright Chromium)
+    chrome_profile_dir: str = ''  # Empty = auto (data/chrome_profile)
     
     # Sync schedule
     email_sync_interval_minutes: int = 60
@@ -114,28 +117,22 @@ class ConfigEncoder(json.JSONEncoder):
     def default(self, obj):
         if isinstance(obj, Decimal):
             return str(obj)
-        if isinstance(obj, AssetType) or isinstance(obj, MarketRegime):
+        if isinstance(obj, Enum):
             return obj.value
-        # For dict keys that are enums (regime_targets keys)
-        if isinstance(obj, dict):
-            # The standard json encoder handles string dict keys. If it encounters a dict
-            # with enum keys, it might fail unless we convert keys to strings.
-            pass
         return super().default(obj)
     
-    # We need to override encode to handle MarketRegime as dictionary keys
     def encode(self, obj):
         def _convert_enum_keys(o):
-            if isinstance(o, dict):
-                return {k.value if isinstance(k, Enum) else k: _convert_enum_keys(v) for k, v in o.items()}
+            if isinstance(o, Enum):
+                return o.value
+            elif isinstance(o, dict):
+                return {k.value if isinstance(k, Enum) else str(k) if not isinstance(k, (str, int, float, bool, type(None))) else k: _convert_enum_keys(v) for k, v in o.items()}
             elif isinstance(o, list):
                 return [_convert_enum_keys(v) for v in o]
-            elif hasattr(o, '__dict__'):
-                return _convert_enum_keys(o.__dict__)
+            elif hasattr(o, '__dataclass_fields__'):
+                return _convert_enum_keys(asdict(o))
             return o
-        # dataclass asdict already converts to dict, but wait, `json.dump(asdict(config))` is used.
-        # So MarketRegime keys will be in the dict.
-        return super().encode(obj)
+        return super().encode(_convert_enum_keys(obj))
 
 def _decode_config(dct):
     if 'initial_capital' in dct:
@@ -214,10 +211,31 @@ def load_config(path: str) -> AppConfig:
         config.notifications.smtp_password = os.environ['SMTP_PASSWORD']
     if os.environ.get('IMAP_PASSWORD'):
         config.sync.imap_password = os.environ['IMAP_PASSWORD']
+    if os.environ.get('ISBANK_CUSTOMER_ID'):
+        config.sync.isbank_customer_id = os.environ['ISBANK_CUSTOMER_ID']
+    if os.environ.get('ISBANK_PASSWORD'):
+        config.sync.isbank_password = os.environ['ISBANK_PASSWORD']
     if os.environ.get('GEMINI_API_KEY'):
         config.kap.gemini_api_key = os.environ['GEMINI_API_KEY']
 
+    # Warn about missing secrets — .env is the authoritative source
+    import logging
+    _log = logging.getLogger(__name__)
+    _secret_checks = {
+        'GEMINI_API_KEY': config.kap.gemini_api_key,
+        'SMTP_PASSWORD': config.notifications.smtp_password,
+        'IMAP_PASSWORD': config.sync.imap_password,
+    }
+    _missing = [k for k, v in _secret_checks.items() if not v]
+    if _missing:
+        _log.warning(
+            "Missing secrets (set in .env file): %s — "
+            "related features will be disabled.",
+            ', '.join(_missing)
+        )
+
     return config
+
 
 def save_config(config: AppConfig, path: str) -> None:
     """Saves the configuration to a JSON file."""

@@ -89,7 +89,7 @@ class TEFASAdapter:
             raise DataFetchError(f"Failed to fetch TEFAS history for {fund_code}: {e}") from e
 
     def get_all_fund_prices(self) -> dict[str, dict]:
-        """Fetch ALL TEFAS funds in bulk (single API call per kind).
+        """Fetch ALL TEFAS funds in bulk (concurrent API calls per kind).
         
         Returns dict of {fund_code: {'price': Decimal, 'name': str, 'kind': str}}
         """
@@ -97,21 +97,24 @@ class TEFASAdapter:
             raise DataFetchError("pytefas is not installed")
         
         import datetime
+        from concurrent.futures import ThreadPoolExecutor, as_completed
+        
         target = date.today()
         start = target - datetime.timedelta(days=7)
         start_str = start.strftime("%Y-%m-%d")
         end_str = target.strftime("%Y-%m-%d")
         
         all_funds = {}
-        c = Crawler()
         
-        for kind in ['YAT', 'EMK', 'BYF']:
+        def _fetch_kind(kind: str) -> list[tuple[str, dict]]:
+            """Fetch a single TEFAS kind and return list of (code, info) tuples."""
+            results = []
             try:
+                c = Crawler()
                 data = c.fetch(start=start_str, end=end_str, kind=kind)
                 if data is None or data.empty:
-                    continue
+                    return results
                 
-                # Get the most recent date's data only
                 if 'date' in data.columns:
                     latest_date = data['date'].max()
                     data = data[data['date'] == latest_date]
@@ -120,14 +123,20 @@ class TEFASAdapter:
                     code = row.get('fund_code', '')
                     if not code:
                         continue
-                    all_funds[code] = {
+                    results.append((code, {
                         'price': Decimal(str(row.get('price', 0))),
                         'name': row.get('fund_name', ''),
                         'kind': kind,
-                    }
+                    }))
             except Exception as e:
                 logger.error(f"Error fetching TEFAS bulk data for kind={kind}: {e}")
-                continue
+            return results
+        
+        with ThreadPoolExecutor(max_workers=3) as executor:
+            futures = {executor.submit(_fetch_kind, kind): kind for kind in ['YAT', 'EMK', 'BYF']}
+            for future in as_completed(futures):
+                for code, info in future.result():
+                    all_funds[code] = info
         
         return all_funds
 

@@ -1,0 +1,317 @@
+import logging
+import os
+from fastapi import HTTPException
+from src.dashboard.routes.backtest import BacktestRequest, OptimizeRequest
+from src.core.config import AppConfig
+
+logger = logging.getLogger(__name__)
+
+def _sanitize_json_floats(obj):
+    """Recursively replace NaN, Inf, and -Inf with None for JSON compliance."""
+    import math
+    if isinstance(obj, float):
+        if math.isnan(obj) or math.isinf(obj):
+            return None
+        return obj
+    elif isinstance(obj, dict):
+        return {k: _sanitize_json_floats(v) for k, v in obj.items()}
+    elif isinstance(obj, list):
+        return [_sanitize_json_floats(v) for v in obj]
+    return obj
+
+class BacktestService:
+    def __init__(self, config: AppConfig, market_service):
+        self.config = config
+        self.market_service = market_service
+
+    def run_backtest(self, req: BacktestRequest):
+        config = self.config
+        market_service = self.market_service
+        """Run a backtest and generate HTML report with WFE and Monte Carlo."""
+        try:
+            from datetime import datetime, timedelta
+            from decimal import Decimal
+            from src.backtest.models import BacktestConfig, BENCHMARK_FUNDS
+            from src.backtest.data_loader import HistoricalDataLoader
+            from src.backtest.engine import BacktestEngine
+            from src.backtest.plotter import generate_html_report
+            from src.portfolio.allocator import PortfolioAllocator
+        
+            start = datetime.strptime(req.start_date, "%Y-%m-%d").date()
+            end = datetime.strptime(req.end_date, "%Y-%m-%d").date()
+        
+            cfg = BacktestConfig(
+                start_date=start,
+                end_date=end,
+                initial_capital=Decimal(str(req.initial_capital)),
+                use_kelly=req.use_kelly,
+                use_atr=req.use_atr,
+                risk_free_rate=0.425,
+                benchmark_tickers=list(BENCHMARK_FUNDS.keys()),
+                simulate_valor=True,
+                simulate_stopaj=True,
+                enable_risk_manager=True,
+                max_asset_weight=0.15,
+                accrue_cash_yield=req.accrue_cash_yield,
+                cash_yield_annual_rate=req.cash_yield_rate,
+            )
+        
+            loader = HistoricalDataLoader(
+                tefas=market_service.tefas,
+                gold=market_service.gold,
+                tcmb=market_service.tcmb
+            )
+        
+            all_funds = list(set(req.funds_to_trade + [f"TEFAS:{bm}" for bm in BENCHMARK_FUNDS.keys()]))
+            warmup_start = start - timedelta(days=60)
+            loader.load_data(warmup_start, end, all_funds)
+        
+            allocator = PortfolioAllocator()
+        
+            from src.backtest.simulator import MockStorage
+            from src.signals.engine import SignalEngine
+            from src.signals.rules import StrategyRules
+        
+            bt_rules = StrategyRules(
+                dip_buy_atr_multiplier=config.signals.dip_buy_atr_multiplier if config else 2.0,
+                profit_take_atr_multiplier=config.signals.profit_take_atr_multiplier if config else 3.0,
+                profit_take_ratio=config.signals.profit_take_ratio if config else 0.25,
+                rsi_oversold=config.signals.rsi_oversold if config else 25,
+                rsi_overbought=config.signals.rsi_overbought if config else 75,
+            )
+            bt_signal_engine = SignalEngine(rules=bt_rules.get_rules(), cooldown_days=bt_rules.cooldown_days, storage=MockStorage())
+        
+            engine = BacktestEngine(
+                config=cfg,
+                data_loader=loader,
+                signal_engine=bt_signal_engine,
+                allocator=allocator,
+                app_config=config
+            )
+        
+            result = engine.run(req.funds_to_trade)
+        
+            wf_res_dict = None
+            if req.run_walk_forward:
+                try:
+                    from src.backtest.walk_forward import WalkForwardAnalyzer
+                    wf_analyzer = WalkForwardAnalyzer(engine=engine, preset=req.wf_preset)
+                    wf_rep = wf_analyzer.run(req.funds_to_trade)
+                    wf_res_dict = {
+                        "wfe_ratio": wf_rep.wfe,
+                        "is_return_pct": wf_rep.avg_is_return_pct,
+                        "oos_return_pct": wf_rep.avg_oos_return_pct,
+                        "is_overfitted": wf_rep.wfe < 0.5,
+                        "preset_name": req.wf_preset,
+                        "windows_count": len(wf_rep.windows)
+                    }
+                except Exception as e_wf:
+                    logger.warning(f"Walk-Forward analysis failed: {e_wf}")
+
+            mc_res_dict = None
+            if req.run_monte_carlo:
+                try:
+                    from src.backtest.monte_carlo import MonteCarloValidator
+                    mc_validator = MonteCarloValidator(n_simulations=req.mc_simulations)
+                    mc_rep = mc_validator.validate(original_result=result)
+                    mc_res_dict = {
+                        "p_value": mc_rep.p_value,
+                        "ci_lower_pct": mc_rep.return_ci_lower,
+                        "ci_upper_pct": mc_rep.return_ci_upper,
+                        "max_dd_95_pct": mc_rep.max_dd_ci_upper,
+                        "is_significant": mc_rep.p_value < 0.05,
+                        "simulations": req.mc_simulations
+                    }
+                except Exception as e_mc:
+                    logger.warning(f"Monte Carlo validation failed: {e_mc}")
+        
+            # Auto-save backtest result to persistent JSON store (Faz 1 / B7)
+            saved_result_id = None
+            try:
+                from src.backtest.result_store import BacktestResultStore
+                store = BacktestResultStore()
+                saved_result_id = store.save(result)
+            except Exception as e_save:
+                logger.warning(f"Failed to auto-save backtest result to store: {e_save}")
+        
+            reports_dir = os.path.join(os.getcwd(), "data", "reports")
+            os.makedirs(reports_dir, exist_ok=True)
+            report_filename = "backtest_report.html"
+            report_path = os.path.join(reports_dir, report_filename)
+            generate_html_report(result, report_path)
+        
+            try:
+                generate_html_report(result, "backtest_report.html")
+            except Exception:
+                pass
+        
+            snapshots = [
+                {"date": s.date, "total_value": float(s.total_value), "cash": float(s.cash)}
+                for s in result.daily_snapshots
+            ]
+        
+            bm_summary = []
+            if result.benchmark_metrics:
+                for bm_code, metrics in result.benchmark_metrics.items():
+                    desc = BENCHMARK_FUNDS.get(bm_code, bm_code)
+                    bm_summary.append({
+                        "code": bm_code,
+                        "name": desc,
+                        "alpha": metrics.get("alpha", 0.0),
+                        "beta": metrics.get("beta", 1.0),
+                        "r_squared": metrics.get("r_squared", 0.0),
+                        "bm_return_pct": metrics.get("benchmark_return_pct", 0.0)
+                    })
+
+            # Format trade log for API response
+            formatted_trades = []
+            if result.trade_log:
+                for t in result.trade_log[-200:]:  # Limit to latest 200 trades
+                    formatted_trades.append({
+                        "trade_date": str(t.trade_date),
+                        "settlement_date": str(t.settlement_date) if t.settlement_date else None,
+                        "asset_code": t.asset_code,
+                        "action": t.action,
+                        "quantity": float(t.quantity),
+                        "execution_price": float(t.execution_price),
+                        "commission": float(t.commission),
+                        "stopaj": float(t.stopaj),
+                        "net_proceeds": float(t.net_proceeds),
+                        "pnl": float(t.pnl) if t.pnl is not None else None,
+                    })
+
+            raw_response = {
+                "status": "success",
+                "message": "Backtest completed.",
+                "result_id": saved_result_id,
+                "return_pct": result.total_return_pct,
+                "max_dd_pct": result.max_drawdown_pct,
+                "sharpe_ratio": result.sharpe_ratio,
+                "sortino_ratio": result.sortino_ratio if result.sortino_ratio is not None else 0.0,
+                "calmar_ratio": result.calmar_ratio if result.calmar_ratio is not None else 0.0,
+                "var_95": result.var_95 if result.var_95 is not None else 0.0,
+                "cvar_95": result.cvar_95 if result.cvar_95 is not None else 0.0,
+                "alpha": result.alpha if result.alpha is not None else 0.0,
+                "beta": result.beta if result.beta is not None else 0.0,
+                "win_rate": result.win_rate if result.win_rate is not None else 0.0,
+                "profit_factor": result.profit_factor if result.profit_factor is not None else 0.0,
+                "total_trades": result.total_trades_executed,
+                "daily_snapshots": snapshots,
+                "report_url": f"/api/backtest/report/{report_filename}",
+                "benchmark_summary": bm_summary,
+                "wf_result": wf_res_dict,
+                "mc_result": mc_res_dict,
+                # Faz 2 Extended Analytics
+                "rolling_sharpe": result.rolling_sharpe,
+                "rolling_drawdown": result.rolling_drawdown,
+                "rolling_beta": result.rolling_beta,
+                "monthly_returns": result.monthly_returns,
+                "return_distribution": result.return_distribution,
+                "trade_summary": result.trade_summary,
+                "trade_log": formatted_trades,
+            }
+
+            return _sanitize_json_floats(raw_response)
+        
+        except Exception as e:
+            logger.error(f'Backtest Failed: {e}')
+            raise HTTPException(status_code=500, detail=f'Backtest failed: {str(e)}')
+
+
+
+    def run_optimization(self, req: OptimizeRequest):
+        config = self.config
+        market_service = self.market_service
+        """Run strategy parameter optimization and validate top candidates."""
+        try:
+            from datetime import datetime, timedelta
+            from decimal import Decimal
+            from src.backtest.models import BacktestConfig
+            from src.backtest.data_loader import HistoricalDataLoader
+            from src.backtest.engine import BacktestEngine
+            from src.backtest.optimizer import StrategyOptimizer
+            from src.portfolio.allocator import PortfolioAllocator
+        
+            start = datetime.strptime(req.start_date, "%Y-%m-%d").date()
+            end = datetime.strptime(req.end_date, "%Y-%m-%d").date()
+        
+            cfg = BacktestConfig(
+                start_date=start,
+                end_date=end,
+                initial_capital=Decimal(str(req.initial_capital)),
+                risk_free_rate=0.425,
+                benchmark_tickers=[],
+                simulate_valor=True,
+                simulate_stopaj=True,
+                enable_risk_manager=True,
+                max_asset_weight=0.15,
+                accrue_cash_yield=req.accrue_cash_yield,
+                cash_yield_annual_rate=req.cash_yield_rate
+            )
+        
+            loader = HistoricalDataLoader(
+                tefas=market_service.tefas,
+                gold=market_service.gold,
+                tcmb=market_service.tcmb
+            )
+        
+            warmup_start = start - timedelta(days=60)
+            loader.load_data(warmup_start, end, req.funds_to_trade)
+        
+            allocator = PortfolioAllocator()
+        
+            from src.backtest.simulator import MockStorage
+            from src.signals.engine import SignalEngine
+            from src.signals.rules import StrategyRules
+        
+            bt_rules = StrategyRules(
+                dip_buy_atr_multiplier=2.0,
+                profit_take_atr_multiplier=3.0,
+                rsi_oversold=25,
+                rsi_overbought=75
+            )
+            bt_signal_engine = SignalEngine(rules=bt_rules.get_rules(), cooldown_days=bt_rules.cooldown_days, storage=MockStorage())
+        
+            engine = BacktestEngine(
+                config=cfg,
+                data_loader=loader,
+                signal_engine=bt_signal_engine,
+                allocator=allocator,
+                app_config=config
+            )
+        
+            optimizer = StrategyOptimizer(engine)
+        
+            param_grid = {
+                'rsi_oversold': req.rsi_oversold_range,
+                'dip_buy_atr_multiplier': req.dip_buy_atr_range,
+                'profit_take_atr_multiplier': req.profit_take_atr_range
+            }
+        
+            res = optimizer.optimize(
+                funds=req.funds_to_trade,
+                param_grid=param_grid,
+                method=req.method,
+                objective=req.objective,
+                max_evals=req.max_evals,
+                top_n=req.top_n
+            )
+        
+            return {
+                "status": "success",
+                "message": f"Optimizasyon {res.total_combinations_tested} kombinasyon üzerinde tamamlandı.",
+                "best_params": res.best_params,
+                "best_score": res.best_score,
+                "objective": res.objective,
+                "method": res.method,
+                "total_combinations_tested": res.total_combinations_tested,
+                "execution_time_seconds": round(res.execution_time_seconds, 2),
+                "top_candidates": res.top_candidates,
+                "p_value": res.p_value,
+                "is_statistically_significant": res.is_statistically_significant,
+                "stability_score": res.stability_score
+            }
+        
+        except Exception as e:
+            logger.error(f'Optimize Failed: {e}')
+            raise HTTPException(status_code=500, detail=f'Optimizasyon başarısız: {str(e)}')

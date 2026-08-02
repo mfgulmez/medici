@@ -35,7 +35,8 @@ class Reconciler:
         # Check for new holdings (in bank statement, not in local DB)
         for code, parsed in parsed_map.items():
             if code not in local_map:
-                report.new_holdings.append(parsed)
+                if parsed.quantity > 0:
+                    report.new_holdings.append(parsed)
             else:
                 local = local_map[code]
                 qty_diff = parsed.quantity - local.quantity

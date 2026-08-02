@@ -1,13 +1,16 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<!DOCTYPE html>
+<html lang="en">
+<head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Medici</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/static/style.css?v=6">
+    <link rel="stylesheet" href="/static/style.css?v=14">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
@@ -18,6 +21,7 @@
                 <span class="gradient-text">Medici</span>
             </div>
             <div class="actions" style="display: flex; gap: 8px;">
+                <a href="/backtest" class="btn btn-secondary" style="text-decoration: none;">🧪 Quant Backtest</a>
                 <button class="btn btn-secondary" onclick="openSyncModal()">🔄 İşCep Sync</button>
                 <button class="btn btn-primary" onclick="openTradeModal()">+ Quick Log Trade</button>
             </div>
@@ -41,6 +45,7 @@
                     <button class="btn btn-primary btn-sm" onclick="openBalanceModal()">İşlem</button>
                 </div>
                 <div class="card-value skeleton" id="cashBalance">---</div>
+                <div class="card-subtitle" id="cashSub" style="margin-top: 4px; font-size: 0.78rem; color: var(--text-muted);">Serbest Nakit Bakiye</div>
             </div>
 
             <!-- Main Charts -->
@@ -63,6 +68,17 @@
                 </div>
             </div>
 
+            <!-- Son KAP Analizleri -->
+            <div class="card span-3 panel-card" style="display: flex; flex-direction: column; max-height: 400px;">
+                <h3>Son KAP Analizleri</h3>
+                <div class="kap-feed-list" id="kapFeedList" style="overflow-y: auto; flex: 1; padding-right: 5px;">
+                    <!-- Populated by JS -->
+                    <div class="skeleton-row"></div>
+                    <div class="skeleton-row"></div>
+                    <div class="skeleton-row"></div>
+                </div>
+            </div>
+
             <!-- Market Overview -->
             <div class="card span-3 panel-card">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
@@ -75,6 +91,7 @@
                     <button class="market-tab active" onclick="switchMarketTab('currencies')">Currencies (TCMB)</button>
                     <button class="market-tab" onclick="switchMarketTab('funds')">Mutual Funds (TEFAS)</button>
                     <button class="market-tab" onclick="switchMarketTab('ipos')">IPOs (Halka Arz)</button>
+                    <button class="market-tab" onclick="switchMarketTab('bist')">BİST (Hisseler & Endeks)</button>
                 </div>
                 <div class="market-overview-grid" id="marketDataList">
                     <div class="skeleton-row"></div>
@@ -215,11 +232,42 @@
         </div>
     </div>
 
+    <!-- BIST Detail Modal -->
+    <div class="modal-overlay" id="bistDetailModal">
+        <div class="modal card" style="max-width: 480px;">
+            <div class="modal-header">
+                <h2 id="bistModalTitle">Hisse Detayı</h2>
+                <button class="close-btn" onclick="closeBistDetailModal()">&times;</button>
+            </div>
+            <div id="bistModalBody" style="display: flex; flex-direction: column; gap: 12px; margin-top: 10px;">
+                <!-- Populated by JS -->
+            </div>
+            <div id="bistKapList" style="margin-top: 15px; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 15px;">
+                <!-- Populated by JS -->
+            </div>
+            <button type="button" class="btn btn-primary w-100" style="margin-top: 20px;" id="bistModalActionBtn">Hızlı Alım / Satım Yap</button>
+        </div>
+    </div>
+
+    <!-- General KAP Detail Modal -->
+    <div class="modal-overlay" id="generalKapModal">
+        <div class="modal card" style="max-width: 500px;">
+            <div class="modal-header">
+                <h2 id="generalKapTitle">KAP Detayı</h2>
+                <button class="close-btn" onclick="closeGeneralKapModal()">&times;</button>
+            </div>
+            <div id="generalKapBody" style="display: flex; flex-direction: column; gap: 12px; margin-top: 10px;">
+                <!-- Populated by JS -->
+            </div>
+        </div>
+    </div>
+
+
     <!-- Sync Modal -->
     <div class="modal-overlay" id="syncModal">
         <div class="modal card" style="max-width: 750px; width: 90%; max-height: 85vh; overflow-y: auto;">
             <div class="modal-header">
-                <h2>İşCep E-Posta Senkronizasyonu</h2>
+                <h2>İşCep / İş Şube Portföy Eşitleme</h2>
                 <button class="close-btn" onclick="closeSyncModal()">&times;</button>
             </div>
             
@@ -229,18 +277,55 @@
                     <span id="syncLastTime" style="font-size: 0.9rem; font-weight: 500; margin-left: 6px; color: var(--text-main);">---</span>
                 </div>
                 <div style="display: flex; gap: 8px;">
-                    <button class="btn btn-secondary btn-sm" id="btnRunSync" onclick="triggerSync()">🔄 Şimdi Eşitle</button>
+                    <button class="btn btn-secondary btn-sm" id="btnRunSync" onclick="triggerSync()">🔄 E-Posta Eşitle</button>
                 </div>
             </div>
 
-            <div class="sync-tabs" style="display: flex; border-bottom: 1px solid rgba(255,255,255,0.1); margin-bottom: 15px; gap: 16px;">
-                <button class="market-tab active" id="tabPendingTrades" onclick="switchSyncTab('pending')" style="background: none; border: none; padding-bottom: 8px; font-weight: 600;">Bekleyen İşlemler (<span id="pendingCount">0</span>)</button>
-                <button class="market-tab" id="tabSyncSettings" onclick="switchSyncTab('settings')" style="background: none; border: none; padding-bottom: 8px; font-weight: 600;">Bağlantı Ayarları</button>
+            <div class="sync-tabs" style="display: flex; border-bottom: 1px solid rgba(255,255,255,0.1); margin-bottom: 15px; gap: 12px; flex-wrap: wrap;">
+                <button class="market-tab active" id="tabSyncBrowser" onclick="switchSyncTab('browser')" style="background: none; border: none; padding-bottom: 8px; font-weight: 600;">🌐 Canlı Tarayıcı (Playwright)</button>
+                <button class="market-tab" id="tabSyncPaste" onclick="switchSyncTab('paste')" style="background: none; border: none; padding-bottom: 8px; font-weight: 600;">📋 Kopyala - Yapıştır</button>
+                <button class="market-tab" id="tabSyncUpload" onclick="switchSyncTab('upload')" style="background: none; border: none; padding-bottom: 8px; font-weight: 600;">📂 Excel / CSV Yükle</button>
+                <button class="market-tab" id="tabPendingTrades" onclick="switchSyncTab('pending')" style="background: none; border: none; padding-bottom: 8px; font-weight: 600;">Bekleyen İşlemler (<span id="pendingCount">0</span>)</button>
+                <button class="market-tab" id="tabSyncSettings" onclick="switchSyncTab('settings')" style="background: none; border: none; padding-bottom: 8px; font-weight: 600;">E-Posta Ayarları</button>
                 <button class="market-tab" id="tabSyncHistory" onclick="switchSyncTab('history')" style="background: none; border: none; padding-bottom: 8px; font-weight: 600;">Geçmiş Logları</button>
             </div>
 
+            <!-- Tab Content: Live Browser Sync -->
+            <div id="syncContentBrowser">
+                <div style="margin-bottom: 12px; color: var(--text-muted); font-size: 0.85rem; line-height: 1.4;">
+                    Otomatik Chrome tarayıcısı açılır. İş Bankası giriş ekranı geldikten sonra cep telefonunuzdan <b>İşCep Onayına (2FA)</b> basarsınız. Bot <b>Hesaplarım (Nakit/Altın)</b> ve <b>Yatırım Portföyüm (Fonlar)</b> sayfalarını sırayla gezip tek seferde eşitler!
+                </div>
+                <div id="browserSyncStatus" style="display: none; padding: 12px; border-radius: 6px; margin-bottom: 12px; font-size: 0.85rem; line-height: 1.5;"></div>
+                <button class="btn btn-primary" style="width: 100%; padding: 12px;" onclick="triggerBrowserSync()">🚀 Canlı Tarayıcı Eşitlemesini Başlat</button>
+            </div>
+
+            <!-- Tab Content: Copy - Paste -->
+            <div id="syncContentPaste" style="display: none;">
+
+                <div style="margin-bottom: 12px; color: var(--text-muted); font-size: 0.85rem; line-height: 1.4;">
+                    İş Bankası İnternet Şubesi <b>"Yatırım > Portföyüm"</b> ekranındaki tabloyu fare ile seçip kopyalayın (<b>Ctrl+C</b>) ve aşağıdaki kutuya yapıştırın (<b>Ctrl+V</b>).
+                </div>
+                <textarea id="pasteSyncText" rows="6" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; padding: 10px; color: var(--text-main); font-family: monospace; font-size: 0.85rem; resize: vertical;" placeholder="Örnek:&#10;TIV - İŞ PORTFÖY PARA PİYASASI FONU    10.000,00    1,2345    12.345,00&#10;AFA - İŞ PORTFÖY AMERİKAN HİSSE FONU    2.500,00     4,5678    11.419,50&#10;Kullanılabilir Bakiye: 5.420,00 TL"></textarea>
+                <div id="pasteSyncStatus" style="display: none; padding: 8px 12px; border-radius: 4px; margin-top: 10px; font-size: 0.85rem;"></div>
+                <button class="btn btn-primary" style="margin-top: 12px; width: 100%;" onclick="submitPasteSync()">🚀 Metinden Portföyü Eşitle</button>
+            </div>
+
+            <!-- Tab Content: Excel / CSV Upload -->
+            <div id="syncContentUpload" style="display: none;">
+                <div style="margin-bottom: 12px; color: var(--text-muted); font-size: 0.85rem;">
+                    İş Bankası veya İş Yatırım'dan indirdiğiniz <b>.xlsx, .xls veya .csv</b> uzantılı portföy ekstresini yükleyin.
+                </div>
+                <div id="dropZone" style="border: 2px dashed rgba(255,255,255,0.2); border-radius: 8px; padding: 30px; text-align: center; background: rgba(255,255,255,0.02); cursor: pointer; transition: all 0.2s ease;" onclick="document.getElementById('excelFileInput').click()">
+                    <div style="font-size: 2rem; margin-bottom: 8px;">📂</div>
+                    <div style="font-weight: 500; margin-bottom: 4px;">Dosyayı buraya sürükleyip bırakın veya tıklayın</div>
+                    <div style="font-size: 0.75rem; color: var(--text-muted);">Desteklenen formatlar: .xlsx, .xls, .csv</div>
+                    <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" style="display: none;" onchange="handleFileSelect(event)">
+                </div>
+                <div id="uploadSyncStatus" style="display: none; padding: 8px 12px; border-radius: 4px; margin-top: 10px; font-size: 0.85rem;"></div>
+            </div>
+
             <!-- Tab Content: Pending Trades -->
-            <div id="syncContentPending">
+            <div id="syncContentPending" style="display: none;">
                 <div id="noPendingTrades" style="padding: 30px; text-align: center; color: var(--text-muted);">
                     E-postadan taranmış bekleyen onaylanmamış işlem bulunmuyor.
                 </div>
@@ -314,6 +399,7 @@
             </div>
         </div>
     </div>
+
     <!-- IPO Detail Modal -->
     <div class="modal-overlay" id="ipoDetailModal">
         <div class="modal card" style="max-width: 600px; width: 90%; max-height: 85vh; overflow-y: auto;">
@@ -338,10 +424,273 @@
         </div>
     </div>
 
-    <script src="/static/app.js?v=29"></script>
+    <!-- Quant Backtest Modal -->
+    <div class="modal-overlay" id="backtestModal">
+        <div class="modal card" style="max-width: 800px; width: 92%; max-height: 90vh; overflow-y: auto;">
+            <div class="modal-header">
+                <h2>🧪 Quant Backtest (Geçmişe Dönük Test)</h2>
+                <button class="close-btn" onclick="closeBacktestModal()">&times;</button>
+            </div>
+            
+            <div class="sync-tabs" style="display: flex; border-bottom: 1px solid rgba(255,255,255,0.1); margin-top: 15px; margin-bottom: 15px; gap: 15px;">
+                <button type="button" class="market-tab active" id="tabBtSim" onclick="switchBacktestTab('sim')" style="background: none; border: none; padding-bottom: 8px; font-weight: 600;">🧪 Simülasyon & Backtest</button>
+                <button type="button" class="market-tab" id="tabBtOpt" onclick="switchBacktestTab('opt')" style="background: none; border: none; padding-bottom: 8px; font-weight: 600;">⚙️ Strateji Optimizasyon Paneli</button>
+            </div>
+
+            <div id="btTabContentSim">
+                <form id="backtestForm" onsubmit="submitBacktest(event)" style="margin-top: 5px;">
+                    <div id="backtestError" style="display: none; color: var(--danger); background: rgba(242, 54, 69, 0.1); border: 1px solid var(--danger); padding: 10px; border-radius: 6px; margin-bottom: 15px; font-size: 0.9rem;"></div>
+                    
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                        <div class="form-group">
+                            <label>Başlangıç Tarihi</label>
+                            <input type="date" id="btStartDate" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Bitiş Tarihi</label>
+                            <input type="date" id="btEndDate" required>
+                        </div>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                        <div class="form-group">
+                            <label>Başlangıç Sermayesi (₺)</label>
+                            <input type="number" id="btInitialCapital" value="50000" step="1000" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Test Edilecek Fonlar</label>
+                            <select id="btFunds" multiple style="height: 75px; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); color: var(--text-main); border-radius: 6px; padding: 6px;">
+                                <option value="TEFAS:TIE" selected>TIE (İş Portföy BIST 30)</option>
+                                <option value="TEFAS:TI3" selected>TI3 (İş Portföy Teknoloji)</option>
+                                <option value="TEFAS:IPB">IPB (İş Portföy Para Piyasası)</option>
+                                <option value="TEFAS:TI1">TI1 (İş Portföy Hisse Senedi)</option>
+                            </select>
+                            <small style="color: var(--text-muted); font-size: 0.72rem;">Ctrl / Cmd tuşuna basılı tutarak birden fazla fon seçebilirsiniz.</small>
+                        </div>
+                    </div>
+
+                    <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); padding: 12px; border-radius: 6px; margin-top: 10px; margin-bottom: 15px;">
+                        <div style="font-size: 0.82rem; font-weight: 600; color: var(--accent-blue); margin-bottom: 4px;">⚖️ Pozisyon Büyüklüğü & Risk Yönetimi (Position Sizing)</div>
+                        <div style="font-size: 0.74rem; color: var(--text-muted); margin-bottom: 10px;">Alım-satım sinyalleri oluştuğunda sermayenin fonlara ne oranda ve hangi risk katsayısı ile dağıtılacağını belirler.</div>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                            <div style="background: rgba(0,0,0,0.2); padding: 8px 10px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.04);">
+                                <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 0.82rem; font-weight: 500; color: var(--text-main); margin-bottom: 4px;">
+                                    <input type="checkbox" id="btUseKelly" checked style="width: auto; margin: 0;"> 🎯 Kelly Kriteri
+                                </label>
+                                <div style="font-size: 0.72rem; color: var(--text-muted); line-height: 1.3;">Stratejinin geçmiş kazanma oranı (Win Rate) ve kazanç/kayıp rasyosuna göre optimal sermaye miktarını dinamik olarak hesaplar.</div>
+                            </div>
+                            <div style="background: rgba(0,0,0,0.2); padding: 8px 10px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.04);">
+                                <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 0.82rem; font-weight: 500; color: var(--text-main); margin-bottom: 4px;">
+                                    <input type="checkbox" id="btUseAtr" checked style="width: auto; margin: 0;"> 📊 Risk Paritesi (ATR Volatilite)
+                                </label>
+                                <div style="font-size: 0.72rem; color: var(--text-muted); line-height: 1.3;">Fonların günlük volatilite (ATR) seviyelerini ölçerek, yüksek volatiliteli varlıklara daha az, düşük volatiliteli varlıklara daha fazla ağırlık verir.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); padding: 12px; border-radius: 6px; margin-bottom: 15px;">
+                        <div style="font-size: 0.82rem; font-weight: 600; color: var(--accent-blue); margin-bottom: 8px;">💵 Nakit Nemalandırma (Cash Yield) Ayarları</div>
+                        <div style="display: flex; gap: 20px; align-items: center; flex-wrap: wrap;">
+                            <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 0.82rem;">
+                                <input type="checkbox" id="btAccrueCash" checked style="width: auto; margin: 0;"> Atıl Nakdi PPF (Para Piyasası Fonu) Olarak Nemalandır
+                            </label>
+                            <div style="display: flex; align-items: center; gap: 6px;">
+                                <span style="font-size: 0.78rem; color: var(--text-muted);">Yıllık Net Oran: %</span>
+                                <input type="number" id="btCashYieldRate" value="40.0" step="0.5" min="0" max="100" style="width: 70px; font-size: 0.78rem; padding: 4px; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); color: var(--text-main); border-radius: 4px;">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); padding: 12px; border-radius: 6px; margin-bottom: 15px;">
+                        <div style="font-size: 0.82rem; font-weight: 600; color: var(--accent-blue); margin-bottom: 8px;">🛡️ İleri Düzey Validasyon & Overfitting Koruma Testleri</div>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; align-items: center;">
+                            <div>
+                                <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 0.82rem; margin-bottom: 4px;">
+                                    <input type="checkbox" id="btRunWf" style="width: auto; margin: 0;"> ⚡ Walk-Forward Analizi (WFE)
+                                </label>
+                                <select id="btWfPreset" style="width: 100%; font-size: 0.78rem; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); color: var(--text-main); border-radius: 4px; padding: 4px;">
+                                    <option value="turkey_standard" selected>TR Standart (4 Ay Eğitim / 1 Ay Test)</option>
+                                    <option value="turkey_fast">TR Hızlı (3 Ay Eğitim / 1 Ay Test)</option>
+                                    <option value="turkey_macro">TR Makro (6 Ay Eğitim / 2 Ay Test)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 0.82rem; margin-bottom: 4px;">
+                                    <input type="checkbox" id="btRunMc" style="width: auto; margin: 0;"> 🎲 Monte Carlo Validasyonu
+                                </label>
+                                <div style="display: flex; align-items: center; gap: 6px;">
+                                    <input type="number" id="btMcSims" value="500" step="100" min="100" max="2000" style="width: 80px; font-size: 0.78rem; padding: 4px; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); color: var(--text-main); border-radius: 4px;">
+                                    <span style="font-size: 0.75rem; color: var(--text-muted);">Simülasyon</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100" id="btnRunBacktestSubmit">🚀 Backtest'i Çalıştır</button>
+                </form>
+
+                <!-- Results Section -->
+                <div id="backtestResultsSection" style="display: none; margin-top: 25px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 20px;">
+                    <h3 style="margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center;">
+                        <span>📊 Backtest Sonuçları</span>
+                        <a id="btFullReportLink" href="#" target="_blank" class="btn btn-secondary btn-sm" style="text-decoration: none;">📄 Tam HTML Raporunu Aç</a>
+                    </h3>
+
+                    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 15px;">
+                        <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); text-align: center;">
+                            <div style="font-size: 0.75rem; color: var(--text-muted);">Net Getiri</div>
+                            <div id="btReturnVal" style="font-size: 1.15rem; font-weight: 700; color: var(--accent-green);">---</div>
+                        </div>
+                        <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); text-align: center;">
+                            <div style="font-size: 0.75rem; color: var(--text-muted);">Maks. Düşüş (Max DD)</div>
+                            <div id="btMaxDdVal" style="font-size: 1.15rem; font-weight: 700; color: var(--danger);">---</div>
+                        </div>
+                        <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); text-align: center;">
+                            <div style="font-size: 0.75rem; color: var(--text-muted);">Sharpe Oranı</div>
+                            <div id="btSharpeVal" style="font-size: 1.15rem; font-weight: 700; color: var(--accent-blue);">---</div>
+                        </div>
+                        <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); text-align: center;">
+                            <div style="font-size: 0.75rem; color: var(--text-muted);">Sortino Oranı</div>
+                            <div id="btSortinoVal" style="font-size: 1.15rem; font-weight: 700; color: var(--accent-blue);">---</div>
+                        </div>
+                        <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); text-align: center;">
+                            <div style="font-size: 0.75rem; color: var(--text-muted);">Calmar Oranı</div>
+                            <div id="btCalmarVal" style="font-size: 1.15rem; font-weight: 700; color: var(--text-main);">---</div>
+                        </div>
+                        <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); text-align: center;">
+                            <div style="font-size: 0.75rem; color: var(--text-muted);">VaR (%95 Günlük)</div>
+                            <div id="btVarVal" style="font-size: 1.15rem; font-weight: 700; color: var(--warning);">---</div>
+                        </div>
+                        <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); text-align: center;">
+                            <div style="font-size: 0.75rem; color: var(--text-muted);">Kazanma Oranı (Win Rate)</div>
+                            <div id="btWinRateVal" style="font-size: 1.15rem; font-weight: 700; color: var(--success);">---</div>
+                        </div>
+                        <div style="background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); text-align: center;">
+                            <div style="font-size: 0.75rem; color: var(--text-muted);">İşlem Sayısı</div>
+                            <div id="btTradesVal" style="font-size: 1.15rem; font-weight: 700; color: var(--text-main);">---</div>
+                        </div>
+                    </div>
+
+                    <!-- Advanced Analysis Section (WFE & Monte Carlo) -->
+                    <div id="btAdvancedAnalysisSection" style="display: none; margin-bottom: 15px;">
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;" id="btAdvancedCardsContainer">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+
+                    <!-- Equity Curve Chart -->
+                    <div style="background: rgba(0,0,0,0.2); padding: 15px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); margin-bottom: 15px;">
+                        <h4 style="margin-bottom: 10px; font-size: 0.9rem; color: var(--text-muted);">Portföy Değer Eğrisi</h4>
+                        <canvas id="btEquityChart" style="max-height: 250px;"></canvas>
+                    </div>
+
+                    <!-- Q3 Benchmark Summary Table -->
+                    <div id="btBenchmarkSection" style="background: rgba(0,0,0,0.2); padding: 15px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); display: none;">
+                        <h4 style="margin-bottom: 10px; font-size: 0.85rem; color: var(--accent-blue);">🏆 Q3 Benchmark Kıyaslama Özet Tablosu (CAPM & Beta)</h4>
+                        <div style="max-height: 180px; overflow-y: auto;">
+                            <table class="data-table" style="width: 100%; font-size: 0.78rem;">
+                                <thead>
+                                    <tr>
+                                        <th>Fon</th>
+                                        <th>Tanım</th>
+                                        <th>Alpha (α)</th>
+                                        <th>Beta (β)</th>
+                                        <th>R²</th>
+                                        <th>BM Getiri</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="btBenchmarkTableBody">
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="btTabContentOpt" style="display: none;">
+                <div style="margin-bottom: 12px; color: var(--text-muted); font-size: 0.85rem; line-height: 1.4;">
+                    Stratejinin kurallarını (RSI Aşırı Satım, Dipten Alım ve Kar Alım ATR Çarpanları) Monte Carlo rastgele arama algoritmalarıyla tarayın. Bulunan <b>En İyi 5 Kurumsal Parametre Seti</b> p-değeri anlamlılık testi ve aşırı öğrenme stabilite rasyolarıyla birlikte listelenecektir.
+                </div>
+                
+                <form id="optForm" onsubmit="submitOptimization(event)" style="margin-top: 10px;">
+                    <div id="optError" style="display: none; color: var(--danger); background: rgba(242, 54, 69, 0.1); border: 1px solid var(--danger); padding: 10px; border-radius: 6px; margin-bottom: 15px; font-size: 0.9rem;"></div>
+                    
+                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 15px;">
+                        <div class="form-group">
+                            <label>Hedef Metrik (Objective)</label>
+                            <select id="optObjective" style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); color: var(--text-main); border-radius: 6px; padding: 6px; width: 100%;">
+                                <option value="sharpe" selected>Sharpe Oranı (Risk-Adjusted)</option>
+                                <option value="sortino">Sortino Oranı (Downside-Risk)</option>
+                                <option value="calmar">Calmar Oranı (MaxDD-Adjusted)</option>
+                                <option value="return">Net Getiri (Total Return)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Tarama Yöntemi</label>
+                            <select id="optMethod" style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); color: var(--text-main); border-radius: 6px; padding: 6px; width: 100%;">
+                                <option value="random_search" selected>🎲 Random Search (Monte Carlo Sampling)</option>
+                                <option value="grid">📊 Grid Search (Tüm Kombinasyonlar)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Maks. Simülasyon (Eval)</label>
+                            <input type="number" id="optMaxEvals" value="25" min="5" max="100" style="width: 100%;">
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100" id="btnRunOptSubmit">⚙️ Strateji Optimizasyonunu Koştur</button>
+                </form>
+
+                <div id="optResultsSection" style="display: none; margin-top: 20px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 15px;">
+                    <div id="optSummaryBox" style="background: rgba(255,255,255,0.03); padding: 12px; border-radius: 8px; margin-bottom: 15px; border: 1px solid rgba(255,255,255,0.05); font-size: 0.85rem;"></div>
+                    
+                    <h4 style="margin-bottom: 10px; font-size: 0.85rem; color: var(--accent-green);">🏆 En İyi 5 Kurumsal Parametre Seti (Overfitting Analizli)</h4>
+                    <div style="overflow-x: auto;">
+                        <table class="data-table" style="width: 100%; font-size: 0.78rem;">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>RSI Oversold</th>
+                                    <th>Dip Buy ATR</th>
+                                    <th>Profit ATR</th>
+                                    <th>Getiri</th>
+                                    <th>Sharpe</th>
+                                    <th>Max DD</th>
+                                    <th>P-Değeri</th>
+                                    <th>Stabilite</th>
+                                    <th>İşlem</th>
+                                </tr>
+                            </thead>
+                            <tbody id="optCandidatesTableBody">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Signal Detail & Technical Analysis Modal -->
+    <div class="modal-overlay" id="signalDetailModal">
+        <div class="modal card" style="max-width: 600px; width: 92%; max-height: 88vh; overflow-y: auto;">
+            <div class="modal-header">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <h2 id="sigModalTitle" style="margin: 0;">Sinyal Detay & Teknik Analiz</h2>
+                    <span id="sigModalBadge" class="badge BUY">BUY</span>
+                </div>
+                <button class="close-btn" onclick="closeSignalDetailModal()">&times;</button>
+            </div>
+            
+            <div id="sigModalBody" style="display: flex; flex-direction: column; gap: 15px; margin-top: 5px;">
+                <!-- Populated by JS -->
+            </div>
+
+            <div style="margin-top: 20px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 15px;">
+                <button id="sigModalActionBtn" class="btn btn-primary w-100">Hızlı İşlem Yap</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/app.js?v=14"></script>
 </body>
 </html>
-
-
-
-

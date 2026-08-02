@@ -54,11 +54,9 @@ class Repository:
         """
         prices = {}
         for code in asset_codes:
-            # Assumes the storage adapter provides get_latest_price method
-            if hasattr(self.storage, 'get_latest_price'):
-                price = self.storage.get_latest_price(code)
-                if price is not None:
-                    prices[code] = price
+            price = self.storage.get_latest_price(code)
+            if price is not None:
+                prices[code] = price
         return prices
 
     def get_active_signals(self) -> List[Signal]:

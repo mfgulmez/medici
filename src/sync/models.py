@@ -23,10 +23,32 @@ class ParsedTrade:
     notes: str = ''
 
 @dataclass
+class BankAccountDetail:
+    account_no: str
+    iban: str = ''
+    account_name: str = ''
+    currency: str = 'TRY'
+    balance: Decimal = Decimal('0')
+    available_balance: Decimal = Decimal('0')
+    account_type: str = 'VADESIZ' # VADESIZ, VADELI, DOVIZ, ALTIN
+
+@dataclass
+class AccountTransaction:
+    date: datetime
+    description: str
+    amount: Decimal
+    balance_after: Decimal = Decimal('0')
+    receipt_no: str = ''
+    account_no: str = ''
+    transaction_type: str = '' # TRANSFER, EFT, FAST, VIRMAN, FON_ALIS, FON_SATIS, TEMETTU, FAİZ, OTHER
+
+@dataclass
 class ParsedPortfolio:
     holdings: list[ParsedHolding]
     cash_balance: Decimal
     statement_date: datetime
+    bank_accounts: list[BankAccountDetail] = field(default_factory=list)
+    account_transactions: list[AccountTransaction] = field(default_factory=list)
 
 @dataclass
 class ReconciliationReport:
@@ -36,6 +58,8 @@ class ReconciliationReport:
     cost_basis_diffs: list[dict] = field(default_factory=list) # [{'asset_code': str, 'parsed': Decimal, 'local': Decimal, 'diff': Decimal}]
     cash_diff: Decimal = Decimal('0')                          # parsed_cash - local_cash
     unmatched_trades: list[ParsedTrade] = field(default_factory=list)
+    unmatched_transactions: list[AccountTransaction] = field(default_factory=list)
+
 
 @dataclass
 class SyncResult:
@@ -43,6 +67,7 @@ class SyncResult:
     timestamp: datetime
     report: ReconciliationReport
     errors: list[str] = field(default_factory=list)
+    pending_trades_created: int = 0
 
 @dataclass
 class SyncLog:

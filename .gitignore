@@ -33,3 +33,20 @@ htmlcov/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Coverage & Debug Dumps
+coverage.json
+data/*.txt
+data/isbank_menu_debug.html
+data/chrome_profile_debug_menu/
+data/chrome_profile_diag/
+data/chrome_profile/
+data/backtest_results/
+data/cache/
+data/raw/
+data/reports/
+scratch/
+
+# Graphify Output
+graphify-out/
+

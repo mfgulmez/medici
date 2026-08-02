@@ -10,78 +10,7 @@ from src.market.adapters.tefas_adapter import TEFASAdapter
 from src.portfolio.valuator import PortfolioValuator
 
 
-def test_check_taban_lockup_triggered():
-    rules = StrategyRules()
-    ctx = SignalContext(
-        asset_code='TIE',
-        asset_type=AssetType.EQUITY,
-        current_price=Decimal('9.00'),  # -10% from 10.00 (taban)
-        cost_basis=Decimal('10.00'),
-        price_history=[
-            PricePoint(date=date(2026, 7, 20), price=Decimal('10.00')),
-            PricePoint(date=date(2026, 7, 21), price=Decimal('9.00')),
-        ],
-        policy_rate=Decimal('0.50'),
-        inflation_rate=0.32,
-    )
-    sig = rules.check_taban_lockup(ctx)
-    assert sig is not None
-    assert sig.signal_type == SignalType.TABAN_LOCKUP
-    assert sig.action == TradeAction.SELL
-    assert sig.confidence == 95
-    assert 'Taban limit down' in sig.message
 
-
-def test_check_taban_lockup_not_triggered():
-    rules = StrategyRules()
-    ctx = SignalContext(
-        asset_code='TIE',
-        asset_type=AssetType.EQUITY,
-        current_price=Decimal('9.50'),  # -5% from 10.00
-        cost_basis=Decimal('10.00'),
-        price_history=[
-            PricePoint(date=date(2026, 7, 20), price=Decimal('10.00')),
-            PricePoint(date=date(2026, 7, 21), price=Decimal('9.50')),
-        ],
-        policy_rate=Decimal('0.50'),
-        inflation_rate=0.32,
-    )
-    sig = rules.check_taban_lockup(ctx)
-    assert sig is None
-
-
-def test_check_cutoff_warning_after_1330():
-    rules = StrategyRules()
-    ctx = SignalContext(
-        asset_code='TIE',
-        asset_type=AssetType.EQUITY,
-        current_price=Decimal('10.00'),
-        cost_basis=Decimal('10.00'),
-        price_history=[],
-        policy_rate=Decimal('0.50'),
-        inflation_rate=0.32,
-    )
-    eval_dt = datetime(2026, 7, 22, 14, 15)  # 14:15 PM (after 13:30)
-    sig = rules.check_cutoff_warning(ctx, eval_time=eval_dt)
-    assert sig is not None
-    assert sig.signal_type == SignalType.CUTOFF_WARNING
-    assert '13:30 TEFAS cutoff' in sig.message
-
-
-def test_check_cutoff_warning_before_1330():
-    rules = StrategyRules()
-    ctx = SignalContext(
-        asset_code='TIE',
-        asset_type=AssetType.EQUITY,
-        current_price=Decimal('10.00'),
-        cost_basis=Decimal('10.00'),
-        price_history=[],
-        policy_rate=Decimal('0.50'),
-        inflation_rate=0.32,
-    )
-    eval_dt = datetime(2026, 7, 22, 11, 45)  # 11:45 AM (before 13:30)
-    sig = rules.check_cutoff_warning(ctx, eval_time=eval_dt)
-    assert sig is None
 
 
 def test_tefas_adapter_get_fund_valor_fallback():

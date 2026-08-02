@@ -4,7 +4,7 @@ import pytest
 from unittest.mock import MagicMock
 
 from src.core.models import MarketRegime, SignalType, TradeAction, AssetType, PricePoint
-from src.signals.rules import StrategyRules
+from src.signals.rules import StrategyRules, check_ipo_alert, CeilingBreakRule
 from src.signals.models import SignalContext
 from src.signals.engine import SignalEngine
 
@@ -17,7 +17,7 @@ def test_check_ipo_alert_bull_regime():
         'book_building_dates': '20-22 July 2026',
         'status': 'ACTIVE'
     }]
-    signals = rules.check_ipo_alert(ipos, market_regime=MarketRegime.BULL)
+    signals = check_ipo_alert(ipos, market_regime=MarketRegime.BULL)
     assert len(signals) == 1
     sig = signals[0]
     assert sig.signal_type == SignalType.IPO_ALERT
@@ -35,7 +35,7 @@ def test_check_ipo_alert_neutral_regime():
         'book_building_dates': '20-22 July 2026',
         'status': 'ACTIVE'
     }]
-    signals = rules.check_ipo_alert(ipos, market_regime=MarketRegime.NEUTRAL)
+    signals = check_ipo_alert(ipos, market_regime=MarketRegime.NEUTRAL)
     assert len(signals) == 1
     sig = signals[0]
     assert sig.confidence == 85
@@ -50,7 +50,7 @@ def test_check_ipo_alert_bear_regime():
         'book_building_dates': '20-22 July 2026',
         'status': 'ACTIVE'
     }]
-    signals = rules.check_ipo_alert(ipos, market_regime=MarketRegime.BEAR)
+    signals = check_ipo_alert(ipos, market_regime=MarketRegime.BEAR)
     assert len(signals) == 1
     sig = signals[0]
     assert sig.confidence == 40
@@ -63,7 +63,7 @@ def test_check_ipo_alert_filters_non_active():
         {'company': 'Upcoming A.S.', 'asset_code': 'UPC', 'status': 'UPCOMING'},
         {'company': 'Completed A.S.', 'asset_code': 'CMP', 'status': 'COMPLETED'},
     ]
-    signals = rules.check_ipo_alert(ipos, market_regime=MarketRegime.BULL)
+    signals = check_ipo_alert(ipos, market_regime=MarketRegime.BULL)
     assert len(signals) == 0
 
 
@@ -81,7 +81,7 @@ def test_check_ceiling_break_locked():
         policy_rate=Decimal('0.50'),
         inflation_rate=0.32,
     )
-    signal = rules.check_ceiling_break(ctx)
+    signal = CeilingBreakRule().evaluate(ctx)
     assert signal is None  # Ceiling intact (+10.0%)
 
 
@@ -99,7 +99,7 @@ def test_check_ceiling_break_broken():
         policy_rate=Decimal('0.50'),
         inflation_rate=0.32,
     )
-    signal = rules.check_ceiling_break(ctx)
+    signal = CeilingBreakRule().evaluate(ctx)
     assert signal is not None
     assert signal.signal_type == SignalType.CEILING_BREAK
     assert signal.action == TradeAction.SELL
@@ -120,7 +120,7 @@ def test_check_ceiling_break_insufficient_history():
         policy_rate=Decimal('0.50'),
         inflation_rate=0.32,
     )
-    assert rules.check_ceiling_break(ctx) is None
+    assert CeilingBreakRule().evaluate(ctx) is None
 
 
 def test_signal_engine_evaluate_ipos():
@@ -128,7 +128,7 @@ def test_signal_engine_evaluate_ipos():
     mock_storage = MagicMock()
     mock_storage.get_signals.return_value = []
 
-    engine = SignalEngine(rules=rules, storage=mock_storage)
+    engine = SignalEngine(rules=rules.get_rules(), cooldown_days=rules.cooldown_days, storage=mock_storage)
     ipos = [{
         'company': 'New IPO',
         'asset_code': 'NIPO',

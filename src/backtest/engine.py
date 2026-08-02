@@ -1,0 +1,573 @@
+import logging
+from datetime import date, timedelta
+from typing import List, Dict, Optional
+from decimal import Decimal
+import uuid
+import numpy as np
+
+from src.core.models import AssetType, TradeAction, Signal, MarketRegime
+from src.core.config import AppConfig
+from src.portfolio.tracker import PortfolioTracker
+from src.portfolio.valuator import PortfolioValuator
+from src.portfolio.risk_manager import RiskManager
+from src.signals.engine import SignalEngine
+from src.signals.models import SignalContext
+from src.signals.indicators import TechnicalIndicators
+from src.portfolio.allocator import PortfolioAllocator
+from src.backtest.models import (
+    BacktestConfig, BacktestResult, DailySnapshot, TradeRecord,
+    BENCHMARK_FUNDS
+)
+from src.backtest.data_loader import HistoricalDataLoader
+from src.backtest.simulator import MockMarketService, MockOEMS, MockStorage
+
+logger = logging.getLogger(__name__)
+
+
+class BacktestEngine:
+    """
+    Orchestrates the entire backtest simulation.
+    
+    Improvements over the original dual-engine architecture:
+    - Single unified engine (consolidated from src/backtest + src/backtester)
+    - RiskManager integrated into order pipeline
+    - Configurable risk-free rate from BacktestConfig (no more hardcoded values)
+    - Valör settlement delay simulation via MockOEMS
+    - Stopaj withholding tax simulation via MockOEMS
+    - Market regime tracking (BULL/NEUTRAL/BEAR)
+    - Extended metrics via PerformanceMetrics library
+    - Multi-benchmark comparison (all 9 fund categories)
+    """
+    
+    def __init__(
+        self, 
+        config: BacktestConfig, 
+        data_loader: HistoricalDataLoader,
+        signal_engine: SignalEngine,
+        allocator: PortfolioAllocator,
+        app_config: AppConfig
+    ):
+        self.config = config
+        self.data_loader = data_loader
+        self.signal_engine = signal_engine
+        self.allocator = allocator
+        self.app_config = app_config
+        
+        # Override config flags for A/B testing
+        self.allocator._use_kelly = self.config.use_kelly
+        self.allocator._use_atr = self.config.use_atr
+        
+        self.mock_storage = MockStorage()
+        self.tracker = PortfolioTracker(self.mock_storage)
+        self.mock_storage.tracker = self.tracker
+        self.tracker.cash_balance = self.config.initial_capital
+        
+        self.market = MockMarketService(self.data_loader)
+        self.market.set_date(self.config.start_date)
+        
+        # Initialize holdings at actual first-day prices
+        from datetime import datetime, timezone
+        from src.core.models import Holding
+        for asset_code, qty in self.config.initial_holdings.items():
+            real_price = self.market.get_latest_price(asset_code)
+            if real_price <= Decimal('0'):
+                real_price = Decimal('1.0')
+            h = Holding(
+                asset_code=asset_code,
+                asset_type=AssetType.EQUITY,
+                quantity=qty,
+                cost_basis=real_price,
+                purchase_date=datetime.now(timezone.utc)
+            )
+            self.mock_storage.save_holding(h)
+        
+        self.oems = MockOEMS(self.tracker, self.market, self.config)
+        self.valuator = PortfolioValuator(self.tracker, self.market, storage=self.mock_storage)
+        
+        # RiskManager integration
+        self.risk_manager = None
+        if self.config.enable_risk_manager:
+            self.risk_manager = RiskManager(max_asset_weight=self.config.max_asset_weight)
+        
+        self.snapshots: List[DailySnapshot] = []
+        self.error_log: List[str] = []
+        
+        # Market regime tracking (from backtester/simulator.py regime logic)
+        self.current_regime = MarketRegime.NEUTRAL
+        
+        from src.signals.regime_detector import CompositeRegimeDetector
+        self.regime_detector = CompositeRegimeDetector()
+        
+    def run(self, funds_to_trade: List[str]) -> BacktestResult:
+        """Run the full backtest simulation."""
+        logger.info(f"Starting Backtest from {self.config.start_date} to {self.config.end_date}")
+        logger.info(f"Config: rf={self.config.risk_free_rate}, "
+                     f"valor={self.config.simulate_valor}, "
+                     f"stopaj={self.config.simulate_stopaj}, "
+                     f"risk_mgr={self.config.enable_risk_manager}")
+        
+        # Activate look-ahead bias protection
+        self.data_loader.simulation_end_date = self.config.end_date
+        
+        current_date = self.config.start_date
+        
+        while current_date <= self.config.end_date:
+            self.market.set_date(current_date)
+            
+            if current_date.weekday() >= 5:  # Skip weekends
+                current_date += timedelta(days=1)
+                continue
+                
+            try:
+                # 0. Process pending valör settlements
+                self.oems.process_settlements(current_date)
+                
+                # 1. Accrue daily interest on idle cash (PPF / Money Market fund accrual including weekends/holidays)
+                if getattr(self.config, 'accrue_cash_yield', True) and self.tracker.cash_balance > Decimal('0'):
+                    days_elapsed = (current_date - self._last_accrual_date).days if hasattr(self, '_last_accrual_date') and self._last_accrual_date else 1
+                    rate_to_use = getattr(self.config, 'cash_yield_annual_rate', self.config.risk_free_rate)
+                    if rate_to_use > 1.0:
+                        rate_to_use = rate_to_use / 100.0
+                    daily_yield = Decimal(str(rate_to_use)) / Decimal('365')
+                    interest_earned = self.tracker.cash_balance * (daily_yield * Decimal(str(days_elapsed)))
+                    self.tracker.cash_balance += interest_earned
+                self._last_accrual_date = current_date
+                    
+                # 2. Update market regime
+                self._update_regime(current_date, funds_to_trade)
+                
+                # 3. Simulate trading day
+                self._simulate_day(current_date, funds_to_trade)
+            except Exception as e:
+                msg = f"Error simulating day {current_date}: {e}"
+                logger.error(msg)
+                self.error_log.append(msg)
+                
+            # 4. Snapshot end of day
+            self._take_snapshot(current_date)
+            
+            # Assertion: market date must match loop date (consistency check)
+            assert self.market.current_date == current_date, \
+                f"Date mismatch: market={self.market.current_date}, loop={current_date}"
+            
+            current_date += timedelta(days=1)
+            
+        return self._generate_report()
+    
+    def _update_regime(self, current_date: date, funds_to_trade: List[str]):
+        """
+        Detect market regime using TIE as market proxy.
+        Consolidated from src/backtester/simulator.py regime detection logic.
+        """
+        # Build market data
+        market_data = {
+            'price_histories': {},
+            'policy_rate': Decimal('50.0'),
+            'usd_try_rate': [] 
+        }
+        for fund in funds_to_trade:
+            code = fund.split(":")[1] if ":" in fund else fund
+            history = self.market.get_price_history(code, 60)
+            if history:
+                market_data['price_histories'][code] = history
+                
+        try:
+            new_regime = self.regime_detector.detect_regime(market_data)
+            # if we get NEUTRAL because of insufficient data, we might not want to override,
+            # but detect_regime returns NEUTRAL gracefully.
+            self.current_regime = new_regime
+            return
+        except Exception as e:
+            logger.warning(f"Composite regime detector failed: {e}")
+
+        # Fall back to old logic if detector fails
+        # Use TIE as BIST market proxy (or first equity fund available)
+        market_proxy = 'TIE'
+        proxy_found = False
+        for f in funds_to_trade:
+            code = f.split(":")[1] if ":" in f else f
+            if code in ('TIE', 'TTE', 'AYA'):
+                market_proxy = code
+                proxy_found = True
+                break
+        
+        if not proxy_found:
+            return  # Can't determine regime without equity proxy
+        
+        history = self.market.get_price_history(market_proxy, 60)
+        if len(history) < 51:  # Need enough data for SMA(50)
+            return
+            
+        prices_dec = [p.price for p in history]
+        
+        # Volatility check
+        vol = TechnicalIndicators.annualized_volatility(prices_dec, period=20)
+        
+        # SMA crossover check
+        crossover = TechnicalIndicators.sma_crossover(prices_dec, 20, 50)
+        
+        if vol is not None and vol > 0.35:
+            self.current_regime = MarketRegime.BEAR
+        elif crossover == 'GOLDEN_CROSS':
+            self.current_regime = MarketRegime.BULL
+        elif crossover == 'DEATH_CROSS':
+            self.current_regime = MarketRegime.BEAR
+        # Otherwise maintain current regime (no change on NONE)
+        
+    def _simulate_day(self, current_date: date, funds_to_trade: List[str]):
+        """Simulate one day of trading."""
+        # 1. Generate Signals
+        contexts = []
+        for fund in funds_to_trade:
+            parts = fund.split(":")
+            if len(parts) == 2:
+                asset_code = parts[1]
+            else:
+                asset_code = fund
+                
+            # Use proper asset type classification
+            from src.backtest.simulator import _classify_asset
+            asset_type = _classify_asset(asset_code)
+                
+            price = self.market.get_latest_price(asset_code)
+            if price and price > 0:
+                history = self.market.get_price_history(asset_code, 60)
+                cb = Decimal('0.0')
+                for h in self.tracker.get_holdings():
+                    if h.asset_code == asset_code:
+                        cb = h.cost_basis
+                        break
+                ctx = SignalContext(
+                    asset_code=asset_code, 
+                    asset_type=asset_type, 
+                    current_price=price,
+                    cost_basis=cb,
+                    price_history=history
+                )
+                contexts.append(ctx)
+                
+        new_signals = self.signal_engine.evaluate(contexts)
+        
+        # 2. Convert Signals to Execution Orders via Allocator
+        if new_signals:
+            summary = self.valuator.get_portfolio_summary()
+            try:
+                ctx_map = {c.asset_code: c for c in contexts}
+                orders = self.allocator.allocate(new_signals, summary, ctx_map)
+                
+                # 2.5 Apply RiskManager filter (NEW: was missing in original engine)
+                if self.risk_manager and orders:
+                    orders = self.risk_manager.filter_orders(orders, summary)
+                
+                # 3. Execute Orders (with Regime-based Position Sizing)
+                regime_scale = Decimal('1.0')
+                if getattr(self, 'current_regime', None) and hasattr(self.current_regime, 'value'):
+                    regime_val = self.current_regime.value
+                else:
+                    regime_val = str(getattr(self, 'current_regime', 'NEUTRAL'))
+
+                if 'BEAR' in regime_val:
+                    regime_scale = Decimal('0.50')  # Reduce position sizing by 50% in Bear market
+                elif 'BULL' in regime_val:
+                    regime_scale = Decimal('1.00')  # Full size in Bull market
+
+                for order in orders:
+                    effective_amount = order.amount
+                    if order.action == TradeAction.BUY and regime_scale < Decimal('1.0'):
+                        effective_amount = order.amount * regime_scale
+
+                    if effective_amount <= Decimal('0'):
+                        continue  # Skip rejected orders
+                    p = self.market.get_latest_price(order.asset_code)
+                    if p > Decimal('0'):
+                        qty = effective_amount / p
+                        a_type = _classify_asset(
+                            order.asset_code,
+                            ctx_map[order.asset_code].asset_type if order.asset_code in ctx_map else None
+                        )
+                        self.oems.execute_trade(
+                            asset_code=order.asset_code,
+                            asset_type=a_type,
+                            action=order.action,
+                            quantity=qty
+                        )
+            except Exception as e:
+                logger.warning(f"Allocation failed on {current_date}: {e}")
+                
+    def _take_snapshot(self, current_date: date):
+        """Record end-of-day portfolio state."""
+        self.valuator.invalidate_cache()
+        summary = self.valuator.get_portfolio_summary()
+        holdings_dict = {h.asset_code: h.quantity for h in self.tracker.get_holdings()}
+        
+        # Calculate pending cash from unsettled valör trades
+        pending_cash = sum(
+            ps['amount'] for ps in self.oems.pending_settlements
+        ) if self.oems.pending_settlements else Decimal('0')
+        
+        snap = DailySnapshot(
+            date=current_date.strftime("%Y-%m-%d"),
+            total_value=summary.total_value + pending_cash,
+            cash=self.tracker.cash_balance,
+            pending_cash=pending_cash,
+            holdings=holdings_dict,
+            active_signals=len(self.signal_engine.get_active_signals()),
+            regime=self.current_regime.value if hasattr(self.current_regime, 'value') else str(self.current_regime)
+        )
+        self.snapshots.append(snap)
+        
+    def _generate_report(self) -> BacktestResult:
+        """Generate comprehensive backtest report with all metrics."""
+        final_value = self.snapshots[-1].total_value if self.snapshots else self.config.initial_capital
+        total_return_pct = float(
+            (final_value - self.config.initial_capital) / self.config.initial_capital
+        ) * 100.0
+        
+        # Calculate daily returns
+        daily_returns = []
+        if len(self.snapshots) > 1:
+            for i in range(1, len(self.snapshots)):
+                prev = float(self.snapshots[i-1].total_value)
+                curr = float(self.snapshots[i].total_value)
+                if prev > 0:
+                    daily_returns.append((curr - prev) / prev)
+        
+        # --- Core metrics using risk_free_rate from config (single source of truth) ---
+        rf_annual = self.config.risk_free_rate
+        rf_daily = rf_annual / 252.0
+        
+        # Max Drawdown
+        equity_curve = np.array([float(s.total_value) for s in self.snapshots]) if self.snapshots else np.array([])
+        max_dd = 0.0
+        max_dd_duration = None
+        max_dd_recovery = None
+        
+        if len(equity_curve) > 0:
+            try:
+                from src.backtest.metrics import PerformanceMetrics
+                dd_result = PerformanceMetrics.max_drawdown(equity_curve)
+                max_dd = dd_result['max_drawdown']
+                max_dd_duration = dd_result.get('duration_days')
+                max_dd_recovery = dd_result.get('recovery_days')
+            except Exception:
+                # Fallback to simple calculation
+                peak = equity_curve[0]
+                for val in equity_curve:
+                    if val > peak:
+                        peak = val
+                    dd = (peak - val) / peak if peak > 0 else 0
+                    if dd > max_dd:
+                        max_dd = dd
+        
+        # Sharpe Ratio (using config risk-free rate)
+        sharpe = 0.0
+        sortino = None
+        calmar = None
+        var_95 = None
+        cvar_95 = None
+        omega = None
+        alpha_val = None
+        beta_val = None
+        r_sq = None
+        info_ratio = None
+        track_err = None
+        pf = None
+        wr = None
+        exp = None
+        max_cons_w = None
+        max_cons_l = None
+        benchmark_metrics = {}
+        benchmark_curves = {}
+        
+        dr_array = np.array(daily_returns) if daily_returns else np.array([])
+        
+        if len(dr_array) > 2:
+            try:
+                from src.backtest.metrics import PerformanceMetrics
+                
+                # Risk-adjusted returns
+                sharpe = PerformanceMetrics.sharpe_ratio(dr_array, rf_annual)
+                sortino = PerformanceMetrics.sortino_ratio(dr_array, rf_annual)
+                
+                # Calmar
+                if max_dd > 0:
+                    years = len(dr_array) / 252.0
+                    ann_return = (1 + total_return_pct / 100.0) ** (1 / years) - 1 if years > 0 else 0
+                    calmar = PerformanceMetrics.calmar_ratio(ann_return, max_dd, years)
+                
+                # Risk metrics
+                var_95 = PerformanceMetrics.value_at_risk(dr_array, confidence=0.95)
+                cvar_95 = PerformanceMetrics.conditional_var(dr_array, confidence=0.95)
+                omega = PerformanceMetrics.omega_ratio(dr_array, threshold=rf_daily)
+                
+                # Trade metrics
+                trade_pnls = self._compute_trade_pnls()
+                if trade_pnls:
+                    pf = PerformanceMetrics.profit_factor(trade_pnls)
+                    wr_result = PerformanceMetrics.win_rate(trade_pnls)
+                    wr = wr_result['win_rate']
+                    exp = PerformanceMetrics.expectancy(trade_pnls)
+                    cons = PerformanceMetrics.max_consecutive(trade_pnls)
+                    max_cons_w = cons['max_consecutive_wins']
+                    max_cons_l = cons['max_consecutive_losses']
+                
+                # Benchmark comparisons (for each benchmark fund that has data)
+                for bm_code in self.config.benchmark_tickers:
+                    bm_returns = self._get_benchmark_returns(bm_code)
+                    if bm_returns is not None:
+                        start_val = float(self.config.initial_capital) if float(self.config.initial_capital) > 0 else 10000.0
+                        bm_curve = [start_val]
+                        for r in bm_returns:
+                            bm_curve.append(bm_curve[-1] * (1.0 + float(r)))
+                        benchmark_curves[bm_code] = bm_curve
+                        
+                    if bm_returns is not None and len(bm_returns) == len(dr_array):
+                        try:
+                            ab = PerformanceMetrics.alpha_beta(dr_array, bm_returns, rf_annual)
+                            ir = PerformanceMetrics.information_ratio(dr_array, bm_returns)
+                            te = PerformanceMetrics.tracking_error(dr_array, bm_returns)
+                            bm_total_return = float(np.prod(1 + bm_returns) - 1) * 100
+                            
+                            benchmark_metrics[bm_code] = {
+                                'alpha': ab['alpha'],
+                                'beta': ab['beta'],
+                                'r_squared': ab['r_squared'],
+                                'information_ratio': ir,
+                                'tracking_error': te,
+                                'benchmark_return_pct': bm_total_return,
+                            }
+                            
+                            # Use primary equity benchmark for top-level alpha/beta
+                            if bm_code == 'TIE' or (alpha_val is None and bm_code in ('TTE', 'AYA')):
+                                alpha_val = ab['alpha']
+                                beta_val = ab['beta']
+                                r_sq = ab['r_squared']
+                                info_ratio = ir
+                                track_err = te
+                        except Exception as e:
+                            logger.debug(f"Benchmark metrics failed for {bm_code}: {e}")
+                            
+            except ImportError:
+                # Fallback if metrics module not available
+                excess_returns = dr_array - rf_daily
+                mean_excess = np.mean(excess_returns)
+                std_excess = np.std(excess_returns, ddof=1)
+                if std_excess > 1e-6:
+                    sharpe = (mean_excess / std_excess) * np.sqrt(252)
+
+        # Rolling metrics & analytics (Faz 2)
+        rolling_sharpe_list = []
+        rolling_dd_list = []
+        rolling_beta_list = []
+        return_dist = {}
+        trade_sum = {}
+        monthly_rets = {}
+
+        if len(dr_array) > 2:
+            try:
+                rolling_sharpe_list = PerformanceMetrics.rolling_sharpe(dr_array, rf_annual).tolist()
+                rolling_dd_list = PerformanceMetrics.rolling_drawdown(equity_curve).tolist()
+                
+                primary_bm = 'TIE' if 'TIE' in benchmark_curves else (self.config.benchmark_tickers[0] if self.config.benchmark_tickers else None)
+                if primary_bm and primary_bm in benchmark_curves:
+                    bm_rets = self._get_benchmark_returns(primary_bm)
+                    if bm_rets is not None and len(bm_rets) == len(dr_array):
+                        rolling_beta_list = PerformanceMetrics.rolling_beta(dr_array, bm_rets).tolist()
+
+                return_dist = PerformanceMetrics.return_distribution(dr_array)
+                
+                from src.backtest.plotter import _compute_monthly_returns
+                monthly_rets = _compute_monthly_returns(self.snapshots)
+
+                trade_records = getattr(self.oems, 'trade_records', [])
+                trade_sum = PerformanceMetrics.trade_analytics(trade_records)
+            except Exception as e_m:
+                logger.warning(f"Extended rolling metrics calculation failed: {e_m}")
+        
+        return BacktestResult(
+            config=self.config,
+            final_value=final_value,
+            total_return_pct=total_return_pct,
+            max_drawdown_pct=max_dd * 100.0,
+            sharpe_ratio=float(sharpe),
+            daily_snapshots=self.snapshots,
+            total_trades_executed=len(self.oems.executed_trades),
+            error_log=self.error_log,
+            # Extended metrics
+            sortino_ratio=sortino,
+            calmar_ratio=calmar,
+            alpha=alpha_val,
+            beta=beta_val,
+            r_squared=r_sq,
+            information_ratio=info_ratio,
+            tracking_error=track_err,
+            var_95=var_95,
+            cvar_95=cvar_95,
+            omega_ratio=omega,
+            profit_factor=pf,
+            win_rate=wr,
+            expectancy=exp,
+            max_consecutive_wins=max_cons_w,
+            max_consecutive_losses=max_cons_l,
+            max_drawdown_duration_days=max_dd_duration,
+            max_drawdown_recovery_days=max_dd_recovery,
+            benchmark_metrics=benchmark_metrics,
+            benchmark_curves=benchmark_curves,
+            trade_log=getattr(self.oems, 'trade_records', []),
+            # Faz 2 analytics
+            rolling_sharpe=rolling_sharpe_list,
+            rolling_drawdown=rolling_dd_list,
+            rolling_beta=rolling_beta_list,
+            monthly_returns=monthly_rets,
+            return_distribution=return_dist,
+            trade_summary=trade_sum,
+        )
+    
+    def _compute_trade_pnls(self) -> List[float]:
+        """Extract P&L from executed trades (matching buys to sells)."""
+        # Simple approach: pair consecutive BUY-SELL for same asset
+        buy_prices: Dict[str, List[Decimal]] = {}
+        pnls = []
+        
+        for trade in self.oems.executed_trades:
+            if trade.action == TradeAction.BUY:
+                if trade.asset_code not in buy_prices:
+                    buy_prices[trade.asset_code] = []
+                buy_prices[trade.asset_code].append(trade.price)
+            elif trade.action == TradeAction.SELL:
+                if trade.asset_code in buy_prices and buy_prices[trade.asset_code]:
+                    avg_buy = sum(buy_prices[trade.asset_code]) / len(buy_prices[trade.asset_code])
+                    pnl = float((trade.price - avg_buy) / avg_buy)
+                    pnls.append(pnl)
+        
+        return pnls
+    
+    def _get_benchmark_returns(self, benchmark_code: str) -> Optional[np.ndarray]:
+        """Get daily returns for a benchmark fund from historical data."""
+        if len(self.snapshots) < 2:
+            return None
+            
+        returns = []
+        prev_price = None
+        
+        for snap in self.snapshots:
+            d = date.fromisoformat(snap.date)
+            price = self.data_loader.get_price(benchmark_code, d)
+            if price is None and prev_price is not None:
+                price = prev_price  # Forward fill
+            
+            if price is not None and prev_price is not None and float(prev_price) > 0:
+                ret = (float(price) - float(prev_price)) / float(prev_price)
+                returns.append(ret)
+            elif prev_price is None and price is not None:
+                pass  # First data point, no return yet
+            else:
+                returns.append(0.0)
+            
+            if price is not None:
+                prev_price = price
+        
+        if not returns:
+            return None
+            
+        return np.array(returns)

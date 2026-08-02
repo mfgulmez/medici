@@ -45,6 +45,9 @@ class MediciScheduler:
         self._config = components['config']
         self._kap_adapter = components.get('kap_adapter')
         self._kap_analyzer = components.get('kap_analyzer')
+        
+        from src.signals.regime_detector import CompositeRegimeDetector
+        self._regime_detector = CompositeRegimeDetector()
 
     def fetch_and_cache_prices(self):
         """Fetch current market data and cache price snapshots."""
@@ -110,10 +113,38 @@ class MediciScheduler:
                         price_history=history,
                         policy_rate=policy_rate,
                         inflation_rate=0.32,  # Updated periodically from config
+                        asset_type=holding.asset_type,
                     )
                     contexts.append(ctx)
                 except Exception as e:
                     logger.warning(f'Could not build context for {holding.asset_code}: {e}')
+
+            # Evaluate non-held target assets for opportunity signals
+            held_codes = {h.asset_code for h in holdings}
+            for target in self._config.portfolio.targets:
+                if target.asset_code not in held_codes and target.asset_code != 'IPO_FUND':
+                    try:
+                        price = self._market.get_fund_price(target.asset_code)
+                        if price and price > 0:
+                            try:
+                                history = self._market.get_fund_history(
+                                    target.asset_code,
+                                    start_date=date.today().replace(month=max(1, date.today().month - 3)),
+                                    end_date=date.today()
+                                )
+                            except Exception:
+                                history = []
+                            ctx = SignalContext(
+                                asset_code=target.asset_code,
+                                current_price=price,
+                                price_history=history,
+                                policy_rate=self._market.get_policy_rate(),
+                                inflation_rate=0.32,
+                                asset_type=target.asset_type,
+                            )
+                            contexts.append(ctx)
+                    except Exception as e:
+                        logger.warning(f'Could not build context for target {target.asset_code}: {e}')
 
             new_signals = []
             if contexts:
@@ -139,7 +170,43 @@ class MediciScheduler:
                 logger.info('No new signals generated.')
                 
             # Check for Regime Shifts
-            new_regime = self._signal_engine.evaluate_market_regime()
+            try:
+                price_histories = {}
+                for holding in holdings:
+                    try:
+                        hist = self._market.get_fund_history(
+                            holding.asset_code,
+                            start_date=date.today().replace(month=max(1, date.today().month - 3)),
+                            end_date=date.today()
+                        )
+                        if hist:
+                            price_histories[holding.asset_code] = hist
+                    except Exception:
+                        pass
+                
+                # Fetch TIE as well to ensure trend proxy exists
+                if 'TIE' not in price_histories:
+                    try:
+                        tie_hist = self._market.get_fund_history(
+                            'TIE',
+                            start_date=date.today().replace(month=max(1, date.today().month - 3)),
+                            end_date=date.today()
+                        )
+                        if tie_hist:
+                            price_histories['TIE'] = tie_hist
+                    except Exception:
+                        pass
+
+                market_data = {
+                    'price_histories': price_histories,
+                    'policy_rate': self._market.get_policy_rate(),
+                    'inflation': 0.32
+                }
+                new_regime = self._regime_detector.detect_regime(market_data)
+            except Exception as e:
+                logger.warning(f"Advanced regime detection failed: {e}")
+                new_regime = self._signal_engine.evaluate_market_regime()
+                
             current_regime = self._config.portfolio.active_regime
             
             if new_regime != current_regime:

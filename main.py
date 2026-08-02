@@ -42,7 +42,7 @@ from src.notifications.service import NotificationService
 
 # --- Dashboard ---
 from src.dashboard.server import create_app
-from src.dashboard.api import router as api_router, init_api
+from src.dashboard.api import router as api_router
 
 logging.basicConfig(
     level=logging.INFO,
@@ -83,13 +83,13 @@ def build_app(config: AppConfig):
 
     # --- Signals Layer ---
     rules = StrategyRules(
-        dip_buy_threshold=config.signals.dip_buy_threshold,
-        profit_take_threshold=config.signals.profit_take_threshold,
+        dip_buy_atr_multiplier=config.signals.dip_buy_atr_multiplier,
+        profit_take_atr_multiplier=config.signals.profit_take_atr_multiplier,
         profit_take_ratio=config.signals.profit_take_ratio,
         rsi_oversold=config.signals.rsi_oversold,
         rsi_overbought=config.signals.rsi_overbought,
     )
-    signal_engine = SignalEngine(rules=rules, storage=storage)
+    signal_engine = SignalEngine(rules=rules.get_rules(), cooldown_days=rules.cooldown_days, storage=storage)
 
     # --- Notification Layer ---
     email_adapter = EmailAdapter(
@@ -110,22 +110,6 @@ def build_app(config: AppConfig):
     )
 
     # --- Dashboard Layer ---
-    init_api(
-        portfolio_valuator=valuator,
-        signal_engine=signal_engine,
-        storage=storage,
-        market_service=market_service,
-        portfolio_tracker=tracker,
-        rebalancer=rebalancer,
-        config=config,
-        kap_adapter=kap_adapter,
-        kap_analyzer=kap_analyzer,
-        notification_service=notification_service
-    )
-
-    app = create_app(api_router, market_service=market_service)
-
-    @app.on_event("startup")
     async def start_background_scheduler():
         import asyncio
         from datetime import datetime
@@ -158,12 +142,34 @@ def build_app(config: AppConfig):
                         market_service.cache.invalidate('active_ipos')
                         market_service.get_active_ipos()
 
+                    # Portfolio Snapshot: hourly at minute 15 (to avoid clash with gold/IPO at 00/05)
+                    if now.minute == 15:
+                        sched_logger.info("Taking scheduled portfolio snapshot (hourly)")
+                        try:
+                            snapshot = valuator.get_portfolio_snapshot()
+                            storage.save_portfolio_snapshot(snapshot)
+                            sched_logger.info(f"Saved snapshot: {snapshot.total_value} TL")
+                        except Exception as e:
+                            sched_logger.error(f"Snapshot error: {e}")
+
                 except Exception as e:
                     sched_logger.error(f"Scheduled refresh error: {e}")
 
                 await asyncio.sleep(60)
 
         asyncio.create_task(_scheduler_loop())
+
+    app = create_app(api_router, market_service=market_service, startup_callback=start_background_scheduler)
+    app.state.portfolio_valuator = valuator
+    app.state.signal_engine = signal_engine
+    app.state.storage = storage
+    app.state.market_service = market_service
+    app.state.portfolio_tracker = tracker
+    app.state.rebalancer = rebalancer
+    app.state.config = config
+    app.state.kap_adapter = kap_adapter
+    app.state.kap_analyzer = kap_analyzer
+    app.state.notification_service = notification_service
 
     return {
         'app': app,

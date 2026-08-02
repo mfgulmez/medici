@@ -11,6 +11,7 @@ import pdfplumber
 
 from src.core.models import AssetType, TradeAction
 from src.sync.models import ParsedPortfolio, ParsedHolding, ParsedTrade
+from src.core.taxonomy import TaxonomyRegistry
 
 logger = logging.getLogger(__name__)
 
@@ -95,26 +96,32 @@ class EmailStatementParser:
         return attachments
 
     def _parse_turkish_number(self, val_str: str) -> Decimal:
+        from src.core.utils import parse_turkish_number
+        return parse_turkish_number(str(val_str))
+
+    def _determine_trade_action(self, text: str) -> TradeAction:
         """
-        Parses a Turkish formatted number string (e.g. 1.234,56 or 1234,56)
-        or standard decimal string (e.g. 20.0000) to Decimal.
+        Determines TradeAction (BUY vs SELL) from a text snippet (note, action string, line).
+        Avoids false positives from bank terminology like 'alacak' (credit entry).
         """
-        if not val_str:
-            return Decimal('0')
-        # Clean whitespaces
-        cleaned = val_str.strip()
-        if "," in cleaned:
-            # Turkish format: remove dots (thousands) and replace comma with dot
-            cleaned = cleaned.replace(".", "").replace(",", ".")
-        else:
-            # Standard format: keep dot as decimal separator
-            pass
-        # Keep only numbers, negative signs, and dot
-        cleaned = re.sub(r'[^\d.-]', '', cleaned)
-        try:
-            return Decimal(cleaned) if cleaned else Decimal('0')
-        except Exception:
-            return Decimal('0')
+        if not text:
+            return TradeAction.BUY
+
+        text_lower = text.lower()
+        
+        # Check explicit sell patterns with word boundaries
+        if re.search(r'\b(satış|satım|sat|virman\s+çıkış|iadasi)\b', text_lower):
+            return TradeAction.SELL
+
+        # Check explicit buy patterns with word boundaries
+        if re.search(r'\b(alış|alım|al|halka\s+arz|talep|virman\s+giriş)\b', text_lower):
+            return TradeAction.BUY
+
+        # Fallback check for 'sat' when 'al' is not present as trade intent
+        if "sat" in text_lower and "alış" not in text_lower and "alım" not in text_lower:
+            return TradeAction.SELL
+
+        return TradeAction.BUY
 
     def parse_portfolio_statement(self, pdf_bytes: bytes) -> ParsedPortfolio | None:
         """
@@ -169,15 +176,7 @@ class EmailStatementParser:
                                     cost = self._parse_turkish_number(num_cells[1])
                                     price = self._parse_turkish_number(num_cells[2]) if len(num_cells) > 2 else Decimal('0')
                                     
-                                    # Deduce AssetType
-                                    asset_type = AssetType.MONEY_MARKET if code == "TIV" else AssetType.EQUITY
-                                    # Standard fallback rules
-                                    if code in ("AFA", "YAY"):
-                                        asset_type = AssetType.FOREIGN_EQUITY
-                                    elif code == "GLD":
-                                        asset_type = AssetType.GOLD
-                                    elif code in ("IPV", "TI1"):
-                                        asset_type = AssetType.FIXED_INCOME
+                                    asset_type = TaxonomyRegistry.classify(code)
                                     
                                     if qty > 0:
                                         holdings.append(ParsedHolding(
@@ -230,13 +229,7 @@ class EmailStatementParser:
                         cost = self._parse_turkish_number(line_match.group(3))
                         price = self._parse_turkish_number(line_match.group(4))
                         
-                        asset_type = AssetType.MONEY_MARKET if code == "TIV" else AssetType.EQUITY
-                        if code in ("AFA", "YAY"):
-                            asset_type = AssetType.FOREIGN_EQUITY
-                        elif code == "GLD":
-                            asset_type = AssetType.GOLD
-                        elif code in ("IPV", "TI1"):
-                            asset_type = AssetType.FIXED_INCOME
+                        asset_type = TaxonomyRegistry.classify(code)
 
                         if qty > 0:
                             holdings.append(ParsedHolding(
@@ -278,7 +271,7 @@ class EmailStatementParser:
                 
                 # Check for single-trade confirmation letter format
                 date_match = re.search(r'(?:işlem tarihi|tarih)\s*[:\-]?\s*(\d{2})[/\.](\d{2})[/\.](\d{4})', full_text.lower())
-                code_match = re.search(r'(?:fon kodu|menkul kıymet)\s*[:\-]?\s*\b([A-Z]{3})\b', full_text.upper())
+                code_match = re.search(r'(?:fon kodu|menkul kıymet)\s*[:\-]?\s*\b([A-Z]{3})\b', full_text, re.IGNORECASE)
                 action_match = re.search(r'(?:işlem tipi|yönü)\s*[:\-]?\s*(alış|satış|al|sat)', full_text.lower())
                 qty_match = re.search(r'(?:adet|miktar)\s*[:\-]?\s*([\d\.,]+)', full_text.lower())
                 price_match = re.search(r'(?:fiyat|birim fiyat)\s*[:\-]?\s*([\d\.,]+)', full_text.lower())
@@ -296,17 +289,11 @@ class EmailStatementParser:
                 if code_match and action_match and qty_match and price_match:
                     code = code_match.group(1)
                     action_str = action_match.group(1).lower()
-                    action = TradeAction.BUY if "al" in action_str else TradeAction.SELL
+                    action = self._determine_trade_action(action_str)
                     qty = self._parse_turkish_number(qty_match.group(1))
                     price = self._parse_turkish_number(price_match.group(1))
                     
-                    asset_type = AssetType.MONEY_MARKET if code == "TIV" else AssetType.EQUITY
-                    if code in ("AFA", "YAY"):
-                        asset_type = AssetType.FOREIGN_EQUITY
-                    elif code == "GLD":
-                        asset_type = AssetType.GOLD
-                    elif code in ("IPV", "TI1"):
-                        asset_type = AssetType.FIXED_INCOME
+                    asset_type = TaxonomyRegistry.classify(code)
 
                     if qty > 0 and price > 0:
                         trades.append(ParsedTrade(
@@ -339,17 +326,11 @@ class EmailStatementParser:
                             
                         code = row_match.group(4).upper()
                         action_str = row_match.group(5).lower()
-                        action = TradeAction.BUY if "al" in action_str else TradeAction.SELL
+                        action = self._determine_trade_action(action_str)
                         qty = self._parse_turkish_number(row_match.group(6))
                         price = self._parse_turkish_number(row_match.group(7))
                         
-                        asset_type = AssetType.MONEY_MARKET if code == "TIV" else AssetType.EQUITY
-                        if code in ("AFA", "YAY"):
-                            asset_type = AssetType.FOREIGN_EQUITY
-                        elif code == "GLD":
-                            asset_type = AssetType.GOLD
-                        elif code in ("IPV", "TI1"):
-                            asset_type = AssetType.FIXED_INCOME
+                        asset_type = TaxonomyRegistry.classify(code)
 
                         trades.append(ParsedTrade(
                             asset_code=code,
@@ -413,7 +394,7 @@ class EmailStatementParser:
                     notes.append(note.text)
             
             note_text = " ".join(notes)
-            action = TradeAction.BUY if "al" in note_text.lower() else TradeAction.SELL
+            action = self._determine_trade_action(note_text)
 
             lines = find_all_elems(root, "CreditNoteLine")
             asset_code = None
@@ -466,13 +447,7 @@ class EmailStatementParser:
                     
                 quantity = quantity.quantize(Decimal('1.000000'))
                 
-                asset_type = AssetType.MONEY_MARKET if asset_code == "TIV" else AssetType.EQUITY
-                if asset_code in ("AFA", "YAY"):
-                    asset_type = AssetType.FOREIGN_EQUITY
-                elif asset_code == "GLD":
-                    asset_type = AssetType.GOLD
-                elif asset_code in ("IPV", "TI1"):
-                    asset_type = AssetType.FIXED_INCOME
+                asset_type = TaxonomyRegistry.classify(asset_code)
 
                 trades.append(ParsedTrade(
                     asset_code=asset_code,

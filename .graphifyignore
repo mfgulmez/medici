@@ -1,0 +1,41 @@
+# Python ortam ve cache
+venv/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Veritabanları ve büyük dosyalar
+*.db
+*.sqlite
+*.sqlite3
+data/*.log
+data/*.db
+data/cache/
+data/chrome_profile*/
+
+# Build ve dağıtım
+build/
+dist/
+*.egg-info/
+
+# Coverage ve test çıktıları
+.coverage
+htmlcov/
+coverage.json
+
+# HTML dump ve raporları
+*.html
+!src/dashboard/static/*.html
+!src/notifications/templates/*.html
+
+# Git ve IDE
+.git/
+.vscode/
+.idea/
+.gemini/
+
+# Graphify kendi çıktısı
+graphify-out/
