@@ -1,21 +1,24 @@
 # Medici
 
-An automated investment tracking, signal generation, and portfolio management system for Turkish financial markets. Built with **Hexagonal (Ports & Adapters) Architecture** on Python 3.11+.
+An automated investment tracking, signal generation, and portfolio management system for Turkish financial markets. Built with **Hexagonal (Ports & Adapters) Architecture** on Python 3.11+, with a modern **React 19** dashboard and **Docker Compose** deployment.
 
 > **Named after** the Medici banking dynasty — bringing systematic, data-driven discipline to personal investment management.
 
 ## ✨ Key Features
 
 - **Real-time Portfolio Tracking** — Multi-asset portfolio with live valuations from TEFAS, BIST, TCMB, and gold markets
-- **Technical Signal Engine** — Rule-based signal generation with 12+ signal types (DIP_BUY, RSI, SMA_CROSSOVER, MACD, Bollinger Bands, etc.)
+- **Technical Signal Engine** — Rule-based signal generation with 13+ signal types (DIP_BUY, RSI, SMA_CROSSOVER, MACD, Bollinger Bands, Stop-Loss, etc.)
 - **Market Regime Detection** — Adaptive Bull/Neutral/Bear regime classification with automatic allocation shifts
 - **Backtesting Suite** — Full historical simulation engine with Monte Carlo validation, walk-forward analysis, and strategy optimization
 - **KAP Disclosure Analysis** — LLM-powered sentiment analysis of Borsa İstanbul public disclosures (Gemini API)
 - **İşBank Integration** — Automated statement sync via email (IMAP), Excel/CSV upload, text paste, and live browser scraping (Playwright)
-- **Web Dashboard** — Single-page application with Chart.js visualizations, dark mode, and interactive controls
+- **React Dashboard** — Modern SPA built with React 19 + Vite + TailwindCSS 4, featuring interactive charts, dark mode, and animated transitions
 - **Email Notifications** — Automated signal alerts, daily portfolio summaries, and weekly performance reports
 - **IPO Tracking** — Monitors upcoming IPOs from halkarz.com with regime-gated alert signals
 - **Order Execution Management** — OEMS with Taban lockup validation and TEFAS valör compliance
+- **Background Task Queue** — Redis-backed arq worker for scheduled data fetching, signal evaluation, and report generation
+- **Docker Compose Deployment** — Full-stack containerized setup (Backend + Worker + Frontend + Redis)
+- **CI/CD** — GitHub Actions pipelines with Ruff, mypy, pytest, and Codecov
 
 ---
 
@@ -29,12 +32,12 @@ src/
 ├── market/          # Market data adapters: TEFAS, TCMB, BIST, Gold, IPO, KAP
 │   └── adapters/    #   ├── tefas_adapter.py    — Mutual fund NAV data
 │                    #   ├── tcmb_adapter.py     — FX rates & policy rate
-│                    #   ├── bist_adapter.py     — BIST stock prices
+│                    #   ├── bist_adapter.py     — BIST stock prices (via yfinance)
 │                    #   ├── gold_adapter.py     — Gram gold price (TRY)
 │                    #   ├── ipo_adapter.py      — Upcoming IPO scraper
 │                    #   └── kap_adapter.py      — Public disclosure fetcher
 ├── portfolio/       # Portfolio management: tracking, valuation, allocation, rebalancing
-│   ├── tracker.py       — Holdings & trade CRUD
+│   ├── tracker.py       — Holdings & trade CRUD, valör settlement
 │   ├── valuator.py      — Real-time portfolio valuation
 │   ├── allocator.py     — Confidence-Based Risk Parity + Kelly allocation
 │   ├── rebalancer.py    — Drift detection & rebalance order generation
@@ -79,8 +82,8 @@ src/
 │   │   └── sqlite_adapter.py — SQLite implementation of all StoragePort protocols
 │   ├── repository.py   — Repository pattern facade
 │   └── migrations/      — Schema migration files (001_initial, 002_kap, 003_settlements)
-├── dashboard/       # Web UI & REST API
-│   ├── server.py        — FastAPI application factory with auth middleware
+├── dashboard/       # FastAPI REST API & legacy static UI
+│   ├── server.py        — FastAPI application factory with auth & CORS middleware
 │   ├── api.py           — API router aggregation
 │   ├── deps.py          — Dependency injection (FastAPI Depends)
 │   ├── schemas.py       — Pydantic response models
@@ -91,15 +94,21 @@ src/
 │   │   ├── backtest.py  — Backtest & optimize endpoints
 │   │   ├── kap.py       — KAP disclosure endpoints
 │   │   └── sync.py      — Statement sync endpoints
-│   └── static/          — Frontend (SPA)
-│       ├── index.html   — Main dashboard page
-│       ├── login.html   — Authentication page
-│       ├── app.js       — Full client-side application (~120KB)
-│       └── style.css    — Dashboard styles (dark mode)
+│   └── static/          — Legacy SPA (HTML + vanilla JS)
+├── dashboard-client/  # Modern React 19 SPA (Vite + TailwindCSS 4)
+│   ├── src/
+│   │   ├── pages/       — Dashboard, Backtest, NotFound
+│   │   ├── components/  — Dashboard widgets, modals, backtest, layout, UI primitives
+│   │   ├── hooks/       — useBacktest, useDashboardData, useSync
+│   │   ├── services/    — Axios API client
+│   │   ├── stores/      — Zustand state management
+│   │   └── lib/         — Utility functions
+│   └── vite.config.js   — Dev proxy to FastAPI backend
 ├── services/        # Application services (orchestration layer)
-│   ├── backtest.py      — BacktestService (API ↔ Engine bridge)
+│   ├── backtest.py      — BacktestService & BacktestResultStore (JSON persistence)
 │   ├── signals.py       — SignalApplicationService (signal + rebalance orchestration)
 │   └── market.py        — MarketQueryService (aggregated market data)
+├── worker.py        # arq background worker (Redis-backed cron jobs)
 └── scripts/         # Utility & diagnostic scripts
     ├── backfill_history.py  — Historical price data backfill
     ├── inspect_db.py        — Database inspection tool
@@ -113,7 +122,7 @@ src/
 |:---|:---|
 | `Holding` | Asset position (code, type, quantity, cost basis, purchase date) |
 | `Trade` | Executed trade record (BUY/SELL with price, date, notes) |
-| `Signal` | Trading signal (12+ types, confidence score, action recommendation) |
+| `Signal` | Trading signal (13+ types, confidence score, action recommendation) |
 | `Order` | Validated execution order with status tracking |
 | `PricePoint` | Historical price data point (date, price, high, low) |
 | `PortfolioSnapshot` | Point-in-time portfolio state for historical tracking |
@@ -131,18 +140,39 @@ src/
 ### Prerequisites
 
 - Python 3.11+
+- Node.js 20+ (for the React dashboard)
+- (Optional) Docker & Docker Compose — for containerized deployment
 - (Optional) Google Chrome — for İşBank browser sync
 - (Optional) Gmail App Password — for email notifications & IMAP sync
 - (Optional) Gemini API Key — for KAP disclosure analysis
 
 ### 1. Install Dependencies
 
+**Backend** (using [uv](https://docs.astral.sh/uv/)):
+
 ```bash
 git clone <repository-url>
 cd investment
-python -m venv venv
-venv\Scripts\activate       # Windows
-pip install -r requirements.txt
+
+# Install uv (if not installed)
+pip install uv
+
+# Create venv and install all dependencies
+uv sync --all-extras --dev
+```
+
+**Frontend**:
+
+```bash
+cd src/dashboard-client
+npm install
+cd ../..
+```
+
+Or install everything at once:
+
+```bash
+npm run install:all
 ```
 
 ### 2. Configure Environment
@@ -184,7 +214,17 @@ Edit `config/settings.json` for detailed configuration (auto-created on first ru
 }
 ```
 
-### 3. Run Dashboard
+### 3. Run (Development)
+
+**Option A: Full-stack dev with hot-reload** (recommended)
+
+```bash
+npm run dev
+```
+
+This runs both the FastAPI backend and the Vite React frontend concurrently (via `concurrently`). The React dev server at `http://localhost:5173` proxies API calls to the backend at `http://localhost:8000`.
+
+**Option B: Backend only** (legacy static UI)
 
 ```bash
 python main.py
@@ -192,7 +232,24 @@ python main.py
 
 Open `http://localhost:8000` in your browser.
 
-### 4. Run Scheduler
+### 4. Run with Docker Compose
+
+```bash
+docker compose up --build
+```
+
+This starts four services:
+
+| Service | Port | Description |
+|:---|:---:|:---|
+| `backend` | 8000 | FastAPI API server |
+| `frontend` | 5173 | Vite React dev server |
+| `worker` | — | arq background task worker |
+| `redis` | 6379 | Redis for task queue |
+
+### 5. Run Scheduler (Standalone)
+
+For standalone operation without Docker/Redis:
 
 ```bash
 # Continuous mode (runs in background with scheduled tasks)
@@ -205,7 +262,7 @@ python scheduler.py --once
 python scheduler.py --once --daily-report
 ```
 
-### 5. Set Up Windows Task Scheduler (Optional)
+### 6. Set Up Windows Task Scheduler (Optional)
 
 ```powershell
 # Create a daily task at 18:30
@@ -312,6 +369,9 @@ Signals are converted to orders using **Confidence-Based Risk Parity** with Kell
 | `POST` | `/api/backtest/run` | Run backtest simulation |
 | `POST` | `/api/optimize/run` | Run strategy parameter optimization |
 | `GET` | `/api/backtest/report/{name}` | Serve generated HTML report |
+| `GET` | `/api/backtest/history` | List saved backtest results |
+| `GET` | `/api/backtest/result/{id}` | Retrieve a specific backtest result |
+| `GET` | `/api/backtest/export/csv` | Export trade log as CSV download |
 
 ---
 
@@ -324,6 +384,7 @@ The backtesting system provides a comprehensive simulation environment:
 - Configurable parameters: ATR multipliers, RSI thresholds, Kelly sizing
 - Cash yield accrual (money market equivalent return)
 - Slippage and commission modeling
+- Lookahead bias protection (MockMarketService enforces date boundaries)
 
 ### Performance Metrics
 Sharpe Ratio · Sortino Ratio · Calmar Ratio · Max Drawdown · Alpha · Beta · CAPM Regression · Value at Risk (VaR) · Information Ratio · Tracking Error · Win Rate · Profit Factor
@@ -351,6 +412,51 @@ Sharpe Ratio · Sortino Ratio · Calmar Ratio · Max Drawdown · Alpha · Beta �
 - Trade log with cost breakdown
 - KPI cards with key performance metrics
 
+### Result Persistence
+- Backtest results saved as JSON files with summary metadata
+- Result comparison with metric deltas
+- CSV export of trade logs
+
+---
+
+## 🖥️ Dashboard
+
+### React SPA (Primary)
+
+The modern dashboard is built with:
+
+| Technology | Purpose |
+|:---|:---|
+| **React 19** | UI framework |
+| **Vite 8** | Build tool & dev server |
+| **TailwindCSS 4** | Utility-first styling |
+| **TanStack React Query** | Server state management with persistence |
+| **Zustand** | Client state management |
+| **Framer Motion** | Animations & transitions |
+| **Chart.js + react-chartjs-2** | Portfolio & performance charts |
+| **Lightweight Charts** | TradingView-style financial charts |
+| **Radix UI** | Accessible dialog & tab primitives |
+| **Lucide React** | Icons |
+| **React Hook Form + Zod** | Form validation |
+| **React Router** | Client-side routing |
+| **Sonner** | Toast notifications |
+| **Axios** | HTTP client |
+
+#### Pages
+
+| Page | Components |
+|:---|:---|
+| **Dashboard** | PortfolioOverview, HoldingsTable, MarketOverview, ActiveSignals, KapDisclosures, TradeHistoryTable |
+| **Backtest** | BacktestForm, BacktestHistoryList, StandardResults, OptimizerResults, ComparisonResults |
+
+#### Modals
+
+BalanceModal · BistDetailModal · FundDetailModal · IpoDetailModal · KapDetailModal · SignalDetailModal · SyncModal · TradeModal
+
+### Legacy SPA
+
+A lightweight HTML + vanilla JS + Chart.js dashboard served directly by FastAPI at `http://localhost:8000`. Still functional but superseded by the React client.
+
 ---
 
 ## 🔄 İşBank Sync Pipelines
@@ -372,35 +478,87 @@ All sync methods feed into the **Reconciliation Engine** which:
 
 ---
 
+## ⏰ Background Worker
+
+### arq + Redis (Docker / Production)
+
+The `worker.py` module runs as a separate process using [arq](https://arq-docs.helpmanual.io/) with Redis as the message broker:
+
+| Task | Schedule |
+|:---|:---|
+| Fetch & cache market prices | Every 15 minutes |
+| Take portfolio snapshot | Every hour |
+| Evaluate trading signals | Every 30 minutes |
+| Check KAP disclosures | Every 5 minutes |
+| Check rebalance drift | Daily at 18:35 |
+| Send daily report | Daily at 19:00 |
+| Send weekly report | Sundays at 20:00 |
+
+### Standalone Scheduler
+
+For non-Docker setups, `scheduler.py` provides the same scheduling via the `schedule` library, running in-process without Redis.
+
+---
+
 ## 🧪 Testing
 
-The project has a comprehensive test suite with **58 unit tests**, **4 integration tests**, and **performance tests**:
+The project has a comprehensive test suite organized into three tiers:
 
 ```bash
 # Unit tests (pure logic, no external dependencies)
-pytest tests/unit/ -v
+uv run pytest tests/unit/ -v
 
 # Integration tests (real SQLite, API contract validation)
-pytest tests/integration/ -v
+uv run pytest tests/integration/ -v
 
 # All tests with coverage report
-pytest --cov=src tests/
+uv run pytest --cov=src tests/
 
 # Performance tests (Locust load testing)
 locust -f tests/performance/locustfile.py
 ```
 
+### Test Structure
+
+| Tier | Location | Files | Scope |
+|:---|:---|:---:|:---|
+| Unit | `tests/unit/` | 57 | Signal rules, indicators, portfolio, adapters, parsers, backtest, config |
+| Unit (API) | `tests/unit/api/` | 4 | API route handler tests (portfolio, market, sync, KAP) |
+| Integration | `tests/integration/` | 4 | SQLite adapter, API contracts, portfolio workflow, KAP workflow |
+| Performance | `tests/performance/` | 1 | Locust load test simulating dashboard users |
+
 ### Test Coverage Areas
 - Signal rules & engine evaluation
-- Portfolio allocation & rebalancing
+- Portfolio allocation & rebalancing (including edge cases)
 - Technical indicators (SMA, RSI, ATR, MACD, Bollinger)
 - Market adapter responses (TEFAS, TCMB, BIST, Gold, IPO)
 - Statement parsers (Email, Excel, Text, Browser)
-- Reconciliation & sync coordinator
+- Reconciliation & sync coordinator (including recovery scenarios)
 - Dashboard API endpoints & error handling
-- Backtest engine, metrics, Monte Carlo, walk-forward
+- Backtest engine, metrics, Monte Carlo, walk-forward, optimizer
 - Configuration loading & validation
 - KAP disclosure pipeline
+- Lookahead bias detection
+- Covariance & correlation utilities
+- Result store persistence & comparison
+
+---
+
+## 🔁 CI/CD
+
+Two GitHub Actions workflows run on push/PR to `main`:
+
+### CI Pipeline (`.github/workflows/ci.yml`)
+1. **Format check** — `ruff format --check`
+2. **Lint** — `ruff check`
+3. **Type check** — `mypy src`
+4. **Test** — `pytest tests/ --cov=src`
+
+### Test Suite (`.github/workflows/test.yml`)
+- **Matrix**: Python 3.11, 3.12
+- **Lint** — `flake8` (syntax errors & undefined names)
+- **Test** — `pytest` with coverage (85% minimum threshold)
+- **Coverage** — Uploaded to Codecov
 
 ---
 
@@ -408,24 +566,49 @@ locust -f tests/performance/locustfile.py
 
 - **Database**: SQLite (`data/medici.db`) with auto-migration
 - **Schema**: 8 tables — `holdings`, `trades`, `signals`, `price_snapshots`, `portfolio_snapshots`, `cash_balance`, `pending_trades`, `sync_log`, plus KAP tables
+- **Migrations**: Versioned SQL files (`001_initial`, `002_kap_disclosures`, `003_pending_settlements`)
 - **Historical Cache**: SQLite-backed price data cache for backtesting
 - **Market Cache**: In-memory TTL cache for live market data (configurable TTL)
+- **Backtest Store**: JSON-based result persistence under `data/reports/`
+- **KAP Data Lake**: Raw KAP disclosures stored under `data/raw/kap/`
 
 ---
 
 ## 📦 Dependencies
 
+### Backend (Python)
+
 | Category | Packages |
 |:---|:---|
-| **Core** | `httpx`, `beautifulsoup4`, `pandas`, `scipy` |
-| **Market Data** | `pytefas`, `isyatirimhisse` |
-| **Web** | `fastapi`, `uvicorn`, `jinja2` |
-| **Browser Sync** | `playwright`, `playwright-stealth` |
-| **Visualization** | `plotly`, `openpyxl` |
-| **Scheduling** | `schedule` |
-| **Testing** | `pytest`, `pytest-cov`, `pytest-mock`, `pytest-xdist`, `pytest-asyncio`, `locust`, `jsonschema` |
+| **HTTP & Scraping** | `httpx`, `beautifulsoup4` |
+| **Market Data** | `pytefas`, `isyatirimhisse`, `yfinance` |
+| **Data Processing** | `pandas`, `scipy`, `openpyxl` |
+| **Web Framework** | `fastapi`, `uvicorn`, `python-multipart`, `jinja2` |
+| **Browser Automation** | `playwright`, `playwright-stealth` |
+| **Visualization** | `plotly` |
+| **Task Queue** | `arq`, `redis` |
+| **Configuration** | `python-dotenv`, `filelock` |
+| **Dev / Testing** | `pytest`, `pytest-cov`, `pytest-mock`, `pytest-xdist`, `pytest-asyncio`, `locust`, `jsonschema`, `ruff`, `mypy` |
 
-Python **3.11+** required.
+**Python 3.11+** required. Package management via [uv](https://docs.astral.sh/uv/) (`pyproject.toml` + `uv.lock`).
+
+### Frontend (Node.js)
+
+| Category | Packages |
+|:---|:---|
+| **Framework** | React 19, React Router 7, React DOM 19 |
+| **Build** | Vite 8, `@vitejs/plugin-react` |
+| **Styling** | TailwindCSS 4, `tailwind-merge`, `clsx` |
+| **State** | TanStack React Query 5 (with persistence), Zustand 5 |
+| **Charts** | Chart.js 4, `react-chartjs-2`, `lightweight-charts` 5 |
+| **UI Components** | Radix UI (Dialog, Tabs), Lucide React, Sonner |
+| **Forms** | React Hook Form 7, `@hookform/resolvers`, Zod 4 |
+| **Animation** | Framer Motion 13 |
+| **HTTP** | Axios |
+| **Testing** | Vitest, Testing Library, Playwright |
+| **Linting** | OxLint |
+
+**Node.js 20+** required.
 
 ---
 
@@ -434,25 +617,46 @@ Python **3.11+** required.
 ```
 investment/
 ├── main.py              # Composition root — wires all dependencies
-├── scheduler.py         # Scheduled task runner (continuous / single-shot)
-├── run_backtest.py      # Standalone backtest runner
+├── scheduler.py         # Standalone scheduled task runner (continuous / single-shot)
+├── run_backtest.py      # Standalone backtest runner (CLI)
+├── dev.py               # Development utilities
+├── Dockerfile           # Multi-stage Python backend image
+├── docker-compose.yml   # Full-stack: Backend + Worker + Frontend + Redis
+├── package.json         # Monorepo dev scripts (concurrently)
+├── pyproject.toml       # Python project metadata, dependencies & tool config
+├── uv.lock              # Locked Python dependency versions
+├── .env.example         # Environment variable template
+├── .github/
+│   └── workflows/       # CI/CD: ci.yml (lint+test) & test.yml (matrix+coverage)
 ├── config/
-│   └── settings.json    # Application configuration
+│   └── settings.json    # Application configuration (auto-created)
 ├── data/
 │   ├── medici.db        # SQLite database
 │   ├── reports/         # Generated backtest reports
 │   └── raw/kap/         # Raw KAP disclosure data lake
-├── src/                 # Application source code (12 modules)
+├── src/                 # Application source code (14 modules)
+│   ├── core/            #   Shared kernel (ports, models, config, taxonomy)
+│   ├── market/          #   Market data adapters
+│   ├── portfolio/       #   Portfolio management
+│   ├── signals/         #   Signal generation engine
+│   ├── backtest/        #   Backtesting suite
+│   ├── execution/       #   Order execution (OEMS)
+│   ├── sync/            #   İşBank statement sync
+│   ├── notifications/   #   Email notifications
+│   ├── persistence/     #   SQLite storage & migrations
+│   ├── dashboard/       #   FastAPI REST API & legacy static UI
+│   ├── dashboard-client/#   React 19 SPA (Vite + TailwindCSS 4)
+│   ├── services/        #   Application service layer
+│   ├── scripts/         #   Utility & diagnostic scripts
+│   └── worker.py        #   arq background worker
 ├── tests/               # Test suite
-│   ├── unit/            # 58 unit test files
+│   ├── unit/            # 61 unit test files (incl. API tests)
 │   ├── integration/     # 4 integration test files
 │   ├── performance/     # Locust load tests
 │   ├── fixtures/        # Test data fixtures
 │   └── conftest.py      # Shared pytest fixtures
-├── requirements.txt     # Python dependencies
-├── pyproject.toml       # Project metadata & tool config
-├── .env.example         # Environment variable template
-└── .gitignore
+└── scripts/             # Standalone operational scripts
+    └── sync_historical_kaps.py
 ```
 
 ---
