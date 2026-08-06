@@ -350,12 +350,8 @@ class BacktestEngine:
             action=event.action,
             quantity=Decimal(str(event.quantity)),
             order_type=o_type_str,
-            limit_price=Decimal(str(event.limit_price))
-            if event.limit_price
-            else None,
-            stop_price=Decimal(str(event.stop_price))
-            if event.stop_price
-            else None,
+            limit_price=Decimal(str(event.limit_price)) if event.limit_price else None,
+            stop_price=Decimal(str(event.stop_price)) if event.stop_price else None,
         )
 
     def _process_fill_event(self, event: FillEvent):

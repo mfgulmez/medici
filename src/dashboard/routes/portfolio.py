@@ -121,9 +121,7 @@ async def record_trade(trade: TradeRequest, tracker=Depends(get_portfolio_tracke
             if "T" in trade.timestamp:
                 dt = datetime.fromisoformat(trade.timestamp.replace("Z", "+00:00"))
             else:
-                dt = datetime.strptime(trade.timestamp, "%Y-%m-%d").replace(
-                    tzinfo=UTC
-                )
+                dt = datetime.strptime(trade.timestamp, "%Y-%m-%d").replace(tzinfo=UTC)
 
         new_trade = tracker.record_trade(
             asset_code=trade.asset_code,

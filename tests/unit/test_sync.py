@@ -501,9 +501,7 @@ def test_reconcile_and_apply_records_trades_when_auto_apply_true():
         statement_date=datetime.now(),
     )
 
-    coordinator._reconcile_and_apply(
-        parsed_portfolio, "browser", datetime.now()
-    )
+    coordinator._reconcile_and_apply(parsed_portfolio, "browser", datetime.now())
 
     # We expect record_trade to be called once for SELL
     assert tracker.record_trade.call_count == 1

@@ -21,7 +21,6 @@ class OrderExecutionSystem:
         current_minute_of_day = now.hour * 60 + now.minute
         cutoff_minute_of_day = self.tefas_cutoff_hour * 60 + self.tefas_cutoff_minute
 
-
         for order in orders:
             # TEFAS cutoff filter (Funds have 3-letter codes)
             is_tefas = len(order.asset_code) == 3 and order.asset_code not in (

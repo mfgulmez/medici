@@ -6,9 +6,7 @@ class TechnicalIndicators:
     """Pure technical indicator calculations."""
 
     @staticmethod
-    def annualized_volatility(
-        prices: list[Decimal], period: int = 20
-    ) -> float | None:
+    def annualized_volatility(prices: list[Decimal], period: int = 20) -> float | None:
         """Calculates historical annualized volatility (std dev of daily returns * sqrt(252))."""
         if len(prices) <= period or period < 2:
             return None
@@ -335,7 +333,9 @@ class TechnicalIndicators:
         smoothed_tr = smooth(tr_list, period)
 
         dx_list = []
-        for p, m, t in zip(smoothed_plus_dm, smoothed_minus_dm, smoothed_tr, strict=False):
+        for p, m, t in zip(
+            smoothed_plus_dm, smoothed_minus_dm, smoothed_tr, strict=False
+        ):
             if t == Decimal(0):
                 continue
             plus_di = (p / t) * Decimal(100)

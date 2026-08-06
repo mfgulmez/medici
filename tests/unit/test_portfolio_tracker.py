@@ -30,9 +30,7 @@ def test_process_pending_settlements():
     mock_storage.get_cash_balance.return_value = Decimal("500.00")
 
     # Process as of 2026-01-02 -> should settle p1 only
-    settled = tracker.process_pending_settlements(
-        datetime(2026, 1, 2, tzinfo=UTC)
-    )
+    settled = tracker.process_pending_settlements(datetime(2026, 1, 2, tzinfo=UTC))
 
     assert len(settled) == 1
     assert settled[0]["id"] == "p1"

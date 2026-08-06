@@ -251,9 +251,7 @@ class SQLiteAdapter(StoragePort):
                 "UPDATE signals SET is_active = 0 WHERE asset_code = ?", (asset_code,)
             )
 
-    def get_latest_signal_date(
-        self, asset_code: str, action: str
-    ) -> datetime | None:
+    def get_latest_signal_date(self, asset_code: str, action: str) -> datetime | None:
         cur = self.conn.cursor()
         cur.execute(
             """
