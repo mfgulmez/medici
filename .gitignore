@@ -50,3 +50,9 @@ scratch/
 # Graphify Output
 graphify-out/
 
+
+# Local Dev & Logs
+*_logs.txt
+dev.py
+test_bt.py
+node_modules/
