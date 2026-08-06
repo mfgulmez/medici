@@ -19,18 +19,20 @@ from src.core.config import (
     save_config,
 )
 
+
 def test_default_regime_targets_and_portfolio_config():
     targets_map = default_regime_targets()
     assert MarketRegime.BULL in targets_map
     assert MarketRegime.NEUTRAL in targets_map
     assert MarketRegime.BEAR in targets_map
-    
+
     p_config = PortfolioConfig(active_regime=MarketRegime.BULL)
     assert len(p_config.targets) == len(targets_map[MarketRegime.BULL])
-    
+
     # Test fallback when regime is not in map
     p_config.regime_targets = {}
     assert p_config.targets == []
+
 
 def test_config_encoder():
     data = {
@@ -43,6 +45,7 @@ def test_config_encoder():
     assert "123.45" in encoded
     assert "EQUITY" in encoded
     assert "BULL" in encoded
+
 
 def test_decode_config_legacy_migration():
     legacy_data = {
@@ -57,16 +60,19 @@ def test_decode_config_legacy_migration():
                 "max_weight": 0.6,
                 "buy_valor_days": 0,
                 "sell_valor_days": 0,
-                "stopaj_rate": 0.1
+                "stopaj_rate": 0.1,
             }
-        ]
+        ],
     }
     decoded = _decode_config(legacy_data)
     assert decoded["initial_capital"] == Decimal("5000")
-    assert decoded["active_regime"] == MarketRegime.NEUTRAL  # legacy migration forces NEUTRAL
+    assert (
+        decoded["active_regime"] == MarketRegime.NEUTRAL
+    )  # legacy migration forces NEUTRAL
     assert MarketRegime.NEUTRAL in decoded["regime_targets"]
     assert len(decoded["regime_targets"][MarketRegime.NEUTRAL]) == 1
     assert decoded["regime_targets"][MarketRegime.NEUTRAL][0].asset_code == "TIV"
+
 
 def test_decode_config_modern_regime_targets():
     modern_data = {
@@ -82,10 +88,10 @@ def test_decode_config_modern_regime_targets():
                     "max_weight": 1.0,
                     "buy_valor_days": 0,
                     "sell_valor_days": 0,
-                    "stopaj_rate": 0.0
+                    "stopaj_rate": 0.0,
                 }
             ]
-        }
+        },
     }
     decoded = _decode_config(modern_data)
     assert decoded["initial_capital"] == Decimal("10000")
@@ -93,40 +99,43 @@ def test_decode_config_modern_regime_targets():
     assert MarketRegime.BEAR in decoded["regime_targets"]
     assert decoded["regime_targets"][MarketRegime.BEAR][0].asset_code == "GLD"
 
+
 def test_save_and_load_config(tmp_path):
     cfg_file = str(tmp_path / "test_config.json")
-    
+
     # Test loading from non-existent file gives default config
     cfg_default = load_config(cfg_file)
-    assert cfg_default.portfolio.initial_capital == Decimal('3200')
-    
+    assert cfg_default.portfolio.initial_capital == Decimal("3200")
+
     # Modify and save
     cfg_default.portfolio.initial_capital = Decimal("9999")
     cfg_default.portfolio.active_regime = MarketRegime.BEAR
     cfg_default.dashboard_port = 9000
     save_config(cfg_default, cfg_file)
-    
+
     assert os.path.exists(cfg_file)
-    
+
     # Load saved config
     cfg_loaded = load_config(cfg_file)
     assert cfg_loaded.portfolio.initial_capital == Decimal("9999")
     assert cfg_loaded.portfolio.active_regime == MarketRegime.BEAR
     assert cfg_loaded.dashboard_port == 9000
 
+
 def test_load_config_invalid_json(tmp_path):
     cfg_file = str(tmp_path / "bad_config.json")
     with open(cfg_file, "w") as f:
         f.write("{ invalid json [")
-    
+
     cfg = load_config(cfg_file)
     assert cfg.portfolio.initial_capital == Decimal("3200")
+
 
 def test_load_config_env_vars(tmp_path):
     cfg_file = str(tmp_path / "env_config.json")
     cfg_default = AppConfig()
     save_config(cfg_default, cfg_file)
-    
+
     env_mock = {
         "SMTP_PASSWORD": "secret_smtp",
         "IMAP_PASSWORD": "secret_imap",

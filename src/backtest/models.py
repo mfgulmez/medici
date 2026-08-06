@@ -6,28 +6,32 @@ from decimal import Decimal
 
 from src.core.models import Signal
 
+
 def get_default_risk_free_rate() -> float:
     return float(os.getenv("MEDICI_RISK_FREE_RATE", "0.425"))
+
 
 def get_default_inflation_rate() -> float:
     return float(os.getenv("MEDICI_INFLATION_RATE", "0.50"))
 
+
 def get_default_cash_yield_rate() -> float:
     return float(os.getenv("MEDICI_CASH_YIELD_RATE", "0.40"))
+
 
 # --- Benchmark Configuration ---
 
 # All investable fund categories for comprehensive benchmarking
 BENCHMARK_FUNDS = {
-    'IPB': 'Para Piyasası (Risk-free proxy)',
-    'TIE': 'BIST Hisse Senedi',
-    'TTE': 'BIST Teknoloji/Büyüme',
-    'AFA': 'Yabancı Hisse (Global)',
-    'YAY': 'Yabancı Hisse (ABD)',
-    'AYA': 'BIST Değer/Defansif',
-    'IPV': 'Eurobond/Sabit Getiri',
-    'GLD': 'Altın',
-    'TCA': 'Karma/Balanced',
+    "IPB": "Para Piyasası (Risk-free proxy)",
+    "TIE": "BIST Hisse Senedi",
+    "TTE": "BIST Teknoloji/Büyüme",
+    "AFA": "Yabancı Hisse (Global)",
+    "YAY": "Yabancı Hisse (ABD)",
+    "AYA": "BIST Değer/Defansif",
+    "IPV": "Eurobond/Sabit Getiri",
+    "GLD": "Altın",
+    "TCA": "Karma/Balanced",
 }
 
 # TEFAS settlement days and stopaj are now in src.core.taxonomy
@@ -36,31 +40,33 @@ BENCHMARK_FUNDS = {
 # --- Walk-Forward Presets for Turkish Market ---
 
 WALK_FORWARD_PRESETS = {
-    'turkey_standard': {'train_months': 4, 'test_months': 1},
-    'turkey_aggressive': {'train_months': 3, 'test_months': 1},
-    'turkey_conservative': {'train_months': 6, 'test_months': 2},
+    "turkey_standard": {"train_months": 4, "test_months": 1},
+    "turkey_aggressive": {"train_months": 3, "test_months": 1},
+    "turkey_conservative": {"train_months": 6, "test_months": 2},
 }
 
 
 class BacktestConfig(BaseModel):
     start_date: date
     end_date: date
-    initial_capital: Decimal = Decimal('100000.0')
+    initial_capital: Decimal = Decimal("100000.0")
     use_kelly: bool = True
     use_atr: bool = True
-    bist_slippage_pct: Decimal = Decimal('0.001')  # 0.1%
-    bist_commission_pct: Decimal = Decimal('0.0005')  # 0.05%
-    tefas_commission_pct: Decimal = Decimal('0.0')
+    bist_slippage_pct: Decimal = Decimal("0.001")  # 0.1%
+    bist_commission_pct: Decimal = Decimal("0.0005")  # 0.05%
+    tefas_commission_pct: Decimal = Decimal("0.0")
     initial_holdings: Dict[str, Decimal] = Field(default_factory=dict)
 
     # Risk-free rate — single source of truth (annual, e.g. 0.425 = 42.5%)
     risk_free_rate: float = Field(default_factory=get_default_risk_free_rate)
 
     # Benchmark funds to compare against
-    benchmark_tickers: List[str] = Field(default_factory=lambda: list(BENCHMARK_FUNDS.keys()))
+    benchmark_tickers: List[str] = Field(
+        default_factory=lambda: list(BENCHMARK_FUNDS.keys())
+    )
 
     # Walk-forward configuration
-    walk_forward_preset: str = 'turkey_standard'
+    walk_forward_preset: str = "turkey_standard"
 
     # Enable valör (settlement delay) simulation
     simulate_valor: bool = True
@@ -83,10 +89,16 @@ class BacktestConfig(BaseModel):
     # Inflation rate for Real Return calculations (e.g. 0.50 = 50% annual inflation)
     inflation_annual_rate: float = Field(default_factory=get_default_inflation_rate)
 
-    @field_validator('risk_free_rate', 'cash_yield_annual_rate', 'inflation_annual_rate', mode='before')
+    @field_validator(
+        "risk_free_rate",
+        "cash_yield_annual_rate",
+        "inflation_annual_rate",
+        mode="before",
+    )
     @classmethod
     def validate_rates(cls, v):
         from src.core.utils import normalize_rate
+
         try:
             return float(normalize_rate(v))
         except (ValueError, TypeError):
@@ -95,15 +107,16 @@ class BacktestConfig(BaseModel):
 
 class TradeRecord(BaseModel):
     """Detailed trade record with cost breakdown."""
+
     asset_code: str
     action: str  # BUY or SELL
     quantity: Decimal
     execution_price: Decimal
     base_price: Decimal
-    slippage: Decimal = Decimal('0')
-    commission: Decimal = Decimal('0')
-    stopaj: Decimal = Decimal('0')
-    net_proceeds: Decimal = Decimal('0')
+    slippage: Decimal = Decimal("0")
+    commission: Decimal = Decimal("0")
+    stopaj: Decimal = Decimal("0")
+    net_proceeds: Decimal = Decimal("0")
     trade_date: str
     settlement_date: Optional[str] = None
     pnl: Optional[Decimal] = None
@@ -113,7 +126,7 @@ class DailySnapshot(BaseModel):
     date: str
     total_value: Decimal
     cash: Decimal
-    pending_cash: Decimal = Decimal('0')  # Unsettled proceeds
+    pending_cash: Decimal = Decimal("0")  # Unsettled proceeds
     holdings: Dict[str, Decimal]  # asset_code -> quantity
     active_signals: int
     regime: Optional[str] = None  # BULL/NEUTRAL/BEAR
@@ -251,5 +264,3 @@ class MonteCarloResult(BaseModel):
     @property
     def max_drawdown_ci_upper(self) -> float:
         return self.max_dd_ci_upper
-
-

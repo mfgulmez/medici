@@ -15,17 +15,21 @@ from src.core.taxonomy import TaxonomyRegistry
 
 logger = logging.getLogger(__name__)
 
+
 class EmailStatementParser:
     """
     Fetches and parses İş Bankası statements and trade confirmations from email.
     """
+
     def __init__(self, imap_host: str, imap_port: int, username: str, password: str):
         self.imap_host = imap_host
         self.imap_port = imap_port
         self.username = username
         self.password = password
 
-    def fetch_unread_attachments(self, sender_filter: str = "isbank.com.tr", subject_filter: str = "") -> list[tuple[str, bytes]]:
+    def fetch_unread_attachments(
+        self, sender_filter: str = "isbank.com.tr", subject_filter: str = ""
+    ) -> list[tuple[str, bytes]]:
         """
         Connects via IMAP, searches for unread emails from the specified sender/subject,
         downloads PDF attachments, and marks the emails as read.
@@ -48,10 +52,10 @@ class EmailStatementParser:
                 search_parts.append(f'FROM "{sender_filter}"')
             if subject_filter:
                 search_parts.append(f'SUBJECT "{subject_filter}"')
-            
+
             search_query = " ".join(search_parts)
             status, messages = mail.search(None, search_query)
-            
+
             if status != "OK" or not messages[0]:
                 mail.close()
                 mail.logout()
@@ -66,25 +70,27 @@ class EmailStatementParser:
                 for response_part in msg_data:
                     if isinstance(response_part, tuple):
                         msg = email.message_from_bytes(response_part[1])
-                        
+
                         # Process attachments
                         for part in msg.walk():
                             if part.get_content_maintype() == "multipart":
                                 continue
                             if part.get("Content-Disposition") is None:
                                 continue
-                            
+
                             filename = part.get_filename()
                             if filename:
                                 # Decode filename if encoded
                                 decoded_filename, encoding = decode_header(filename)[0]
                                 if isinstance(decoded_filename, bytes):
-                                    decoded_filename = decoded_filename.decode(encoding or "utf-8", errors="ignore")
-                                
+                                    decoded_filename = decoded_filename.decode(
+                                        encoding or "utf-8", errors="ignore"
+                                    )
+
                                 if decoded_filename.lower().endswith((".pdf", ".xml")):
                                     file_data = part.get_payload(decode=True)
                                     attachments.append((decoded_filename, file_data))
-                
+
                 # Mark email as read / seen
                 mail.store(mail_id, "+FLAGS", "\\Seen")
 
@@ -97,6 +103,7 @@ class EmailStatementParser:
 
     def _parse_turkish_number(self, val_str: str) -> Decimal:
         from src.core.utils import parse_turkish_number
+
         return parse_turkish_number(str(val_str))
 
     def _determine_trade_action(self, text: str) -> TradeAction:
@@ -108,17 +115,23 @@ class EmailStatementParser:
             return TradeAction.BUY
 
         text_lower = text.lower()
-        
+
         # Check explicit sell patterns with word boundaries
-        if re.search(r'\b(satış|satım|sat|virman\s+çıkış|iadasi)\b', text_lower):
+        if re.search(r"\b(satış|satım|sat|virman\s+çıkış|iadasi)\b", text_lower):
             return TradeAction.SELL
 
         # Check explicit buy patterns with word boundaries
-        if re.search(r'\b(alış|alım|al|halka\s+arz|talep|virman\s+giriş)\b', text_lower):
+        if re.search(
+            r"\b(alış|alım|al|halka\s+arz|talep|virman\s+giriş)\b", text_lower
+        ):
             return TradeAction.BUY
 
         # Fallback check for 'sat' when 'al' is not present as trade intent
-        if "sat" in text_lower and "alış" not in text_lower and "alım" not in text_lower:
+        if (
+            "sat" in text_lower
+            and "alış" not in text_lower
+            and "alım" not in text_lower
+        ):
             return TradeAction.SELL
 
         return TradeAction.BUY
@@ -129,7 +142,7 @@ class EmailStatementParser:
         Extracts holdings list and cash balance.
         """
         holdings = []
-        cash_balance = Decimal('0')
+        cash_balance = Decimal("0")
         statement_date = datetime.now()
 
         try:
@@ -138,88 +151,99 @@ class EmailStatementParser:
                 for page in pdf.pages:
                     text = page.extract_text() or ""
                     full_text += text + "\n"
-                    
+
                     # Also try to extract tables for high precision parsing
                     tables = page.extract_tables()
                     for table in tables:
                         for row in table:
                             if not row or len(row) < 3:
                                 continue
-                            
+
                             # Clean row elements
-                            cleaned_row = [str(cell).strip() for cell in row if cell is not None]
+                            cleaned_row = [
+                                str(cell).strip() for cell in row if cell is not None
+                            ]
                             if not cleaned_row:
                                 continue
-                            
+
                             # Standard İşBank Portfolio Row structure:
                             # [Fund Code/Name, Quantity, Unit Cost, Current Price, Current Value]
                             # Example: ["TIV - İŞ PORTFÖY...", "10.000", "1,2345", "1,3456", "13.456,00"]
                             # Let's match if the first item starts with a standard 3-letter uppercase fund ticker
                             first_cell = cleaned_row[0]
-                            match = re.match(r'^([A-Z]{3})\b', first_cell)
+                            match = re.match(r"^([A-Z]{3})\b", first_cell)
                             if match:
                                 code = match.group(1)
                                 # Skip common words or bank terms that look like tickers but aren't
                                 if code in ("TRY", "USD", "EUR", "GBP"):
                                     continue
-                                
+
                                 # Try to identify quantity and cost basis
                                 # Typically the next cells contain numbers
                                 num_cells = []
                                 for cell in cleaned_row[1:]:
                                     # check if it looks like a number
-                                    if re.search(r'\d', cell):
+                                    if re.search(r"\d", cell):
                                         num_cells.append(cell)
-                                
+
                                 if len(num_cells) >= 2:
                                     qty = self._parse_turkish_number(num_cells[0])
                                     cost = self._parse_turkish_number(num_cells[1])
-                                    price = self._parse_turkish_number(num_cells[2]) if len(num_cells) > 2 else Decimal('0')
-                                    
+                                    price = (
+                                        self._parse_turkish_number(num_cells[2])
+                                        if len(num_cells) > 2
+                                        else Decimal("0")
+                                    )
+
                                     asset_type = TaxonomyRegistry.classify(code)
-                                    
+
                                     if qty > 0:
-                                        holdings.append(ParsedHolding(
-                                            asset_code=code,
-                                            asset_type=asset_type,
-                                            quantity=qty,
-                                            cost_basis=cost,
-                                            current_nav=price
-                                        ))
+                                        holdings.append(
+                                            ParsedHolding(
+                                                asset_code=code,
+                                                asset_type=asset_type,
+                                                quantity=qty,
+                                                cost_basis=cost,
+                                                current_nav=price,
+                                            )
+                                        )
 
                 # Extract cash balance from text fallback
                 # Look for patterns like "Yatırım Hesabı Cari Bakiye" or "Kullanılabilir Bakiye" or "Vadesiz Hesap"
                 cash_matches = re.findall(
-                    r'(?:kullanılabilir bakiye|cari bakiye|nakit bakiye|vadesiz bakiye|toplam nakit)\s*[:\-]?\s*([\d\.,]+)\s*(?:tl|try)?',
-                    full_text.lower()
+                    r"(?:kullanılabilir bakiye|cari bakiye|nakit bakiye|vadesiz bakiye|toplam nakit)\s*[:\-]?\s*([\d\.,]+)\s*(?:tl|try)?",
+                    full_text.lower(),
                 )
                 if cash_matches:
                     cash_balance = self._parse_turkish_number(cash_matches[-1])
                 else:
                     # Alternative regex search for cash
-                    cash_match = re.search(r'(?:hesap bakiyesi|serbest tutar)\s*[:\-]?\s*([\d\.,]+)', full_text.lower())
+                    cash_match = re.search(
+                        r"(?:hesap bakiyesi|serbest tutar)\s*[:\-]?\s*([\d\.,]+)",
+                        full_text.lower(),
+                    )
                     if cash_match:
                         cash_balance = self._parse_turkish_number(cash_match.group(1))
 
                 # Extract statement date
-                date_match = re.search(r'(\d{2})[/\.](\d{2})[/\.](\d{4})', full_text)
+                date_match = re.search(r"(\d{2})[/\.](\d{2})[/\.](\d{4})", full_text)
                 if date_match:
                     try:
                         statement_date = datetime.strptime(
                             f"{date_match.group(1)}.{date_match.group(2)}.{date_match.group(3)}",
-                            "%d.%m.%Y"
+                            "%d.%m.%Y",
                         )
                     except ValueError:
                         pass
 
             # If we extracted text but table extraction missed some funds, do a regex line fallback scan
             if not holdings:
-                for line in full_text.split('\n'):
+                for line in full_text.split("\n"):
                     # Match pattern like: "TIV - İŞ PORTFÖY PARA PİYASASI FONU 12.345,67 1,234567 15.234,89"
                     line_match = re.search(
-                        r'\b([A-Z]{3})\s*-\s*[A-ZĞÜŞİÖÇ\s]+\s+([\d\.,]+)\s+([\d\.,]+)\s+([\d\.,]+)', 
-                        line, 
-                        re.IGNORECASE
+                        r"\b([A-Z]{3})\s*-\s*[A-ZĞÜŞİÖÇ\s]+\s+([\d\.,]+)\s+([\d\.,]+)\s+([\d\.,]+)",
+                        line,
+                        re.IGNORECASE,
                     )
                     if line_match:
                         code = line_match.group(1).upper()
@@ -228,22 +252,24 @@ class EmailStatementParser:
                         qty = self._parse_turkish_number(line_match.group(2))
                         cost = self._parse_turkish_number(line_match.group(3))
                         price = self._parse_turkish_number(line_match.group(4))
-                        
+
                         asset_type = TaxonomyRegistry.classify(code)
 
                         if qty > 0:
-                            holdings.append(ParsedHolding(
-                                asset_code=code,
-                                asset_type=asset_type,
-                                quantity=qty,
-                                cost_basis=cost,
-                                current_nav=price
-                            ))
+                            holdings.append(
+                                ParsedHolding(
+                                    asset_code=code,
+                                    asset_type=asset_type,
+                                    quantity=qty,
+                                    cost_basis=cost,
+                                    current_nav=price,
+                                )
+                            )
 
             return ParsedPortfolio(
                 holdings=holdings,
                 cash_balance=cash_balance,
-                statement_date=statement_date
+                statement_date=statement_date,
             )
         except Exception as e:
             logger.error(f"Error parsing portfolio PDF statement: {e}", exc_info=True)
@@ -268,20 +294,34 @@ class EmailStatementParser:
                 # "İşlem Tipi: Alış" (or Satış)
                 # "Adet: 5.000,00"
                 # "Fiyat: 1,5134"
-                
+
                 # Check for single-trade confirmation letter format
-                date_match = re.search(r'(?:işlem tarihi|tarih)\s*[:\-]?\s*(\d{2})[/\.](\d{2})[/\.](\d{4})', full_text.lower())
-                code_match = re.search(r'(?:fon kodu|menkul kıymet)\s*[:\-]?\s*\b([A-Z]{3})\b', full_text, re.IGNORECASE)
-                action_match = re.search(r'(?:işlem tipi|yönü)\s*[:\-]?\s*(alış|satış|al|sat)', full_text.lower())
-                qty_match = re.search(r'(?:adet|miktar)\s*[:\-]?\s*([\d\.,]+)', full_text.lower())
-                price_match = re.search(r'(?:fiyat|birim fiyat)\s*[:\-]?\s*([\d\.,]+)', full_text.lower())
+                date_match = re.search(
+                    r"(?:işlem tarihi|tarih)\s*[:\-]?\s*(\d{2})[/\.](\d{2})[/\.](\d{4})",
+                    full_text.lower(),
+                )
+                code_match = re.search(
+                    r"(?:fon kodu|menkul kıymet)\s*[:\-]?\s*\b([A-Z]{3})\b",
+                    full_text,
+                    re.IGNORECASE,
+                )
+                action_match = re.search(
+                    r"(?:işlem tipi|yönü)\s*[:\-]?\s*(alış|satış|al|sat)",
+                    full_text.lower(),
+                )
+                qty_match = re.search(
+                    r"(?:adet|miktar)\s*[:\-]?\s*([\d\.,]+)", full_text.lower()
+                )
+                price_match = re.search(
+                    r"(?:fiyat|birim fiyat)\s*[:\-]?\s*([\d\.,]+)", full_text.lower()
+                )
 
                 trade_date = datetime.now()
                 if date_match:
                     try:
                         trade_date = datetime.strptime(
                             f"{date_match.group(1)}.{date_match.group(2)}.{date_match.group(3)}",
-                            "%d.%m.%Y"
+                            "%d.%m.%Y",
                         )
                     except ValueError:
                         pass
@@ -292,55 +332,59 @@ class EmailStatementParser:
                     action = self._determine_trade_action(action_str)
                     qty = self._parse_turkish_number(qty_match.group(1))
                     price = self._parse_turkish_number(price_match.group(1))
-                    
+
                     asset_type = TaxonomyRegistry.classify(code)
 
                     if qty > 0 and price > 0:
-                        trades.append(ParsedTrade(
-                            asset_code=code,
-                            asset_type=asset_type,
-                            action=action,
-                            quantity=qty,
-                            price=price,
-                            date=trade_date,
-                            notes="Parsed from email confirmation"
-                        ))
-                
+                        trades.append(
+                            ParsedTrade(
+                                asset_code=code,
+                                asset_type=asset_type,
+                                action=action,
+                                quantity=qty,
+                                price=price,
+                                date=trade_date,
+                                notes="Parsed from email confirmation",
+                            )
+                        )
+
                 # Also support multi-row table parser fallback
                 # "22/07/2026 TIV Alış 10.000,00 1,5134"
-                lines = full_text.split('\n')
+                lines = full_text.split("\n")
                 for line in lines:
                     row_match = re.search(
-                        r'(\d{2})[/\.](\d{2})[/\.](\d{4})\s+\b([A-Z]{3})\b\s+(alış|satış)\s+([\d\.,]+)\s+([\d\.,]+)',
+                        r"(\d{2})[/\.](\d{2})[/\.](\d{4})\s+\b([A-Z]{3})\b\s+(alış|satış)\s+([\d\.,]+)\s+([\d\.,]+)",
                         line,
-                        re.IGNORECASE
+                        re.IGNORECASE,
                     )
                     if row_match:
                         try:
                             t_date = datetime.strptime(
                                 f"{row_match.group(1)}.{row_match.group(2)}.{row_match.group(3)}",
-                                "%d.%m.%Y"
+                                "%d.%m.%Y",
                             )
                         except ValueError:
                             t_date = datetime.now()
-                            
+
                         code = row_match.group(4).upper()
                         action_str = row_match.group(5).lower()
                         action = self._determine_trade_action(action_str)
                         qty = self._parse_turkish_number(row_match.group(6))
                         price = self._parse_turkish_number(row_match.group(7))
-                        
+
                         asset_type = TaxonomyRegistry.classify(code)
 
-                        trades.append(ParsedTrade(
-                            asset_code=code,
-                            asset_type=asset_type,
-                            action=action,
-                            quantity=qty,
-                            price=price,
-                            date=t_date,
-                            notes="Parsed from email trade statement table"
-                        ))
+                        trades.append(
+                            ParsedTrade(
+                                asset_code=code,
+                                asset_type=asset_type,
+                                action=action,
+                                quantity=qty,
+                                price=price,
+                                date=t_date,
+                                notes="Parsed from email trade statement table",
+                            )
+                        )
 
         except Exception as e:
             logger.error(f"Error parsing trade confirmation PDF: {e}", exc_info=True)
@@ -354,32 +398,36 @@ class EmailStatementParser:
         """
         trades = []
         try:
-            content = xml_bytes.decode('utf-8', errors='ignore')
+            content = xml_bytes.decode("utf-8", errors="ignore")
             root = ET.fromstring(content)
-            
+
             def find_val(elem, local_name):
                 for child in elem:
-                    if child.tag.split('}')[-1] == local_name:
+                    if child.tag.split("}")[-1] == local_name:
                         return child.text
                 return None
 
             def find_all_elems(elem, local_name):
                 res = []
                 for child in elem:
-                    if child.tag.split('}')[-1] == local_name:
+                    if child.tag.split("}")[-1] == local_name:
                         res.append(child)
                     res.extend(find_all_elems(child, local_name))
                 return res
 
             issue_date_str = find_val(root, "IssueDate")
             issue_time_str = find_val(root, "IssueTime")
-            
+
             trade_date = datetime.now()
             if issue_date_str:
                 try:
                     if issue_time_str:
-                        time_cleaned = issue_time_str.split('+')[0].split('.')[0].strip()
-                        trade_date = datetime.strptime(f"{issue_date_str} {time_cleaned}", "%Y-%m-%d %H:%M:%S")
+                        time_cleaned = (
+                            issue_time_str.split("+")[0].split(".")[0].strip()
+                        )
+                        trade_date = datetime.strptime(
+                            f"{issue_date_str} {time_cleaned}", "%Y-%m-%d %H:%M:%S"
+                        )
                     else:
                         trade_date = datetime.strptime(issue_date_str, "%Y-%m-%d")
                 except ValueError:
@@ -392,14 +440,14 @@ class EmailStatementParser:
             for note in find_all_elems(root, "Note"):
                 if note.text:
                     notes.append(note.text)
-            
+
             note_text = " ".join(notes)
             action = self._determine_trade_action(note_text)
 
             lines = find_all_elems(root, "CreditNoteLine")
             asset_code = None
-            price = Decimal('0')
-            total_amount = Decimal('0')
+            price = Decimal("0")
+            total_amount = Decimal("0")
             explicit_quantity = None
 
             monetary_totals = find_all_elems(root, "LegalMonetaryTotal")
@@ -415,7 +463,7 @@ class EmailStatementParser:
                 item = items[0]
                 name = find_val(item, "Name")
                 desc = find_val(item, "Description")
-                
+
                 if name:
                     name_lower = name.lower()
                     if "kıymet kodu" in name_lower or "fon kodu" in name_lower:
@@ -424,8 +472,13 @@ class EmailStatementParser:
                     elif "fiyat" in name_lower:
                         if desc:
                             price = self._parse_turkish_number(desc)
-                    elif "tutar" in name_lower or "bloke" in name_lower or "teminat" in name_lower or "bedel" in name_lower:
-                        val = Decimal('0')
+                    elif (
+                        "tutar" in name_lower
+                        or "bloke" in name_lower
+                        or "teminat" in name_lower
+                        or "bedel" in name_lower
+                    ):
+                        val = Decimal("0")
                         prices = find_all_elems(line, "Price")
                         if prices:
                             price_amount = find_val(prices[0], "PriceAmount")
@@ -435,7 +488,11 @@ class EmailStatementParser:
                             val = self._parse_turkish_number(desc)
                         if val > 0:
                             total_amount = val
-                    elif "adet" in name_lower or "aded" in name_lower or "miktar" in name_lower:
+                    elif (
+                        "adet" in name_lower
+                        or "aded" in name_lower
+                        or "miktar" in name_lower
+                    ):
                         if desc:
                             explicit_quantity = self._parse_turkish_number(desc)
 
@@ -444,22 +501,23 @@ class EmailStatementParser:
                     quantity = explicit_quantity
                 else:
                     quantity = total_amount / price
-                    
-                quantity = quantity.quantize(Decimal('1.000000'))
-                
+
+                quantity = quantity.quantize(Decimal("1.000000"))
+
                 asset_type = TaxonomyRegistry.classify(asset_code)
 
-                trades.append(ParsedTrade(
-                    asset_code=asset_code,
-                    asset_type=asset_type,
-                    action=action,
-                    quantity=quantity,
-                    price=price,
-                    date=trade_date,
-                    notes=f"Parsed from e-dekont XML ({find_val(root, 'ID') or ''})"
-                ))
+                trades.append(
+                    ParsedTrade(
+                        asset_code=asset_code,
+                        asset_type=asset_type,
+                        action=action,
+                        quantity=quantity,
+                        price=price,
+                        date=trade_date,
+                        notes=f"Parsed from e-dekont XML ({find_val(root, 'ID') or ''})",
+                    )
+                )
         except Exception as e:
             logger.error(f"Error parsing trade confirmation XML: {e}", exc_info=True)
-            
-        return trades
 
+        return trades

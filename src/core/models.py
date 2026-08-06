@@ -5,6 +5,7 @@ from datetime import date, datetime
 from enum import Enum
 from dataclasses import dataclass, field
 
+
 class ExecutionStatus(Enum):
     PENDING = "PENDING"
     EXECUTED = "EXECUTED"
@@ -12,11 +13,13 @@ class ExecutionStatus(Enum):
     QUEUED = "QUEUED"
     CANCELLED = "CANCELLED"
 
+
 class OrderType(Enum):
     MARKET = "MARKET"
     LIMIT = "LIMIT"
     STOP = "STOP"
     TRAILING_STOP = "TRAILING_STOP"
+
 
 class AssetType(Enum):
     MONEY_MARKET = "MONEY_MARKET"
@@ -31,9 +34,11 @@ class AssetType(Enum):
     TEFAS_FUND = "TEFAS_FUND"
     BES_FUND = "BES_FUND"
 
+
 class TradeAction(Enum):
     BUY = "BUY"
     SELL = "SELL"
+
 
 class SignalType(Enum):
     DIP_BUY = "DIP_BUY"
@@ -50,10 +55,12 @@ class SignalType(Enum):
     BOLLINGER_BAND = "BOLLINGER_BAND"
     STOP_LOSS = "STOP_LOSS"
 
+
 class MarketRegime(Enum):
     NEUTRAL = "NEUTRAL"
     BULL = "BULL"
     BEAR = "BEAR"
+
 
 @dataclass
 class PricePoint:
@@ -61,6 +68,7 @@ class PricePoint:
     price: Decimal
     high: Decimal | None = None
     low: Decimal | None = None
+
 
 @dataclass
 class Holding:
@@ -70,6 +78,7 @@ class Holding:
     cost_basis: Decimal
     purchase_date: date
 
+
 @dataclass
 class Trade:
     asset_code: str
@@ -78,14 +87,16 @@ class Trade:
     quantity: Decimal
     price: Decimal
     date: datetime
-    notes: str = ''
+    notes: str = ""
     id: str | None = field(default_factory=lambda: uuid.uuid4().hex[:12])
+
 
 @dataclass
 class PriceSnapshot:
     asset_code: str
     price: Decimal
     timestamp: datetime
+
 
 @dataclass
 class Signal:
@@ -98,6 +109,7 @@ class Signal:
     is_active: bool = True
     id: str | None = field(default_factory=lambda: uuid.uuid4().hex[:12])
 
+
 @dataclass
 class PortfolioSnapshot:
     timestamp: datetime
@@ -105,6 +117,7 @@ class PortfolioSnapshot:
     holdings: dict[str, Decimal]
     allocation: dict[str, float]
     daily_pnl: Decimal
+
 
 @dataclass
 class Order:
@@ -118,11 +131,13 @@ class Order:
     limit_price: Decimal | None = None
     stop_price: Decimal | None = None
 
+
 @dataclass
 class OrderResult:
     success: bool
     message: str
     executed_price: Decimal | None = None
+
 
 @dataclass
 class AllocationTarget:
@@ -152,4 +167,3 @@ class KAPDisclosure:
     urgency: str
     is_processed: bool = False
     id: str | None = field(default_factory=lambda: uuid.uuid4().hex[:12])
-

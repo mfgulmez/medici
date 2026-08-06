@@ -10,30 +10,33 @@ from src.portfolio.rebalancer import Rebalancer
 
 logger = logging.getLogger(__name__)
 
+
 class SignalApplicationService:
     def __init__(
         self,
         engine: SignalEngine,
         storage: StoragePort,
         valuator: PortfolioValuator,
-        rebalancer: Rebalancer
+        rebalancer: Rebalancer,
     ):
         self.engine = engine
         self.storage = storage
         self.valuator = valuator
         self.rebalancer = rebalancer
 
-    def get_trading_signals_and_rebalance_orders(self) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    def get_trading_signals_and_rebalance_orders(
+        self,
+    ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
         """
         Coordinates the fetching, grouping, deduplication of signals,
         and generation of rebalancing orders.
         """
         # 1. Trading Strategy Signals (Rules-based & MACRO)
         signals = self.engine.get_active_signals()
-        
+
         summary = self.valuator.get_portfolio_summary()
         total_value = summary.total_value
-        
+
         holdings_map = {h.asset_code: h for h in summary.holdings}
         grouped_signals = {}
         for s in signals:
@@ -47,7 +50,7 @@ class SignalApplicationService:
             if key not in grouped_signals:
                 grouped_signals[key] = []
             grouped_signals[key].append(s)
-            
+
         deduped = []
         for key, group in grouped_signals.items():
             best_sig = sorted(group, key=lambda x: x.confidence, reverse=True)[0]
@@ -58,7 +61,7 @@ class SignalApplicationService:
                     except Exception:
                         pass
             deduped.append(best_sig)
-            
+
         signals = sorted(deduped, key=lambda x: x.created_at, reverse=True)
         trading_results = []
         from src.core.taxonomy import TaxonomyRegistry
@@ -74,15 +77,15 @@ class SignalApplicationService:
                 "message": s.message,
                 "created_at": s.created_at.isoformat(),
                 "is_active": s.is_active,
-                "details": {"reasons": [s.message]}
+                "details": {"reasons": [s.message]},
             }
-            
+
             tax = TaxonomyRegistry.get(s.asset_code)
             item["details"]["buy_valor_days"] = tax.valor_buy_days
             item["details"]["sell_valor_days"] = tax.valor_sell_days
             item["details"]["stopaj_rate"] = float(tax.stopaj_rate)
-            
-            price = Decimal('0')
+
+            price = Decimal("0")
             if tax.asset_type in (AssetType.EQUITY, AssetType.IPO):
                 price = self.valuator._market.get_stock_price(s.asset_code)
                 if price == 0 and tax.asset_type == AssetType.IPO:
@@ -98,7 +101,9 @@ class SignalApplicationService:
                 h = holdings_map[s.asset_code]
                 item["details"]["holding_qty"] = float(h.quantity)
                 item["details"]["holding_value"] = float(h.current_value)
-                item["details"]["holding_weight"] = float(h.weight * 100) if h.weight else 0.0
+                item["details"]["holding_weight"] = (
+                    float(h.weight * 100) if h.weight else 0.0
+                )
                 if "nav_price" not in item["details"]:
                     item["details"]["nav_price"] = float(h.current_price)
             else:
@@ -113,13 +118,15 @@ class SignalApplicationService:
                 item["details"]["suggested_amount"] = float(qty * price_h)
             elif s.action == TradeAction.BUY:
                 cash = self.storage.get_cash_balance()
-                if cash > Decimal('1000'):
+                if cash > Decimal("1000"):
                     alloc = cash * Decimal(str(s.confidence / 100.0))
                     item["details"]["suggested_amount"] = float(alloc)
                     nav_p = item["details"].get("nav_price", 0)
                     if nav_p > 0:
-                        item["details"]["suggested_qty"] = float(alloc / Decimal(str(nav_p)))
-                        
+                        item["details"]["suggested_qty"] = float(
+                            alloc / Decimal(str(nav_p))
+                        )
+
             trading_results.append(item)
 
         # 1.5. Post-process: adjust trading signal confidence based on asset-class allocation state
@@ -129,29 +136,36 @@ class SignalApplicationService:
         class_actual = self.rebalancer._group_by_class(eff_alloc, type_map)
 
         for item in trading_results:
-            asset_type = TaxonomyRegistry.classify(item['asset_code'])
+            asset_type = TaxonomyRegistry.classify(item["asset_code"])
             ct = class_targets.get(asset_type, {})
-            actual_weight = class_actual.get(asset_type, {}).get('total', 0.0)
-            class_max = ct.get('max_weight', 1.0)
-            class_min = ct.get('min_weight', 0.0)
+            actual_weight = class_actual.get(asset_type, {}).get("total", 0.0)
+            class_max = ct.get("max_weight", 1.0)
+            class_min = ct.get("min_weight", 0.0)
 
-            if item['action'] == 'BUY' and actual_weight > class_max:
-                item['confidence'] = max(10, item['confidence'] - 30)
-                item['message'] += f" ⚠️ {asset_type.value} overweight ({actual_weight:.1%} > {class_max:.1%})"
-            elif item['action'] == 'BUY' and actual_weight < class_min:
-                item['confidence'] = min(100, item['confidence'] + 20)
-                item['message'] += f" 🟢 {asset_type.value} underweight ({actual_weight:.1%} < {class_min:.1%})"
-            elif item['action'] == 'SELL' and actual_weight < class_min:
-                item['confidence'] = max(10, item['confidence'] - 30)
-                item['message'] += f" ⚠️ {asset_type.value} underweight ({actual_weight:.1%} < {class_min:.1%})"
+            if item["action"] == "BUY" and actual_weight > class_max:
+                item["confidence"] = max(10, item["confidence"] - 30)
+                item["message"] += (
+                    f" ⚠️ {asset_type.value} overweight ({actual_weight:.1%} > {class_max:.1%})"
+                )
+            elif item["action"] == "BUY" and actual_weight < class_min:
+                item["confidence"] = min(100, item["confidence"] + 20)
+                item["message"] += (
+                    f" 🟢 {asset_type.value} underweight ({actual_weight:.1%} < {class_min:.1%})"
+                )
+            elif item["action"] == "SELL" and actual_weight < class_min:
+                item["confidence"] = max(10, item["confidence"] - 30)
+                item["message"] += (
+                    f" ⚠️ {asset_type.value} underweight ({actual_weight:.1%} < {class_min:.1%})"
+                )
 
         # 2. Portfolio Rebalancing signals
         recent_sold_assets = set()
         for p in self.storage.get_pending_settlements():
-            if p['action'] == 'SELL':
-                recent_sold_assets.add(p['asset_code'])
+            if p["action"] == "SELL":
+                recent_sold_assets.add(p["asset_code"])
 
         from datetime import datetime, timezone, timedelta
+
         three_days_ago = datetime.now(timezone.utc) - timedelta(days=3)
         for t in self.storage.get_trades():
             t_date = t.date
@@ -160,27 +174,35 @@ class SignalApplicationService:
             if t.action == TradeAction.SELL and t_date >= three_days_ago:
                 recent_sold_assets.add(t.asset_code)
 
-        rebalance_orders = self.rebalancer.generate_rebalance_orders(summary) if total_value > 0 else []
+        rebalance_orders = (
+            self.rebalancer.generate_rebalance_orders(summary)
+            if total_value > 0
+            else []
+        )
         rebalance_results = []
-        
+
         for ro in rebalance_orders:
             if ro.action == TradeAction.BUY and ro.asset_code in recent_sold_assets:
                 continue
-            if ro.action == TradeAction.SELL and summary.allocation.get(ro.asset_code, 0) < Decimal('0.05'):
+            if ro.action == TradeAction.SELL and summary.allocation.get(
+                ro.asset_code, 0
+            ) < Decimal("0.05"):
                 continue
-                
+
             tax = TaxonomyRegistry.get(ro.asset_code)
             details = {
-                "reasons": [ro.notes if hasattr(ro, 'notes') else getattr(ro, 'reason', '')],
+                "reasons": [
+                    ro.notes if hasattr(ro, "notes") else getattr(ro, "reason", "")
+                ],
                 "buy_valor_days": tax.valor_buy_days,
                 "sell_valor_days": tax.valor_sell_days,
                 "stopaj_rate": float(tax.stopaj_rate),
-                "suggested_amount": float(ro.amount) if hasattr(ro, 'amount') else 0.0
+                "suggested_amount": float(ro.amount) if hasattr(ro, "amount") else 0.0,
             }
-            if hasattr(ro, 'quantity') and ro.quantity > 0:
+            if hasattr(ro, "quantity") and ro.quantity > 0:
                 details["suggested_qty"] = float(ro.quantity)
-                
-            price = Decimal('0')
+
+            price = Decimal("0")
             if tax.asset_type in (AssetType.EQUITY, AssetType.IPO):
                 price = self.valuator._market.get_stock_price(ro.asset_code)
                 if price == 0 and tax.asset_type == AssetType.IPO:
@@ -203,18 +225,23 @@ class SignalApplicationService:
                 details["holding_qty"] = 0
                 details["holding_value"] = 0.0
                 details["holding_weight"] = 0.0
-                
+
             from datetime import datetime
-            rebalance_results.append({
-                "id": f"reb-{ro.asset_code}",
-                "signal_type": "REBALANCE",
-                "asset_code": ro.asset_code,
-                "action": ro.action.value,
-                "confidence": 90,
-                "message": ro.notes if hasattr(ro, 'notes') else getattr(ro, 'reason', ''),
-                "created_at": datetime.now().isoformat(),
-                "is_active": True,
-                "details": details
-            })
-            
+
+            rebalance_results.append(
+                {
+                    "id": f"reb-{ro.asset_code}",
+                    "signal_type": "REBALANCE",
+                    "asset_code": ro.asset_code,
+                    "action": ro.action.value,
+                    "confidence": 90,
+                    "message": ro.notes
+                    if hasattr(ro, "notes")
+                    else getattr(ro, "reason", ""),
+                    "created_at": datetime.now().isoformat(),
+                    "is_active": True,
+                    "details": details,
+                }
+            )
+
         return trading_results, rebalance_results

@@ -5,9 +5,9 @@ from .adapters.gold_adapter import GoldAdapter
 from .cache import MarketCache
 
 __all__ = [
-    'MarketDataService', 
-    'TEFASAdapter', 
-    'TCMBAdapter', 
-    'GoldAdapter', 
-    'MarketCache'
+    "MarketDataService",
+    "TEFASAdapter",
+    "TCMBAdapter",
+    "GoldAdapter",
+    "MarketCache",
 ]

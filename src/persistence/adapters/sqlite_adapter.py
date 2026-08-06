@@ -6,20 +6,29 @@ from datetime import datetime
 from typing import List, Optional
 
 from src.core.models import (
-    Trade, Holding, PriceSnapshot, Signal, PortfolioSnapshot,
-    AssetType, TradeAction, SignalType, KAPDisclosure
+    Trade,
+    Holding,
+    PriceSnapshot,
+    Signal,
+    PortfolioSnapshot,
+    AssetType,
+    TradeAction,
+    SignalType,
+    KAPDisclosure,
 )
 from src.core.ports import StoragePort
+
 
 class SQLiteAdapter(StoragePort):
     """
     SQLite implementation of the StoragePort.
     Handles data persistence for the medici tracking system.
     """
+
     def __init__(self, db_path: str):
         """
         Initialize the SQLite adapter.
-        
+
         Args:
             db_path (str): The path to the SQLite database file.
         """
@@ -35,13 +44,13 @@ class SQLiteAdapter(StoragePort):
 
     def _run_migrations(self) -> None:
         """Run the schema migrations in order."""
-        migrations_dir = os.path.join(
-            os.path.dirname(__file__), '..', 'migrations'
+        migrations_dir = os.path.join(os.path.dirname(__file__), "..", "migrations")
+        sql_files = sorted(
+            [f for f in os.listdir(migrations_dir) if f.endswith(".sql")]
         )
-        sql_files = sorted([f for f in os.listdir(migrations_dir) if f.endswith('.sql')])
         for sql_file in sql_files:
             migration_path = os.path.join(migrations_dir, sql_file)
-            with open(migration_path, 'r', encoding='utf-8') as f:
+            with open(migration_path, "r", encoding="utf-8") as f:
                 script = f.read()
             with self.conn:
                 self.conn.executescript(script)
@@ -59,10 +68,15 @@ class SQLiteAdapter(StoragePort):
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
-                    trade.id, trade.asset_code, trade.asset_type.value,
-                    trade.action.value, str(trade.quantity), str(trade.price),
-                    trade.date.isoformat(), getattr(trade, 'notes', '')
-                )
+                    trade.id,
+                    trade.asset_code,
+                    trade.asset_type.value,
+                    trade.action.value,
+                    str(trade.quantity),
+                    str(trade.price),
+                    trade.date.isoformat(),
+                    getattr(trade, "notes", ""),
+                ),
             )
 
     def get_trades(self) -> List[Trade]:
@@ -71,14 +85,15 @@ class SQLiteAdapter(StoragePort):
         cur.execute("SELECT * FROM trades")
         return [
             Trade(
-                id=row['id'],
-                asset_code=row['asset_code'],
-                asset_type=AssetType(row['asset_type']),
-                action=TradeAction(row['action']),
-                quantity=Decimal(row['quantity']),
-                price=Decimal(row['price']),
-                date=datetime.fromisoformat(row['date'])
-            ) for row in cur.fetchall()
+                id=row["id"],
+                asset_code=row["asset_code"],
+                asset_type=AssetType(row["asset_type"]),
+                action=TradeAction(row["action"]),
+                quantity=Decimal(row["quantity"]),
+                price=Decimal(row["price"]),
+                date=datetime.fromisoformat(row["date"]),
+            )
+            for row in cur.fetchall()
         ]
 
     def save_holding(self, holding: Holding) -> None:
@@ -90,10 +105,12 @@ class SQLiteAdapter(StoragePort):
                 VALUES (?, ?, ?, ?, ?)
                 """,
                 (
-                    holding.asset_code, holding.asset_type.value,
-                    str(holding.quantity), str(holding.cost_basis),
-                    holding.purchase_date.isoformat()
-                )
+                    holding.asset_code,
+                    holding.asset_type.value,
+                    str(holding.quantity),
+                    str(holding.cost_basis),
+                    holding.purchase_date.isoformat(),
+                ),
             )
 
     def get_holdings(self) -> List[Holding]:
@@ -102,12 +119,13 @@ class SQLiteAdapter(StoragePort):
         cur.execute("SELECT * FROM holdings")
         return [
             Holding(
-                asset_code=row['asset_code'],
-                asset_type=AssetType(row['asset_type']),
-                quantity=Decimal(row['quantity']),
-                cost_basis=Decimal(row['cost_basis']),
-                purchase_date=datetime.fromisoformat(row['purchase_date'])
-            ) for row in cur.fetchall()
+                asset_code=row["asset_code"],
+                asset_type=AssetType(row["asset_type"]),
+                quantity=Decimal(row["quantity"]),
+                cost_basis=Decimal(row["cost_basis"]),
+                purchase_date=datetime.fromisoformat(row["purchase_date"]),
+            )
+            for row in cur.fetchall()
         ]
 
     def get_holding(self, asset_code: str) -> Optional[Holding]:
@@ -117,18 +135,20 @@ class SQLiteAdapter(StoragePort):
         row = cur.fetchone()
         if row:
             return Holding(
-                asset_code=row['asset_code'],
-                asset_type=AssetType(row['asset_type']),
-                quantity=Decimal(row['quantity']),
-                cost_basis=Decimal(row['cost_basis']),
-                purchase_date=datetime.fromisoformat(row['purchase_date'])
+                asset_code=row["asset_code"],
+                asset_type=AssetType(row["asset_type"]),
+                quantity=Decimal(row["quantity"]),
+                cost_basis=Decimal(row["cost_basis"]),
+                purchase_date=datetime.fromisoformat(row["purchase_date"]),
             )
         return None
-        
+
     def delete_holding(self, asset_code: str) -> None:
         """Delete a holding."""
         with self.conn:
-            self.conn.execute("DELETE FROM holdings WHERE asset_code = ?", (asset_code,))
+            self.conn.execute(
+                "DELETE FROM holdings WHERE asset_code = ?", (asset_code,)
+            )
 
     def save_price_snapshot(self, snapshot: PriceSnapshot) -> None:
         """Save a price snapshot."""
@@ -139,9 +159,10 @@ class SQLiteAdapter(StoragePort):
                 VALUES (?, ?, ?)
                 """,
                 (
-                    snapshot.asset_code, str(snapshot.price),
-                    snapshot.timestamp.isoformat()
-                )
+                    snapshot.asset_code,
+                    str(snapshot.price),
+                    snapshot.timestamp.isoformat(),
+                ),
             )
 
     def get_latest_price(self, asset_code: str) -> Optional[Decimal]:
@@ -153,10 +174,10 @@ class SQLiteAdapter(StoragePort):
             WHERE asset_code = ? 
             ORDER BY timestamp DESC LIMIT 1
             """,
-            (asset_code,)
+            (asset_code,),
         )
         row = cur.fetchone()
-        return Decimal(row['price']) if row else None
+        return Decimal(row["price"]) if row else None
 
     def save_signal(self, signal: Signal) -> None:
         """Save a trading signal."""
@@ -174,10 +195,15 @@ class SQLiteAdapter(StoragePort):
                     is_active = excluded.is_active
                 """,
                 (
-                    signal.id, signal.signal_type.value, signal.asset_code,
-                    signal.action.value, signal.confidence, signal.message,
-                    signal.created_at.isoformat(), 1 if getattr(signal, 'is_active', True) else 0
-                )
+                    signal.id,
+                    signal.signal_type.value,
+                    signal.asset_code,
+                    signal.action.value,
+                    signal.confidence,
+                    signal.message,
+                    signal.created_at.isoformat(),
+                    1 if getattr(signal, "is_active", True) else 0,
+                ),
             )
 
     def get_signals(self, active_only: bool = True) -> List[Signal]:
@@ -189,15 +215,16 @@ class SQLiteAdapter(StoragePort):
             cur.execute("SELECT * FROM signals")
         return [
             Signal(
-                id=row['id'],
-                signal_type=SignalType(row['signal_type']),
-                asset_code=row['asset_code'],
-                action=TradeAction(row['action']),
-                confidence=row['confidence'],
-                message=row['message'],
-                created_at=datetime.fromisoformat(row['created_at']),
-                is_active=bool(row['is_active'])
-            ) for row in cur.fetchall()
+                id=row["id"],
+                signal_type=SignalType(row["signal_type"]),
+                asset_code=row["asset_code"],
+                action=TradeAction(row["action"]),
+                confidence=row["confidence"],
+                message=row["message"],
+                created_at=datetime.fromisoformat(row["created_at"]),
+                is_active=bool(row["is_active"]),
+            )
+            for row in cur.fetchall()
         ]
 
     def get_signal(self, signal_id: str) -> Optional[Signal]:
@@ -207,23 +234,27 @@ class SQLiteAdapter(StoragePort):
         row = cur.fetchone()
         if row:
             return Signal(
-                id=row['id'],
-                signal_type=SignalType(row['signal_type']),
-                asset_code=row['asset_code'],
-                action=TradeAction(row['action']),
-                confidence=row['confidence'],
-                message=row['message'],
-                created_at=datetime.fromisoformat(row['created_at']),
-                is_active=bool(row['is_active'])
+                id=row["id"],
+                signal_type=SignalType(row["signal_type"]),
+                asset_code=row["asset_code"],
+                action=TradeAction(row["action"]),
+                confidence=row["confidence"],
+                message=row["message"],
+                created_at=datetime.fromisoformat(row["created_at"]),
+                is_active=bool(row["is_active"]),
             )
         return None
 
     def deactivate_signals_for_asset(self, asset_code: str) -> None:
         """Deactivate all active signals for an asset once a trade is executed."""
         with self.conn:
-            self.conn.execute("UPDATE signals SET is_active = 0 WHERE asset_code = ?", (asset_code,))
+            self.conn.execute(
+                "UPDATE signals SET is_active = 0 WHERE asset_code = ?", (asset_code,)
+            )
 
-    def get_latest_signal_date(self, asset_code: str, action: str) -> Optional[datetime]:
+    def get_latest_signal_date(
+        self, asset_code: str, action: str
+    ) -> Optional[datetime]:
         cur = self.conn.cursor()
         cur.execute(
             """
@@ -231,11 +262,11 @@ class SQLiteAdapter(StoragePort):
             WHERE asset_code = ? AND action = ? 
             ORDER BY created_at DESC LIMIT 1
             """,
-            (asset_code, action if isinstance(action, str) else action.value)
+            (asset_code, action if isinstance(action, str) else action.value),
         )
         row = cur.fetchone()
         if row:
-            return datetime.fromisoformat(row['created_at'])
+            return datetime.fromisoformat(row["created_at"])
         return None
 
     def save_portfolio_snapshot(self, snapshot: PortfolioSnapshot) -> None:
@@ -247,13 +278,17 @@ class SQLiteAdapter(StoragePort):
                 VALUES (?, ?, ?, ?, ?)
                 """,
                 (
-                    snapshot.timestamp.isoformat(), str(snapshot.total_value),
-                    json.dumps(snapshot.holdings, default=str), json.dumps(snapshot.allocation, default=str),
-                    str(snapshot.daily_pnl)
-                )
+                    snapshot.timestamp.isoformat(),
+                    str(snapshot.total_value),
+                    json.dumps(snapshot.holdings, default=str),
+                    json.dumps(snapshot.allocation, default=str),
+                    str(snapshot.daily_pnl),
+                ),
             )
 
-    def get_portfolio_snapshots(self, start: Optional[datetime] = None, end: Optional[datetime] = None) -> List[PortfolioSnapshot]:
+    def get_portfolio_snapshots(
+        self, start: Optional[datetime] = None, end: Optional[datetime] = None
+    ) -> List[PortfolioSnapshot]:
         """Retrieve portfolio snapshots."""
         cur = self.conn.cursor()
         query = "SELECT * FROM portfolio_snapshots"
@@ -267,19 +302,22 @@ class SQLiteAdapter(StoragePort):
         elif end:
             query += " WHERE timestamp <= ?"
             params.append(end.isoformat())
-            
+
         cur.execute(query, params)
         return [
             PortfolioSnapshot(
-                timestamp=datetime.fromisoformat(row['timestamp']),
-                total_value=Decimal(row['total_value']),
-                holdings=json.loads(row['holdings_json']),
-                allocation=json.loads(row['allocation_json']),
-                daily_pnl=Decimal(row['daily_pnl'])
-            ) for row in cur.fetchall()
+                timestamp=datetime.fromisoformat(row["timestamp"]),
+                total_value=Decimal(row["total_value"]),
+                holdings=json.loads(row["holdings_json"]),
+                allocation=json.loads(row["allocation_json"]),
+                daily_pnl=Decimal(row["daily_pnl"]),
+            )
+            for row in cur.fetchall()
         ]
 
-    def get_price_history(self, asset_code: str, start: datetime, end: datetime) -> List[PriceSnapshot]:
+    def get_price_history(
+        self, asset_code: str, start: datetime, end: datetime
+    ) -> List[PriceSnapshot]:
         cur = self.conn.cursor()
         cur.execute(
             """
@@ -287,14 +325,15 @@ class SQLiteAdapter(StoragePort):
             WHERE asset_code = ? AND timestamp BETWEEN ? AND ?
             ORDER BY timestamp ASC
             """,
-            (asset_code, start.isoformat(), end.isoformat())
+            (asset_code, start.isoformat(), end.isoformat()),
         )
         return [
             PriceSnapshot(
-                asset_code=row['asset_code'],
-                price=Decimal(row['price']),
-                timestamp=datetime.fromisoformat(row['timestamp'])
-            ) for row in cur.fetchall()
+                asset_code=row["asset_code"],
+                price=Decimal(row["price"]),
+                timestamp=datetime.fromisoformat(row["timestamp"]),
+            )
+            for row in cur.fetchall()
         ]
 
     def get_cash_balance(self) -> Decimal:
@@ -302,8 +341,8 @@ class SQLiteAdapter(StoragePort):
         cur = self.conn.execute("SELECT balance FROM cash_balance WHERE id = 1")
         row = cur.fetchone()
         if row:
-            return Decimal(row['balance'])
-        return Decimal('0')
+            return Decimal(row["balance"])
+        return Decimal("0")
 
     def set_cash_balance(self, amount: Decimal) -> None:
         """Set the cash balance (upsert)."""
@@ -311,7 +350,7 @@ class SQLiteAdapter(StoragePort):
             self.conn.execute(
                 """INSERT INTO cash_balance (id, balance, last_updated) VALUES (1, ?, ?)
                    ON CONFLICT(id) DO UPDATE SET balance = excluded.balance, last_updated = excluded.last_updated""",
-                (str(amount), datetime.now().isoformat())
+                (str(amount), datetime.now().isoformat()),
             )
 
     # Sync Subsystem persistence methods
@@ -324,30 +363,34 @@ class SQLiteAdapter(StoragePort):
                 VALUES (?, ?, ?, ?, ?, ?)
                 """,
                 (
-                    log.source, log.status, log.started_at.isoformat(),
+                    log.source,
+                    log.status,
+                    log.started_at.isoformat(),
                     log.completed_at.isoformat() if log.completed_at else None,
-                    log.summary, log.error_detail
-                )
+                    log.summary,
+                    log.error_detail,
+                ),
             )
 
     def get_sync_logs(self, limit: int = 20):
         """Retrieves recent sync log entries."""
         from src.sync.models import SyncLog
+
         cur = self.conn.cursor()
-        cur.execute(
-            "SELECT * FROM sync_log ORDER BY started_at DESC LIMIT ?",
-            (limit,)
-        )
+        cur.execute("SELECT * FROM sync_log ORDER BY started_at DESC LIMIT ?", (limit,))
         return [
             SyncLog(
-                id=row['id'],
-                source=row['source'],
-                status=row['status'],
-                started_at=datetime.fromisoformat(row['started_at']),
-                completed_at=datetime.fromisoformat(row['completed_at']) if row['completed_at'] else None,
-                summary=row['summary'],
-                error_detail=row['error_detail']
-            ) for row in cur.fetchall()
+                id=row["id"],
+                source=row["source"],
+                status=row["status"],
+                started_at=datetime.fromisoformat(row["started_at"]),
+                completed_at=datetime.fromisoformat(row["completed_at"])
+                if row["completed_at"]
+                else None,
+                summary=row["summary"],
+                error_detail=row["error_detail"],
+            )
+            for row in cur.fetchall()
         ]
 
     def save_pending_trade(self, trade) -> None:
@@ -360,39 +403,52 @@ class SQLiteAdapter(StoragePort):
                 ON CONFLICT(id) DO UPDATE SET status = excluded.status
                 """,
                 (
-                    trade.id, trade.asset_code, trade.asset_type.value,
-                    trade.action.value, str(trade.quantity), str(trade.price),
-                    trade.date.isoformat(), trade.source, trade.status,
-                    trade.created_at.isoformat() if trade.created_at else datetime.now().isoformat()
-                )
+                    trade.id,
+                    trade.asset_code,
+                    trade.asset_type.value,
+                    trade.action.value,
+                    str(trade.quantity),
+                    str(trade.price),
+                    trade.date.isoformat(),
+                    trade.source,
+                    trade.status,
+                    trade.created_at.isoformat()
+                    if trade.created_at
+                    else datetime.now().isoformat(),
+                ),
             )
 
     def get_pending_trades(self):
         """Retrieves all pending trades."""
         from src.sync.models import PendingTrade
+
         cur = self.conn.cursor()
-        cur.execute("SELECT * FROM pending_trades WHERE status = 'pending' ORDER BY date DESC")
+        cur.execute(
+            "SELECT * FROM pending_trades WHERE status = 'pending' ORDER BY date DESC"
+        )
         return [
             PendingTrade(
-                id=row['id'],
-                asset_code=row['asset_code'],
-                asset_type=AssetType(row['asset_type']),
-                action=TradeAction(row['action']),
-                quantity=Decimal(row['quantity']),
-                price=Decimal(row['price']),
-                date=datetime.fromisoformat(row['date']),
-                source=row['source'],
-                status=row['status'],
-                created_at=datetime.fromisoformat(row['created_at']) if row['created_at'] else None
-            ) for row in cur.fetchall()
+                id=row["id"],
+                asset_code=row["asset_code"],
+                asset_type=AssetType(row["asset_type"]),
+                action=TradeAction(row["action"]),
+                quantity=Decimal(row["quantity"]),
+                price=Decimal(row["price"]),
+                date=datetime.fromisoformat(row["date"]),
+                source=row["source"],
+                status=row["status"],
+                created_at=datetime.fromisoformat(row["created_at"])
+                if row["created_at"]
+                else None,
+            )
+            for row in cur.fetchall()
         ]
 
     def update_pending_trade_status(self, trade_id: str, status: str) -> None:
         """Updates status of a pending trade."""
         with self.conn:
             self.conn.execute(
-                "UPDATE pending_trades SET status = ? WHERE id = ?",
-                (status, trade_id)
+                "UPDATE pending_trades SET status = ? WHERE id = ?", (status, trade_id)
             )
 
     def save_kap_disclosure(self, disc: KAPDisclosure) -> None:
@@ -407,12 +463,22 @@ class SQLiteAdapter(StoragePort):
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
-                    disc.id, disc.disclosure_index, disc.stock_code, disc.company_name,
-                    disc.subject, disc.summary, disc.publish_date.isoformat(),
-                    disc.disclosure_class, disc.event_type, disc.sentiment,
-                    disc.impact_score, disc.summary_tr, disc.urgency,
-                    1 if disc.is_processed else 0, datetime.now().isoformat()
-                )
+                    disc.id,
+                    disc.disclosure_index,
+                    disc.stock_code,
+                    disc.company_name,
+                    disc.subject,
+                    disc.summary,
+                    disc.publish_date.isoformat(),
+                    disc.disclosure_class,
+                    disc.event_type,
+                    disc.sentiment,
+                    disc.impact_score,
+                    disc.summary_tr,
+                    disc.urgency,
+                    1 if disc.is_processed else 0,
+                    datetime.now().isoformat(),
+                ),
             )
 
     def get_kap_disclosures(self, limit: int = 50) -> List[KAPDisclosure]:
@@ -423,25 +489,26 @@ class SQLiteAdapter(StoragePort):
             SELECT * FROM kap_disclosures 
             ORDER BY publish_date DESC LIMIT ?
             """,
-            (limit,)
+            (limit,),
         )
         return [
             KAPDisclosure(
-                id=row['id'],
-                disclosure_index=row['disclosure_index'],
-                stock_code=row['stock_code'],
-                company_name=row['company_name'],
-                subject=row['subject'],
-                summary=row['summary'],
-                publish_date=datetime.fromisoformat(row['publish_date']),
-                disclosure_class=row['disclosure_class'],
-                event_type=row['event_type'],
-                sentiment=row['sentiment'],
-                impact_score=row['impact_score'],
-                summary_tr=row['summary_tr'],
-                urgency=row['urgency'],
-                is_processed=bool(row['is_processed'])
-            ) for row in cur.fetchall()
+                id=row["id"],
+                disclosure_index=row["disclosure_index"],
+                stock_code=row["stock_code"],
+                company_name=row["company_name"],
+                subject=row["subject"],
+                summary=row["summary"],
+                publish_date=datetime.fromisoformat(row["publish_date"]),
+                disclosure_class=row["disclosure_class"],
+                event_type=row["event_type"],
+                sentiment=row["sentiment"],
+                impact_score=row["impact_score"],
+                summary_tr=row["summary_tr"],
+                urgency=row["urgency"],
+                is_processed=bool(row["is_processed"]),
+            )
+            for row in cur.fetchall()
         ]
 
     def get_last_disclosure_index(self) -> int:
@@ -449,16 +516,27 @@ class SQLiteAdapter(StoragePort):
         cur = self.conn.cursor()
         cur.execute("SELECT MAX(disclosure_index) as max_idx FROM kap_disclosures")
         row = cur.fetchone()
-        return row['max_idx'] if row and row['max_idx'] is not None else 0
+        return row["max_idx"] if row and row["max_idx"] is not None else 0
 
     def has_kap_disclosure(self, disclosure_index: int) -> bool:
         """Check if a KAP disclosure with the given index exists."""
         cur = self.conn.cursor()
-        cur.execute("SELECT 1 FROM kap_disclosures WHERE disclosure_index = ?", (disclosure_index,))
+        cur.execute(
+            "SELECT 1 FROM kap_disclosures WHERE disclosure_index = ?",
+            (disclosure_index,),
+        )
         return cur.fetchone() is not None
 
     # Pending Settlements (Valörlü İşlemler) Methods
-    def save_pending_settlement(self, id: str, trade_id: str, asset_code: str, action: str, amount: Decimal, settlement_date: str) -> None:
+    def save_pending_settlement(
+        self,
+        id: str,
+        trade_id: str,
+        asset_code: str,
+        action: str,
+        amount: Decimal,
+        settlement_date: str,
+    ) -> None:
         """Save a pending valör settlement."""
         with self.conn:
             self.conn.execute(
@@ -466,27 +544,39 @@ class SQLiteAdapter(StoragePort):
                 INSERT INTO pending_settlements (id, trade_id, asset_code, action, amount, settlement_date, status, created_at)
                 VALUES (?, ?, ?, ?, ?, ?, 'PENDING', ?)
                 """,
-                (id, trade_id, asset_code, action, str(amount), settlement_date, datetime.now().isoformat())
+                (
+                    id,
+                    trade_id,
+                    asset_code,
+                    action,
+                    str(amount),
+                    settlement_date,
+                    datetime.now().isoformat(),
+                ),
             )
 
     def get_pending_settlements(self) -> List[dict]:
         """Retrieve all active pending settlements."""
         cur = self.conn.cursor()
-        cur.execute("SELECT * FROM pending_settlements WHERE status = 'PENDING' ORDER BY settlement_date ASC")
+        cur.execute(
+            "SELECT * FROM pending_settlements WHERE status = 'PENDING' ORDER BY settlement_date ASC"
+        )
         return [dict(row) for row in cur.fetchall()]
 
     def settle_pending_settlement(self, id: str) -> None:
         """Mark a pending settlement as SETTLED."""
         with self.conn:
-            self.conn.execute("UPDATE pending_settlements SET status = 'SETTLED' WHERE id = ?", (id,))
+            self.conn.execute(
+                "UPDATE pending_settlements SET status = 'SETTLED' WHERE id = ?", (id,)
+            )
 
     def get_pending_cash(self) -> Decimal:
         """Get total pending cash balance from active settlements."""
         cur = self.conn.cursor()
-        cur.execute("SELECT SUM(CAST(amount AS REAL)) as total FROM pending_settlements WHERE status = 'PENDING'")
+        cur.execute(
+            "SELECT SUM(CAST(amount AS REAL)) as total FROM pending_settlements WHERE status = 'PENDING'"
+        )
         row = cur.fetchone()
-        if row and row['total'] is not None:
-            return Decimal(str(row['total']))
-        return Decimal('0')
-
-
+        if row and row["total"] is not None:
+            return Decimal(str(row["total"]))
+        return Decimal("0")

@@ -21,7 +21,7 @@ def test_check_kap_alert_bullish():
         sentiment="BULLISH",
         impact_score=0.85,
         summary_tr="Sirket yeni bir enerji santrali yatirimi karari almistir.",
-        urgency="HIGH"
+        urgency="HIGH",
     )
     sig = check_kap_alert(disc)
     assert sig is not None
@@ -47,7 +47,7 @@ def test_check_kap_alert_bearish():
         sentiment="BEARISH",
         impact_score=0.75,
         summary_tr="Sirkete yuksek tutarli bir vergi cezasi davasi acilmistir.",
-        urgency="HIGH"
+        urgency="HIGH",
     )
     sig = check_kap_alert(disc)
     assert sig is not None
@@ -71,7 +71,7 @@ def test_check_kap_alert_neutral():
         sentiment="NEUTRAL",
         impact_score=0.50,
         summary_tr="Yeni finans direktoru atanmistir.",
-        urgency="LOW"
+        urgency="LOW",
     )
     sig = check_kap_alert(disc)
     assert sig is None
@@ -81,21 +81,23 @@ def test_evaluate_kap_disclosures_new():
     storage = MagicMock()
     # Mock database check to return False (does not exist)
     storage.has_kap_disclosure.return_value = False
-    
-    engine = SignalEngine(rules=StrategyRules().get_rules(), cooldown_days=5, storage=storage)
-    
+
+    engine = SignalEngine(
+        rules=StrategyRules().get_rules(), cooldown_days=5, storage=storage
+    )
+
     adapter = MagicMock()
     adapter.fetch_disclosure_body.return_value = "Sirket yeni bir ihale kazanmistir."
-    
+
     analyzer = MagicMock()
     analyzer.analyze_disclosure.return_value = {
         "event_type": "SIPARIS",
         "sentiment": "BULLISH",
         "impact_score": 0.90,
         "summary_tr": "Sirket yeni bir ihale kazanmistir.",
-        "urgency": "HIGH"
+        "urgency": "HIGH",
     }
-    
+
     raw_disclosures = [
         {
             "disclosureIndex": 999,
@@ -104,17 +106,17 @@ def test_evaluate_kap_disclosures_new():
             "subject": "Ihale",
             "summary": "Ihale Kazanma",
             "publishDate": "22.07.2026 14:33:00",
-            "disclosureClass": "ODA"
+            "disclosureClass": "ODA",
         }
     ]
-    
+
     triggered = engine.evaluate_kap_disclosures(
         raw_disclosures=raw_disclosures,
         adapter=adapter,
         analyzer=analyzer,
-        watched_tickers=["METEN"]
+        watched_tickers=["METEN"],
     )
-    
+
     assert len(triggered) == 1
     sig = triggered[0]
     # After bug fix: evaluate_kap_disclosures now returns Signal objects (not KAPDisclosure)
@@ -122,7 +124,7 @@ def test_evaluate_kap_disclosures_new():
     assert sig.signal_type == SignalType.KAP_ALERT
     assert sig.action == TradeAction.BUY
     assert sig.confidence == 90  # impact_score 0.90 * 100
-    
+
     # Verify saved to storage
     assert storage.save_kap_disclosure.call_count == 1
     assert storage.save_signal.call_count == 1

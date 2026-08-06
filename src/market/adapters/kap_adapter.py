@@ -4,6 +4,7 @@ import os
 import json
 from datetime import date
 from typing import List, Dict, Any, Optional
+
 try:
     from bs4 import BeautifulSoup
 except ImportError:
@@ -15,18 +16,24 @@ logger = logging.getLogger(__name__)
 class KAPAdapter:
     """Fetches public disclosures (KAP) from Borsa Istanbul / kap.org.tr."""
 
-    MEMBER_DISCLOSURE_QUERY_URL = "https://www.kap.org.tr/tr/api/disclosure/members/byCriteria"
-    ATTACHMENT_DETAIL_URL = "https://www.kap.org.tr/tr/api/notification/attachment-detail"
+    MEMBER_DISCLOSURE_QUERY_URL = (
+        "https://www.kap.org.tr/tr/api/disclosure/members/byCriteria"
+    )
+    ATTACHMENT_DETAIL_URL = (
+        "https://www.kap.org.tr/tr/api/notification/attachment-detail"
+    )
 
     def __init__(self):
         self.client = httpx.Client(
             timeout=15.0,
             headers={
                 "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-            }
+            },
         )
 
-    def fetch_recent_disclosures(self, query_date: Optional[date] = None) -> List[Dict[str, Any]]:
+    def fetch_recent_disclosures(
+        self, query_date: Optional[date] = None
+    ) -> List[Dict[str, Any]]:
         """
         Fetch all material disclosures (category 4) for a given date.
         If no date is provided, defaults to today.
@@ -56,7 +63,7 @@ class KAPAdapter:
             "period": "",
             "fromSrc": False,
             "srcCategory": "4",  # Material disclosures
-            "disclosureIndexList": []
+            "disclosureIndexList": [],
         }
 
         try:
@@ -64,17 +71,17 @@ class KAPAdapter:
             response = self.client.post(self.MEMBER_DISCLOSURE_QUERY_URL, json=payload)
             response.raise_for_status()
             data = response.json()
-            
+
             # Industry Standard: Save raw payload to Data Lake before processing
             raw_dir = os.path.join("data", "raw", "kap")
             os.makedirs(raw_dir, exist_ok=True)
             raw_file = os.path.join(raw_dir, f"{date_str}.json")
             try:
-                with open(raw_file, 'w', encoding='utf-8') as f:
+                with open(raw_file, "w", encoding="utf-8") as f:
                     json.dump(data, f, ensure_ascii=False, indent=2)
             except Exception as e:
                 logger.warning(f"Could not save raw KAP data to {raw_file}: {e}")
-                
+
             return data
         except Exception as e:
             logger.error(f"Failed to fetch KAP disclosures: {e}")
@@ -90,9 +97,11 @@ class KAPAdapter:
             response = self.client.get(url)
             response.raise_for_status()
             data = response.json()
-            
+
             if not data or not isinstance(data, list):
-                logger.warning(f"No detail returned for KAP disclosure {disclosure_index}")
+                logger.warning(
+                    f"No detail returned for KAP disclosure {disclosure_index}"
+                )
                 return ""
 
             body_list = data[0].get("disclosureBody", [])
@@ -105,10 +114,12 @@ class KAPAdapter:
                 logger.warning("BeautifulSoup not installed. Returning raw HTML body.")
                 return body_html
 
-            soup = BeautifulSoup(body_html, 'html.parser')
+            soup = BeautifulSoup(body_html, "html.parser")
             clean_text = soup.get_text(separator="\n").strip()
             return clean_text
 
         except Exception as e:
-            logger.error(f"Failed to fetch body for KAP disclosure {disclosure_index}: {e}")
+            logger.error(
+                f"Failed to fetch body for KAP disclosure {disclosure_index}: {e}"
+            )
             return ""

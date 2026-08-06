@@ -4,7 +4,13 @@ from decimal import Decimal
 from unittest.mock import MagicMock
 import copy
 
-from src.backtest.models import BacktestConfig, BacktestResult, DailySnapshot, OptimizationResult, StabilityReport
+from src.backtest.models import (
+    BacktestConfig,
+    BacktestResult,
+    DailySnapshot,
+    OptimizationResult,
+    StabilityReport,
+)
 from src.backtest.engine import BacktestEngine
 from src.backtest.optimizer import StrategyOptimizer
 from src.signals.engine import SignalEngine
@@ -16,16 +22,16 @@ def create_mock_base_engine():
     config = BacktestConfig(
         start_date=date(2025, 1, 1),
         end_date=date(2025, 12, 31),
-        initial_capital=Decimal("10000.0")
+        initial_capital=Decimal("10000.0"),
     )
     rules = StrategyRules(rsi_oversold=25, dip_buy_atr_multiplier=2.0)
     signal_engine = SignalEngine(rules, storage=MagicMock())
     allocator = PortfolioAllocator()
     data_loader = MagicMock()
     app_config = MagicMock()
-    
+
     engine = BacktestEngine(config, data_loader, signal_engine, allocator, app_config)
-    
+
     # Mock run method
     def mock_run(funds):
         # Return different sharpe based on rsi_oversold setting
@@ -42,9 +48,16 @@ def create_mock_base_engine():
             total_trades_executed=10,
             final_value=Decimal("11000.0"),
             daily_snapshots=[
-                DailySnapshot(date='2025-12-31', total_value=Decimal("11000.0"), cash=Decimal("1000.0"), holdings={}, active_signals=0)
-            ]
+                DailySnapshot(
+                    date="2025-12-31",
+                    total_value=Decimal("11000.0"),
+                    cash=Decimal("1000.0"),
+                    holdings={},
+                    active_signals=0,
+                )
+            ],
         )
+
     engine.run = MagicMock(side_effect=mock_run)
     return engine
 
@@ -58,14 +71,14 @@ def test_optimizer_init():
 def test_create_engine_with_params():
     engine = create_mock_base_engine()
     optimizer = StrategyOptimizer(engine)
-    
+
     new_engine = optimizer.create_engine_with_params(
-        {'rsi_oversold': 30, 'dip_buy_atr_multiplier': 2.5},
+        {"rsi_oversold": 30, "dip_buy_atr_multiplier": 2.5},
         start_date=date(2025, 3, 1),
         end_date=date(2025, 9, 30),
-        initial_capital=Decimal("20000.0")
+        initial_capital=Decimal("20000.0"),
     )
-    
+
     assert new_engine.signal_engine._strategy_rules.rsi_oversold == 30
     assert new_engine.signal_engine._strategy_rules.dip_buy_atr_multiplier == 2.5
     assert new_engine.config.start_date == date(2025, 3, 1)
@@ -76,24 +89,25 @@ def test_create_engine_with_params():
 def test_grid_search_optimization():
     engine = create_mock_base_engine()
     optimizer = StrategyOptimizer(engine)
-    
+
     def mock_create_engine(param_dict, **kwargs):
         e = create_mock_base_engine()
-        if 'rsi_oversold' in param_dict:
-            e.signal_engine._strategy_rules.rsi_oversold = param_dict['rsi_oversold']
+        if "rsi_oversold" in param_dict:
+            e.signal_engine._strategy_rules.rsi_oversold = param_dict["rsi_oversold"]
         return e
+
     optimizer.create_engine_with_params = MagicMock(side_effect=mock_create_engine)
-    
+
     res = optimizer.optimize(
-        funds=['TIE'],
-        param_grid={'rsi_oversold': [25, 30]},
-        method='grid',
-        objective='sharpe'
+        funds=["TIE"],
+        param_grid={"rsi_oversold": [25, 30]},
+        method="grid",
+        objective="sharpe",
     )
-    
+
     assert isinstance(res, OptimizationResult)
     assert res.total_combinations_tested == 2
-    assert res.best_params == {'rsi_oversold': 30}
+    assert res.best_params == {"rsi_oversold": 30}
     assert res.best_score == 2.0
     assert len(res.all_results) == 2
 
@@ -101,49 +115,56 @@ def test_grid_search_optimization():
 def test_parameter_stability():
     engine = create_mock_base_engine()
     optimizer = StrategyOptimizer(engine)
-    
+
     def mock_create_engine(param_dict, **kwargs):
         e = create_mock_base_engine()
-        if 'rsi_oversold' in param_dict:
-            e.signal_engine._rules.rsi_oversold = param_dict['rsi_oversold']
+        if "rsi_oversold" in param_dict:
+            e.signal_engine._rules.rsi_oversold = param_dict["rsi_oversold"]
         return e
+
     optimizer.create_engine_with_params = MagicMock(side_effect=mock_create_engine)
-    
-    param_grid = {'rsi_oversold': [25, 30], 'sma_short': [15, 20]}
-    stability = optimizer.parameter_stability(funds=['TIE'], param_grid=param_grid, objective='sharpe')
-    
+
+    param_grid = {"rsi_oversold": [25, 30], "sma_short": [15, 20]}
+    stability = optimizer.parameter_stability(
+        funds=["TIE"], param_grid=param_grid, objective="sharpe"
+    )
+
     assert isinstance(stability, StabilityReport)
     assert 0.0 <= stability.stability_score <= 1.0
     assert isinstance(stability.is_stable, bool)
-    assert 'rsi_oversold' in stability.parameter_sensitivity
-    assert 'sma_short' in stability.parameter_sensitivity
+    assert "rsi_oversold" in stability.parameter_sensitivity
+    assert "sma_short" in stability.parameter_sensitivity
 
 
 def test_random_search_optimization():
     engine = create_mock_base_engine()
     optimizer = StrategyOptimizer(engine)
-    
+
     def mock_create_engine(param_dict, **kwargs):
         e = create_mock_base_engine()
-        if 'rsi_oversold' in param_dict:
-            e.signal_engine._rules.rsi_oversold = param_dict['rsi_oversold']
+        if "rsi_oversold" in param_dict:
+            e.signal_engine._rules.rsi_oversold = param_dict["rsi_oversold"]
         return e
+
     optimizer.create_engine_with_params = MagicMock(side_effect=mock_create_engine)
-    
+
     # 5x5x5 = 125 combinations, max_evals=5 will sample 5
     res = optimizer.optimize(
-        funds=['TIE'],
-        param_grid={'rsi_oversold': [20, 25, 30, 35, 40], 'sma_short': [10, 15, 20, 25, 30], 'sma_long': [50, 60, 70, 80, 90]},
-        method='random_search',
-        objective='sharpe',
+        funds=["TIE"],
+        param_grid={
+            "rsi_oversold": [20, 25, 30, 35, 40],
+            "sma_short": [10, 15, 20, 25, 30],
+            "sma_long": [50, 60, 70, 80, 90],
+        },
+        method="random_search",
+        objective="sharpe",
         max_evals=5,
-        top_n=3
+        top_n=3,
     )
-    
+
     assert isinstance(res, OptimizationResult)
     assert res.total_combinations_tested == 5
     assert len(res.all_results) == 5
     assert len(res.top_candidates) == 3
     assert res.p_value is not None
     assert res.stability_score is not None
-

@@ -17,10 +17,10 @@ from src.core.taxonomy import TaxonomyRegistry
 class MockStorage:
     def __init__(self):
         self.holdings = []
-        
+
     def get_holdings(self):
         return self.holdings
-        
+
     def save_holding(self, holding):
         for h in self.holdings:
             if h.asset_code == holding.asset_code:
@@ -28,22 +28,28 @@ class MockStorage:
                 h.average_cost = holding.average_cost
                 return
         self.holdings.append(holding)
-        
+
     def delete_holding(self, asset_code):
         self.holdings = [h for h in self.holdings if h.asset_code != asset_code]
-        
+
     def get_cash_balance(self):
-        return getattr(self, "tracker", None).cash_balance if hasattr(self, "tracker") else Decimal('0')
+        return (
+            getattr(self, "tracker", None).cash_balance
+            if hasattr(self, "tracker")
+            else Decimal("0")
+        )
 
     def save_signal(self, signal):
-        if not hasattr(self, 'signals'):
+        if not hasattr(self, "signals"):
             self.signals = []
         self.signals.append(signal)
 
     def get_latest_signal_date(self, asset_code, action):
-        if not hasattr(self, 'signals') or not self.signals:
+        if not hasattr(self, "signals") or not self.signals:
             return None
-        relevant = [s for s in self.signals if s.asset_code == asset_code and s.action == action]
+        relevant = [
+            s for s in self.signals if s.asset_code == asset_code and s.action == action
+        ]
         if not relevant:
             return None
         return max(s.created_at for s in relevant)
@@ -53,10 +59,11 @@ class MockMarketService(MarketDataService):
     """
     A time-machine market service that returns data as of a simulated date.
     """
+
     def __init__(self, data_loader: HistoricalDataLoader):
         self.data_loader = data_loader
         self.current_date: date = date.today()
-        
+
     def set_date(self, new_date: date):
         self.current_date = new_date
 
@@ -71,13 +78,13 @@ class MockMarketService(MarketDataService):
 
     def get_fund_price(self, fund_code: str) -> Decimal:
         return self.get_latest_price(fund_code)
-        
+
     def get_gold_price(self) -> Decimal:
         return self.get_latest_price("GLD")
 
     def get_exchange_rate(self, currency: str) -> Decimal:
         return self.get_latest_price(currency)
-        
+
     def get_price_history(self, asset_code: str, limit: int = 30):
         from src.core.models import PricePoint
 
@@ -92,7 +99,7 @@ class MockMarketService(MarketDataService):
             if p is not None:
                 history.append(PricePoint(date=d, price=p, high=p, low=p))
         return history
-        
+
     def fetch_market_data(self, asset_code: str, start_date: str) -> Dict:
         return {}
 
@@ -102,25 +109,60 @@ def _classify_asset(asset_code: str, asset_type: AssetType = None) -> AssetType:
     if asset_type is not None:
         return asset_type
     from src.core.taxonomy import TaxonomyRegistry
+
     return TaxonomyRegistry.classify(asset_code)
+
 
 def _is_tefas_fund(asset_code: str) -> bool:
     """Check if an asset is a TEFAS fund (NAV-based, no slippage/commission)."""
-    return len(asset_code) == 3 and asset_code != 'GLD'
+    return len(asset_code) == 3 and asset_code != "GLD"
 
 
 # Static list of Turkish holidays (YYYY-MM-DD) for valör calculation
 TR_HOLIDAYS = {
-    "2023-01-01", "2023-04-21", "2023-04-22", "2023-04-23", "2023-05-01", "2023-05-19", 
-    "2023-06-28", "2023-06-29", "2023-06-30", "2023-07-01", "2023-07-15", "2023-08-30", 
+    "2023-01-01",
+    "2023-04-21",
+    "2023-04-22",
+    "2023-04-23",
+    "2023-05-01",
+    "2023-05-19",
+    "2023-06-28",
+    "2023-06-29",
+    "2023-06-30",
+    "2023-07-01",
+    "2023-07-15",
+    "2023-08-30",
     "2023-10-29",
-    "2024-01-01", "2024-04-10", "2024-04-11", "2024-04-12", "2024-04-23", "2024-05-01",
-    "2024-05-19", "2024-06-16", "2024-06-17", "2024-06-18", "2024-06-19", "2024-07-15",
-    "2024-08-30", "2024-10-29",
-    "2025-01-01", "2025-03-30", "2025-03-31", "2025-04-01", "2025-04-23", "2025-05-01",
-    "2025-05-19", "2025-06-06", "2025-06-07", "2025-06-08", "2025-06-09", "2025-07-15",
-    "2025-08-30", "2025-10-29"
+    "2024-01-01",
+    "2024-04-10",
+    "2024-04-11",
+    "2024-04-12",
+    "2024-04-23",
+    "2024-05-01",
+    "2024-05-19",
+    "2024-06-16",
+    "2024-06-17",
+    "2024-06-18",
+    "2024-06-19",
+    "2024-07-15",
+    "2024-08-30",
+    "2024-10-29",
+    "2025-01-01",
+    "2025-03-30",
+    "2025-03-31",
+    "2025-04-01",
+    "2025-04-23",
+    "2025-05-01",
+    "2025-05-19",
+    "2025-06-06",
+    "2025-06-07",
+    "2025-06-08",
+    "2025-06-09",
+    "2025-07-15",
+    "2025-08-30",
+    "2025-10-29",
 }
+
 
 def _add_business_days(start_date: date, days: int) -> date:
     """Add N business days to a date, skipping weekends and TR holidays."""
@@ -139,6 +181,7 @@ class MockOEMS:
     Directly updates the PortfolioTracker with slippage, commissions,
     valör settlement delays, and stopaj (withholding tax) applied.
     """
+
     def __init__(self, tracker: PortfolioTracker, market: MockMarketService, config):
         self.tracker = tracker
         self.market = market
@@ -148,23 +191,23 @@ class MockOEMS:
         self.tefas_comm = config.tefas_commission_pct
         self.dynamic_slippage = True
         self.reference_daily_volume = 1_000_000
-        
-        self.simulate_valor = getattr(config, 'simulate_valor', True)
-        self.simulate_stopaj = getattr(config, 'simulate_stopaj', True)
+
+        self.simulate_valor = getattr(config, "simulate_valor", True)
+        self.simulate_stopaj = getattr(config, "simulate_stopaj", True)
         self.executed_trades: List[Trade] = []
         self.trade_records = []
-        
+
         # Pending settlements: list of (settlement_date, amount)
         self.pending_settlements: List[Dict] = []
         # Pending orders for limit/stop execution
         self.pending_orders: List[Dict] = []
-        
+
     def process_settlements(self, current_date: date):
         """Credit cash from settled trades."""
         settled = []
         for ps in self.pending_settlements:
-            if current_date >= ps['settlement_date']:
-                self.tracker.cash_balance += ps['amount']
+            if current_date >= ps["settlement_date"]:
+                self.tracker.cash_balance += ps["amount"]
                 settled.append(ps)
                 logger.debug(
                     f"[BACKTEST] Settlement credited: {ps['amount']:.2f} TL "
@@ -172,30 +215,42 @@ class MockOEMS:
                 )
         for s in settled:
             self.pending_settlements.remove(s)
-            
+
     def process_pending_orders(self):
         """Check pending limit/stop orders against current prices and execute if triggered."""
         triggered = []
         for order in self.pending_orders:
             base_price = self.market.get_latest_price(order["asset_code"])
-            if base_price <= Decimal('0'):
+            if base_price <= Decimal("0"):
                 continue
-                
+
             trigger = False
             if order["order_type"] == "LIMIT":
-                if order["action"] == TradeAction.BUY and base_price <= order["limit_price"]:
+                if (
+                    order["action"] == TradeAction.BUY
+                    and base_price <= order["limit_price"]
+                ):
                     trigger = True
-                elif order["action"] == TradeAction.SELL and base_price >= order["limit_price"]:
+                elif (
+                    order["action"] == TradeAction.SELL
+                    and base_price >= order["limit_price"]
+                ):
                     trigger = True
             elif order["order_type"] in ("STOP", "TRAILING_STOP"):
-                if order["action"] == TradeAction.BUY and base_price >= order["stop_price"]:
+                if (
+                    order["action"] == TradeAction.BUY
+                    and base_price >= order["stop_price"]
+                ):
                     trigger = True
-                elif order["action"] == TradeAction.SELL and base_price <= order["stop_price"]:
+                elif (
+                    order["action"] == TradeAction.SELL
+                    and base_price <= order["stop_price"]
+                ):
                     trigger = True
-                    
+
             if trigger:
                 triggered.append(order)
-                
+
         for order in triggered:
             self.pending_orders.remove(order)
             self.execute_trade(
@@ -203,66 +258,74 @@ class MockOEMS:
                 asset_type=order["asset_type"],
                 action=order["action"],
                 quantity=order["quantity"],
-                order_type="MARKET" # Execute as market now that it's triggered
+                order_type="MARKET",  # Execute as market now that it's triggered
             )
-        
+
     def execute_trade(
-        self, 
-        asset_code: str, 
-        asset_type: AssetType, 
-        action: TradeAction, 
+        self,
+        asset_code: str,
+        asset_type: AssetType,
+        action: TradeAction,
         quantity: Decimal,
         order_type: str = "MARKET",
         limit_price: Optional[Decimal] = None,
-        stop_price: Optional[Decimal] = None
+        stop_price: Optional[Decimal] = None,
     ) -> Optional[Trade]:
         """Execute a simulated trade with realistic cost modeling or queue if limit/stop."""
         if order_type != "MARKET":
-            self.pending_orders.append({
-                "asset_code": asset_code,
-                "asset_type": asset_type,
-                "action": action,
-                "quantity": quantity,
-                "order_type": order_type,
-                "limit_price": limit_price,
-                "stop_price": stop_price,
-                "status": "QUEUED"
-            })
-            logger.debug(f"[BACKTEST] Queued {order_type} {action.name} order for {quantity} {asset_code}")
+            self.pending_orders.append(
+                {
+                    "asset_code": asset_code,
+                    "asset_type": asset_type,
+                    "action": action,
+                    "quantity": quantity,
+                    "order_type": order_type,
+                    "limit_price": limit_price,
+                    "stop_price": stop_price,
+                    "status": "QUEUED",
+                }
+            )
+            logger.debug(
+                f"[BACKTEST] Queued {order_type} {action.name} order for {quantity} {asset_code}"
+            )
             return None
-            
+
         from src.backtest.models import TradeRecord
-        
+
         base_price = self.market.get_latest_price(asset_code)
         actual_asset_type = _classify_asset(asset_code, asset_type)
         is_tefas = _is_tefas_fund(asset_code)
-        
+
         # --- Slippage ---
         # TEFAS funds: NAV-based execution, no slippage
         # BIST equities: market-order slippage applies
         if is_tefas:
             exec_price = base_price
-            slippage_amount = Decimal('0')
+            slippage_amount = Decimal("0")
         else:
             # Dynamic slippage: scale with order size if volume data available
             effective_slippage = self.bist_slippage
-            if hasattr(self, 'dynamic_slippage') and self.dynamic_slippage:
+            if hasattr(self, "dynamic_slippage") and self.dynamic_slippage:
                 # sqrt(order_value / reference_volume) scaling
                 order_value = float(base_price * quantity)
-                ref_volume = self.market.data_loader.get_volume(asset_code, self.market.current_date)
+                ref_volume = self.market.data_loader.get_volume(
+                    asset_code, self.market.current_date
+                )
                 if not ref_volume or ref_volume <= 0:
-                    ref_volume = getattr(self, 'reference_daily_volume', 1_000_000)
-                    
+                    ref_volume = getattr(self, "reference_daily_volume", 1_000_000)
+
                 if ref_volume > 0:
                     impact_factor = min(3.0, (order_value / ref_volume) ** 0.5)
-                    effective_slippage = self.bist_slippage * Decimal(str(max(1.0, impact_factor)))
-            
+                    effective_slippage = self.bist_slippage * Decimal(
+                        str(max(1.0, impact_factor))
+                    )
+
             if action == TradeAction.BUY:
-                exec_price = base_price * (Decimal('1.0') + effective_slippage)
+                exec_price = base_price * (Decimal("1.0") + effective_slippage)
             else:
-                exec_price = base_price * (Decimal('1.0') - effective_slippage)
+                exec_price = base_price * (Decimal("1.0") - effective_slippage)
             slippage_amount = abs(exec_price - base_price) * quantity
-            
+
         # --- Commission ---
         # TEFAS: 0% commission
         # BIST: configurable commission
@@ -270,10 +333,10 @@ class MockOEMS:
             comm_pct = self.tefas_comm
         else:
             comm_pct = self.bist_comm
-            
+
         gross_value = exec_price * quantity
         commission = gross_value * comm_pct
-        
+
         trade = Trade(
             id=str(uuid.uuid4()),
             asset_code=asset_code,
@@ -282,12 +345,14 @@ class MockOEMS:
             quantity=quantity,
             price=exec_price,
             date=datetime.combine(self.market.current_date, datetime.min.time()),
-            notes=f"commission={commission}, slippage={slippage_amount}"
+            notes=f"commission={commission}, slippage={slippage_amount}",
         )
-        
+
         if action == TradeAction.BUY:
             total_cost = gross_value + commission
-            if self.tracker.cash_balance >= total_cost or getattr(self.config, 'allow_margin', False):
+            if self.tracker.cash_balance >= total_cost or getattr(
+                self.config, "allow_margin", False
+            ):
                 self.tracker.cash_balance -= total_cost
                 # Update holding
                 existing = None
@@ -297,34 +362,46 @@ class MockOEMS:
                         break
                 if existing:
                     new_qty = existing.quantity + quantity
-                    new_cost = ((existing.cost_basis * existing.quantity) + (exec_price * quantity)) / new_qty
+                    new_cost = (
+                        (existing.cost_basis * existing.quantity)
+                        + (exec_price * quantity)
+                    ) / new_qty
                     existing.quantity = new_qty
                     existing.cost_basis = new_cost
                 else:
                     from src.core.models import Holding
-                    self.tracker._storage.save_holding(Holding(
-                        asset_code=asset_code,
-                        asset_type=actual_asset_type,
-                        quantity=quantity,
-                        cost_basis=exec_price,
-                        purchase_date=datetime.now(timezone.utc)
-                    ))
+
+                    self.tracker._storage.save_holding(
+                        Holding(
+                            asset_code=asset_code,
+                            asset_type=actual_asset_type,
+                            quantity=quantity,
+                            cost_basis=exec_price,
+                            purchase_date=datetime.now(timezone.utc),
+                        )
+                    )
                 self.executed_trades.append(trade)
-                self.trade_records.append(TradeRecord(
-                    asset_code=asset_code,
-                    action=action.value if hasattr(action, 'value') else str(action),
-                    quantity=quantity,
-                    execution_price=exec_price,
-                    base_price=base_price,
-                    slippage=slippage_amount,
-                    commission=commission,
-                    stopaj=Decimal('0'),
-                    net_proceeds=-(gross_value + commission),
-                    trade_date=self.market.current_date.strftime("%Y-%m-%d"),
-                    settlement_date=self.market.current_date.strftime("%Y-%m-%d"),
-                    pnl=None
-                ))
-                logger.debug(f"[BACKTEST] BUY {quantity} {asset_code} @ {exec_price} (comm={commission})")
+                self.trade_records.append(
+                    TradeRecord(
+                        asset_code=asset_code,
+                        action=action.value
+                        if hasattr(action, "value")
+                        else str(action),
+                        quantity=quantity,
+                        execution_price=exec_price,
+                        base_price=base_price,
+                        slippage=slippage_amount,
+                        commission=commission,
+                        stopaj=Decimal("0"),
+                        net_proceeds=-(gross_value + commission),
+                        trade_date=self.market.current_date.strftime("%Y-%m-%d"),
+                        settlement_date=self.market.current_date.strftime("%Y-%m-%d"),
+                        pnl=None,
+                    )
+                )
+                logger.debug(
+                    f"[BACKTEST] BUY {quantity} {asset_code} @ {exec_price} (comm={commission})"
+                )
             else:
                 logger.warning(
                     f"[BACKTEST] Insufficient cash for {asset_code}. "
@@ -337,35 +414,43 @@ class MockOEMS:
                 if h.asset_code == asset_code:
                     existing = h
                     break
-            
+
             if existing and existing.quantity > Decimal("0"):
                 sell_qty = min(quantity, existing.quantity)
                 gross_val = exec_price * sell_qty
                 comm = gross_val * comm_pct
                 net_proceeds = gross_val - comm
                 capital_gain = (exec_price - existing.cost_basis) * sell_qty
-                
+
                 # --- Stopaj (Withholding Tax) ---
-                stopaj_amount = Decimal('0')
-                if self.simulate_stopaj and capital_gain > Decimal('0'):
-                    taxonomy = TaxonomyRegistry.get_taxonomy(actual_asset_type, asset_code)
+                stopaj_amount = Decimal("0")
+                if self.simulate_stopaj and capital_gain > Decimal("0"):
+                    taxonomy = TaxonomyRegistry.get_taxonomy(
+                        actual_asset_type, asset_code
+                    )
                     stopaj_rate = taxonomy.stopaj_rate
                     stopaj_amount = capital_gain * stopaj_rate
                     net_proceeds -= stopaj_amount
-                
+
                 # --- Valör (Settlement Delay) ---
                 settlement_date = self.market.current_date
                 if self.simulate_valor:
-                    taxonomy = TaxonomyRegistry.get_taxonomy(actual_asset_type, asset_code)
+                    taxonomy = TaxonomyRegistry.get_taxonomy(
+                        actual_asset_type, asset_code
+                    )
                     valor_days = taxonomy.valor_sell_days
                     if valor_days > 0:
-                        settlement_date = _add_business_days(self.market.current_date, valor_days)
-                        self.pending_settlements.append({
-                            'settlement_date': settlement_date,
-                            'amount': net_proceeds,
-                            'asset_code': asset_code,
-                            'trade_date': self.market.current_date,
-                        })
+                        settlement_date = _add_business_days(
+                            self.market.current_date, valor_days
+                        )
+                        self.pending_settlements.append(
+                            {
+                                "settlement_date": settlement_date,
+                                "amount": net_proceeds,
+                                "asset_code": asset_code,
+                                "trade_date": self.market.current_date,
+                            }
+                        )
                         logger.debug(
                             f"[BACKTEST] SELL {sell_qty} {asset_code} @ {exec_price} "
                             f"(comm={comm}, stopaj={stopaj_amount}, "
@@ -385,30 +470,34 @@ class MockOEMS:
                         f"[BACKTEST] SELL {sell_qty} {asset_code} @ {exec_price} "
                         f"(comm={comm}, stopaj={stopaj_amount})"
                     )
-                
+
                 existing.quantity -= sell_qty
                 if existing.quantity <= Decimal("1e-8"):
                     self.tracker._storage.delete_holding(asset_code)
-                
+
                 trade.quantity = sell_qty
                 trade.notes = (
                     f"commission={comm}, slippage={slippage_amount}, "
                     f"stopaj={stopaj_amount}, net={net_proceeds}"
                 )
                 self.executed_trades.append(trade)
-                self.trade_records.append(TradeRecord(
-                    asset_code=asset_code,
-                    action=action.value if hasattr(action, 'value') else str(action),
-                    quantity=sell_qty,
-                    execution_price=exec_price,
-                    base_price=base_price,
-                    slippage=slippage_amount,
-                    commission=comm,
-                    stopaj=stopaj_amount,
-                    net_proceeds=net_proceeds,
-                    trade_date=self.market.current_date.strftime("%Y-%m-%d"),
-                    settlement_date=settlement_date.strftime("%Y-%m-%d"),
-                    pnl=capital_gain - comm - stopaj_amount
-                ))
-                
+                self.trade_records.append(
+                    TradeRecord(
+                        asset_code=asset_code,
+                        action=action.value
+                        if hasattr(action, "value")
+                        else str(action),
+                        quantity=sell_qty,
+                        execution_price=exec_price,
+                        base_price=base_price,
+                        slippage=slippage_amount,
+                        commission=comm,
+                        stopaj=stopaj_amount,
+                        net_proceeds=net_proceeds,
+                        trade_date=self.market.current_date.strftime("%Y-%m-%d"),
+                        settlement_date=settlement_date.strftime("%Y-%m-%d"),
+                        pnl=capital_gain - comm - stopaj_amount,
+                    )
+                )
+
         return trade

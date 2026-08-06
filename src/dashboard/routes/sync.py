@@ -8,6 +8,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
+
 class SyncConfigRequest(BaseModel):
     imap_host: str
     imap_port: int
@@ -16,17 +17,26 @@ class SyncConfigRequest(BaseModel):
     auto_apply_trades: bool
     email_sync_interval_minutes: int
 
+
 class PasteSyncRequest(BaseModel):
     raw_text: str
 
-@router.post('/sync/email')
-def run_email_sync(config=Depends(get_config), storage=Depends(get_storage), tracker=Depends(get_portfolio_tracker)):
+
+@router.post("/sync/email")
+def run_email_sync(
+    config=Depends(get_config),
+    storage=Depends(get_storage),
+    tracker=Depends(get_portfolio_tracker),
+):
     """Manual trigger to pull İşBank email statements and reconcile."""
     try:
         from src.sync.coordinator import SyncCoordinator
-        coordinator = SyncCoordinator(config=config.sync, storage=storage, tracker=tracker)
+
+        coordinator = SyncCoordinator(
+            config=config.sync, storage=storage, tracker=tracker
+        )
         result = coordinator.run_email_sync()
-        
+
         report_dict = None
         if result.report:
             report_dict = {
@@ -36,8 +46,9 @@ def run_email_sync(config=Depends(get_config), storage=Depends(get_storage), tra
                         "asset_type": h.asset_type.value,
                         "quantity": str(h.quantity),
                         "cost_basis": str(h.cost_basis),
-                        "current_nav": str(h.current_nav)
-                    } for h in result.report.new_holdings
+                        "current_nav": str(h.current_nav),
+                    }
+                    for h in result.report.new_holdings
                 ],
                 "closed_holdings": result.report.closed_holdings,
                 "quantity_diffs": [
@@ -45,16 +56,18 @@ def run_email_sync(config=Depends(get_config), storage=Depends(get_storage), tra
                         "asset_code": d["asset_code"],
                         "parsed": str(d["parsed"]),
                         "local": str(d["local"]),
-                        "diff": str(d["diff"])
-                    } for d in result.report.quantity_diffs
+                        "diff": str(d["diff"]),
+                    }
+                    for d in result.report.quantity_diffs
                 ],
                 "cost_basis_diffs": [
                     {
                         "asset_code": d["asset_code"],
                         "parsed": str(d["parsed"]),
                         "local": str(d["local"]),
-                        "diff": str(d["diff"])
-                    } for d in result.report.cost_basis_diffs
+                        "diff": str(d["diff"]),
+                    }
+                    for d in result.report.cost_basis_diffs
                 ],
                 "cash_diff": str(result.report.cash_diff),
                 "unmatched_trades": [
@@ -65,94 +78,121 @@ def run_email_sync(config=Depends(get_config), storage=Depends(get_storage), tra
                         "quantity": str(t.quantity),
                         "price": str(t.price),
                         "date": t.date.isoformat(),
-                        "notes": t.notes
-                    } for t in result.report.unmatched_trades
-                ]
+                        "notes": t.notes,
+                    }
+                    for t in result.report.unmatched_trades
+                ],
             }
-            
+
         return {
             "status": result.status,
             "timestamp": result.timestamp.isoformat(),
             "report": report_dict,
-            "errors": result.errors
+            "errors": result.errors,
         }
     except Exception as e:
         import traceback
-        traceback.print_exc()
-        logger.error(f'API Error: {e}')
-        raise HTTPException(status_code=500, detail='Sunucu hatası oluştu.')
 
-@router.post('/sync/upload')
+        traceback.print_exc()
+        logger.error(f"API Error: {e}")
+        raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
+
+
+@router.post("/sync/upload")
 async def upload_sync_file(
     file: UploadFile = File(...),
     config=Depends(get_config),
     storage=Depends(get_storage),
-    tracker=Depends(get_portfolio_tracker)
+    tracker=Depends(get_portfolio_tracker),
 ):
     """Upload Excel/CSV/PDF statement to sync holdings and cash."""
     try:
         from src.sync.coordinator import SyncCoordinator
-        coordinator = SyncCoordinator(config=config.sync, storage=storage, tracker=tracker)
+
+        coordinator = SyncCoordinator(
+            config=config.sync, storage=storage, tracker=tracker
+        )
         contents = await file.read()
         result = coordinator.run_excel_sync(contents, file.filename)
         return {
             "status": result.status,
             "timestamp": result.timestamp.isoformat(),
-            "summary": result.errors[0] if result.errors else "Dosya başarıyla eşitlendi.",
+            "summary": result.errors[0]
+            if result.errors
+            else "Dosya başarıyla eşitlendi.",
             "errors": result.errors,
-            "pending_trades_created": result.pending_trades_created
+            "pending_trades_created": result.pending_trades_created,
         }
     except Exception as e:
         logger.error(f"Upload Sync Error: {e}")
-        raise HTTPException(status_code=500, detail=f"Dosya işlenirken hata oluştu: {str(e)}")
+        raise HTTPException(
+            status_code=500, detail=f"Dosya işlenirken hata oluştu: {str(e)}"
+        )
 
-@router.post('/sync/paste')
+
+@router.post("/sync/paste")
 async def paste_sync_text(
     req: PasteSyncRequest,
     config=Depends(get_config),
     storage=Depends(get_storage),
-    tracker=Depends(get_portfolio_tracker)
+    tracker=Depends(get_portfolio_tracker),
 ):
     """Sync holdings and cash balance from copy-pasted text."""
     try:
         from src.sync.coordinator import SyncCoordinator
-        coordinator = SyncCoordinator(config=config.sync, storage=storage, tracker=tracker)
+
+        coordinator = SyncCoordinator(
+            config=config.sync, storage=storage, tracker=tracker
+        )
         result = coordinator.run_text_sync(req.raw_text)
         return {
             "status": result.status,
             "timestamp": result.timestamp.isoformat(),
-            "summary": result.errors[0] if result.errors else "Metin başarıyla eşitlendi.",
+            "summary": result.errors[0]
+            if result.errors
+            else "Metin başarıyla eşitlendi.",
             "errors": result.errors,
-            "pending_trades_created": result.pending_trades_created
+            "pending_trades_created": result.pending_trades_created,
         }
     except Exception as e:
         logger.error(f"Paste Sync Error: {e}")
-        raise HTTPException(status_code=500, detail=f"Metin eşitlemesi hatası: {str(e)}")
+        raise HTTPException(
+            status_code=500, detail=f"Metin eşitlemesi hatası: {str(e)}"
+        )
 
-@router.post('/sync/browser')
+
+@router.post("/sync/browser")
 async def trigger_browser_sync(
     config=Depends(get_config),
     storage=Depends(get_storage),
-    tracker=Depends(get_portfolio_tracker)
+    tracker=Depends(get_portfolio_tracker),
 ):
     """Trigger live Playwright browser sync process."""
     try:
         import asyncio
         from src.sync.coordinator import SyncCoordinator
-        coordinator = SyncCoordinator(config=config.sync, storage=storage, tracker=tracker)
+
+        coordinator = SyncCoordinator(
+            config=config.sync, storage=storage, tracker=tracker
+        )
         result = await asyncio.to_thread(coordinator.run_browser_sync)
         return {
             "status": result.status,
             "timestamp": result.timestamp.isoformat(),
-            "summary": result.errors[0] if result.errors else "Canlı tarayıcı eşitlemesi başarıyla tamamlandı.",
+            "summary": result.errors[0]
+            if result.errors
+            else "Canlı tarayıcı eşitlemesi başarıyla tamamlandı.",
             "errors": result.errors,
-            "pending_trades_created": result.pending_trades_created
+            "pending_trades_created": result.pending_trades_created,
         }
     except Exception as e:
         logger.error(f"Browser Sync Error: {e}")
-        raise HTTPException(status_code=500, detail=f"Tarayıcı eşitlemesi hatası: {str(e)}")
+        raise HTTPException(
+            status_code=500, detail=f"Tarayıcı eşitlemesi hatası: {str(e)}"
+        )
 
-@router.get('/sync/status')
+
+@router.get("/sync/status")
 async def get_sync_status(config=Depends(get_config), storage=Depends(get_storage)):
     """Retrieve last sync log and settings."""
     try:
@@ -166,9 +206,9 @@ async def get_sync_status(config=Depends(get_config), storage=Depends(get_storag
                 "started_at": l.started_at.isoformat(),
                 "completed_at": l.completed_at.isoformat() if l.completed_at else None,
                 "summary": l.summary,
-                "error_detail": l.error_detail
+                "error_detail": l.error_detail,
             }
-            
+
         return {
             "last_run": last_run,
             "config": {
@@ -177,14 +217,15 @@ async def get_sync_status(config=Depends(get_config), storage=Depends(get_storag
                 "imap_username": config.sync.imap_username,
                 "imap_password": "••••••••" if config.sync.imap_password else "",
                 "auto_apply_trades": config.sync.auto_apply_trades,
-                "email_sync_interval_minutes": config.sync.email_sync_interval_minutes
-            }
+                "email_sync_interval_minutes": config.sync.email_sync_interval_minutes,
+            },
         }
     except Exception as e:
-        logger.error(f'API Error: {e}')
-        raise HTTPException(status_code=500, detail='Sunucu hatası oluştu.')
+        logger.error(f"API Error: {e}")
+        raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
 
-@router.get('/sync/history')
+
+@router.get("/sync/history")
 async def get_sync_history(storage=Depends(get_storage)):
     """Retrieve list of recent sync logs."""
     try:
@@ -197,14 +238,16 @@ async def get_sync_history(storage=Depends(get_storage)):
                 "started_at": l.started_at.isoformat(),
                 "completed_at": l.completed_at.isoformat() if l.completed_at else None,
                 "summary": l.summary,
-                "error_detail": l.error_detail
-            } for l in logs
+                "error_detail": l.error_detail,
+            }
+            for l in logs
         ]
     except Exception as e:
-        logger.error(f'API Error: {e}')
-        raise HTTPException(status_code=500, detail='Sunucu hatası oluştu.')
+        logger.error(f"API Error: {e}")
+        raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
 
-@router.get('/sync/pending')
+
+@router.get("/sync/pending")
 async def get_pending_trades(storage=Depends(get_storage)):
     """Retrieve all pending verification trades parsed from statements."""
     try:
@@ -220,21 +263,24 @@ async def get_pending_trades(storage=Depends(get_storage)):
                 "date": t.date.isoformat(),
                 "source": t.source,
                 "status": t.status,
-                "created_at": t.created_at.isoformat() if t.created_at else None
-            } for t in trades
+                "created_at": t.created_at.isoformat() if t.created_at else None,
+            }
+            for t in trades
         ]
     except Exception as e:
-        logger.error(f'API Error: {e}')
-        raise HTTPException(status_code=500, detail='Sunucu hatası oluştu.')
+        logger.error(f"API Error: {e}")
+        raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
+
 
 from src.dashboard.deps import get_portfolio_valuator
 
-@router.post('/sync/pending/{trade_id}/approve')
+
+@router.post("/sync/pending/{trade_id}/approve")
 async def approve_pending_trade(
     trade_id: str,
     storage=Depends(get_storage),
     tracker=Depends(get_portfolio_tracker),
-    valuator=Depends(get_portfolio_valuator)
+    valuator=Depends(get_portfolio_valuator),
 ):
     """Approve a pending trade and log it into trade history."""
     try:
@@ -244,10 +290,10 @@ async def approve_pending_trade(
             if t.id == trade_id:
                 pending = t
                 break
-                
+
         if not pending:
             raise HTTPException(status_code=404, detail="Pending trade not found.")
-            
+
         tracker.record_trade(
             asset_code=pending.asset_code,
             asset_type=pending.asset_type,
@@ -256,24 +302,28 @@ async def approve_pending_trade(
             price=pending.price,
             notes=f"Approved sync: {pending.source}",
             timestamp=pending.date,
-            is_sync=True
+            is_sync=True,
         )
-        
+
         storage.update_pending_trade_status(trade_id, "approved")
         if valuator:
             valuator.invalidate_cache()
-        return {"status": "success", "message": f"Trade {trade_id} approved and recorded."}
+        return {
+            "status": "success",
+            "message": f"Trade {trade_id} approved and recorded.",
+        }
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f'Bad Request: {e}')
-        raise HTTPException(status_code=400, detail='Geçersiz istek.')
+        logger.error(f"Bad Request: {e}")
+        raise HTTPException(status_code=400, detail="Geçersiz istek.")
 
-@router.post('/sync/pending/{trade_id}/reject')
+
+@router.post("/sync/pending/{trade_id}/reject")
 async def reject_pending_trade(
     trade_id: str,
     storage=Depends(get_storage),
-    valuator=Depends(get_portfolio_valuator)
+    valuator=Depends(get_portfolio_valuator),
 ):
     """Reject a pending trade."""
     try:
@@ -282,10 +332,11 @@ async def reject_pending_trade(
             valuator.invalidate_cache()
         return {"status": "success", "message": f"Trade {trade_id} rejected."}
     except Exception as e:
-        logger.error(f'Bad Request: {e}')
-        raise HTTPException(status_code=400, detail='Geçersiz istek.')
+        logger.error(f"Bad Request: {e}")
+        raise HTTPException(status_code=400, detail="Geçersiz istek.")
 
-@router.post('/sync/config')
+
+@router.post("/sync/config")
 async def save_sync_config(req: SyncConfigRequest, config=Depends(get_config)):
     """Save IMAP and sync configuration."""
     try:
@@ -296,10 +347,11 @@ async def save_sync_config(req: SyncConfigRequest, config=Depends(get_config)):
             config.sync.imap_password = req.imap_password
         config.sync.auto_apply_trades = req.auto_apply_trades
         config.sync.email_sync_interval_minutes = req.email_sync_interval_minutes
-        
+
         from src.core.config import save_config
-        save_config(config, 'data/config.json')
+
+        save_config(config, "data/config.json")
         return {"status": "success", "message": "Ayarlar kaydedildi."}
     except Exception as e:
-        logger.error(f'Bad Request: {e}')
-        raise HTTPException(status_code=400, detail='Geçersiz istek.')
+        logger.error(f"Bad Request: {e}")
+        raise HTTPException(status_code=400, detail="Geçersiz istek.")

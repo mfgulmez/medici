@@ -5,8 +5,14 @@ from decimal import Decimal
 from src.core.models import MarketRegime, PricePoint
 from src.signals.indicators import TechnicalIndicators
 
+
 class CompositeRegimeDetector:
-    def __init__(self, smoothing_alpha: float = 0.3, volatility_threshold: float = 0.35, trend_proxy_code: str = 'TIE'):
+    def __init__(
+        self,
+        smoothing_alpha: float = 0.3,
+        volatility_threshold: float = 0.35,
+        trend_proxy_code: str = "TIE",
+    ):
         self.smoothing_alpha = smoothing_alpha
         self.volatility_threshold = volatility_threshold
         self.trend_proxy_code = trend_proxy_code
@@ -15,10 +21,12 @@ class CompositeRegimeDetector:
         self._factor_scores: Dict[str, float] = {}
 
     def detect_regime(self, market_data: Dict[str, Any]) -> MarketRegime:
-        price_histories = market_data.get('price_histories', {})
-        policy_rate = float(market_data.get('policy_rate', 0.0))
-        usd_try_rate = market_data.get('usd_try_rate')
-        inflation = float(market_data.get('inflation', 0.32)) # default to 0.32 if not provided
+        price_histories = market_data.get("price_histories", {})
+        policy_rate = float(market_data.get("policy_rate", 0.0))
+        usd_try_rate = market_data.get("usd_try_rate")
+        inflation = float(
+            market_data.get("inflation", 0.32)
+        )  # default to 0.32 if not provided
 
         proxy_history = price_histories.get(self.trend_proxy_code, [])
         prices = [Decimal(str(p.price)) for p in proxy_history] if proxy_history else []
@@ -27,9 +35,9 @@ class CompositeRegimeDetector:
         trend_score = 0.0
         if len(prices) >= 50:
             crossover = TechnicalIndicators.sma_crossover(prices, 20, 50)
-            if crossover == 'GOLDEN_CROSS':
+            if crossover == "GOLDEN_CROSS":
                 trend_score = 1.0
-            elif crossover == 'DEATH_CROSS':
+            elif crossover == "DEATH_CROSS":
                 trend_score = -1.0
 
         # 2. Volatility Score
@@ -44,7 +52,9 @@ class CompositeRegimeDetector:
                     vol_score = 1.0
                 else:
                     # Interpolate between -1 and 1
-                    vol_score = 1.0 - 2.0 * (vol_f - 0.15) / (self.volatility_threshold - 0.15)
+                    vol_score = 1.0 - 2.0 * (vol_f - 0.15) / (
+                        self.volatility_threshold - 0.15
+                    )
                     vol_score = max(-1.0, min(1.0, vol_score))
 
         # 3. Breadth Score
@@ -78,7 +88,7 @@ class CompositeRegimeDetector:
             macro_score = 0.5
         else:
             macro_score = -0.5
-            
+
         if usd_try_rate is not None and len(usd_try_rate) >= 30:
             # check if changed > 5% in 30 days
             past_rate = float(usd_try_rate[-30].price)
@@ -88,17 +98,25 @@ class CompositeRegimeDetector:
                 macro_score = max(-1.0, macro_score)
 
         self._factor_scores = {
-            'trend': trend_score,
-            'volatility': vol_score,
-            'breadth': breadth_score,
-            'macro': macro_score
+            "trend": trend_score,
+            "volatility": vol_score,
+            "breadth": breadth_score,
+            "macro": macro_score,
         }
 
         # Combine
-        raw_score = 0.35 * trend_score + 0.25 * vol_score + 0.25 * breadth_score + 0.15 * macro_score
+        raw_score = (
+            0.35 * trend_score
+            + 0.25 * vol_score
+            + 0.25 * breadth_score
+            + 0.15 * macro_score
+        )
 
         # Apply exponential smoothing
-        new_score = self.smoothing_alpha * raw_score + (1 - self.smoothing_alpha) * self._regime_score
+        new_score = (
+            self.smoothing_alpha * raw_score
+            + (1 - self.smoothing_alpha) * self._regime_score
+        )
         self._regime_score = new_score
 
         # Classify
@@ -114,10 +132,10 @@ class CompositeRegimeDetector:
 
     def get_regime_details(self) -> Dict[str, Any]:
         return {
-            'regime_score': self._regime_score,
-            'factor_scores': self._factor_scores,
-            'confidence_level': abs(self._regime_score),
-            'current_regime': self._previous_regime
+            "regime_score": self._regime_score,
+            "factor_scores": self._factor_scores,
+            "confidence_level": abs(self._regime_score),
+            "current_regime": self._previous_regime,
         }
 
     def reset(self):

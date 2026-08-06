@@ -46,12 +46,12 @@ from src.dashboard.api import router as api_router
 
 logging.basicConfig(
     level=logging.INFO,
-    format='%(asctime)s [%(levelname)s] %(name)s: %(message)s',
-    datefmt='%Y-%m-%d %H:%M:%S'
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
 )
 logger = logging.getLogger(__name__)
 
-CONFIG_PATH = os.path.join(os.path.dirname(__file__), 'config', 'settings.json')
+CONFIG_PATH = os.path.join(os.path.dirname(__file__), "config", "settings.json")
 
 
 def build_app(config: AppConfig):
@@ -68,17 +68,24 @@ def build_app(config: AppConfig):
     gold = GoldAdapter(tcmb_adapter=tcmb)
     ipo = IPOAdapter()
     tracked_funds = [
-        t.asset_code for t in config.portfolio.targets 
+        t.asset_code
+        for t in config.portfolio.targets
         if t.asset_type in (AssetType.MONEY_MARKET, AssetType.EQUITY, AssetType.IPO)
     ]
     market_service = MarketDataService(
-        tefas=tefas, tcmb=tcmb, gold=gold, cache=cache, ipo=ipo,
-        tracked_funds=tracked_funds
+        tefas=tefas,
+        tcmb=tcmb,
+        gold=gold,
+        cache=cache,
+        ipo=ipo,
+        tracked_funds=tracked_funds,
     )
 
     # --- Portfolio Layer ---
     tracker = PortfolioTracker(storage=storage)
-    valuator = PortfolioValuator(tracker=tracker, market_data=market_service, storage=storage)
+    valuator = PortfolioValuator(
+        tracker=tracker, market_data=market_service, storage=storage
+    )
     rebalancer = Rebalancer(config=config.portfolio)
 
     # --- Signals Layer ---
@@ -89,7 +96,9 @@ def build_app(config: AppConfig):
         rsi_oversold=config.signals.rsi_oversold,
         rsi_overbought=config.signals.rsi_overbought,
     )
-    signal_engine = SignalEngine(rules=rules.get_rules(), cooldown_days=rules.cooldown_days, storage=storage)
+    signal_engine = SignalEngine(
+        rules=rules.get_rules(), cooldown_days=rules.cooldown_days, storage=storage
+    )
 
     # --- Notification Layer ---
     email_adapter = EmailAdapter(
@@ -105,12 +114,12 @@ def build_app(config: AppConfig):
     # --- KAP Layer ---
     kap_adapter = KAPAdapter()
     kap_analyzer = KAPAnalyzer(
-        api_key=config.kap.gemini_api_key,
-        model=config.kap.gemini_model
+        api_key=config.kap.gemini_api_key, model=config.kap.gemini_model
     )
 
     # --- Dashboard Layer ---
     import asyncio
+
     shutdown_event = asyncio.Event()
 
     async def start_background_scheduler():
@@ -125,32 +134,36 @@ def build_app(config: AppConfig):
                     if now.hour == 15 and now.minute == 35 and now.weekday() < 5:
                         sched_logger.info("Scheduled TCMB refresh (15:35)")
                         market_service.tcmb._xml_cache = None
-                        market_service.cache.invalidate('tcmb_all_rates')
+                        market_service.cache.invalidate("tcmb_all_rates")
                         rates = market_service.tcmb.get_all_exchange_rates()
-                        market_service.cache.set('tcmb_all_rates', rates, ttl=86400)
+                        market_service.cache.set("tcmb_all_rates", rates, ttl=86400)
                         for code, rate in rates.items():
-                            market_service.cache.set(f'fx_{code}', rate, ttl=86400)
+                            market_service.cache.set(f"fx_{code}", rate, ttl=86400)
 
                     # Gold: hourly at minute 0
                     if now.minute == 0:
                         sched_logger.info("Scheduled gold refresh (hourly)")
-                        market_service.cache.invalidate('gold_price')
+                        market_service.cache.invalidate("gold_price")
                         price = market_service.gold.get_gold_price()
-                        market_service.cache.set('gold_price', price, ttl=7200)
+                        market_service.cache.set("gold_price", price, ttl=7200)
 
                     # IPO: every 6 hours (00:05, 06:05, 12:05, 18:05)
                     if now.hour % 6 == 0 and now.minute == 5:
                         sched_logger.info("Scheduled IPO refresh (6-hourly)")
-                        market_service.cache.invalidate('active_ipos')
+                        market_service.cache.invalidate("active_ipos")
                         market_service.get_active_ipos()
 
                     # Portfolio Snapshot: hourly at minute 15 (to avoid clash with gold/IPO at 00/05)
                     if now.minute == 15:
-                        sched_logger.info("Taking scheduled portfolio snapshot (hourly)")
+                        sched_logger.info(
+                            "Taking scheduled portfolio snapshot (hourly)"
+                        )
                         try:
                             snapshot = valuator.get_portfolio_snapshot()
                             storage.save_portfolio_snapshot(snapshot)
-                            sched_logger.info(f"Saved snapshot: {snapshot.total_value} TL")
+                            sched_logger.info(
+                                f"Saved snapshot: {snapshot.total_value} TL"
+                            )
                         except Exception as e:
                             sched_logger.error(f"Snapshot error: {e}")
 
@@ -164,13 +177,18 @@ def build_app(config: AppConfig):
 
         asyncio.create_task(_scheduler_loop())
 
-    app = create_app(api_router, market_service=market_service, startup_callback=start_background_scheduler)
+    app = create_app(
+        api_router,
+        market_service=market_service,
+        startup_callback=start_background_scheduler,
+    )
     app.state.shutdown_event = shutdown_event
-    
+
     @app.on_event("shutdown")
     async def shutdown_event_handler():
         logger.info("Gracefully shutting down background scheduler...")
         shutdown_event.set()
+
     app.state.portfolio_valuator = valuator
     app.state.signal_engine = signal_engine
     app.state.storage = storage
@@ -183,18 +201,18 @@ def build_app(config: AppConfig):
     app.state.notification_service = notification_service
 
     return {
-        'app': app,
-        'storage': storage,
-        'repository': repository,
-        'market_service': market_service,
-        'tracker': tracker,
-        'valuator': valuator,
-        'rebalancer': rebalancer,
-        'signal_engine': signal_engine,
-        'notification_service': notification_service,
-        'kap_adapter': kap_adapter,
-        'kap_analyzer': kap_analyzer,
-        'config': config,
+        "app": app,
+        "storage": storage,
+        "repository": repository,
+        "market_service": market_service,
+        "tracker": tracker,
+        "valuator": valuator,
+        "rebalancer": rebalancer,
+        "signal_engine": signal_engine,
+        "notification_service": notification_service,
+        "kap_adapter": kap_adapter,
+        "kap_analyzer": kap_analyzer,
+        "config": config,
     }
 
 
@@ -202,7 +220,7 @@ def build_app(config: AppConfig):
 try:
     config = load_config(CONFIG_PATH)
     components = build_app(config)
-    app = components['app']
+    app = components["app"]
 except Exception as e:
     logger.error(f"Failed to initialize global app: {e}")
     raise
@@ -210,24 +228,24 @@ except Exception as e:
 
 def main():
     """Entry point: run dashboard server."""
-    logger.info('Starting Medici...')
-    logger.info(f'Dashboard: http://{config.dashboard_host}:{config.dashboard_port}')
-    logger.info('Press Ctrl+C to stop.')
+    logger.info("Starting Medici...")
+    logger.info(f"Dashboard: http://{config.dashboard_host}:{config.dashboard_port}")
+    logger.info("Press Ctrl+C to stop.")
 
     # Suppress watchfiles OS-level change detection spam
     logging.getLogger("watchfiles.main").setLevel(logging.WARNING)
 
     import uvicorn
+
     # Use the import string "main:app" to enable reload
     uvicorn.run(
         "main:app",
         host=config.dashboard_host,
         port=config.dashboard_port,
-        log_level='info',
-        reload=True
+        log_level="info",
+        reload=True,
     )
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
-

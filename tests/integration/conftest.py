@@ -2,6 +2,7 @@ import os
 import pytest
 from src.persistence.adapters.sqlite_adapter import SQLiteAdapter
 
+
 @pytest.fixture
 def db_adapter(tmp_path):
     """Provides a fresh SQLiteAdapter instance backed by a temporary file database."""

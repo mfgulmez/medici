@@ -2,6 +2,7 @@ import sys
 import subprocess
 from pathlib import Path
 
+
 def test_locustfile_scenarios_in_subprocess():
     """
     Test that locustfile.py is valid and task methods execute cleanly without errors.
@@ -9,7 +10,7 @@ def test_locustfile_scenarios_in_subprocess():
     """
     locust_file = Path("tests/performance/locustfile.py").resolve()
     assert locust_file.exists()
-    
+
     script = """
 from unittest.mock import MagicMock
 import locustfile
@@ -47,9 +48,19 @@ print("ALL_SCENARIOS_PASSED")
 """
     import os
     import sys
-    root_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+    root_dir = os.path.dirname(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    )
     perf_dir = os.path.join(root_dir, "tests", "performance")
-    script_with_path = f"import sys\nsys.path.insert(0, r'{root_dir}')\nsys.path.insert(0, r'{perf_dir}')\n" + script
-    res = subprocess.run([sys.executable, "-c", script_with_path], capture_output=True, text=True)
-    assert res.returncode == 0, f"Locust scenario test failed in subprocess:\nSTDERR: {res.stderr}\nSTDOUT: {res.stdout}"
+    script_with_path = (
+        f"import sys\nsys.path.insert(0, r'{root_dir}')\nsys.path.insert(0, r'{perf_dir}')\n"
+        + script
+    )
+    res = subprocess.run(
+        [sys.executable, "-c", script_with_path], capture_output=True, text=True
+    )
+    assert res.returncode == 0, (
+        f"Locust scenario test failed in subprocess:\nSTDERR: {res.stderr}\nSTDOUT: {res.stdout}"
+    )
     assert "ALL_SCENARIOS_PASSED" in res.stdout

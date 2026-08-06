@@ -2,43 +2,60 @@ from decimal import Decimal
 from typing import List, Optional
 import math
 
+
 class TechnicalIndicators:
     """Pure technical indicator calculations."""
-    
+
     @staticmethod
-    def annualized_volatility(prices: List[Decimal], period: int = 20) -> Optional[float]:
+    def annualized_volatility(
+        prices: List[Decimal], period: int = 20
+    ) -> Optional[float]:
         """Calculates historical annualized volatility (std dev of daily returns * sqrt(252))."""
         if len(prices) <= period or period < 2:
             return None
-            
-        recent_prices = prices[-(period + 1):]
+
+        recent_prices = prices[-(period + 1) :]
         daily_returns = []
         for i in range(1, len(recent_prices)):
-            prev = recent_prices[i-1]
-            if prev > Decimal('0'):
+            prev = recent_prices[i - 1]
+            if prev > Decimal("0"):
                 daily_returns.append(float((recent_prices[i] - prev) / prev))
-                
+
         if len(daily_returns) < 2:
             return None
-            
+
         mean_return = sum(daily_returns) / len(daily_returns)
-        variance = sum((r - mean_return) ** 2 for r in daily_returns) / (len(daily_returns) - 1)
+        variance = sum((r - mean_return) ** 2 for r in daily_returns) / (
+            len(daily_returns) - 1
+        )
         std_dev = math.sqrt(variance)
-        
+
         return std_dev * math.sqrt(252)
 
     @staticmethod
-    def atr(prices: List[Decimal], highs: List[Decimal] = None, lows: List[Decimal] = None, period: int = 14) -> Optional[float]:
+    def atr(
+        prices: List[Decimal],
+        highs: List[Decimal] = None,
+        lows: List[Decimal] = None,
+        period: int = 14,
+    ) -> Optional[float]:
         """Calculates Average True Range using Wilder's smoothing. Falls back to close difference if highs/lows missing."""
         if len(prices) <= period or period < 1:
             return None
-        
+
         true_ranges = []
         for i in range(1, len(prices)):
-            prev_close = prices[i-1]
+            prev_close = prices[i - 1]
             curr_close = prices[i]
-            
-            if highs and lows and len(highs) >= len(prices) and len(lows) >= len(prices) and highs[i] is not None and lows[i] is not None:
+
+            if (
+                highs
+                and lows
+                and len(highs) >= len(prices)
+                and len(lows) >= len(prices)
+                and highs[i] is not None
+                and lows[i] is not None
+            ):
                 curr_high = highs[i]
                 curr_low = lows[i]
                 tr1 = abs(curr_high - curr_low)
@@ -47,19 +64,19 @@ class TechnicalIndicators:
                 tr = max(tr1, tr2, tr3)
             else:
                 tr = abs(curr_close - prev_close)
-            
+
             true_ranges.append(float(tr))
-            
+
         if len(true_ranges) < period:
             return None
-            
+
         # Initial ATR is simple moving average of first 'period' true ranges
         atr_val = sum(true_ranges[:period]) / period
-        
+
         # Apply Wilder's smoothing for remaining periods
         for tr in true_ranges[period:]:
             atr_val = (atr_val * (period - 1) + tr) / period
-            
+
         return atr_val
 
     @staticmethod
@@ -68,47 +85,47 @@ class TechnicalIndicators:
         if len(prices) < period or period <= 0:
             return None
         return sum(prices[-period:]) / Decimal(period)
-    
+
     @staticmethod
     def rsi(prices: List[Decimal], period: int = 14) -> Optional[float]:
         """Relative Strength Index (0-100) using Wilder's smoothing. Returns None if insufficient data."""
         if len(prices) <= period or period <= 0:
             return None
-            
+
         deltas = []
         for i in range(1, len(prices)):
-            deltas.append(prices[i] - prices[i-1])
-            
+            deltas.append(prices[i] - prices[i - 1])
+
         if len(deltas) < period:
             return None
-            
-        gains = [d if d > 0 else Decimal('0') for d in deltas[:period]]
-        losses = [abs(d) if d < 0 else Decimal('0') for d in deltas[:period]]
-        
+
+        gains = [d if d > 0 else Decimal("0") for d in deltas[:period]]
+        losses = [abs(d) if d < 0 else Decimal("0") for d in deltas[:period]]
+
         avg_gain = sum(gains) / Decimal(period)
         avg_loss = sum(losses) / Decimal(period)
-        
+
         # Apply Wilder's smoothing for remaining deltas
         for d in deltas[period:]:
-            gain = d if d > 0 else Decimal('0')
-            loss = abs(d) if d < 0 else Decimal('0')
+            gain = d if d > 0 else Decimal("0")
+            loss = abs(d) if d < 0 else Decimal("0")
             avg_gain = (avg_gain * Decimal(period - 1) + gain) / Decimal(period)
             avg_loss = (avg_loss * Decimal(period - 1) + loss) / Decimal(period)
-        
-        if avg_loss == Decimal('0'):
-            return 100.0 if avg_gain > Decimal('0') else 50.0
-            
+
+        if avg_loss == Decimal("0"):
+            return 100.0 if avg_gain > Decimal("0") else 50.0
+
         rs = float(avg_gain / avg_loss)
         rsi_val = 100.0 - (100.0 / (1.0 + rs))
         return rsi_val
-    
+
     @staticmethod
     def price_change_pct(current: Decimal, reference: Decimal) -> float:
         """Percentage change from reference to current."""
-        if reference == Decimal('0'):
+        if reference == Decimal("0"):
             return 0.0
         return float((current - reference) / reference)
-    
+
     @staticmethod
     def momentum(prices: List[Decimal], period: int = 30) -> Optional[float]:
         """Rate of change over period. Returns percentage."""
@@ -116,53 +133,58 @@ class TechnicalIndicators:
             return None
         current = prices[-1]
         reference = prices[-(period + 1)]
-        if reference == Decimal('0'):
+        if reference == Decimal("0"):
             return 0.0
-        return float((current - reference) / reference * Decimal('100'))
-    
+        return float((current - reference) / reference * Decimal("100"))
+
     @staticmethod
-    def sma_crossover(prices: List[Decimal], short_period: int = 20, 
-                      long_period: int = 50) -> Optional[str]:
+    def sma_crossover(
+        prices: List[Decimal], short_period: int = 20, long_period: int = 50
+    ) -> Optional[str]:
         """Detect SMA crossover.
         Returns: 'GOLDEN_CROSS' (bullish), 'DEATH_CROSS' (bearish), 'NONE', or None if insufficient data.
         """
         if len(prices) < long_period + 1:
             return None
-            
+
         prev_prices = prices[:-1]
         prev_short = TechnicalIndicators.sma(prev_prices, short_period)
         prev_long = TechnicalIndicators.sma(prev_prices, long_period)
-        
+
         curr_short = TechnicalIndicators.sma(prices, short_period)
         curr_long = TechnicalIndicators.sma(prices, long_period)
-        
+
         if None in (prev_short, prev_long, curr_short, curr_long):
             return None
-            
+
         if prev_short <= prev_long and curr_short > curr_long:
-            return 'GOLDEN_CROSS'
-            
+            return "GOLDEN_CROSS"
+
         if prev_short >= prev_long and curr_short < curr_long:
-            return 'DEATH_CROSS'
-            
-        return 'NONE'
+            return "DEATH_CROSS"
+
+        return "NONE"
 
     @staticmethod
     def ema(prices: List[Decimal], period: int = 20) -> Optional[Decimal]:
         if len(prices) < period or period <= 0:
             return None
-        
+
         sma = sum(prices[:period]) / Decimal(period)
         multiplier = Decimal(2) / Decimal(period + 1)
-        
+
         current_ema = sma
         for price in prices[period:]:
-            current_ema = (price * multiplier) + (current_ema * (Decimal(1) - multiplier))
-            
+            current_ema = (price * multiplier) + (
+                current_ema * (Decimal(1) - multiplier)
+            )
+
         return current_ema
 
     @staticmethod
-    def macd(prices: List[Decimal], fast: int = 12, slow: int = 26, signal: int = 9) -> Optional[dict]:
+    def macd(
+        prices: List[Decimal], fast: int = 12, slow: int = 26, signal: int = 9
+    ) -> Optional[dict]:
         if len(prices) < slow + signal or slow <= 0 or signal <= 0 or fast <= 0:
             return None
 
@@ -179,168 +201,180 @@ class TechnicalIndicators:
             return None
 
         macd_line = macd_lines[-1]
-        
+
         signal_line = TechnicalIndicators.ema(macd_lines, signal)
         if signal_line is None:
             return None
 
         histogram = macd_line - signal_line
-        
-        crossover = 'NONE'
+
+        crossover = "NONE"
         if len(macd_lines) >= 2:
             prev_macd = macd_lines[-2]
             prev_macd_lines = macd_lines[:-1]
             prev_signal_line = TechnicalIndicators.ema(prev_macd_lines, signal)
-            
+
             if prev_signal_line is not None:
                 if prev_macd <= prev_signal_line and macd_line > signal_line:
-                    crossover = 'BULLISH'
+                    crossover = "BULLISH"
                 elif prev_macd >= prev_signal_line and macd_line < signal_line:
-                    crossover = 'BEARISH'
+                    crossover = "BEARISH"
 
         return {
-            'macd': float(macd_line),
-            'signal': float(signal_line),
-            'histogram': float(histogram),
-            'crossover': crossover
+            "macd": float(macd_line),
+            "signal": float(signal_line),
+            "histogram": float(histogram),
+            "crossover": crossover,
         }
 
     @staticmethod
-    def bollinger_bands(prices: List[Decimal], period: int = 20, num_std: float = 2.0) -> Optional[dict]:
+    def bollinger_bands(
+        prices: List[Decimal], period: int = 20, num_std: float = 2.0
+    ) -> Optional[dict]:
         if len(prices) < period or period <= 0:
             return None
-        
+
         recent_prices = prices[-period:]
         middle = sum(recent_prices) / Decimal(period)
-        
+
         variance = sum((p - middle) ** 2 for p in recent_prices) / Decimal(period)
         std_dev = Decimal(math.sqrt(float(variance)))
-        
+
         upper = middle + Decimal(str(num_std)) * std_dev
         lower = middle - Decimal(str(num_std)) * std_dev
-        
+
         if upper == lower:
             bandwidth = 0.0
             percent_b = 0.0
         else:
             bandwidth = float((upper - lower) / middle)
             percent_b = float((prices[-1] - lower) / (upper - lower))
-            
+
         return {
-            'upper': float(upper),
-            'middle': float(middle),
-            'lower': float(lower),
-            'bandwidth': bandwidth,
-            'percent_b': percent_b
+            "upper": float(upper),
+            "middle": float(middle),
+            "lower": float(lower),
+            "bandwidth": bandwidth,
+            "percent_b": percent_b,
         }
 
     @staticmethod
-    def stochastic(prices: List[Decimal], k_period: int = 14, d_period: int = 3) -> Optional[dict]:
+    def stochastic(
+        prices: List[Decimal], k_period: int = 14, d_period: int = 3
+    ) -> Optional[dict]:
         if len(prices) < k_period + d_period - 1 or k_period <= 0 or d_period <= 0:
             return None
-            
+
         k_values = []
         for i in range(k_period, len(prices) + 1):
             window = prices[i - k_period : i]
             lowest_low = min(window)
             highest_high = max(window)
             current_close = window[-1]
-            
+
             if highest_high == lowest_low:
                 k = Decimal(50)
             else:
-                k = (current_close - lowest_low) / (highest_high - lowest_low) * Decimal(100)
+                k = (
+                    (current_close - lowest_low)
+                    / (highest_high - lowest_low)
+                    * Decimal(100)
+                )
             k_values.append(k)
-            
+
         if len(k_values) < d_period:
             return None
-            
+
         current_k = float(k_values[-1])
         d_val = float(sum(k_values[-d_period:]) / Decimal(d_period))
-        
-        signal = 'NEUTRAL'
+
+        signal = "NEUTRAL"
         if current_k < 20:
-            signal = 'OVERSOLD'
+            signal = "OVERSOLD"
         elif current_k > 80:
-            signal = 'OVERBOUGHT'
-            
-        return {
-            'k': current_k,
-            'd': d_val,
-            'signal': signal
-        }
+            signal = "OVERBOUGHT"
+
+        return {"k": current_k, "d": d_val, "signal": signal}
 
     @staticmethod
     def adx(prices: List[Decimal], period: int = 14) -> Optional[dict]:
         if len(prices) <= period * 2 or period < 1:
             return None
-            
+
         plus_dm_list = []
         minus_dm_list = []
         tr_list = []
-        
+
         for i in range(1, len(prices)):
-            up_move = prices[i] - prices[i-1]
-            down_move = prices[i-1] - prices[i]
-            
+            up_move = prices[i] - prices[i - 1]
+            down_move = prices[i - 1] - prices[i]
+
             if up_move > down_move and up_move > 0:
                 plus_dm = up_move
             else:
                 plus_dm = Decimal(0)
-                
+
             if down_move > up_move and down_move > 0:
                 minus_dm = down_move
             else:
                 minus_dm = Decimal(0)
-                
-            tr = abs(prices[i] - prices[i-1])
-            
+
+            tr = abs(prices[i] - prices[i - 1])
+
             plus_dm_list.append(plus_dm)
             minus_dm_list.append(minus_dm)
             tr_list.append(tr)
-            
+
         def smooth(values, period):
             smoothed = [sum(values[:period])]
             for val in values[period:]:
-                smoothed.append(smoothed[-1] - (smoothed[-1]/Decimal(period)) + val)
+                smoothed.append(smoothed[-1] - (smoothed[-1] / Decimal(period)) + val)
             return smoothed
-            
+
         smoothed_plus_dm = smooth(plus_dm_list, period)
         smoothed_minus_dm = smooth(minus_dm_list, period)
         smoothed_tr = smooth(tr_list, period)
-        
+
         dx_list = []
         for p, m, t in zip(smoothed_plus_dm, smoothed_minus_dm, smoothed_tr):
             if t == Decimal(0):
                 continue
             plus_di = (p / t) * Decimal(100)
             minus_di = (m / t) * Decimal(100)
-            
+
             if plus_di + minus_di == Decimal(0):
                 dx = Decimal(0)
             else:
                 dx = abs(plus_di - minus_di) / (plus_di + minus_di) * Decimal(100)
             dx_list.append(dx)
-            
+
         if len(dx_list) < period:
             return None
-            
+
         adx_val = sum(dx_list[:period]) / Decimal(period)
         for dx in dx_list[period:]:
             adx_val = (adx_val * Decimal(period - 1) + dx) / Decimal(period)
-            
-        current_plus_di = float((smoothed_plus_dm[-1] / smoothed_tr[-1]) * Decimal(100)) if smoothed_tr[-1] > 0 else 0.0
-        current_minus_di = float((smoothed_minus_dm[-1] / smoothed_tr[-1]) * Decimal(100)) if smoothed_tr[-1] > 0 else 0.0
-        
-        trend = 'MODERATE'
+
+        current_plus_di = (
+            float((smoothed_plus_dm[-1] / smoothed_tr[-1]) * Decimal(100))
+            if smoothed_tr[-1] > 0
+            else 0.0
+        )
+        current_minus_di = (
+            float((smoothed_minus_dm[-1] / smoothed_tr[-1]) * Decimal(100))
+            if smoothed_tr[-1] > 0
+            else 0.0
+        )
+
+        trend = "MODERATE"
         if adx_val > 25:
-            trend = 'STRONG'
+            trend = "STRONG"
         elif adx_val < 20:
-            trend = 'WEAK'
-            
+            trend = "WEAK"
+
         return {
-            'adx': float(adx_val),
-            'plus_di': current_plus_di,
-            'minus_di': current_minus_di,
-            'trend_strength': trend
+            "adx": float(adx_val),
+            "plus_di": current_plus_di,
+            "minus_di": current_minus_di,
+            "trend_strength": trend,
         }

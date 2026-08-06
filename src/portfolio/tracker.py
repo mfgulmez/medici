@@ -4,6 +4,7 @@ import uuid
 from src.core.models import Holding, Trade, TradeAction, AssetType
 from src.core.ports import StoragePort
 
+
 def _add_business_days(start_dt: datetime, num_days: int) -> str:
     cur = start_dt.date()
     added = 0
@@ -13,32 +14,42 @@ def _add_business_days(start_dt: datetime, num_days: int) -> str:
             added += 1
     return cur.isoformat()
 
+
 from src.core.taxonomy import TaxonomyRegistry
+
 
 class PortfolioTracker:
     """Manages holdings, trade history, and valör settlements."""
-    
+
     def __init__(self, storage: StoragePort):
         self._storage = storage
 
     def process_pending_settlements(self, as_of_date: datetime = None) -> list[dict]:
         """Check and settle all pending settlements whose settlement date is on or before as_of_date."""
         target_date_str = (as_of_date or datetime.now(timezone.utc)).date().isoformat()
-        
+
         pending = self._storage.get_pending_settlements()
         settled_list = []
         for p in pending:
-            if p['settlement_date'] <= target_date_str:
-                amount = Decimal(str(p['amount']))
+            if p["settlement_date"] <= target_date_str:
+                amount = Decimal(str(p["amount"]))
                 current_cash = self._storage.get_cash_balance()
                 self._storage.set_cash_balance(current_cash + amount)
-                self._storage.settle_pending_settlement(p['id'])
+                self._storage.settle_pending_settlement(p["id"])
                 settled_list.append(p)
         return settled_list
-    
-    def record_trade(self, asset_code: str, asset_type: AssetType, action: TradeAction, 
-                     quantity: Decimal, price: Decimal, notes: str = '', timestamp: datetime = None,
-                     is_sync: bool = False) -> Trade:
+
+    def record_trade(
+        self,
+        asset_code: str,
+        asset_type: AssetType,
+        action: TradeAction,
+        quantity: Decimal,
+        price: Decimal,
+        notes: str = "",
+        timestamp: datetime = None,
+        is_sync: bool = False,
+    ) -> Trade:
         """Record a trade and update holdings accordingly.
         For BUY: increases holding quantity, updates cost basis (weighted average).
         For SELL: decreases holding quantity, cost basis stays per-unit.
@@ -61,29 +72,33 @@ class PortfolioTracker:
             quantity=quantity,
             price=price,
             date=trade_time,
-            notes=notes
+            notes=notes,
         )
         self._storage.save_trade(trade)
-        
+
         holding = self._storage.get_holding(asset_code)
         trade_cost = quantity * price
-        
+
         if action == TradeAction.BUY:
             if not is_sync:
                 # Check sufficient cash balance
                 cash = self._storage.get_cash_balance()
                 if cash < trade_cost:
-                    raise ValueError(f"Yetersiz bakiye: ₺{trade_cost:.2f} gerekli, mevcut bakiye: ₺{cash:.2f}")
-                
+                    raise ValueError(
+                        f"Yetersiz bakiye: ₺{trade_cost:.2f} gerekli, mevcut bakiye: ₺{cash:.2f}"
+                    )
+
                 # Deduct cash
                 self._storage.set_cash_balance(cash - trade_cost)
-            
+
             if holding:
                 old_qty = holding.quantity
                 old_cost_basis = holding.cost_basis
                 new_qty = old_qty + quantity
                 # Update cost basis using weighted average
-                new_cost_basis = ((old_cost_basis * old_qty) + (price * quantity)) / new_qty
+                new_cost_basis = (
+                    (old_cost_basis * old_qty) + (price * quantity)
+                ) / new_qty
                 holding.quantity = new_qty
                 holding.cost_basis = new_cost_basis
                 holding.purchase_date = trade_time
@@ -93,64 +108,78 @@ class PortfolioTracker:
                     asset_type=asset_type,
                     quantity=quantity,
                     cost_basis=price,
-                    purchase_date=trade_time
+                    purchase_date=trade_time,
                 )
             self._storage.save_holding(holding)
-            
+
         elif action == TradeAction.SELL:
             if holding:
                 # Due to float/decimal math on the frontend when selling by AMOUNT,
-                # a microscopic quantity might remain (e.g. 0.000003). 
+                # a microscopic quantity might remain (e.g. 0.000003).
                 # If the remaining is less than 0.0001, we consider it fully sold.
-                if holding.quantity < quantity and (holding.quantity - quantity) < Decimal('-0.0001'):
-                    raise ValueError(f"Insufficient quantity to sell {quantity} of {asset_code}. Current holding: {holding.quantity}")
-                
+                if holding.quantity < quantity and (
+                    holding.quantity - quantity
+                ) < Decimal("-0.0001"):
+                    raise ValueError(
+                        f"Insufficient quantity to sell {quantity} of {asset_code}. Current holding: {holding.quantity}"
+                    )
+
                 if not is_sync:
-                    sell_valor_days = TaxonomyRegistry.get_taxonomy(asset_type, asset_code).valor_sell_days
+                    sell_valor_days = TaxonomyRegistry.get_taxonomy(
+                        asset_type, asset_code
+                    ).valor_sell_days
                     if sell_valor_days > 0:
-                        settlement_date = _add_business_days(trade_time, sell_valor_days)
+                        settlement_date = _add_business_days(
+                            trade_time, sell_valor_days
+                        )
                         self._storage.save_pending_settlement(
                             id=str(uuid.uuid4()),
                             trade_id=trade.id,
                             asset_code=asset_code,
-                            action='SELL',
+                            action="SELL",
                             amount=trade_cost,
-                            settlement_date=settlement_date
+                            settlement_date=settlement_date,
                         )
                     else:
                         # T+0 Immediate cash settlement
                         cash = self._storage.get_cash_balance()
                         self._storage.set_cash_balance(cash + trade_cost)
-                
+
                 holding.quantity -= quantity
                 holding.purchase_date = trade_time
-                if holding.quantity <= Decimal('0.0001'):
+                if holding.quantity <= Decimal("0.0001"):
                     self._storage.delete_holding(asset_code)
                 else:
                     self._storage.save_holding(holding)
             else:
                 raise ValueError(f"Cannot sell {asset_code}: Holding not found")
-                
+
         return trade
-    
+
     def get_holdings(self) -> list[Holding]:
         """Get all current holdings."""
         return self._storage.get_holdings()
-    
+
     def get_holding(self, asset_code: str) -> Holding | None:
         """Get a specific holding."""
         return self._storage.get_holding(asset_code)
-    
+
     def get_trade_history(self) -> list[Trade]:
         """Get all trades."""
         return self._storage.get_trades()
 
-    def sync_holding(self, asset_code: str, asset_type: AssetType, quantity: Decimal, cost_basis: Decimal = Decimal('0')) -> Holding | None:
+    def sync_holding(
+        self,
+        asset_code: str,
+        asset_type: AssetType,
+        quantity: Decimal,
+        cost_basis: Decimal = Decimal("0"),
+    ) -> Holding | None:
         """
         Directly synchronizes a holding's quantity and cost basis from a bank statement or sync source.
         If quantity <= 0, deletes the holding.
         """
-        if quantity <= Decimal('0.0001'):
+        if quantity <= Decimal("0.0001"):
             self._storage.delete_holding(asset_code)
             return None
 
@@ -158,7 +187,7 @@ class PortfolioTracker:
         if holding:
             holding.quantity = quantity
             holding.asset_type = asset_type
-            if cost_basis > Decimal('0'):
+            if cost_basis > Decimal("0"):
                 holding.cost_basis = cost_basis
             holding.purchase_date = datetime.now(timezone.utc)
 
@@ -167,9 +196,8 @@ class PortfolioTracker:
                 asset_code=asset_code,
                 asset_type=asset_type,
                 quantity=quantity,
-                cost_basis=cost_basis if cost_basis > Decimal('0') else Decimal('1.0'),
-                purchase_date=datetime.now(timezone.utc)
+                cost_basis=cost_basis if cost_basis > Decimal("0") else Decimal("1.0"),
+                purchase_date=datetime.now(timezone.utc),
             )
         self._storage.save_holding(holding)
         return holding
-

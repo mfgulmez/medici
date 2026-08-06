@@ -2,6 +2,7 @@ import pytest
 from decimal import Decimal
 from src.sync.text_parser import TextStatementParser
 
+
 def test_parse_tum_hesaplarim_fragmented():
     parser = TextStatementParser()
     text = """
@@ -15,10 +16,11 @@ def test_parse_tum_hesaplarim_fragmented():
     Vadesiz Altın
     """
     portfolio = parser.parse_text_statement(text)
-    assert portfolio.cash_balance == Decimal('563.19')
+    assert portfolio.cash_balance == Decimal("563.19")
     assert len(portfolio.holdings) == 1
     assert portfolio.holdings[0].asset_code == "GLD"
-    assert portfolio.holdings[0].quantity == Decimal('0.05')
+    assert portfolio.holdings[0].quantity == Decimal("0.05")
+
 
 def test_parse_yatirim_hesabi_single_line():
     parser = TextStatementParser()
@@ -35,26 +37,26 @@ def test_parse_yatirim_hesabi_single_line():
     """
     portfolio = parser.parse_text_statement(text)
     assert len(portfolio.holdings) == 5
-    
+
     h_meten = next(h for h in portfolio.holdings if h.asset_code == "METEN")
-    assert h_meten.quantity == Decimal('17')
-    assert h_meten.current_nav == Decimal('20.000000')
-    assert h_meten.cost_basis == Decimal('20.000000')
-    
+    assert h_meten.quantity == Decimal("17")
+    assert h_meten.current_nav == Decimal("20.000000")
+    assert h_meten.cost_basis == Decimal("20.000000")
+
     h_tte = next(h for h in portfolio.holdings if h.asset_code == "TTE")
-    assert h_tte.quantity == Decimal('148')
-    assert h_tte.current_nav == Decimal('48.000000')
+    assert h_tte.quantity == Decimal("148")
+    assert h_tte.current_nav == Decimal("48.000000")
 
     h_afa = next(h for h in portfolio.holdings if h.asset_code == "AFA")
-    assert h_afa.quantity == Decimal('576')
-    assert h_afa.current_nav == Decimal('1.205967')
-    assert h_afa.cost_basis == Decimal('1.215951')
+    assert h_afa.quantity == Decimal("576")
+    assert h_afa.current_nav == Decimal("1.205967")
+    assert h_afa.cost_basis == Decimal("1.215951")
 
     h_tie = next(h for h in portfolio.holdings if h.asset_code == "TIE")
-    assert h_tie.quantity == Decimal('1418')
-    assert h_tie.current_nav == Decimal('0.731331')
-    assert h_tie.cost_basis == Decimal('0.741869')
+    assert h_tie.quantity == Decimal("1418")
+    assert h_tie.current_nav == Decimal("0.731331")
+    assert h_tie.cost_basis == Decimal("0.741869")
 
     h_yay = next(h for h in portfolio.holdings if h.asset_code == "YAY")
-    assert h_yay.quantity == Decimal('100')
-    assert h_yay.current_nav == Decimal('5.123456')
+    assert h_yay.quantity == Decimal("100")
+    assert h_yay.current_nav == Decimal("5.123456")

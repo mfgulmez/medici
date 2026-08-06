@@ -5,12 +5,26 @@ from src.core.models import Signal, Order, TradeAction, AssetType, PricePoint
 from src.portfolio.models import PortfolioSummary
 from src.signals.models import SignalContext
 from src.signals.indicators import TechnicalIndicators
-from src.portfolio.covariance import rolling_covariance, inverse_volatility_weights, correlation_penalty
+from src.portfolio.covariance import (
+    rolling_covariance,
+    inverse_volatility_weights,
+    correlation_penalty,
+)
+
 
 class PortfolioAllocator:
     """Allocates capital to signals based on Confidence-Based Risk Parity."""
-    
-    def __init__(self, base_allocation_pct: float = 0.05, min_allocation_pct: float = 0.01, atr_period: int = 14, min_order_amount_tl: float = 500.0, use_kelly: bool = False, use_inverse_vol_weighting: bool = False, correlation_threshold: float = 0.7):
+
+    def __init__(
+        self,
+        base_allocation_pct: float = 0.05,
+        min_allocation_pct: float = 0.01,
+        atr_period: int = 14,
+        min_order_amount_tl: float = 500.0,
+        use_kelly: bool = False,
+        use_inverse_vol_weighting: bool = False,
+        correlation_threshold: float = 0.7,
+    ):
         self.base_allocation_pct = base_allocation_pct
         self.min_allocation_pct = min_allocation_pct
         self.atr_period = atr_period
@@ -23,12 +37,12 @@ class PortfolioAllocator:
         """Calculate Kelly fraction from recent 30-day price history."""
         if len(ctx_prices) < 31:
             return 0.05
-            
+
         recent = ctx_prices[-31:]
         wins = []
         losses = []
         for i in range(1, len(recent)):
-            prev = float(recent[i-1].price)
+            prev = float(recent[i - 1].price)
             curr = float(recent[i].price)
             if prev <= 0:
                 continue
@@ -37,44 +51,55 @@ class PortfolioAllocator:
                 wins.append(ret)
             elif ret < 0:
                 losses.append(abs(ret))
-                
+
         if not wins and not losses:
             return 0.05
-            
+
         win_rate = len(wins) / (len(wins) + len(losses))
         avg_win = sum(wins) / len(wins) if wins else 0.0
         avg_loss = sum(losses) / len(losses) if losses else 0.0
-        
+
         if avg_loss == 0 or avg_win == 0:
             return 0.05
-            
+
         avg_win_ratio = avg_win / avg_loss
         f_star = (win_rate * avg_win_ratio - (1.0 - win_rate)) / avg_win_ratio
         half_kelly = f_star / 2.0
-        
+
         return max(0.01, min(0.10, half_kelly))
 
-    def allocate(self, signals: List[Signal], summary: PortfolioSummary, contexts: Dict[str, SignalContext]) -> List[Order]:
+    def allocate(
+        self,
+        signals: List[Signal],
+        summary: PortfolioSummary,
+        contexts: Dict[str, SignalContext],
+    ) -> List[Order]:
         """Convert Signals to Orders with specific monetary amounts."""
         orders = []
         total_value = summary.total_value
-        
-        if total_value <= Decimal('0'):
+
+        if total_value <= Decimal("0"):
             return orders
 
         # Pre-compute portfolio covariance if needed
         correlations = {}
         if self.correlation_threshold < 1.0 or self.use_inverse_vol_weighting:
-            histories = {code: [p.price for p in ctx.price_history] for code, ctx in contexts.items() if ctx.price_history}
+            histories = {
+                code: [p.price for p in ctx.price_history]
+                for code, ctx in contexts.items()
+                if ctx.price_history
+            }
             cov_data = rolling_covariance(histories, window=60)
             if cov_data:
-                correlations = cov_data.get('correlation', {})
+                correlations = cov_data.get("correlation", {})
                 if self.use_inverse_vol_weighting:
-                    volatilities = cov_data.get('volatilities', {})
+                    volatilities = cov_data.get("volatilities", {})
                     inv_weights = inverse_volatility_weights(volatilities)
-        
-        existing_codes = [h.asset_code for h in summary.holdings if h.current_value > Decimal('0')]
-        
+
+        existing_codes = [
+            h.asset_code for h in summary.holdings if h.current_value > Decimal("0")
+        ]
+
         buy_orders_temp = []
         buy_assets_volatilities = {}
 
@@ -82,7 +107,7 @@ class PortfolioAllocator:
             ctx = contexts.get(sig.asset_code)
             if not ctx or not ctx.price_history:
                 continue
-            
+
             if sig.action == TradeAction.BUY:
                 if self.use_kelly:
                     target_budget_pct = self._kelly_fraction(sig, ctx.price_history)
@@ -90,15 +115,17 @@ class PortfolioAllocator:
                     # Base budget based on confidence (Confidence 100 = base_allocation_pct)
                     confidence_ratio = float(sig.confidence) / 100.0
                     target_budget_pct = self.base_allocation_pct * confidence_ratio
-                
+
                 # Apply Risk Parity: Higher volatility (ATR as % of price) -> lower allocation
                 prices = [p.price for p in ctx.price_history]
                 highs = [p.high for p in ctx.price_history]
                 lows = [p.low for p in ctx.price_history]
-                
-                atr_val = TechnicalIndicators.atr(prices, highs, lows, period=self.atr_period)
+
+                atr_val = TechnicalIndicators.atr(
+                    prices, highs, lows, period=self.atr_period
+                )
                 current_price = float(ctx.current_price)
-                
+
                 if atr_val and current_price > 0:
                     volatility_pct = atr_val / current_price
                     # Baseline volatility target (e.g., 2%)
@@ -106,63 +133,91 @@ class PortfolioAllocator:
                     if volatility_pct > 0:
                         risk_multiplier = baseline_volatility / volatility_pct
                         target_budget_pct *= risk_multiplier
-                
+
                 # Apply correlation penalty
-                penalty = correlation_penalty(sig.asset_code, existing_codes, correlations, self.correlation_threshold)
+                penalty = correlation_penalty(
+                    sig.asset_code,
+                    existing_codes,
+                    correlations,
+                    self.correlation_threshold,
+                )
                 target_budget_pct *= penalty
-                
+
                 # Cap the budget
-                target_budget_pct = max(self.min_allocation_pct, min(target_budget_pct, 0.20 if self.use_kelly else self.base_allocation_pct))
-                
+                target_budget_pct = max(
+                    self.min_allocation_pct,
+                    min(
+                        target_budget_pct,
+                        0.20 if self.use_kelly else self.base_allocation_pct,
+                    ),
+                )
+
                 amount = total_value * Decimal(str(target_budget_pct))
                 buy_orders_temp.append((sig, amount, target_budget_pct))
-            
+
             elif sig.action == TradeAction.SELL:
                 # Determine how much to sell based on current holdings
-                holding = next((h for h in summary.holdings if h.asset_code == sig.asset_code), None)
-                if not holding or holding.current_value <= Decimal('0'):
+                holding = next(
+                    (h for h in summary.holdings if h.asset_code == sig.asset_code),
+                    None,
+                )
+                if not holding or holding.current_value <= Decimal("0"):
                     continue
-                
-                sell_ratio = Decimal('1.0')
-                if sig.signal_type.name == 'PROFIT_TAKE':
-                    sell_ratio = Decimal('0.25')
-                    
-                amount = holding.current_value * sell_ratio
-                
-                orders.append(Order(
-                    asset_code=sig.asset_code,
-                    action=TradeAction.SELL,
-                    amount=amount,
-                    reason=f"Sell ratio {sell_ratio*100:.0f}%, Signal: {sig.signal_type.name}"
-                ))
 
-        if self.use_inverse_vol_weighting and 'inv_weights' in locals() and inv_weights:
+                sell_ratio = Decimal("1.0")
+                if sig.signal_type.name == "PROFIT_TAKE":
+                    sell_ratio = Decimal("0.25")
+
+                amount = holding.current_value * sell_ratio
+
+                orders.append(
+                    Order(
+                        asset_code=sig.asset_code,
+                        action=TradeAction.SELL,
+                        amount=amount,
+                        reason=f"Sell ratio {sell_ratio * 100:.0f}%, Signal: {sig.signal_type.name}",
+                    )
+                )
+
+        if self.use_inverse_vol_weighting and "inv_weights" in locals() and inv_weights:
             # Re-scale buy amounts based on inverse volatility weights
             buy_codes = [s.asset_code for s, _, _ in buy_orders_temp]
             # filter weights to only buy_codes, then normalize
             valid_weights = {code: inv_weights.get(code, 0.0) for code in buy_codes}
             total_weight = sum(valid_weights.values())
             if total_weight > 0:
-                normalized_weights = {code: w / total_weight for code, w in valid_weights.items()}
+                normalized_weights = {
+                    code: w / total_weight for code, w in valid_weights.items()
+                }
                 # total planned buy amount
                 total_buy_amount = sum(amt for _, amt, _ in buy_orders_temp)
-                
+
                 for i, (sig, amount, pct) in enumerate(buy_orders_temp):
-                    new_amount = total_buy_amount * Decimal(str(normalized_weights[sig.asset_code]))
-                    buy_orders_temp[i] = (sig, new_amount, float(new_amount / total_value))
+                    new_amount = total_buy_amount * Decimal(
+                        str(normalized_weights[sig.asset_code])
+                    )
+                    buy_orders_temp[i] = (
+                        sig,
+                        new_amount,
+                        float(new_amount / total_value),
+                    )
 
         for sig, amount, target_budget_pct in buy_orders_temp:
             # Dynamic min order threshold for small portfolios (e.g., < 10,000 TL)
-            effective_min_order = min(self.min_order_amount_tl, total_value * Decimal('0.05'))
-            if effective_min_order < Decimal('10.0'):
-                effective_min_order = Decimal('10.0')
-            
+            effective_min_order = min(
+                self.min_order_amount_tl, total_value * Decimal("0.05")
+            )
+            if effective_min_order < Decimal("10.0"):
+                effective_min_order = Decimal("10.0")
+
             if amount >= effective_min_order:
-                orders.append(Order(
-                    asset_code=sig.asset_code,
-                    action=TradeAction.BUY,
-                    amount=amount,
-                    reason=f"Confidence {sig.confidence}, Signal: {sig.signal_type.name}, Alloc: {target_budget_pct*100:.1f}%"
-                ))
+                orders.append(
+                    Order(
+                        asset_code=sig.asset_code,
+                        action=TradeAction.BUY,
+                        amount=amount,
+                        reason=f"Confidence {sig.confidence}, Signal: {sig.signal_type.name}, Alloc: {target_budget_pct * 100:.1f}%",
+                    )
+                )
 
         return orders

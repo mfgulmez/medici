@@ -5,6 +5,7 @@ Evaluates how sensitive strategy metrics (Sharpe ratio, net return, max drawdown
 are to small variations in input parameters. Helps detect parameter cliffs
 versus broad robust plateaus.
 """
+
 import logging
 from typing import Dict, List, Optional, Any
 from dataclasses import dataclass
@@ -45,7 +46,7 @@ class SensitivityAnalyzer:
     ) -> Dict[str, Any]:
         """
         Run 2D sensitivity analysis over param1 and param2 ranges.
-        
+
         Returns:
             Dict containing:
             - 'param1_name', 'param1_range'
@@ -62,17 +63,21 @@ class SensitivityAnalyzer:
         points: List[SensitivityPoint] = []
         sharpe_matrix = []
 
-        base_rules = getattr(self.engine.signal_engine, 'rules', {})
+        base_rules = getattr(self.engine.signal_engine, "rules", {})
 
         for p1_val in param1_range:
             row_sharpes = []
             for p2_val in param2_range:
                 # Update rules
                 rules_kwargs = {
-                    'rsi_oversold': base_rules.get('rsi_oversold', 25),
-                    'rsi_overbought': base_rules.get('rsi_overbought', 75),
-                    'dip_buy_atr_multiplier': base_rules.get('dip_buy_atr_multiplier', 2.0),
-                    'profit_take_atr_multiplier': base_rules.get('profit_take_atr_multiplier', 3.0),
+                    "rsi_oversold": base_rules.get("rsi_oversold", 25),
+                    "rsi_overbought": base_rules.get("rsi_overbought", 75),
+                    "dip_buy_atr_multiplier": base_rules.get(
+                        "dip_buy_atr_multiplier", 2.0
+                    ),
+                    "profit_take_atr_multiplier": base_rules.get(
+                        "profit_take_atr_multiplier", 3.0
+                    ),
                 }
                 rules_kwargs[param1_name] = p1_val
                 rules_kwargs[param2_name] = p2_val
@@ -96,7 +101,9 @@ class SensitivityAnalyzer:
                     points.append(pt)
                     row_sharpes.append(result.sharpe_ratio or 0.0)
                 except Exception as e:
-                    logger.warning(f"Sensitivity run failed for {p1_val}, {p2_val}: {e}")
+                    logger.warning(
+                        f"Sensitivity run failed for {p1_val}, {p2_val}: {e}"
+                    )
                     row_sharpes.append(0.0)
 
             sharpe_matrix.append(row_sharpes)
@@ -104,19 +111,20 @@ class SensitivityAnalyzer:
         # Stability evaluation
         all_sharpes = [pt.sharpe_ratio for pt in points]
         import numpy as np
+
         std_sharpe = float(np.std(all_sharpes)) if all_sharpes else 99.0
         mean_sharpe = float(np.mean(all_sharpes)) if all_sharpes else 0.0
 
         is_stable = std_sharpe < 0.5 and mean_sharpe > 0.5
 
         return {
-            'param1_name': param1_name,
-            'param1_range': param1_range,
-            'param2_name': param2_name,
-            'param2_range': param2_range,
-            'sharpe_matrix': sharpe_matrix,
-            'mean_sharpe': round(mean_sharpe, 2),
-            'std_sharpe': round(std_sharpe, 2),
-            'is_stable': is_stable,
-            'total_points_evaluated': len(points)
+            "param1_name": param1_name,
+            "param1_range": param1_range,
+            "param2_name": param2_name,
+            "param2_range": param2_range,
+            "sharpe_matrix": sharpe_matrix,
+            "mean_sharpe": round(mean_sharpe, 2),
+            "std_sharpe": round(std_sharpe, 2),
+            "is_stable": is_stable,
+            "total_points_evaluated": len(points),
         }

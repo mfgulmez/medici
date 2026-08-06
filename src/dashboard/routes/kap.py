@@ -8,54 +8,58 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-@router.get('/kap/raw')
+
+@router.get("/kap/raw")
 async def get_raw_kap_disclosures(code: str):
     """Fetch raw KAP disclosures for a specific stock code from the Data Lake."""
     try:
         raw_dir = os.path.join("data", "raw", "kap")
         if not os.path.exists(raw_dir):
             return []
-            
+
         results = []
         for filename in sorted(os.listdir(raw_dir), reverse=True):
-            if not filename.endswith('.json'):
+            if not filename.endswith(".json"):
                 continue
             filepath = os.path.join(raw_dir, filename)
             try:
-                with open(filepath, 'r', encoding='utf-8') as f:
+                with open(filepath, "r", encoding="utf-8") as f:
                     data = json.load(f)
                     for item in data:
                         raw_codes = item.get("stockCodes")
                         if raw_codes is None:
                             raw_codes = ""
                         stock_codes = raw_codes.split(",")
-                        stock_codes = [c.strip().upper() for c in stock_codes if c.strip()]
+                        stock_codes = [
+                            c.strip().upper() for c in stock_codes if c.strip()
+                        ]
                         if code.upper() in stock_codes:
                             results.append(item)
             except Exception:
                 pass
-                
+
         results.sort(key=lambda x: int(x.get("disclosureIndex", 0)), reverse=True)
         return results
     except Exception as e:
-        logger.error(f'API Error in raw KAP fetch: {e}')
-        raise HTTPException(status_code=500, detail='Sunucu hatası oluştu.')
+        logger.error(f"API Error in raw KAP fetch: {e}")
+        raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
 
-@router.get('/kap/raw/codes')
+
+@router.get("/kap/raw/codes")
 async def get_raw_kap_codes():
     """Fetch all unique stock codes that have raw KAP disclosures in the Data Lake."""
     try:
         raw_dir = os.path.join("data", "raw", "kap")
         if not os.path.exists(raw_dir):
             return []
-            
+
         codes = set()
         for filename in sorted(os.listdir(raw_dir), reverse=True):
-            if not filename.endswith('.json'):
+            if not filename.endswith(".json"):
                 continue
             filepath = os.path.join(raw_dir, filename)
             try:
-                with open(filepath, 'r', encoding='utf-8') as f:
+                with open(filepath, "r", encoding="utf-8") as f:
                     data = json.load(f)
                     for item in data:
                         raw_codes = item.get("stockCodes")
@@ -67,10 +71,11 @@ async def get_raw_kap_codes():
                 pass
         return list(codes)
     except Exception as e:
-        logger.error(f'API Error in raw KAP codes fetch: {e}')
+        logger.error(f"API Error in raw KAP codes fetch: {e}")
         return []
 
-@router.get('/kap/disclosures')
+
+@router.get("/kap/disclosures")
 async def get_kap_disclosures(limit: int = 50, storage=Depends(get_storage)):
     """Get recently processed KAP disclosures."""
     try:
@@ -92,16 +97,24 @@ async def get_kap_disclosures(limit: int = 50, storage=Depends(get_storage)):
                 "impact_score": d.impact_score,
                 "summary_tr": d.summary_tr,
                 "urgency": d.urgency,
-                "is_processed": d.is_processed
-            } for d in discs
+                "is_processed": d.is_processed,
+            }
+            for d in discs
         ]
     except Exception as e:
-        logger.error(f'API Error: {e}')
-        raise HTTPException(status_code=500, detail='Sunucu hatası oluştu.')
+        logger.error(f"API Error: {e}")
+        raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
 
-from src.dashboard.deps import get_signal_engine, get_portfolio_valuator, get_notification_service, get_market_service
 
-@router.post('/kap/check')
+from src.dashboard.deps import (
+    get_signal_engine,
+    get_portfolio_valuator,
+    get_notification_service,
+    get_market_service,
+)
+
+
+@router.post("/kap/check")
 async def trigger_kap_check(
     kap_adapter=Depends(get_kap_adapter),
     kap_analyzer=Depends(get_kap_analyzer),
@@ -109,52 +122,64 @@ async def trigger_kap_check(
     engine=Depends(get_signal_engine),
     valuator=Depends(get_portfolio_valuator),
     market_service=Depends(get_market_service),
-    notification_service=Depends(get_notification_service)
+    notification_service=Depends(get_notification_service),
 ):
     """Manually trigger KAP disclosure check for portfolio companies and active IPOs."""
     try:
         if not kap_adapter or not kap_analyzer:
             raise HTTPException(status_code=400, detail="KAP entegrasyonu aktif değil.")
-            
+
         summary = valuator.get_portfolio_summary()
-        watched_tickers = [h.asset_code for h in summary.holdings if h.asset_type.value == 'EQUITY']
-        
+        watched_tickers = [
+            h.asset_code for h in summary.holdings if h.asset_type.value == "EQUITY"
+        ]
+
         try:
             market_data = market_service.get_full_market_data()
-            ipos = market_data.get('ipos', [])
+            ipos = market_data.get("ipos", [])
             for ipo in ipos:
-                if ipo.get('status') in ('ACTIVE', 'UPCOMING', 'COMPLETED', 'DRAFT'):
-                    watched_tickers.append(ipo.get('asset_code'))
+                if ipo.get("status") in ("ACTIVE", "UPCOMING", "COMPLETED", "DRAFT"):
+                    watched_tickers.append(ipo.get("asset_code"))
         except Exception as e:
             logger.error(f"Could not load IPOs for KAP check: {e}")
-            
+
         watched_tickers = list(set(watched_tickers))
-        
+
         if not watched_tickers:
-            return {"status": "success", "message": "Takip edilecek hisse senedi veya IPO bulunamadı.", "new_signals": 0}
-            
+            return {
+                "status": "success",
+                "message": "Takip edilecek hisse senedi veya IPO bulunamadı.",
+                "new_signals": 0,
+            }
+
         raw_disclosures = kap_adapter.fetch_recent_disclosures()
         if not raw_disclosures:
-            return {"status": "success", "message": "Yeni bildirim bulunamadı.", "new_signals": 0}
-            
+            return {
+                "status": "success",
+                "message": "Yeni bildirim bulunamadı.",
+                "new_signals": 0,
+            }
+
         new_signals = engine.evaluate_kap_disclosures(
             raw_disclosures=raw_disclosures,
             adapter=kap_adapter,
             analyzer=kap_analyzer,
-            watched_tickers=watched_tickers
+            watched_tickers=watched_tickers,
         )
-        
+
         if notification_service:
             for disc in new_signals:
                 notification_service.send_kap_alert(disc)
-        
+
         return {
-            "status": "success", 
+            "status": "success",
             "message": f"KAP kontrolü tamamlandı. {len(new_signals)} yeni önemli bildirim bulundu.",
-            "new_signals": len(new_signals)
+            "new_signals": len(new_signals),
         }
     except HTTPException:
         raise
     except Exception as e:
         logger.error(f"KAP Check Error: {e}")
-        raise HTTPException(status_code=500, detail=f"KAP kontrolü sırasında hata oluştu: {str(e)}")
+        raise HTTPException(
+            status_code=500, detail=f"KAP kontrolü sırasında hata oluştu: {str(e)}"
+        )

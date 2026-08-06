@@ -13,16 +13,17 @@ logger = logging.getLogger(__name__)
 
 class NoisyDataLoader:
     """Wraps a HistoricalDataLoader and injects Gaussian noise into historical prices."""
+
     def __init__(self, base_loader, noise_std: float, seed: int):
         self.base_loader = base_loader
         self.noise_std = noise_std
         self.seed = seed
         self._rng = np.random.RandomState(seed)
         self._price_cache = {}
-        
+
     def __getattr__(self, name):
         return getattr(self.base_loader, name)
-        
+
     def load_data(self, start_date: date, end_date: date, funds: List[str]):
         """Delegate load_data to base loader."""
         return self.base_loader.load_data(start_date, end_date, funds)
@@ -35,11 +36,11 @@ class NoisyDataLoader:
         clean_val = float(clean_p)
         if clean_val <= 0 or self.noise_std <= 0:
             return clean_p
-            
+
         cache_key = (asset_code, as_of_date)
         if cache_key in self._price_cache:
             return self._price_cache[cache_key]
-            
+
         noisy_val = max(0.01, clean_val * (1.0 + self._rng.normal(0.0, self.noise_std)))
         noisy_p = Decimal(str(round(noisy_val, 4)))
         self._price_cache[cache_key] = noisy_p
@@ -49,14 +50,16 @@ class NoisyDataLoader:
 class MonteCarloValidator:
     """
     Monte Carlo simulation validator for testing strategy robustness against overfitting.
-    
+
     Methods:
     1. Trade / Daily Return Shuffling: Permutes historical returns without replacement to evaluate sequence luck.
     2. Bootstrap Returns: Samples historical daily returns with replacement to generate synthetic equity distributions.
     3. Noise Injection: Perturbs historical prices with Gaussian noise to test strategy sensitivity to data precision.
     """
-    
-    def __init__(self, n_simulations: int = 1000, confidence_level: float = 0.95, seed: int = 42):
+
+    def __init__(
+        self, n_simulations: int = 1000, confidence_level: float = 0.95, seed: int = 42
+    ):
         self.n_simulations = n_simulations
         self.confidence_level = confidence_level
         self.seed = seed
@@ -65,25 +68,25 @@ class MonteCarloValidator:
     def _extract_daily_returns(self, res: BacktestResult) -> np.ndarray:
         if not res.daily_snapshots or len(res.daily_snapshots) < 2:
             return np.array([])
-            
+
         vals = [float(s.total_value) for s in res.daily_snapshots]
         returns = []
         for i in range(1, len(vals)):
-            if vals[i-1] > 0:
-                returns.append((vals[i] - vals[i-1]) / vals[i-1])
+            if vals[i - 1] > 0:
+                returns.append((vals[i] - vals[i - 1]) / vals[i - 1])
             else:
                 returns.append(0.0)
         return np.array(returns)
 
     def _compute_result(
-        self, 
-        method: str, 
-        orig_ret: float, 
-        orig_sharpe: float, 
-        orig_dd: float, 
-        sim_returns: List[float], 
-        sim_sharpes: List[float], 
-        sim_dds: List[float]
+        self,
+        method: str,
+        orig_ret: float,
+        orig_sharpe: float,
+        orig_dd: float,
+        sim_returns: List[float],
+        sim_sharpes: List[float],
+        sim_dds: List[float],
     ) -> MonteCarloResult:
         if not sim_returns:
             return MonteCarloResult(
@@ -100,23 +103,23 @@ class MonteCarloValidator:
                 sharpe_ci_lower=0.0,
                 sharpe_ci_upper=0.0,
                 p_value=1.0,
-                is_statistically_significant=False
+                is_statistically_significant=False,
             )
-            
+
         alpha = 1.0 - self.confidence_level
         lower_pct = (alpha / 2.0) * 100
         upper_pct = (1.0 - alpha / 2.0) * 100
-        
+
         ret_lower = float(np.percentile(sim_returns, lower_pct))
         ret_upper = float(np.percentile(sim_returns, upper_pct))
         ret_med = float(np.median(sim_returns))
-        
+
         sharpe_lower = float(np.percentile(sim_sharpes, lower_pct))
         sharpe_upper = float(np.percentile(sim_sharpes, upper_pct))
-        
+
         dd_upper = float(np.percentile(sim_dds, upper_pct))
-        
-        if method == 'trade_shuffling':
+
+        if method == "trade_shuffling":
             # In shuffling, test probability that a random sequence permutation yields equal or better Sharpe ratio
             worse_sharpe_count = sum(1 for s in sim_sharpes if s >= orig_sharpe)
             p_val = float(worse_sharpe_count / max(1, len(sim_sharpes)))
@@ -124,7 +127,7 @@ class MonteCarloValidator:
             # In bootstrap and noise injection, test null hypothesis that strategy Sharpe ratio is <= 0
             non_pos_count = sum(1 for s in sim_sharpes if s <= 0.0)
             p_val = float(non_pos_count / max(1, len(sim_sharpes)))
-            
+
         return MonteCarloResult(
             method=method,
             n_simulations=len(sim_returns),
@@ -139,12 +142,14 @@ class MonteCarloValidator:
             sharpe_ci_lower=sharpe_lower,
             sharpe_ci_upper=sharpe_upper,
             p_value=p_val,
-            is_statistically_significant=(p_val < 0.05)
+            is_statistically_significant=(p_val < 0.05),
         )
 
-    def validate(self, original_result: BacktestResult, method: str = 'trade_shuffling', **kwargs) -> MonteCarloResult:
+    def validate(
+        self, original_result: BacktestResult, method: str = "trade_shuffling", **kwargs
+    ) -> MonteCarloResult:
         """Run Monte Carlo validation on a backtest result."""
-        if method == 'bootstrap':
+        if method == "bootstrap":
             return self.bootstrap_returns(original_result)
         return self.shuffle_trades(original_result)
 
@@ -156,33 +161,44 @@ class MonteCarloValidator:
         orig_ret = float(res.total_return_pct)
         orig_sharpe = float(res.sharpe_ratio)
         orig_dd = float(res.max_drawdown_pct)
-        
+
         if len(daily_returns) == 0:
-            return self._compute_result('trade_shuffling', orig_ret, orig_sharpe, orig_dd, [], [], [])
-            
-        v0 = float(res.config.initial_capital) if res.config.initial_capital > 0 else 10000.0
+            return self._compute_result(
+                "trade_shuffling", orig_ret, orig_sharpe, orig_dd, [], [], []
+            )
+
+        v0 = (
+            float(res.config.initial_capital)
+            if res.config.initial_capital > 0
+            else 10000.0
+        )
         rf_rate = res.config.risk_free_rate
-        
+
         sim_returns = []
         sim_sharpes = []
         sim_dds = []
-        
+
         for _ in range(self.n_simulations):
             permuted_r = self._rng.permutation(daily_returns)
             e_sim = v0 * np.concatenate(([1.0], np.cumprod(1.0 + permuted_r)))
-            
+
             ret_pct = ((e_sim[-1] - v0) / v0) * 100.0
             sharpe = PerformanceMetrics.sharpe_ratio(permuted_r, rf_rate)
             dd_dict = PerformanceMetrics.max_drawdown(e_sim)
-            dd_pct = dd_dict['max_drawdown'] * 100.0
-            
+            dd_pct = dd_dict["max_drawdown"] * 100.0
+
             sim_returns.append(float(ret_pct))
             sim_sharpes.append(float(sharpe))
             sim_dds.append(float(dd_pct))
-            
+
         return self._compute_result(
-            'trade_shuffling', orig_ret, orig_sharpe, orig_dd, 
-            sim_returns, sim_sharpes, sim_dds
+            "trade_shuffling",
+            orig_ret,
+            orig_sharpe,
+            orig_dd,
+            sim_returns,
+            sim_sharpes,
+            sim_dds,
         )
 
     def bootstrap_returns(self, res: BacktestResult) -> MonteCarloResult:
@@ -193,42 +209,53 @@ class MonteCarloValidator:
         orig_ret = float(res.total_return_pct)
         orig_sharpe = float(res.sharpe_ratio)
         orig_dd = float(res.max_drawdown_pct)
-        
+
         if len(daily_returns) == 0:
-            return self._compute_result('bootstrap', orig_ret, orig_sharpe, orig_dd, [], [], [])
-            
-        v0 = float(res.config.initial_capital) if res.config.initial_capital > 0 else 10000.0
+            return self._compute_result(
+                "bootstrap", orig_ret, orig_sharpe, orig_dd, [], [], []
+            )
+
+        v0 = (
+            float(res.config.initial_capital)
+            if res.config.initial_capital > 0
+            else 10000.0
+        )
         rf_rate = res.config.risk_free_rate
         t_len = len(daily_returns)
-        
+
         sim_returns = []
         sim_sharpes = []
         sim_dds = []
-        
+
         for _ in range(self.n_simulations):
             boot_r = self._rng.choice(daily_returns, size=t_len, replace=True)
             e_sim = v0 * np.concatenate(([1.0], np.cumprod(1.0 + boot_r)))
-            
+
             ret_pct = ((e_sim[-1] - v0) / v0) * 100.0
             sharpe = PerformanceMetrics.sharpe_ratio(boot_r, rf_rate)
             dd_dict = PerformanceMetrics.max_drawdown(e_sim)
-            dd_pct = dd_dict['max_drawdown'] * 100.0
-            
+            dd_pct = dd_dict["max_drawdown"] * 100.0
+
             sim_returns.append(float(ret_pct))
             sim_sharpes.append(float(sharpe))
             sim_dds.append(float(dd_pct))
-            
+
         return self._compute_result(
-            'bootstrap', orig_ret, orig_sharpe, orig_dd, 
-            sim_returns, sim_sharpes, sim_dds
+            "bootstrap",
+            orig_ret,
+            orig_sharpe,
+            orig_dd,
+            sim_returns,
+            sim_sharpes,
+            sim_dds,
         )
 
     def noise_injection(
-        self, 
-        engine, 
-        funds: List[str], 
-        noise_pct: float = 0.5, 
-        n_sims: Optional[int] = None
+        self,
+        engine,
+        funds: List[str],
+        noise_pct: float = 0.5,
+        n_sims: Optional[int] = None,
     ) -> MonteCarloResult:
         """
         Inject Gaussian noise into historical price series and re-run backtest simulation to test sensitivity to data precision.
@@ -238,41 +265,43 @@ class MonteCarloValidator:
         orig_ret = float(orig_res.total_return_pct)
         orig_sharpe = float(orig_res.sharpe_ratio)
         orig_dd = float(orig_res.max_drawdown_pct)
-        
+
         # Default to 50 simulations for full engine runs if not explicitly overridden
         sim_count = n_sims if n_sims is not None else min(50, self.n_simulations)
-        
+
         # Convert percentage (0.5%) to decimal ratio (0.005)
         noise_std = noise_pct / 100.0 if noise_pct > 0.1 else noise_pct
-        
+
         sim_returns = []
         sim_sharpes = []
         sim_dds = []
-        
+
         from src.backtest.engine import BacktestEngine
         from src.signals.engine import SignalEngine
         from src.portfolio.allocator import PortfolioAllocator
-        
+
         for i in range(sim_count):
-            noisy_loader = NoisyDataLoader(engine.data_loader, noise_std=noise_std, seed=self.seed + i)
+            noisy_loader = NoisyDataLoader(
+                engine.data_loader, noise_std=noise_std, seed=self.seed + i
+            )
             new_config = engine.config.model_copy(deep=True)
             new_app_config = copy.deepcopy(engine.app_config)
-            
+
             # Recreate stateless components
             new_signal_engine = SignalEngine(
-                rules=engine.signal_engine._rules, 
-                storage=getattr(engine.signal_engine, '_storage', None)
+                rules=engine.signal_engine._rules,
+                storage=getattr(engine.signal_engine, "_storage", None),
             )
             new_allocator = PortfolioAllocator()
-            
+
             sim_engine = BacktestEngine(
                 config=new_config,
                 data_loader=noisy_loader,
                 signal_engine=new_signal_engine,
                 allocator=new_allocator,
-                app_config=new_app_config
+                app_config=new_app_config,
             )
-            
+
             try:
                 res = sim_engine.run(funds)
                 sim_returns.append(float(res.total_return_pct))
@@ -280,8 +309,13 @@ class MonteCarloValidator:
                 sim_dds.append(float(res.max_drawdown_pct))
             except Exception as e:
                 logger.warning(f"Noise injection simulation {i} failed: {e}")
-                
+
         return self._compute_result(
-            'noise_injection', orig_ret, orig_sharpe, orig_dd, 
-            sim_returns, sim_sharpes, sim_dds
+            "noise_injection",
+            orig_ret,
+            orig_sharpe,
+            orig_dd,
+            sim_returns,
+            sim_sharpes,
+            sim_dds,
         )

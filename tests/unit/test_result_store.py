@@ -1,6 +1,7 @@
 """
 Tests for BacktestResultStore — JSON-based persistent storage.
 """
+
 import pytest
 import os
 import json
@@ -53,7 +54,6 @@ def store(tmp_path):
 
 
 class TestBacktestResultStore:
-
     def test_save_and_load(self, store):
         """Save a result and load it back — should be identical."""
         result = _make_result(sharpe=1.8, total_return=30.0)
@@ -137,13 +137,13 @@ class TestBacktestResultStore:
         """Saved JSON file should be valid and parseable."""
         result = _make_result()
         result_id = store.save(result)
-        
+
         filepath = os.path.join(store.base_dir, f"{result_id}.json")
         assert os.path.exists(filepath)
-        
+
         with open(filepath, "r") as f:
             data = json.load(f)
-        
+
         assert "config" in data
         assert "final_value" in data
         assert "sharpe_ratio" in data
@@ -152,7 +152,7 @@ class TestBacktestResultStore:
         """Index should survive store recreation."""
         result = _make_result()
         result_id = store.save(result)
-        
+
         # Recreate store pointing to same directory
         store2 = BacktestResultStore(base_dir=store.base_dir)
         results = store2.list_results()

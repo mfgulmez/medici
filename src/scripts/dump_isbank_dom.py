@@ -7,6 +7,7 @@ Captures:
 - Investment Portfolio & Fund Holdings
 - Dumps both raw DOM text (data/isbank_dom_dump.txt) and structured JSON (data/isbank_dump.json)
 """
+
 import time
 import os
 import sys
@@ -24,6 +25,7 @@ from src.sync.browser_sync import _find_chrome_path, _human_delay
 
 def parse_turkish_number(val_str: str) -> float:
     from src.core.utils import parse_turkish_number as core_parse
+
     return float(core_parse(str(val_str)))
 
 
@@ -88,9 +90,9 @@ def extract_accounts_from_page(target) -> list:
 
 def dump_page_text(context, label, output_file):
     """Dump text from all pages and frames to text file."""
-    output_file.write(f"\n{'='*80}\n")
+    output_file.write(f"\n{'=' * 80}\n")
     output_file.write(f"=== {label} ===\n")
-    output_file.write(f"{'='*80}\n\n")
+    output_file.write(f"{'=' * 80}\n\n")
 
     for idx, pg in enumerate(context.pages):
         output_file.write(f"\n--- Page {idx}: {pg.url} ---\n")
@@ -102,9 +104,13 @@ def dump_page_text(context, label, output_file):
 
         for fidx, frame in enumerate(pg.frames):
             try:
-                frame_text = frame.evaluate("() => document.body ? document.body.innerText : ''")
+                frame_text = frame.evaluate(
+                    "() => document.body ? document.body.innerText : ''"
+                )
                 if frame_text and frame_text.strip():
-                    output_file.write(f"\n--- Frame {fidx} in Page {idx}: {frame.url} ---\n")
+                    output_file.write(
+                        f"\n--- Frame {fidx} in Page {idx}: {frame.url} ---\n"
+                    )
                     output_file.write(frame_text[:8000] + "\n")
             except Exception:
                 pass
@@ -147,7 +153,9 @@ def open_side_menu(page):
     targets = [page] + list(page.frames)
     for target in targets:
         try:
-            menu_btn = target.query_selector("#sideMenuToggle, .menu-toggler, [class*='hamburger'], [id*='menu']")
+            menu_btn = target.query_selector(
+                "#sideMenuToggle, .menu-toggler, [class*='hamburger'], [id*='menu']"
+            )
             if menu_btn and menu_btn.is_visible():
                 menu_btn.click()
                 time.sleep(1)
@@ -185,7 +193,7 @@ def extract_transactions_from_target(target) -> list:
                     "description": row[1] if len(row) > 1 else "",
                     "amount_str": row[2] if len(row) > 2 else "",
                     "balance_str": row[3] if len(row) > 3 else "",
-                    "receipt_no": row[4] if len(row) > 4 else ""
+                    "receipt_no": row[4] if len(row) > 4 else "",
                 }
                 transactions.append(tx_dict)
     except Exception:
@@ -195,12 +203,20 @@ def extract_transactions_from_target(target) -> list:
 
 def main():
     parser = argparse.ArgumentParser(description="İşBank DOM & Account Dump Tool")
-    parser.add_argument("--port", type=int, default=9222, help="Chrome CDP port (default: 9222)")
+    parser.add_argument(
+        "--port", type=int, default=9222, help="Chrome CDP port (default: 9222)"
+    )
     args = parser.parse_args()
 
     port = args.port
-    txt_output_path = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', 'data', 'isbank_dom_dump.txt'))
-    json_output_path = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', 'data', 'isbank_dump.json'))
+    txt_output_path = os.path.abspath(
+        os.path.join(
+            os.path.dirname(__file__), "..", "..", "data", "isbank_dom_dump.txt"
+        )
+    )
+    json_output_path = os.path.abspath(
+        os.path.join(os.path.dirname(__file__), "..", "..", "data", "isbank_dump.json")
+    )
     os.makedirs(os.path.dirname(txt_output_path), exist_ok=True)
 
     print(f"==================================================")
@@ -217,24 +233,33 @@ def main():
 
     # Check if Chrome CDP is already running on port
     import socket
+
     cdp_active = False
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         sock.settimeout(2)
-        if sock.connect_ex(('localhost', port)) == 0:
+        if sock.connect_ex(("localhost", port)) == 0:
             cdp_active = True
 
     chrome_proc = None
     if not cdp_active:
         print(f"Starting Chrome with debugging port {port}...")
-        profile_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', 'data', f'chrome_profile_{port}'))
+        profile_dir = os.path.abspath(
+            os.path.join(
+                os.path.dirname(__file__), "..", "..", "data", f"chrome_profile_{port}"
+            )
+        )
         os.makedirs(profile_dir, exist_ok=True)
-        chrome_proc = subprocess.Popen([
-            chrome_path,
-            f'--remote-debugging-port={port}',
-            f'--user-data-dir={profile_dir}',
-            '--no-first-run',
-            '--no-default-browser-check',
-        ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        chrome_proc = subprocess.Popen(
+            [
+                chrome_path,
+                f"--remote-debugging-port={port}",
+                f"--user-data-dir={profile_dir}",
+                "--no-first-run",
+                "--no-default-browser-check",
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
         time.sleep(3)
     else:
         print(f"Connected to existing Chrome session on port {port}.")
@@ -248,7 +273,7 @@ def main():
         "transactions": [],
         "investment_holdings": [],
         "tables": [],
-        "pages_summary": []
+        "pages_summary": [],
     }
 
     with sync_playwright() as p:
@@ -258,10 +283,18 @@ def main():
             page = context.pages[0] if context.pages else context.new_page()
 
             if "isbank.com.tr" not in page.url:
-                page.goto("https://www.isbank.com.tr/Internet/", wait_until="domcontentloaded", timeout=60000)
+                page.goto(
+                    "https://www.isbank.com.tr/Internet/",
+                    wait_until="domcontentloaded",
+                    timeout=60000,
+                )
 
-            print("\n*** LÜTFEN İNTERNET ŞUBESİNE GİRİŞ YAPIN VE İŞCEP ONAYINI TAMAMLAYIN ***")
-            print("Giriş yapıldığında tarama otomatik başlayacaktır (Zaman aşımı: 300sn)...")
+            print(
+                "\n*** LÜTFEN İNTERNET ŞUBESİNE GİRİŞ YAPIN VE İŞCEP ONAYINI TAMAMLAYIN ***"
+            )
+            print(
+                "Giriş yapıldığında tarama otomatik başlayacaktır (Zaman aşımı: 300sn)..."
+            )
 
             start_time = time.time()
             logged_in = False
@@ -269,10 +302,23 @@ def main():
                 try:
                     all_text = ""
                     for pg in context.pages:
-                        all_text += pg.evaluate("() => document.body ? document.body.innerText.toLowerCase() : ''")
+                        all_text += pg.evaluate(
+                            "() => document.body ? document.body.innerText.toLowerCase() : ''"
+                        )
                         for frame in pg.frames:
-                            all_text += frame.evaluate("() => document.body ? document.body.innerText.toLowerCase() : ''")
-                    if any(k in all_text for k in ["vadesiz", "hesaplarım", "güvenli çıkış", "portföy", "varlıklarım"]):
+                            all_text += frame.evaluate(
+                                "() => document.body ? document.body.innerText.toLowerCase() : ''"
+                            )
+                    if any(
+                        k in all_text
+                        for k in [
+                            "vadesiz",
+                            "hesaplarım",
+                            "güvenli çıkış",
+                            "portföy",
+                            "varlıklarım",
+                        ]
+                    ):
                         logged_in = True
                         print("\n>>> Giriş başarıyla algılandı!")
                         time.sleep(3)
@@ -290,9 +336,11 @@ def main():
             main_page = context.pages[-1] if context.pages else page
 
             # Open text dump file
-            with open(txt_output_path, 'w', encoding='utf-8') as f_txt:
+            with open(txt_output_path, "w", encoding="utf-8") as f_txt:
                 f_txt.write(f"İş Bankası İnternet Şubesi Comprehensive DOM Dump\n")
-                f_txt.write(f"Timestamp: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
+                f_txt.write(
+                    f"Timestamp: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n"
+                )
 
                 # 1. Dump Main Page
                 dump_page_text(context, "ANA SAYFA / DASHBOARD", f_txt)
@@ -309,12 +357,14 @@ def main():
                 print("1. Hesaplar sayfasına yönlendiriliyor...")
                 open_side_menu(main_page)
                 clicked_acc = click_menu_item(
-                    main_page,
-                    menu_id="MM_HESAPLAR__01_",
-                    text_fallback="Hesaplarım"
+                    main_page, menu_id="MM_HESAPLAR__01_", text_fallback="Hesaplarım"
                 )
                 if not clicked_acc:
-                    click_menu_item(main_page, menu_id="AccountOperations.AccountShowOperationsOpenBanking.Steps.AccountShowOperationsMenuRequest__01_01_", text_fallback="Hesap Bilgilerim")
+                    click_menu_item(
+                        main_page,
+                        menu_id="AccountOperations.AccountShowOperationsOpenBanking.Steps.AccountShowOperationsMenuRequest__01_01_",
+                        text_fallback="Hesap Bilgilerim",
+                    )
 
                 time.sleep(4)
                 dump_page_text(context, "HESAPLARIM SAYFASI", f_txt)
@@ -327,7 +377,9 @@ def main():
 
                 # 3. Try Navigating to Hesap Hareketleri (Transactions)
                 print("2. Hesap Hareketleri taranıyor...")
-                clicked_tx = click_menu_item(main_page, menu_id="", text_fallback="Hesap Hareketleri")
+                clicked_tx = click_menu_item(
+                    main_page, menu_id="", text_fallback="Hesap Hareketleri"
+                )
                 if not clicked_tx:
                     click_menu_item(main_page, menu_id="", text_fallback="Hareketler")
 
@@ -341,11 +393,21 @@ def main():
                 # 4. Try Navigating to Yatırım / Portföy
                 print("3. Yatırım & Portföy taranıyor...")
                 open_side_menu(main_page)
-                clicked_inv = click_menu_item(main_page, menu_id="MM_YATIRIM__03_", text_fallback="Yatırım")
+                clicked_inv = click_menu_item(
+                    main_page, menu_id="MM_YATIRIM__03_", text_fallback="Yatırım"
+                )
                 if clicked_inv:
                     time.sleep(2)
-                    click_menu_item(main_page, menu_id="SM_YATIRIM_FONU__03_02_", text_fallback="Yatırım Fonu")
-                    click_menu_item(main_page, menu_id="InvestmentFunds.InvestmentFundPortfolio.Steps.InvestmentFundPortfolioMenuRequest__03_02_13_", text_fallback="Fon Portföyüm")
+                    click_menu_item(
+                        main_page,
+                        menu_id="SM_YATIRIM_FONU__03_02_",
+                        text_fallback="Yatırım Fonu",
+                    )
+                    click_menu_item(
+                        main_page,
+                        menu_id="InvestmentFunds.InvestmentFundPortfolio.Steps.InvestmentFundPortfolioMenuRequest__03_02_13_",
+                        text_fallback="Fon Portföyüm",
+                    )
 
                 time.sleep(4)
                 dump_page_text(context, "YATIRIM & PORTFÖY SAYFASI", f_txt)
@@ -354,10 +416,10 @@ def main():
                     tbls = extract_tables_from_target(target)
                     structured_data["tables"].extend(tbls)
 
-                f_txt.write(f"\n{'='*80}\n=== TARAMA TAMAMLANDI ===\n")
+                f_txt.write(f"\n{'=' * 80}\n=== TARAMA TAMAMLANDI ===\n")
 
             # Save JSON output
-            with open(json_output_path, 'w', encoding='utf-8') as f_json:
+            with open(json_output_path, "w", encoding="utf-8") as f_json:
                 json.dump(structured_data, f_json, ensure_ascii=False, indent=2)
 
             print(f"\n[BAŞARILI]")
@@ -365,7 +427,9 @@ def main():
             print(f"- Yapılandırılmış JSON dökümü: {json_output_path}")
             print(f"Çıkarılan Tablo Sayısı: {len(structured_data['tables'])}")
             print(f"Çıkarılan Hesap Öğe Sayısı: {len(structured_data['accounts'])}")
-            print(f"Çıkarılan İşlem/Hareket Sayısı: {len(structured_data['transactions'])}")
+            print(
+                f"Çıkarılan İşlem/Hareket Sayısı: {len(structured_data['transactions'])}"
+            )
 
             print("\nTarayıcıyı kapatmak için Enter'a basın...")
             input()

@@ -4,6 +4,7 @@ Persistent storage for backtest results using JSON files.
 Each backtest result is saved as a self-contained JSON file under
 data/backtest_results/ with a descriptive filename and metadata index.
 """
+
 import json
 import logging
 import os
@@ -20,6 +21,7 @@ logger = logging.getLogger(__name__)
 
 class _DecimalEncoder(json.JSONEncoder):
     """JSON encoder that handles Decimal values."""
+
     def default(self, obj):
         if isinstance(obj, Decimal):
             return float(obj)
@@ -29,6 +31,7 @@ class _DecimalEncoder(json.JSONEncoder):
 def _sanitize_floats(obj):
     """Recursively replace NaN, Inf, and -Inf with None for JSON compliance."""
     import math
+
     if isinstance(obj, float):
         if math.isnan(obj) or math.isinf(obj):
             return None
@@ -43,21 +46,21 @@ def _sanitize_floats(obj):
 class BacktestResultStore:
     """
     JSON-based persistent storage for backtest results.
-    
+
     Files are stored under base_dir with format:
         bt_{timestamp}_{funds}_{sharpe}.json
-    
+
     An index file (_index.json) maintains lightweight metadata
     for fast listing without loading full result files.
     """
-    
+
     def __init__(self, base_dir: str = "data/backtest_results"):
         self.base_dir = base_dir
         os.makedirs(self.base_dir, exist_ok=True)
         self._index_path = os.path.join(self.base_dir, "_index.json")
         self._lock_path = os.path.join(self.base_dir, "_index.json.lock")
         self._index = self._load_index()
-    
+
     def _load_index(self) -> List[Dict]:
         """Load or initialize the results index."""
         if os.path.exists(self._index_path):
@@ -68,7 +71,7 @@ class BacktestResultStore:
             except (json.JSONDecodeError, IOError):
                 logger.warning("Corrupted backtest index, reinitializing.")
         return []
-    
+
     def _save_index(self):
         """Persist the index to disk with atomic write."""
         sanitized = _sanitize_floats(self._index)
@@ -81,42 +84,48 @@ class BacktestResultStore:
             if os.path.exists(temp_path):
                 os.remove(temp_path)
             raise e
-    
+
     def _generate_id(self, result: BacktestResult, label: Optional[str] = None) -> str:
         """Generate a descriptive file ID from result metadata."""
         import math
+
         ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-        
+
         # Extract fund codes from trade log or config
         funds_str = "mixed"
         if result.trade_log:
             codes = sorted(set(t.asset_code for t in result.trade_log))[:3]
             if codes:
                 funds_str = "-".join(codes)
-        
-        sharpe_val = result.sharpe_ratio if (result.sharpe_ratio and not math.isnan(result.sharpe_ratio)) else 0.0
+
+        sharpe_val = (
+            result.sharpe_ratio
+            if (result.sharpe_ratio and not math.isnan(result.sharpe_ratio))
+            else 0.0
+        )
         sharpe_str = f"sr{sharpe_val:.2f}"
-        
+
         if label:
             safe_label = "".join(c for c in label if c.isalnum() or c in "-_")[:20]
             return f"bt_{ts}_{safe_label}_{sharpe_str}"
-        
+
         return f"bt_{ts}_{funds_str}_{sharpe_str}"
-    
+
     def save(self, result: BacktestResult, label: Optional[str] = None) -> str:
         """
         Save a backtest result as JSON.
         """
         import math
+
         result_id = self._generate_id(result, label)
         filepath = os.path.join(self.base_dir, f"{result_id}.json")
-        
+
         # Serialize using Pydantic's model_dump and sanitize floats
-        data = _sanitize_floats(result.model_dump(mode='json'))
-        
+        data = _sanitize_floats(result.model_dump(mode="json"))
+
         with open(filepath, "w", encoding="utf-8") as f:
             json.dump(data, f, cls=_DecimalEncoder, indent=2, ensure_ascii=False)
-        
+
         def safe_float(v):
             if v is None or (isinstance(v, float) and (math.isnan(v) or math.isinf(v))):
                 return 0.0
@@ -138,38 +147,36 @@ class BacktestResultStore:
             "total_trades": result.total_trades_executed,
             "file_size_kb": round(os.path.getsize(filepath) / 1024, 1),
         }
-        
+
         with FileLock(self._lock_path):
             self._index = self._load_index()
             self._index.append(meta)
             self._save_index()
-        
+
         logger.info(f"Saved backtest result: {result_id} ({meta['file_size_kb']}KB)")
         return result_id
-    
+
     def list_results(self, limit: int = 20) -> List[Dict]:
         """
         List saved results with summary metadata.
         Returns most recent first.
         """
         sorted_results = sorted(
-            self._index, 
-            key=lambda x: x.get("saved_at", ""), 
-            reverse=True
+            self._index, key=lambda x: x.get("saved_at", ""), reverse=True
         )
         return _sanitize_floats(sorted_results[:limit])
-    
+
     def load(self, result_id: str) -> Optional[BacktestResult]:
         """
         Load a saved result by ID.
-        
+
         Returns None if the file doesn't exist.
         """
         filepath = os.path.join(self.base_dir, f"{result_id}.json")
         if not os.path.exists(filepath):
             logger.warning(f"Backtest result not found: {result_id}")
             return None
-        
+
         try:
             with open(filepath, "r", encoding="utf-8") as f:
                 data = json.load(f)
@@ -180,42 +187,53 @@ class BacktestResultStore:
         except Exception as e:
             logger.error(f"Failed to load backtest result {result_id}: {e}")
             return None
-    
+
     def compare(self, id1: str, id2: str) -> Optional[Dict[str, Any]]:
         """
         Compare two backtest results and return metric deltas.
-        
+
         Returns a dict with 'result_a', 'result_b', and 'delta' keys.
         """
         r1 = self.load(id1)
         r2 = self.load(id2)
-        
+
         if not r1 or not r2:
             return None
-        
+
         metrics_to_compare = [
-            'total_return_pct', 'max_drawdown_pct', 'sharpe_ratio',
-            'sortino_ratio', 'calmar_ratio', 'var_95', 'cvar_95',
-            'omega_ratio', 'profit_factor', 'win_rate', 'expectancy',
-            'alpha', 'beta', 'information_ratio', 'tracking_error',
+            "total_return_pct",
+            "max_drawdown_pct",
+            "sharpe_ratio",
+            "sortino_ratio",
+            "calmar_ratio",
+            "var_95",
+            "cvar_95",
+            "omega_ratio",
+            "profit_factor",
+            "win_rate",
+            "expectancy",
+            "alpha",
+            "beta",
+            "information_ratio",
+            "tracking_error",
         ]
-        
+
         delta = {}
         summary_a = {}
         summary_b = {}
-        
+
         for m in metrics_to_compare:
             val_a = getattr(r1, m, None)
             val_b = getattr(r2, m, None)
-            
+
             if val_a is not None:
                 summary_a[m] = float(val_a)
             if val_b is not None:
                 summary_b[m] = float(val_b)
-            
+
             if val_a is not None and val_b is not None:
                 delta[m] = float(val_b) - float(val_a)
-        
+
         return {
             "id_a": id1,
             "id_b": id2,
@@ -232,10 +250,18 @@ class BacktestResultStore:
                 "end_date": str(r2.config.end_date),
                 "initial_capital": float(r2.config.initial_capital),
             },
-            "daily_snapshots_a": [s.model_dump(mode='json') for s in getattr(r1, 'daily_snapshots', [])] if hasattr(r1, 'daily_snapshots') else [],
-            "daily_snapshots_b": [s.model_dump(mode='json') for s in getattr(r2, 'daily_snapshots', [])] if hasattr(r2, 'daily_snapshots') else [],
+            "daily_snapshots_a": [
+                s.model_dump(mode="json") for s in getattr(r1, "daily_snapshots", [])
+            ]
+            if hasattr(r1, "daily_snapshots")
+            else [],
+            "daily_snapshots_b": [
+                s.model_dump(mode="json") for s in getattr(r2, "daily_snapshots", [])
+            ]
+            if hasattr(r2, "daily_snapshots")
+            else [],
         }
-    
+
     def delete(self, result_id: str) -> bool:
         """Delete a saved result by ID."""
         filepath = os.path.join(self.base_dir, f"{result_id}.json")

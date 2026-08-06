@@ -1,6 +1,7 @@
 """
 Unit tests for Faz 4 features: Regime-based position sizing and Sensitivity Analyzer.
 """
+
 import pytest
 from datetime import date
 from decimal import Decimal
@@ -13,7 +14,6 @@ from src.backtest.sensitivity import SensitivityAnalyzer, SensitivityPoint
 
 
 class TestPhase4Features:
-
     def test_regime_scaling_bear_market(self):
         """In BEAR regime, BUY order execution quantity should be scaled down by 50%."""
         cfg = BacktestConfig(
@@ -21,11 +21,11 @@ class TestPhase4Features:
             end_date=date(2025, 1, 5),
             initial_capital=Decimal("100000"),
         )
-        
+
         # Mocks
         loader = MagicMock()
         loader.get_price.return_value = Decimal("10.0")
-        
+
         signal_engine = MagicMock()
         signal_engine.get_active_signals.return_value = []
 
@@ -55,9 +55,12 @@ class TestPhase4Features:
 
         # Run one day simulation using Event
         from src.core.events import MarketEvent
+
         engine._current_funds = ["TEFAS:TIE"]
         engine._update_regime = MagicMock()
-        engine._process_market_event(MarketEvent(date=date(2025, 1, 2), asset_code="MARKET", price=0.0))
+        engine._process_market_event(
+            MarketEvent(date=date(2025, 1, 2), asset_code="MARKET", price=0.0)
+        )
         while not engine.events.empty():
             ev = engine.events.get()
             if ev.type.value == "ORDER" or str(ev.type) == "EventType.ORDER":
@@ -107,9 +110,12 @@ class TestPhase4Features:
         signal_engine.evaluate.return_value = [MagicMock()]
 
         from src.core.events import MarketEvent
+
         engine._current_funds = ["TEFAS:TIE"]
         engine._update_regime = MagicMock()
-        engine._process_market_event(MarketEvent(date=date(2025, 1, 2), asset_code="MARKET", price=0.0))
+        engine._process_market_event(
+            MarketEvent(date=date(2025, 1, 2), asset_code="MARKET", price=0.0)
+        )
         while not engine.events.empty():
             ev = engine.events.get()
             if ev.type.value == "ORDER" or str(ev.type) == "EventType.ORDER":
@@ -128,7 +134,10 @@ class TestPhase4Features:
         mock_result.total_return_pct = 15.0
         mock_result.max_drawdown_pct = 5.0
         mock_engine.run.return_value = mock_result
-        mock_engine.signal_engine.rules = {'rsi_oversold': 25, 'dip_buy_atr_multiplier': 2.0}
+        mock_engine.signal_engine.rules = {
+            "rsi_oversold": 25,
+            "dip_buy_atr_multiplier": 2.0,
+        }
 
         analyzer = SensitivityAnalyzer(mock_engine)
 
@@ -140,9 +149,9 @@ class TestPhase4Features:
             param2_range=[1.5, 2.0],
         )
 
-        assert res['param1_name'] == "rsi_oversold"
-        assert res['total_points_evaluated'] == 4
-        assert len(res['sharpe_matrix']) == 2
-        assert len(res['sharpe_matrix'][0]) == 2
-        assert res['mean_sharpe'] == 1.2
-        assert res['is_stable'] is True
+        assert res["param1_name"] == "rsi_oversold"
+        assert res["total_points_evaluated"] == 4
+        assert len(res["sharpe_matrix"]) == 2
+        assert len(res["sharpe_matrix"][0]) == 2
+        assert res["mean_sharpe"] == 1.2
+        assert res["is_stable"] is True

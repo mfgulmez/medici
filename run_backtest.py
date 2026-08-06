@@ -16,13 +16,16 @@ from src.backtest.engine import BacktestEngine
 from src.backtest.plotter import generate_html_report
 from src.market.isbank_fetcher import ISBankFetcher
 
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+)
 logger = logging.getLogger("BacktestRunner")
 
 
 class DummyStorage:
     def save_signal(self, sig):
         pass
+
     def get_signals(self, active_only):
         return []
 
@@ -30,38 +33,39 @@ class DummyStorage:
 def main():
     logger.info("Initializing Backtest Components...")
     config = load_config("config/settings.json")
-    
+
     tefas = TEFASAdapter()
     tcmb = TCMBAdapter()
     gold = GoldAdapter(tcmb)
     isbank = ISBankFetcher()
-    
+
     rules = StrategyRules()
-    signal_engine = SignalEngine(rules=rules.get_rules(), cooldown_days=rules.cooldown_days, storage=DummyStorage())
+    signal_engine = SignalEngine(
+        rules=rules.get_rules(),
+        cooldown_days=rules.cooldown_days,
+        storage=DummyStorage(),
+    )
     allocator = PortfolioAllocator()
-    
+
     loader = HistoricalDataLoader(tefas, gold, tcmb, isbank_fetcher=isbank)
-    
+
     # 3-month backtest with configurable risk-free rate
     end = date.today()
     start = end - timedelta(days=90)
     funds = ["TEFAS:TIE", "TEFAS:TI3"]
-    
+
     # Include benchmark funds in data loading
     all_funds = funds.copy()
     for bm in BENCHMARK_FUNDS.keys():
         bm_key = f"TEFAS:{bm}"
         if bm_key not in all_funds:
             all_funds.append(bm_key)
-    
+
     bt_cfg = BacktestConfig(
         start_date=start,
         end_date=end,
         initial_capital=Decimal("50000.0"),
-        initial_holdings={
-            "TIE": Decimal("500"),
-            "TI3": Decimal("500")
-        },
+        initial_holdings={"TIE": Decimal("500"), "TI3": Decimal("500")},
         use_kelly=True,
         use_atr=True,
         # New fields
@@ -72,21 +76,21 @@ def main():
         enable_risk_manager=True,
         max_asset_weight=0.15,
     )
-    
+
     logger.info("Fetching Historical Data (This might take a minute)...")
     loader.load_data(start, end, all_funds)
-    
+
     engine = BacktestEngine(
         config=bt_cfg,
         data_loader=loader,
         signal_engine=signal_engine,
         allocator=allocator,
-        app_config=config
+        app_config=config,
     )
-    
+
     logger.info("Running Engine...")
     result = engine.run(funds)
-    
+
     logger.info("=" * 60)
     logger.info("BACKTEST RESULTS")
     logger.info(f"  Return: {result.total_return_pct:.2f}%")
@@ -109,19 +113,21 @@ def main():
     if result.profit_factor is not None:
         logger.info(f"  Profit Factor: {result.profit_factor:.2f}")
     logger.info(f"  Trades Executed: {result.total_trades_executed}")
-    
+
     # Benchmark comparison summary
     if result.benchmark_metrics:
         logger.info("-" * 40)
         logger.info("BENCHMARK COMPARISON")
         for bm, metrics in result.benchmark_metrics.items():
             desc = BENCHMARK_FUNDS.get(bm, bm)
-            logger.info(f"  vs {bm} ({desc}): "
-                       f"α={metrics['alpha']:.4f}, β={metrics['beta']:.2f}, "
-                       f"BM Return={metrics['benchmark_return_pct']:.1f}%")
-    
+            logger.info(
+                f"  vs {bm} ({desc}): "
+                f"α={metrics['alpha']:.4f}, β={metrics['beta']:.2f}, "
+                f"BM Return={metrics['benchmark_return_pct']:.1f}%"
+            )
+
     logger.info("=" * 60)
-    
+
     report_file = "backtest_report.html"
     generate_html_report(result, report_file)
     logger.info(f"Report saved to {report_file}. Open it in your browser!")

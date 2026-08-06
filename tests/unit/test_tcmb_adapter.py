@@ -4,9 +4,10 @@ from decimal import Decimal
 from src.market.adapters.tcmb_adapter import TCMBAdapter
 from src.core.exceptions import DataFetchError
 
+
 def test_get_exchange_rate_today_success():
     adapter = TCMBAdapter()
-    
+
     mock_response = MagicMock()
     mock_response.status_code = 200
     mock_response.text = """<?xml version="1.0" encoding="UTF-8"?>
@@ -17,14 +18,15 @@ def test_get_exchange_rate_today_success():
         </Currency>
     </Tarih_Date>
     """
-    
-    with patch.object(adapter.client, 'get', return_value=mock_response):
-        rate = adapter.get_exchange_rate('USD')
-        assert rate == Decimal('35.1500')
+
+    with patch.object(adapter.client, "get", return_value=mock_response):
+        rate = adapter.get_exchange_rate("USD")
+        assert rate == Decimal("35.1500")
+
 
 def test_get_exchange_rate_historical_success():
     adapter = TCMBAdapter()
-    
+
     mock_response = MagicMock()
     mock_response.status_code = 200
     mock_response.text = """<?xml version="1.0" encoding="UTF-8"?>
@@ -35,17 +37,18 @@ def test_get_exchange_rate_historical_success():
         </Currency>
     </Tarih_Date>
     """
-    
-    with patch.object(adapter.client, 'get', return_value=mock_response):
-        rate = adapter.get_exchange_rate('EUR')
-        assert rate == Decimal('40.1500')
+
+    with patch.object(adapter.client, "get", return_value=mock_response):
+        rate = adapter.get_exchange_rate("EUR")
+        assert rate == Decimal("40.1500")
+
 
 def test_get_exchange_rate_failure():
     adapter = TCMBAdapter()
-    
+
     mock_response = MagicMock()
-    mock_response.status_code = 404 # Data not found for weekend maybe
-    
-    with patch.object(adapter.client, 'get', return_value=mock_response):
+    mock_response.status_code = 404  # Data not found for weekend maybe
+
+    with patch.object(adapter.client, "get", return_value=mock_response):
         with pytest.raises(DataFetchError):
-            adapter.get_exchange_rate('USD')
+            adapter.get_exchange_rate("USD")

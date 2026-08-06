@@ -11,6 +11,7 @@ from pydantic import BaseModel
 
 try:
     from dotenv import load_dotenv, find_dotenv
+
     load_dotenv(find_dotenv(usecwd=True))
 except Exception:
     pass
@@ -32,28 +33,33 @@ def create_app(api_router, market_service=None, startup_callback=None) -> FastAP
     async def lifespan(app: FastAPI):
         if market_service:
             import asyncio
+
             logger.info("Scheduling non-blocking market cache warm-up...")
             asyncio.create_task(asyncio.to_thread(market_service.warm_up_cache))
         if startup_callback:
             await startup_callback()
         yield
 
-    app = FastAPI(title='Medici', version='1.0.0', lifespan=lifespan)
+    app = FastAPI(title="Medici", version="1.0.0", lifespan=lifespan)
 
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["http://localhost:5173", "http://localhost:8000", "http://127.0.0.1:5173", "http://127.0.0.1:8000"],
+        allow_origins=[
+            "http://localhost:5173",
+            "http://localhost:8000",
+            "http://127.0.0.1:5173",
+            "http://127.0.0.1:8000",
+        ],
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
     )
 
-
-    static_dir = os.path.join(os.path.dirname(__file__), 'static')
+    static_dir = os.path.join(os.path.dirname(__file__), "static")
 
     @app.middleware("http")
     async def auth_middleware(request: Request, call_next):
-        current_password = os.environ.get('DASHBOARD_PASSWORD', '').strip().strip("'\"")
+        current_password = os.environ.get("DASHBOARD_PASSWORD", "").strip().strip("'\"")
 
         # If no password set, bypass authentication completely
         if not current_password:
@@ -93,16 +99,16 @@ def create_app(api_router, market_service=None, startup_callback=None) -> FastAP
 
         return RedirectResponse(url="/login", status_code=302)
 
-    @app.get('/login')
+    @app.get("/login")
     async def login_page(request: Request):
-        current_password = os.environ.get('DASHBOARD_PASSWORD', '').strip().strip("'\"")
+        current_password = os.environ.get("DASHBOARD_PASSWORD", "").strip().strip("'\"")
         if not current_password:
             return RedirectResponse(url="/", status_code=302)
-        return FileResponse(os.path.join(static_dir, 'login.html'))
+        return FileResponse(os.path.join(static_dir, "login.html"))
 
-    @app.post('/login')
+    @app.post("/login")
     async def login_action(data: LoginRequest):
-        current_password = os.environ.get('DASHBOARD_PASSWORD', '').strip().strip("'\"")
+        current_password = os.environ.get("DASHBOARD_PASSWORD", "").strip().strip("'\"")
         if not current_password:
             return JSONResponse({"status": "ok"})
 
@@ -115,33 +121,33 @@ def create_app(api_router, market_service=None, startup_callback=None) -> FastAP
                 max_age=30 * 86400,  # 30 days
                 httponly=True,
                 samesite="lax",
-                path="/"
+                path="/",
             )
             return response
 
         return JSONResponse(status_code=401, content={"detail": "Hatalı şifre"})
 
-    app.include_router(api_router, prefix='/api')
+    app.include_router(api_router, prefix="/api")
 
-    app.mount('/static', StaticFiles(directory=static_dir), name='static')
+    app.mount("/static", StaticFiles(directory=static_dir), name="static")
 
-    @app.get('/')
+    @app.get("/")
     async def index():
-        dist_index = os.path.join(static_dir, '../dashboard-client/dist/index.html')
+        dist_index = os.path.join(static_dir, "../dashboard-client/dist/index.html")
         if os.path.exists(dist_index):
             return FileResponse(dist_index)
-        return FileResponse(os.path.join(static_dir, 'index.html'))
+        return FileResponse(os.path.join(static_dir, "index.html"))
 
-    @app.get('/backtest')
+    @app.get("/backtest")
     async def backtest_page():
-        dist_index = os.path.join(static_dir, '../dashboard-client/dist/index.html')
+        dist_index = os.path.join(static_dir, "../dashboard-client/dist/index.html")
         if os.path.exists(dist_index):
             return FileResponse(dist_index)
-        return FileResponse(os.path.join(static_dir, 'backtest.html'))
+        return FileResponse(os.path.join(static_dir, "backtest.html"))
 
     # Serve Vite assets
-    dist_assets_dir = os.path.join(static_dir, '../dashboard-client/dist/assets')
+    dist_assets_dir = os.path.join(static_dir, "../dashboard-client/dist/assets")
     if os.path.exists(dist_assets_dir):
-        app.mount('/assets', StaticFiles(directory=dist_assets_dir), name='vite-assets')
+        app.mount("/assets", StaticFiles(directory=dist_assets_dir), name="vite-assets")
 
     return app

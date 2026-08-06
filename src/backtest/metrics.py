@@ -1,6 +1,7 @@
 import numpy as np
 from typing import Dict, List, Optional, Union
 
+
 class PerformanceMetrics:
     """
     Comprehensive performance metrics library for Turkish market investment backtesting.
@@ -14,43 +15,47 @@ class PerformanceMetrics:
         return (1.0 + annual_rate) ** (1.0 / periods) - 1.0
 
     @staticmethod
-    def sharpe_ratio(returns: np.ndarray, risk_free_rate: float, periods: int = 252) -> float:
+    def sharpe_ratio(
+        returns: np.ndarray, risk_free_rate: float, periods: int = 252
+    ) -> float:
         """
         Annualized Sharpe Ratio: (mean(excess_returns) / std(excess_returns)) * sqrt(periods)
         """
         if returns.size < 2 or np.all(np.isnan(returns)):
             return 0.0
-            
+
         clean_returns = returns[~np.isnan(returns)]
         daily_rfr = PerformanceMetrics._to_daily_rate(risk_free_rate, periods)
         excess_returns = clean_returns - daily_rfr
-        
+
         std = np.std(excess_returns, ddof=1)
         if std < 1e-8 or np.isnan(std):
             return 0.0
-            
+
         return (np.mean(excess_returns) / std) * np.sqrt(periods)
 
     @staticmethod
-    def sortino_ratio(returns: np.ndarray, risk_free_rate: float, periods: int = 252) -> float:
+    def sortino_ratio(
+        returns: np.ndarray, risk_free_rate: float, periods: int = 252
+    ) -> float:
         """
         Annualized Sortino Ratio: Uses downside deviation only.
         """
         if returns.size < 2 or np.all(np.isnan(returns)):
             return 0.0
-            
+
         clean_returns = returns[~np.isnan(returns)]
         daily_rfr = PerformanceMetrics._to_daily_rate(risk_free_rate, periods)
         excess_returns = clean_returns - daily_rfr
-        
+
         downside_returns = excess_returns[excess_returns < 0]
         if downside_returns.size == 0:
             return 0.0
-            
-        downside_std = np.sqrt(np.mean(downside_returns ** 2))
+
+        downside_std = np.sqrt(np.mean(downside_returns**2))
         if downside_std < 1e-8:
             return 0.0
-            
+
         return (np.mean(excess_returns) / downside_std) * np.sqrt(periods)
 
     @staticmethod
@@ -60,7 +65,7 @@ class PerformanceMetrics:
         """
         if years <= 0 or max_drawdown <= 0 or np.isnan(max_drawdown):
             return 0.0
-            
+
         annualized_return = (1.0 + total_return) ** (1.0 / years) - 1.0
         return annualized_return / max_drawdown
 
@@ -70,24 +75,42 @@ class PerformanceMetrics:
         Calculate maximum drawdown and its duration.
         """
         if equity_curve.size < 2 or np.all(np.isnan(equity_curve)):
-            return {'max_drawdown': 0.0, 'peak_idx': 0, 'trough_idx': 0, 'recovery_idx': None, 'duration_days': None}
-            
+            return {
+                "max_drawdown": 0.0,
+                "peak_idx": 0,
+                "trough_idx": 0,
+                "recovery_idx": None,
+                "duration_days": None,
+            }
+
         clean_curve = np.where(np.isnan(equity_curve), 0, equity_curve)
         if clean_curve[0] == 0 and np.all(clean_curve == 0):
-             return {'max_drawdown': 0.0, 'peak_idx': 0, 'trough_idx': 0, 'recovery_idx': None, 'duration_days': None}
-             
+            return {
+                "max_drawdown": 0.0,
+                "peak_idx": 0,
+                "trough_idx": 0,
+                "recovery_idx": None,
+                "duration_days": None,
+            }
+
         peaks = np.maximum.accumulate(clean_curve)
-        with np.errstate(divide='ignore', invalid='ignore'):
+        with np.errstate(divide="ignore", invalid="ignore"):
             drawdowns = np.where(peaks > 0, (peaks - clean_curve) / peaks, 0.0)
-            
+
         trough_idx = np.argmax(drawdowns)
         max_dd = drawdowns[trough_idx]
-        
+
         if max_dd == 0:
-            return {'max_drawdown': 0.0, 'peak_idx': 0, 'trough_idx': 0, 'recovery_idx': None, 'duration_days': 0}
-            
-        peak_idx = np.argmax(clean_curve[:trough_idx + 1])
-        
+            return {
+                "max_drawdown": 0.0,
+                "peak_idx": 0,
+                "trough_idx": 0,
+                "recovery_idx": None,
+                "duration_days": 0,
+            }
+
+        peak_idx = np.argmax(clean_curve[: trough_idx + 1])
+
         recovery_idx = None
         duration_days = None
         for i in range(trough_idx + 1, len(clean_curve)):
@@ -95,109 +118,132 @@ class PerformanceMetrics:
                 recovery_idx = i
                 duration_days = i - peak_idx
                 break
-                
+
         if recovery_idx is None:
             duration_days = len(clean_curve) - 1 - peak_idx
-            
+
         return {
-            'max_drawdown': float(max_dd),
-            'peak_idx': int(peak_idx),
-            'trough_idx': int(trough_idx),
-            'recovery_idx': int(recovery_idx) if recovery_idx is not None else None,
-            'duration_days': int(duration_days) if duration_days is not None else None
+            "max_drawdown": float(max_dd),
+            "peak_idx": int(peak_idx),
+            "trough_idx": int(trough_idx),
+            "recovery_idx": int(recovery_idx) if recovery_idx is not None else None,
+            "duration_days": int(duration_days) if duration_days is not None else None,
         }
 
     @staticmethod
-    def alpha_beta(returns: np.ndarray, benchmark_returns: np.ndarray, risk_free_rate: float) -> Dict:
+    def alpha_beta(
+        returns: np.ndarray, benchmark_returns: np.ndarray, risk_free_rate: float
+    ) -> Dict:
         """
         Calculate Alpha and Beta using CAPM regression.
         """
-        if returns.size < 2 or benchmark_returns.size < 2 or returns.size != benchmark_returns.size:
-            return {'alpha': 0.0, 'beta': 0.0, 'r_squared': 0.0}
-            
+        if (
+            returns.size < 2
+            or benchmark_returns.size < 2
+            or returns.size != benchmark_returns.size
+        ):
+            return {"alpha": 0.0, "beta": 0.0, "r_squared": 0.0}
+
         mask = ~(np.isnan(returns) | np.isnan(benchmark_returns))
         clean_ret = returns[mask]
         clean_bench = benchmark_returns[mask]
-        
+
         if clean_ret.size < 2:
-            return {'alpha': 0.0, 'beta': 0.0, 'r_squared': 0.0}
-            
+            return {"alpha": 0.0, "beta": 0.0, "r_squared": 0.0}
+
         daily_rfr = PerformanceMetrics._to_daily_rate(risk_free_rate)
         y = clean_ret - daily_rfr
         x = clean_bench - daily_rfr
-        
+
         cov_matrix = np.cov(x, y)
         if cov_matrix[0, 0] == 0:
-            return {'alpha': 0.0, 'beta': 0.0, 'r_squared': 0.0}
-            
+            return {"alpha": 0.0, "beta": 0.0, "r_squared": 0.0}
+
         beta = cov_matrix[0, 1] / cov_matrix[0, 0]
         alpha = np.mean(y) - beta * np.mean(x)
-        
+
         correlation = np.corrcoef(x, y)[0, 1]
-        r_squared = correlation ** 2 if not np.isnan(correlation) else 0.0
-        
-        return {'alpha': float(alpha), 'beta': float(beta), 'r_squared': float(r_squared)}
+        r_squared = correlation**2 if not np.isnan(correlation) else 0.0
+
+        return {
+            "alpha": float(alpha),
+            "beta": float(beta),
+            "r_squared": float(r_squared),
+        }
 
     @staticmethod
     def information_ratio(returns: np.ndarray, benchmark_returns: np.ndarray) -> float:
         """
         Information Ratio: mean(active_returns) / std(active_returns)
         """
-        if returns.size < 2 or benchmark_returns.size < 2 or returns.size != benchmark_returns.size:
+        if (
+            returns.size < 2
+            or benchmark_returns.size < 2
+            or returns.size != benchmark_returns.size
+        ):
             return 0.0
-            
+
         mask = ~(np.isnan(returns) | np.isnan(benchmark_returns))
         active_returns = returns[mask] - benchmark_returns[mask]
-        
+
         if active_returns.size < 2:
             return 0.0
-            
+
         std = np.std(active_returns, ddof=1)
         if std == 0 or np.isnan(std):
             return 0.0
-            
+
         return float(np.mean(active_returns) / std)
 
     @staticmethod
-    def tracking_error(returns: np.ndarray, benchmark_returns: np.ndarray, periods: int = 252) -> float:
+    def tracking_error(
+        returns: np.ndarray, benchmark_returns: np.ndarray, periods: int = 252
+    ) -> float:
         """
         Tracking Error: Annualized std of active returns
         """
-        if returns.size < 2 or benchmark_returns.size < 2 or returns.size != benchmark_returns.size:
+        if (
+            returns.size < 2
+            or benchmark_returns.size < 2
+            or returns.size != benchmark_returns.size
+        ):
             return 0.0
-            
+
         mask = ~(np.isnan(returns) | np.isnan(benchmark_returns))
         active_returns = returns[mask] - benchmark_returns[mask]
-        
+
         if active_returns.size < 2:
             return 0.0
-            
+
         std = np.std(active_returns, ddof=1)
         if np.isnan(std):
             return 0.0
-            
+
         return float(std * np.sqrt(periods))
 
     @staticmethod
-    def value_at_risk(returns: np.ndarray, confidence: float = 0.95, method: str = 'historical') -> float:
+    def value_at_risk(
+        returns: np.ndarray, confidence: float = 0.95, method: str = "historical"
+    ) -> float:
         """
         Calculate Value at Risk (VaR).
         """
         if returns.size == 0 or np.all(np.isnan(returns)):
             return 0.0
-            
+
         clean_returns = returns[~np.isnan(returns)]
         if clean_returns.size == 0:
             return 0.0
-            
-        if method == 'historical':
+
+        if method == "historical":
             return float(-np.percentile(clean_returns, (1 - confidence) * 100))
-        elif method == 'parametric':
+        elif method == "parametric":
             from scipy.stats import norm
+
             mean = np.mean(clean_returns)
             std = np.std(clean_returns, ddof=1) if clean_returns.size > 1 else 0
             return float(-(mean + norm.ppf(1 - confidence) * std))
-        
+
         return 0.0
 
     @staticmethod
@@ -207,17 +253,17 @@ class PerformanceMetrics:
         """
         if returns.size == 0 or np.all(np.isnan(returns)):
             return 0.0
-            
+
         clean_returns = returns[~np.isnan(returns)]
         if clean_returns.size == 0:
             return 0.0
-            
-        var = PerformanceMetrics.value_at_risk(clean_returns, confidence, 'historical')
+
+        var = PerformanceMetrics.value_at_risk(clean_returns, confidence, "historical")
         tail_returns = clean_returns[clean_returns <= -var]
-        
+
         if tail_returns.size == 0:
             return float(var)
-            
+
         return float(-np.mean(tail_returns))
 
     @staticmethod
@@ -227,16 +273,16 @@ class PerformanceMetrics:
         """
         if returns.size == 0 or np.all(np.isnan(returns)):
             return 0.0
-            
+
         clean_returns = returns[~np.isnan(returns)]
         excess = clean_returns - threshold
-        
+
         positive_sum = np.sum(excess[excess > 0])
         negative_sum = -np.sum(excess[excess < 0])
-        
+
         if negative_sum == 0:
-            return float('inf') if positive_sum > 0 else 0.0
-            
+            return float("inf") if positive_sum > 0 else 0.0
+
         return float(positive_sum / negative_sum)
 
     @staticmethod
@@ -246,14 +292,14 @@ class PerformanceMetrics:
         """
         if not trade_pnls:
             return 0.0
-            
+
         pnls = np.array(trade_pnls)
         gross_profit = np.sum(pnls[pnls > 0])
         gross_loss = -np.sum(pnls[pnls < 0])
-        
+
         if gross_loss == 0:
-            return float('inf') if gross_profit > 0 else 0.0
-            
+            return float("inf") if gross_profit > 0 else 0.0
+
         return float(gross_profit / gross_loss)
 
     @staticmethod
@@ -262,24 +308,36 @@ class PerformanceMetrics:
         Calculate win rate and average win/loss.
         """
         if not trade_pnls:
-            return {'win_rate': 0.0, 'avg_win': 0.0, 'avg_loss': 0.0, 'win_loss_ratio': 0.0, 'total_trades': 0}
-            
+            return {
+                "win_rate": 0.0,
+                "avg_win": 0.0,
+                "avg_loss": 0.0,
+                "win_loss_ratio": 0.0,
+                "total_trades": 0,
+            }
+
         pnls = np.array(trade_pnls)
         wins = pnls[pnls > 0]
         losses = pnls[pnls <= 0]
-        
+
         win_rate = len(wins) / len(pnls)
         avg_win = np.mean(wins) if len(wins) > 0 else 0.0
         avg_loss = np.mean(losses) if len(losses) > 0 else 0.0
-        
-        win_loss_ratio = abs(avg_win / avg_loss) if avg_loss != 0 else float('inf') if avg_win > 0 else 0.0
-        
+
+        win_loss_ratio = (
+            abs(avg_win / avg_loss)
+            if avg_loss != 0
+            else float("inf")
+            if avg_win > 0
+            else 0.0
+        )
+
         return {
-            'win_rate': float(win_rate),
-            'avg_win': float(avg_win),
-            'avg_loss': float(avg_loss),
-            'win_loss_ratio': float(win_loss_ratio),
-            'total_trades': len(pnls)
+            "win_rate": float(win_rate),
+            "avg_win": float(avg_win),
+            "avg_loss": float(avg_loss),
+            "win_loss_ratio": float(win_loss_ratio),
+            "total_trades": len(pnls),
         }
 
     @staticmethod
@@ -288,11 +346,14 @@ class PerformanceMetrics:
         Expectancy: (win_rate * avg_win) - (loss_rate * abs(avg_loss))
         """
         stats = PerformanceMetrics.win_rate(trade_pnls)
-        if stats['total_trades'] == 0:
+        if stats["total_trades"] == 0:
             return 0.0
-            
-        loss_rate = 1.0 - stats['win_rate']
-        return float((stats['win_rate'] * stats['avg_win']) - (loss_rate * abs(stats['avg_loss'])))
+
+        loss_rate = 1.0 - stats["win_rate"]
+        return float(
+            (stats["win_rate"] * stats["avg_win"])
+            - (loss_rate * abs(stats["avg_loss"]))
+        )
 
     @staticmethod
     def max_consecutive(trade_pnls: List[float]) -> Dict:
@@ -300,13 +361,13 @@ class PerformanceMetrics:
         Calculate maximum consecutive wins and losses.
         """
         if not trade_pnls:
-            return {'max_consecutive_wins': 0, 'max_consecutive_losses': 0}
-            
+            return {"max_consecutive_wins": 0, "max_consecutive_losses": 0}
+
         max_wins = 0
         max_losses = 0
         current_wins = 0
         current_losses = 0
-        
+
         for pnl in trade_pnls:
             if pnl > 0:
                 current_wins += 1
@@ -316,14 +377,16 @@ class PerformanceMetrics:
                 current_losses += 1
                 current_wins = 0
                 max_losses = max(max_losses, current_losses)
-                
-        return {
-            'max_consecutive_wins': max_wins,
-            'max_consecutive_losses': max_losses
-        }
+
+        return {"max_consecutive_wins": max_wins, "max_consecutive_losses": max_losses}
 
     @staticmethod
-    def rolling_sharpe(returns: np.ndarray, risk_free_rate: float = 0.425, window: int = 63, periods: int = 252) -> np.ndarray:
+    def rolling_sharpe(
+        returns: np.ndarray,
+        risk_free_rate: float = 0.425,
+        window: int = 63,
+        periods: int = 252,
+    ) -> np.ndarray:
         """
         Calculate rolling annualized Sharpe ratio series.
         Window defaults to 63 trading days (~3 months).
@@ -333,7 +396,7 @@ class PerformanceMetrics:
 
         daily_rfr = PerformanceMetrics._to_daily_rate(risk_free_rate, periods)
         excess = np.where(np.isnan(returns), 0.0, returns) - daily_rfr
-        
+
         rolling_res = np.zeros(len(returns))
         for i in range(window - 1, len(returns)):
             slice_r = excess[i - window + 1 : i + 1]
@@ -345,7 +408,9 @@ class PerformanceMetrics:
         return rolling_res
 
     @staticmethod
-    def rolling_beta(returns: np.ndarray, benchmark_returns: np.ndarray, window: int = 63) -> np.ndarray:
+    def rolling_beta(
+        returns: np.ndarray, benchmark_returns: np.ndarray, window: int = 63
+    ) -> np.ndarray:
         """
         Calculate rolling Beta relative to benchmark.
         Window defaults to 63 trading days.
@@ -380,8 +445,8 @@ class PerformanceMetrics:
 
         clean = np.where(np.isnan(equity_curve), 0.0, equity_curve)
         peaks = np.maximum.accumulate(clean)
-        
-        with np.errstate(divide='ignore', invalid='ignore'):
+
+        with np.errstate(divide="ignore", invalid="ignore"):
             dd_pct = np.where(peaks > 0, ((clean - peaks) / peaks) * 100.0, 0.0)
         return dd_pct
 
@@ -391,28 +456,35 @@ class PerformanceMetrics:
         Calculate return distribution statistics (skewness, kurtosis, percentiles, std).
         """
         if returns.size < 4 or np.all(np.isnan(returns)):
-            return {'mean': 0.0, 'std': 0.0, 'skewness': 0.0, 'kurtosis': 0.0, 'p5': 0.0, 'p95': 0.0}
+            return {
+                "mean": 0.0,
+                "std": 0.0,
+                "skewness": 0.0,
+                "kurtosis": 0.0,
+                "p5": 0.0,
+                "p95": 0.0,
+            }
 
         clean = returns[~np.isnan(returns)]
         mean = float(np.mean(clean))
         std = float(np.std(clean, ddof=1))
-        
+
         # Calculate skewness and kurtosis
         if std > 1e-8:
             z = (clean - mean) / std
-            skewness = float(np.mean(z ** 3))
-            kurtosis = float(np.mean(z ** 4) - 3.0)  # Excess kurtosis
+            skewness = float(np.mean(z**3))
+            kurtosis = float(np.mean(z**4) - 3.0)  # Excess kurtosis
         else:
             skewness = 0.0
             kurtosis = 0.0
 
         return {
-            'mean': mean,
-            'std': std,
-            'skewness': round(skewness, 4),
-            'kurtosis': round(kurtosis, 4),
-            'p5': float(np.percentile(clean, 5)),
-            'p95': float(np.percentile(clean, 95)),
+            "mean": mean,
+            "std": std,
+            "skewness": round(skewness, 4),
+            "kurtosis": round(kurtosis, 4),
+            "p5": float(np.percentile(clean, 5)),
+            "p95": float(np.percentile(clean, 95)),
         }
 
     @staticmethod
@@ -423,66 +495,89 @@ class PerformanceMetrics:
         """
         if not trade_records:
             return {
-                'total_trades': 0,
-                'avg_trade_pnl': 0.0,
-                'best_trade_pnl': 0.0,
-                'worst_trade_pnl': 0.0,
-                'avg_hold_days': 0.0,
-                'asset_breakdown': {}
+                "total_trades": 0,
+                "avg_trade_pnl": 0.0,
+                "best_trade_pnl": 0.0,
+                "worst_trade_pnl": 0.0,
+                "avg_hold_days": 0.0,
+                "asset_breakdown": {},
             }
 
-        pnls = [float(t.pnl) for t in trade_records if hasattr(t, 'pnl') and t.pnl is not None]
+        pnls = [
+            float(t.pnl)
+            for t in trade_records
+            if hasattr(t, "pnl") and t.pnl is not None
+        ]
         assets: Dict[str, Dict] = {}
-        
+
         for t in trade_records:
-            ac = getattr(t, 'asset_code', 'UNKNOWN')
+            ac = getattr(t, "asset_code", "UNKNOWN")
             if ac not in assets:
-                assets[ac] = {'trades': 0, 'total_pnl': 0.0, 'buys': 0, 'sells': 0}
-            assets[ac]['trades'] += 1
-            if getattr(t, 'action', '') == 'BUY':
-                assets[ac]['buys'] += 1
-            elif getattr(t, 'action', '') == 'SELL':
-                assets[ac]['sells'] += 1
-            if hasattr(t, 'pnl') and t.pnl is not None:
-                assets[ac]['total_pnl'] += float(t.pnl)
+                assets[ac] = {"trades": 0, "total_pnl": 0.0, "buys": 0, "sells": 0}
+            assets[ac]["trades"] += 1
+            if getattr(t, "action", "") == "BUY":
+                assets[ac]["buys"] += 1
+            elif getattr(t, "action", "") == "SELL":
+                assets[ac]["sells"] += 1
+            if hasattr(t, "pnl") and t.pnl is not None:
+                assets[ac]["total_pnl"] += float(t.pnl)
 
         avg_pnl = float(np.mean(pnls)) if pnls else 0.0
         best_pnl = float(np.max(pnls)) if pnls else 0.0
         worst_pnl = float(np.min(pnls)) if pnls else 0.0
 
         return {
-            'total_trades': len(trade_records),
-            'avg_trade_pnl': round(avg_pnl, 2),
-            'best_trade_pnl': round(best_pnl, 2),
-            'worst_trade_pnl': round(worst_pnl, 2),
-            'asset_breakdown': assets
+            "total_trades": len(trade_records),
+            "avg_trade_pnl": round(avg_pnl, 2),
+            "best_trade_pnl": round(best_pnl, 2),
+            "worst_trade_pnl": round(worst_pnl, 2),
+            "asset_breakdown": assets,
         }
 
     @staticmethod
-    def calculate_all(returns: np.ndarray, equity_curve: np.ndarray, benchmark_returns: np.ndarray, 
-                      trade_pnls: List[float], risk_free_rate: float) -> Dict:
+    def calculate_all(
+        returns: np.ndarray,
+        equity_curve: np.ndarray,
+        benchmark_returns: np.ndarray,
+        trade_pnls: List[float],
+        risk_free_rate: float,
+    ) -> Dict:
         """
         Convenience method that computes all metrics.
         """
         years = len(returns) / 252.0 if len(returns) > 0 else 0.0
-        total_return = (equity_curve[-1] / equity_curve[0]) - 1.0 if (equity_curve.size > 0 and equity_curve[0] != 0) else 0.0
+        total_return = (
+            (equity_curve[-1] / equity_curve[0]) - 1.0
+            if (equity_curve.size > 0 and equity_curve[0] != 0)
+            else 0.0
+        )
         dd_stats = PerformanceMetrics.max_drawdown(equity_curve)
-        
+
         return {
-            'sharpe_ratio': PerformanceMetrics.sharpe_ratio(returns, risk_free_rate),
-            'sortino_ratio': PerformanceMetrics.sortino_ratio(returns, risk_free_rate),
-            'calmar_ratio': PerformanceMetrics.calmar_ratio(total_return, dd_stats['max_drawdown'], years),
-            'drawdown_stats': dd_stats,
-            'alpha_beta': PerformanceMetrics.alpha_beta(returns, benchmark_returns, risk_free_rate),
-            'information_ratio': PerformanceMetrics.information_ratio(returns, benchmark_returns),
-            'tracking_error': PerformanceMetrics.tracking_error(returns, benchmark_returns),
-            'value_at_risk': PerformanceMetrics.value_at_risk(returns),
-            'conditional_var': PerformanceMetrics.conditional_var(returns),
-            'omega_ratio': PerformanceMetrics.omega_ratio(returns),
-            'profit_factor': PerformanceMetrics.profit_factor(trade_pnls),
-            'win_rate_stats': PerformanceMetrics.win_rate(trade_pnls),
-            'expectancy': PerformanceMetrics.expectancy(trade_pnls),
-            'consecutive_stats': PerformanceMetrics.max_consecutive(trade_pnls),
-            'rolling_drawdown': PerformanceMetrics.rolling_drawdown(equity_curve).tolist(),
-            'return_distribution': PerformanceMetrics.return_distribution(returns),
+            "sharpe_ratio": PerformanceMetrics.sharpe_ratio(returns, risk_free_rate),
+            "sortino_ratio": PerformanceMetrics.sortino_ratio(returns, risk_free_rate),
+            "calmar_ratio": PerformanceMetrics.calmar_ratio(
+                total_return, dd_stats["max_drawdown"], years
+            ),
+            "drawdown_stats": dd_stats,
+            "alpha_beta": PerformanceMetrics.alpha_beta(
+                returns, benchmark_returns, risk_free_rate
+            ),
+            "information_ratio": PerformanceMetrics.information_ratio(
+                returns, benchmark_returns
+            ),
+            "tracking_error": PerformanceMetrics.tracking_error(
+                returns, benchmark_returns
+            ),
+            "value_at_risk": PerformanceMetrics.value_at_risk(returns),
+            "conditional_var": PerformanceMetrics.conditional_var(returns),
+            "omega_ratio": PerformanceMetrics.omega_ratio(returns),
+            "profit_factor": PerformanceMetrics.profit_factor(trade_pnls),
+            "win_rate_stats": PerformanceMetrics.win_rate(trade_pnls),
+            "expectancy": PerformanceMetrics.expectancy(trade_pnls),
+            "consecutive_stats": PerformanceMetrics.max_consecutive(trade_pnls),
+            "rolling_drawdown": PerformanceMetrics.rolling_drawdown(
+                equity_curve
+            ).tolist(),
+            "return_distribution": PerformanceMetrics.return_distribution(returns),
         }
