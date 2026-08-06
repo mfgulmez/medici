@@ -21,6 +21,12 @@ COPY scheduler.py /app/scheduler.py
 # Production Stage
 FROM python:3.11.9-slim-bookworm
 
+# Apply OS security patches and upgrade vulnerable system Python tools
+RUN apt-get update && apt-get upgrade -y \
+    && pip install --upgrade setuptools wheel \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
 # Create a non-root user and group
 RUN groupadd -r appgroup && useradd -r -g appgroup appuser
 
