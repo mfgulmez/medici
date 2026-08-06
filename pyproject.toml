@@ -21,7 +21,8 @@ dependencies = [
     "arq>=0.26.0",
     "redis>=5.0.0",
     "yfinance>=0.2.0",
-    "python-dotenv>=1.0.0"
+    "python-dotenv>=1.0.0",
+    "filelock>=3.13.0",
 ]
 
 [project.optional-dependencies]
