@@ -1,12 +1,10 @@
+from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Optional
-from datetime import datetime, timezone
-import math
 
-from src.core.models import Signal, SignalType, TradeAction, AssetType
+from src.core.models import AssetType, Signal, SignalType, TradeAction
+from src.signals.indicators import TechnicalIndicators
 from src.signals.models import SignalContext
 from src.signals.protocols import IRule
-from src.signals.indicators import TechnicalIndicators
 
 
 class TrailingStopLossRule(IRule):
@@ -17,7 +15,7 @@ class TrailingStopLossRule(IRule):
         self.atr_period = atr_period
         self.fixed_pct = fixed_pct
 
-    def evaluate(self, ctx: SignalContext) -> Optional[Signal]:
+    def evaluate(self, ctx: SignalContext) -> Signal | None:
         if ctx.cost_basis <= Decimal("0"):
             return None
 
@@ -43,7 +41,7 @@ class TrailingStopLossRule(IRule):
                 action=TradeAction.SELL,
                 confidence=95,
                 message=f"Price {ctx.current_price} dropped below stop price {stop_price} (stop distance: {stop_distance})",
-                created_at=datetime.now(timezone.utc),
+                created_at=datetime.now(UTC),
             )
 
         return None
@@ -53,7 +51,7 @@ class PortfolioDrawdownRule(IRule):
     def __init__(self, max_drawdown_pct: float = 0.15):
         self.max_drawdown_pct = max_drawdown_pct
 
-    def evaluate(self, ctx: SignalContext) -> Optional[Signal]:
+    def evaluate(self, ctx: SignalContext) -> Signal | None:
         if ctx.asset_type != AssetType.EQUITY:
             return None
 
@@ -64,7 +62,7 @@ class PortfolioDrawdownRule(IRule):
                 action=TradeAction.SELL,
                 confidence=90,
                 message=f"Portfolio drawdown {ctx.portfolio_drawdown:.2%} exceeds maximum allowed {self.max_drawdown_pct:.2%}",
-                created_at=datetime.now(timezone.utc),
+                created_at=datetime.now(UTC),
             )
 
         return None
@@ -75,13 +73,13 @@ class TimeBasedStopRule(IRule):
         self.max_holding_days = max_holding_days
         self.min_return_pct = min_return_pct
 
-    def evaluate(self, ctx: SignalContext) -> Optional[Signal]:
+    def evaluate(self, ctx: SignalContext) -> Signal | None:
         if ctx.cost_basis <= Decimal("0") or not ctx.price_history:
             return None
 
         first_price = ctx.price_history[0]
         # Current date from the context (using datetime.now if we must, or last price date, but prompt says "calculate holding period from first price in history")
-        holding_period = (datetime.now(timezone.utc).date() - first_price.date).days
+        holding_period = (datetime.now(UTC).date() - first_price.date).days
 
         current_return = float((ctx.current_price - ctx.cost_basis) / ctx.cost_basis)
 
@@ -95,7 +93,7 @@ class TimeBasedStopRule(IRule):
                 action=TradeAction.SELL,
                 confidence=65,
                 message=f"Position held for {holding_period} days (> {self.max_holding_days}) with return {current_return:.2%} (< {self.min_return_pct:.2%})",
-                created_at=datetime.now(timezone.utc),
+                created_at=datetime.now(UTC),
             )
 
         return None

@@ -1,11 +1,12 @@
-from decimal import Decimal
-from datetime import datetime, timezone
 import logging
-from src.core.models import PortfolioSnapshot, AssetType
+from datetime import UTC, datetime
+from decimal import Decimal
+
+from src.core.models import AssetType, PortfolioSnapshot
 from src.core.ports import MarketDataPort
-from src.portfolio.tracker import PortfolioTracker
-from src.portfolio.models import PortfolioSummary, HoldingSummary
 from src.core.taxonomy import TaxonomyRegistry
+from src.portfolio.models import HoldingSummary, PortfolioSummary
+from src.portfolio.tracker import PortfolioTracker
 
 logger = logging.getLogger(__name__)
 
@@ -218,7 +219,7 @@ class PortfolioValuator:
         holdings_dict = {h.asset_code: h.current_value for h in summary.holdings}
 
         return PortfolioSnapshot(
-            timestamp=datetime.now(timezone.utc),
+            timestamp=datetime.now(UTC),
             total_value=summary.total_value,
             holdings=holdings_dict,
             allocation=summary.allocation,

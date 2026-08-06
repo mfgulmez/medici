@@ -1,14 +1,13 @@
-import pytest
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
-from datetime import date, datetime, timedelta, timezone
 from unittest.mock import patch
 
-from src.core.models import SignalType, TradeAction, AssetType, PricePoint
+from src.core.models import AssetType, PricePoint, SignalType, TradeAction
 from src.signals.models import SignalContext
 from src.signals.rules.stop_loss_rule import (
-    TrailingStopLossRule,
     PortfolioDrawdownRule,
     TimeBasedStopRule,
+    TrailingStopLossRule,
 )
 
 
@@ -148,7 +147,7 @@ def test_portfolio_drawdown_rule_not_triggered():
 
 
 def test_time_based_stop_rule_triggered():
-    old_date = datetime.now(timezone.utc).date() - timedelta(days=70)
+    old_date = datetime.now(UTC).date() - timedelta(days=70)
     history = [
         PricePoint(date=old_date, price=Decimal("10.00")),
     ]
@@ -169,7 +168,7 @@ def test_time_based_stop_rule_triggered():
 
 
 def test_time_based_stop_rule_not_triggered_young():
-    recent_date = datetime.now(timezone.utc).date() - timedelta(days=30)
+    recent_date = datetime.now(UTC).date() - timedelta(days=30)
     history = [
         PricePoint(date=recent_date, price=Decimal("10.00")),
     ]

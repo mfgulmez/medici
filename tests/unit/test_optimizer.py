@@ -1,9 +1,8 @@
-import pytest
 from datetime import date
 from decimal import Decimal
 from unittest.mock import MagicMock
-import copy
 
+from src.backtest.engine import BacktestEngine
 from src.backtest.models import (
     BacktestConfig,
     BacktestResult,
@@ -11,11 +10,10 @@ from src.backtest.models import (
     OptimizationResult,
     StabilityReport,
 )
-from src.backtest.engine import BacktestEngine
 from src.backtest.optimizer import StrategyOptimizer
+from src.portfolio.allocator import PortfolioAllocator
 from src.signals.engine import SignalEngine
 from src.signals.rules import StrategyRules
-from src.portfolio.allocator import PortfolioAllocator
 
 
 def create_mock_base_engine():

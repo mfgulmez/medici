@@ -1,10 +1,11 @@
-from fastapi import APIRouter, HTTPException, Depends
-from fastapi.responses import FileResponse
-from pydantic import BaseModel, field_validator, model_validator
 import logging
 import os
 
-from src.dashboard.deps import get_config, get_market_service, get_backtest_service
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, field_validator, model_validator
+
+from src.dashboard.deps import get_backtest_service
 
 logger = logging.getLogger(__name__)
 
@@ -173,6 +174,7 @@ def export_trades_csv(req: CSVExportRequest):
     """Export trade log as CSV file download."""
     import csv
     import io
+
     from fastapi.responses import StreamingResponse
 
     def iter_csv():

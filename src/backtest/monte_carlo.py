@@ -1,12 +1,12 @@
-import logging
 import copy
-from typing import Dict, List, Any, Optional
+import logging
 from datetime import date
 from decimal import Decimal
+
 import numpy as np
 
-from src.backtest.models import BacktestResult, MonteCarloResult
 from src.backtest.metrics import PerformanceMetrics
+from src.backtest.models import BacktestResult, MonteCarloResult
 
 logger = logging.getLogger(__name__)
 
@@ -24,11 +24,11 @@ class NoisyDataLoader:
     def __getattr__(self, name):
         return getattr(self.base_loader, name)
 
-    def load_data(self, start_date: date, end_date: date, funds: List[str]):
+    def load_data(self, start_date: date, end_date: date, funds: list[str]):
         """Delegate load_data to base loader."""
         return self.base_loader.load_data(start_date, end_date, funds)
 
-    def get_price(self, asset_code: str, as_of_date: date) -> Optional[Decimal]:
+    def get_price(self, asset_code: str, as_of_date: date) -> Decimal | None:
         """Get price with Gaussian noise perturbation injected."""
         clean_p = self.base_loader.get_price(asset_code, as_of_date)
         if clean_p is None:
@@ -84,9 +84,9 @@ class MonteCarloValidator:
         orig_ret: float,
         orig_sharpe: float,
         orig_dd: float,
-        sim_returns: List[float],
-        sim_sharpes: List[float],
-        sim_dds: List[float],
+        sim_returns: list[float],
+        sim_sharpes: list[float],
+        sim_dds: list[float],
     ) -> MonteCarloResult:
         if not sim_returns:
             return MonteCarloResult(
@@ -253,9 +253,9 @@ class MonteCarloValidator:
     def noise_injection(
         self,
         engine,
-        funds: List[str],
+        funds: list[str],
         noise_pct: float = 0.5,
-        n_sims: Optional[int] = None,
+        n_sims: int | None = None,
     ) -> MonteCarloResult:
         """
         Inject Gaussian noise into historical price series and re-run backtest simulation to test sensitivity to data precision.
@@ -277,8 +277,8 @@ class MonteCarloValidator:
         sim_dds = []
 
         from src.backtest.engine import BacktestEngine
-        from src.signals.engine import SignalEngine
         from src.portfolio.allocator import PortfolioAllocator
+        from src.signals.engine import SignalEngine
 
         for i in range(sim_count):
             noisy_loader = NoisyDataLoader(

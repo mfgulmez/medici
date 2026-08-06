@@ -1,10 +1,10 @@
-from fastapi import APIRouter, HTTPException, Depends
-from typing import Any
 import logging
 from decimal import Decimal
 
+from fastapi import APIRouter, Depends, HTTPException
+
+from src.dashboard.deps import get_portfolio_valuator, get_storage
 from src.dashboard.schemas import PortfolioResponse
-from src.dashboard.deps import get_portfolio_valuator, get_storage, get_rebalancer
 
 logger = logging.getLogger(__name__)
 
@@ -102,16 +102,18 @@ async def set_balance(data: dict, storage=Depends(get_storage)):
         raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
 
 
-from src.dashboard.schemas import TradeRequest
+from datetime import UTC
+
 from src.core.models import AssetType, TradeAction
 from src.dashboard.deps import get_portfolio_tracker
+from src.dashboard.schemas import TradeRequest
 
 
 @router.post("/trades")
 async def record_trade(trade: TradeRequest, tracker=Depends(get_portfolio_tracker)):
     """Log a manual trade."""
     try:
-        from datetime import timezone, datetime
+        from datetime import datetime
 
         dt = None
         if trade.timestamp:
@@ -120,7 +122,7 @@ async def record_trade(trade: TradeRequest, tracker=Depends(get_portfolio_tracke
                 dt = datetime.fromisoformat(trade.timestamp.replace("Z", "+00:00"))
             else:
                 dt = datetime.strptime(trade.timestamp, "%Y-%m-%d").replace(
-                    tzinfo=timezone.utc
+                    tzinfo=UTC
                 )
 
         new_trade = tracker.record_trade(

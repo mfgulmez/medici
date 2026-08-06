@@ -1,7 +1,7 @@
-import pytest
-from unittest.mock import MagicMock, patch
-import httpx
 import json
+from unittest.mock import MagicMock, patch
+
+import httpx
 
 from src.signals.kap_analyzer import KAPAnalyzer
 

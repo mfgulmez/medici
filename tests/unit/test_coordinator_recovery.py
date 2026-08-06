@@ -1,12 +1,13 @@
-import pytest
-from unittest.mock import MagicMock, patch
-from decimal import Decimal
 from datetime import datetime
+from decimal import Decimal
+from unittest.mock import MagicMock, patch
 
-from src.sync.coordinator import SyncCoordinator
+import pytest
+
 from src.core.config import SyncConfig
-from src.sync.models import ParsedPortfolio, ParsedHolding
-from src.core.models import Holding, AssetType
+from src.core.models import AssetType, Holding
+from src.sync.coordinator import SyncCoordinator
+from src.sync.models import ParsedHolding, ParsedPortfolio
 
 
 @pytest.fixture

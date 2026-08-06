@@ -3,15 +3,16 @@ Unit tests for new backtest API endpoints (/backtest/history, /backtest/result/{
 """
 
 import os
-import pytest
 from datetime import date
 from decimal import Decimal
+
+import pytest
 from fastapi.testclient import TestClient
 
-from src.dashboard.server import create_app
-from src.dashboard.routes.backtest import router as backtest_router
+from src.backtest.models import BacktestConfig, BacktestResult
 from src.backtest.result_store import BacktestResultStore
-from src.backtest.models import BacktestResult, BacktestConfig
+from src.dashboard.routes.backtest import router as backtest_router
+from src.dashboard.server import create_app
 
 
 @pytest.fixture

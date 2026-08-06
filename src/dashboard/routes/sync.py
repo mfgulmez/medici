@@ -1,8 +1,9 @@
-from fastapi import APIRouter, HTTPException, UploadFile, File, Depends
-from pydantic import BaseModel
 import logging
 
-from src.dashboard.deps import get_config, get_storage, get_portfolio_tracker
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from pydantic import BaseModel
+
+from src.dashboard.deps import get_config, get_portfolio_tracker, get_storage
 
 logger = logging.getLogger(__name__)
 
@@ -170,6 +171,7 @@ async def trigger_browser_sync(
     """Trigger live Playwright browser sync process."""
     try:
         import asyncio
+
         from src.sync.coordinator import SyncCoordinator
 
         coordinator = SyncCoordinator(

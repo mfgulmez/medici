@@ -1,5 +1,7 @@
-import pytest
 from decimal import Decimal
+
+import pytest
+
 from src.core.models import MarketRegime, PricePoint
 from src.signals.regime_detector import CompositeRegimeDetector
 

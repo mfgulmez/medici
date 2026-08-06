@@ -1,8 +1,9 @@
 """Multi-factor market regime detection with transition smoothing."""
 
-from typing import Dict, Any, List
 from decimal import Decimal
-from src.core.models import MarketRegime, PricePoint
+from typing import Any
+
+from src.core.models import MarketRegime
 from src.signals.indicators import TechnicalIndicators
 
 
@@ -18,9 +19,9 @@ class CompositeRegimeDetector:
         self.trend_proxy_code = trend_proxy_code
         self._regime_score: float = 0.0
         self._previous_regime: MarketRegime = MarketRegime.NEUTRAL
-        self._factor_scores: Dict[str, float] = {}
+        self._factor_scores: dict[str, float] = {}
 
-    def detect_regime(self, market_data: Dict[str, Any]) -> MarketRegime:
+    def detect_regime(self, market_data: dict[str, Any]) -> MarketRegime:
         price_histories = market_data.get("price_histories", {})
         policy_rate = float(market_data.get("policy_rate", 0.0))
         usd_try_rate = market_data.get("usd_try_rate")
@@ -61,7 +62,7 @@ class CompositeRegimeDetector:
         breadth_score = 0.0
         above_count = 0
         total_count = 0
-        for code, hist in price_histories.items():
+        for _code, hist in price_histories.items():
             h_prices = [Decimal(str(p.price)) for p in hist]
             if len(h_prices) >= 20:
                 sma20 = TechnicalIndicators.sma(h_prices, 20)
@@ -130,7 +131,7 @@ class CompositeRegimeDetector:
         self._previous_regime = regime
         return regime
 
-    def get_regime_details(self) -> Dict[str, Any]:
+    def get_regime_details(self) -> dict[str, Any]:
         return {
             "regime_score": self._regime_score,
             "factor_scores": self._factor_scores,

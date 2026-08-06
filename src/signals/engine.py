@@ -1,17 +1,18 @@
-from typing import List, Any
 import logging
+from datetime import UTC
+from typing import Any
+
 from src.core.models import (
-    Signal,
-    AssetType,
+    KAPDisclosure,
     MarketRegime,
+    Signal,
     SignalType,
     TradeAction,
-    KAPDisclosure,
 )
 from src.core.ports import StoragePort
 from src.signals.models import SignalContext
 from src.signals.protocols import IRule
-from src.signals.rules import check_kap_alert, check_ipo_alert, DipBuyRule
+from src.signals.rules import DipBuyRule, check_ipo_alert, check_kap_alert
 
 logger = logging.getLogger(__name__)
 
@@ -20,7 +21,7 @@ class SignalEngine:
     """Orchestrates signal generation from all rule sources."""
 
     def __init__(
-        self, rules: List[IRule], storage: StoragePort, cooldown_days: int = 5
+        self, rules: list[IRule], storage: StoragePort, cooldown_days: int = 5
     ):
         # Support receiving either a StrategyRules factory or a pre-built list of IRule instances
         from src.signals.rules import StrategyRules
@@ -57,7 +58,7 @@ class SignalEngine:
         days_diff = (current_date - last_date).days
         return 0 <= days_diff < self.cooldown_days
 
-    def evaluate(self, contexts: List[SignalContext]) -> List[Signal]:
+    def evaluate(self, contexts: list[SignalContext]) -> list[Signal]:
         """Run all rules against all asset contexts."""
         new_signals = []
         active_signals = self.get_active_signals()
@@ -144,7 +145,7 @@ class SignalEngine:
                     final_confidence = min(100, int(confluence_confidence))
 
                     import uuid
-                    from datetime import datetime, timezone
+                    from datetime import datetime
 
                     confluenced_signal = Signal(
                         signal_type=best_sig.signal_type,
@@ -152,7 +153,7 @@ class SignalEngine:
                         action=best_sig.action,
                         confidence=final_confidence,
                         message="Confluence: " + " | ".join(messages),
-                        created_at=datetime.now(timezone.utc),
+                        created_at=datetime.now(UTC),
                         is_active=True,
                         id=str(uuid.uuid4()),
                     )
@@ -183,7 +184,7 @@ class SignalEngine:
 
     def evaluate_ipos(
         self, active_ipos: list[dict], market_regime: MarketRegime | None = None
-    ) -> List[Signal]:
+    ) -> list[Signal]:
         """Evaluate upcoming IPOs for alerts with market regime gating."""
         if market_regime is None:
             market_regime = self.evaluate_market_regime()
@@ -225,7 +226,7 @@ class SignalEngine:
             signal.is_active = False
             self._storage.save_signal(signal)
 
-    def get_active_signals(self) -> List[Signal]:
+    def get_active_signals(self) -> list[Signal]:
         """Get all currently active signals."""
         if getattr(self._storage, "get_signals", None):
             return self._storage.get_signals(active_only=True)
@@ -268,7 +269,7 @@ class SignalEngine:
         adapter: Any,
         analyzer: Any,
         watched_tickers: list[str],
-    ) -> List[Signal]:
+    ) -> list[Signal]:
         """Process raw KAP disclosures, fetch bodies, run analysis, and produce signals."""
         new_signals = []
         watched = {t.strip().upper() for t in watched_tickers if t.strip()}

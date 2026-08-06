@@ -1,9 +1,11 @@
-import pytest
 from decimal import Decimal
+
+import pytest
+
 from src.portfolio.covariance import (
-    rolling_covariance,
-    inverse_volatility_weights,
     correlation_penalty,
+    inverse_volatility_weights,
+    rolling_covariance,
 )
 
 

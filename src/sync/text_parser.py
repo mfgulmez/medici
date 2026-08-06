@@ -1,10 +1,10 @@
-import re
 import logging
-from decimal import Decimal
+import re
 from datetime import datetime
+from decimal import Decimal
 
 from src.core.models import AssetType
-from src.sync.models import ParsedPortfolio, ParsedHolding
+from src.sync.models import ParsedHolding, ParsedPortfolio
 
 logger = logging.getLogger(__name__)
 
@@ -218,9 +218,7 @@ NON_TICKER_WORDS = {
     "GENEL",
     "ARAMA",
     "ARA",
-    "GÖSTER",
     "GOSTER",
-    "TOPLAM",
     "HESAPLARINIZDAKI",
     "HESAPLARINIZDAKİ",
     "GÖSTERİLMEKTEDİR",

@@ -1,17 +1,16 @@
-import time
-import logging
 import copy
-from itertools import product
-from typing import Dict, List, Any, Optional
+import logging
+import time
 from decimal import Decimal
+from itertools import product
+from typing import Any
+
 import numpy as np
 
 from src.backtest.models import (
-    BacktestConfig,
     BacktestResult,
     OptimizationResult,
     StabilityReport,
-    WalkForwardResult,
 )
 
 logger = logging.getLogger(__name__)
@@ -46,7 +45,7 @@ class StrategyOptimizer:
 
     def create_engine_with_params(
         self,
-        param_dict: Dict[str, Any],
+        param_dict: dict[str, Any],
         start_date=None,
         end_date=None,
         initial_capital=None,
@@ -104,8 +103,8 @@ class StrategyOptimizer:
             if k in rule_kwargs:
                 rule_kwargs[k] = v
 
-        from src.signals.rules import StrategyRules
         from src.signals.engine import SignalEngine
+        from src.signals.rules import StrategyRules
 
         new_rules = StrategyRules(**rule_kwargs)
         new_signal_engine = SignalEngine(
@@ -142,8 +141,8 @@ class StrategyOptimizer:
 
     def optimize(
         self,
-        funds: List[str],
-        param_grid: Dict[str, List[Any]],
+        funds: list[str],
+        param_grid: dict[str, list[Any]],
         method: str = "grid",
         objective: str = "sharpe",
         **kwargs,
@@ -215,7 +214,7 @@ class StrategyOptimizer:
         all_results = []
 
         for combo in combinations:
-            param_dict = dict(zip(keys, combo))
+            param_dict = dict(zip(keys, combo, strict=False))
             try:
                 engine = self.create_engine_with_params(param_dict)
                 res = engine.run(funds)
@@ -284,7 +283,7 @@ class StrategyOptimizer:
                         min(1.0, 1.0 - (cand.get("max_dd_pct", 0.0) / max_dd_limit)),
                     )
                     cand["stability_score"] = round(stab_score, 2)
-                except Exception as e:
+                except Exception:
                     cand["p_value"] = 1.0
                     cand["is_statistically_significant"] = False
                     cand["stability_score"] = 0.0
@@ -314,8 +313,8 @@ class StrategyOptimizer:
 
     def parameter_stability(
         self,
-        funds: List[str],
-        param_grid: Dict[str, List[Any]],
+        funds: list[str],
+        param_grid: dict[str, list[Any]],
         objective: str = "sharpe",
     ) -> StabilityReport:
         """

@@ -1,12 +1,12 @@
-import pytest
-from unittest.mock import MagicMock
 from decimal import Decimal
+from unittest.mock import MagicMock
+
 from src.core.models import TradeAction
 
 
 def test_rebalance(full_api_client):
     client, mocks = full_api_client
-    from src.portfolio.models import RebalanceOrder, PortfolioSummary
+    from src.portfolio.models import PortfolioSummary, RebalanceOrder
 
     mocks["valuator"].get_portfolio_summary.return_value = PortfolioSummary(
         total_value=Decimal("100000"),

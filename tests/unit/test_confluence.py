@@ -1,7 +1,8 @@
-import pytest
-from unittest.mock import Mock, patch
+from datetime import UTC, datetime
 from decimal import Decimal
-from datetime import datetime, timezone
+from unittest.mock import Mock
+
+import pytest
 
 from src.core.models import Signal, SignalType, TradeAction
 from src.signals.engine import SignalEngine
@@ -20,7 +21,7 @@ def test_confluence_buy_signals(mock_storage):
     # Two rules returning BUY
     rule1 = Mock()
     rule1.evaluate.return_value = Signal(
-        SignalType.RSI, "AAPL", TradeAction.BUY, 60, "RSI", datetime.now(timezone.utc)
+        SignalType.RSI, "AAPL", TradeAction.BUY, 60, "RSI", datetime.now(UTC)
     )
     rule2 = Mock()
     rule2.evaluate.return_value = Signal(
@@ -29,7 +30,7 @@ def test_confluence_buy_signals(mock_storage):
         TradeAction.BUY,
         70,
         "MACD",
-        datetime.now(timezone.utc),
+        datetime.now(UTC),
     )
 
     engine = SignalEngine([rule1, rule2], mock_storage, cooldown_days=0)
@@ -56,7 +57,7 @@ def test_confluence_buy_signals(mock_storage):
 def test_confluence_sell_signals(mock_storage):
     rule1 = Mock()
     rule1.evaluate.return_value = Signal(
-        SignalType.RSI, "AAPL", TradeAction.SELL, 80, "RSI", datetime.now(timezone.utc)
+        SignalType.RSI, "AAPL", TradeAction.SELL, 80, "RSI", datetime.now(UTC)
     )
     rule2 = Mock()
     rule2.evaluate.return_value = Signal(
@@ -65,7 +66,7 @@ def test_confluence_sell_signals(mock_storage):
         TradeAction.SELL,
         50,
         "Profit",
-        datetime.now(timezone.utc),
+        datetime.now(UTC),
     )
 
     engine = SignalEngine([rule1, rule2], mock_storage, cooldown_days=0)
@@ -94,11 +95,11 @@ def test_high_volatility_priority(mock_storage):
         TradeAction.SELL,
         90,
         "Vol",
-        datetime.now(timezone.utc),
+        datetime.now(UTC),
     )
     rule2 = Mock()
     rule2.evaluate.return_value = Signal(
-        SignalType.RSI, "AAPL", TradeAction.SELL, 95, "RSI", datetime.now(timezone.utc)
+        SignalType.RSI, "AAPL", TradeAction.SELL, 95, "RSI", datetime.now(UTC)
     )
 
     engine = SignalEngine([rule1, rule2], mock_storage, cooldown_days=0)
@@ -127,7 +128,7 @@ def test_confidence_cap(mock_storage):
         TradeAction.SELL,
         200,
         "Vol",
-        datetime.now(timezone.utc),
+        datetime.now(UTC),
     )
 
     engine = SignalEngine([rule1], mock_storage, cooldown_days=0)

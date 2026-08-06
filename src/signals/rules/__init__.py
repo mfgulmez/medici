@@ -1,19 +1,19 @@
-from typing import List, Optional
-from decimal import Decimal
-from datetime import datetime, timezone
 import uuid
+from datetime import UTC, datetime, timezone
+from decimal import Decimal
+from typing import List, Optional
 
 from src.core.models import Signal, SignalType, TradeAction
 from src.core.utils import normalize_rate
-from src.signals.models import SignalContext
 from src.signals.indicators import TechnicalIndicators
+from src.signals.models import SignalContext
 from src.signals.protocols import IRule
-from src.signals.rules.macd_rule import MACDRule
 from src.signals.rules.bollinger_rule import BollingerRule
+from src.signals.rules.macd_rule import MACDRule
 from src.signals.rules.stop_loss_rule import (
-    TrailingStopLossRule,
     PortfolioDrawdownRule,
     TimeBasedStopRule,
+    TrailingStopLossRule,
 )
 
 
@@ -22,7 +22,7 @@ class DipBuyRule(IRule):
         self.atr_multiplier = atr_multiplier
         self.atr_period = atr_period
 
-    def evaluate(self, ctx: SignalContext) -> Optional[Signal]:
+    def evaluate(self, ctx: SignalContext) -> Signal | None:
         prices = [p.price for p in ctx.price_history]
         highs = [p.high for p in ctx.price_history]
         lows = [p.low for p in ctx.price_history]
@@ -53,7 +53,7 @@ class DipBuyRule(IRule):
                 action=TradeAction.BUY,
                 confidence=confidence,
                 message=f"Price dropped to {ctx.current_price:.2f}, below ATR target {dip_target:.2f} (ref: {ref_price:.2f}). Dip buy opportunity.",
-                created_at=datetime.now(timezone.utc),
+                created_at=datetime.now(UTC),
                 is_active=True,
                 id=str(uuid.uuid4()),
             )
@@ -71,7 +71,7 @@ class ProfitTakeRule(IRule):
         self.atr_period = atr_period
         self.profit_take_ratio = profit_take_ratio
 
-    def evaluate(self, ctx: SignalContext) -> Optional[Signal]:
+    def evaluate(self, ctx: SignalContext) -> Signal | None:
         if ctx.cost_basis <= Decimal("0"):
             return None
 
@@ -98,7 +98,7 @@ class ProfitTakeRule(IRule):
                 action=TradeAction.SELL,
                 confidence=confidence,
                 message=f"Price rose to {ctx.current_price:.2f}, above ATR target {profit_target:.2f}. Suggest taking profit on {self.profit_take_ratio * 100:.0f}% of position.",
-                created_at=datetime.now(timezone.utc),
+                created_at=datetime.now(UTC),
                 is_active=True,
                 id=str(uuid.uuid4()),
             )
@@ -111,7 +111,7 @@ class RSIRule(IRule):
         self.oversold = oversold
         self.overbought = overbought
 
-    def evaluate(self, ctx: SignalContext) -> Optional[Signal]:
+    def evaluate(self, ctx: SignalContext) -> Signal | None:
         prices = [p.price for p in ctx.price_history]
         rsi_val = TechnicalIndicators.rsi(prices, period=self.period)
         if rsi_val is None:
@@ -124,7 +124,7 @@ class RSIRule(IRule):
                 action=TradeAction.BUY,
                 confidence=75,
                 message=f"RSI oversold at {rsi_val:.2f}.",
-                created_at=datetime.now(timezone.utc),
+                created_at=datetime.now(UTC),
                 is_active=True,
                 id=str(uuid.uuid4()),
             )
@@ -135,7 +135,7 @@ class RSIRule(IRule):
                 action=TradeAction.SELL,
                 confidence=75,
                 message=f"RSI overbought at {rsi_val:.2f}.",
-                created_at=datetime.now(timezone.utc),
+                created_at=datetime.now(UTC),
                 is_active=True,
                 id=str(uuid.uuid4()),
             )
@@ -147,7 +147,7 @@ class SMACrossoverRule(IRule):
         self.short_period = short_period
         self.long_period = long_period
 
-    def evaluate(self, ctx: SignalContext) -> Optional[Signal]:
+    def evaluate(self, ctx: SignalContext) -> Signal | None:
         prices = [p.price for p in ctx.price_history]
         cross = TechnicalIndicators.sma_crossover(
             prices, short_period=self.short_period, long_period=self.long_period
@@ -160,7 +160,7 @@ class SMACrossoverRule(IRule):
                 action=TradeAction.BUY,
                 confidence=60,
                 message="Golden cross detected.",
-                created_at=datetime.now(timezone.utc),
+                created_at=datetime.now(UTC),
                 is_active=True,
                 id=str(uuid.uuid4()),
             )
@@ -171,7 +171,7 @@ class SMACrossoverRule(IRule):
                 action=TradeAction.SELL,
                 confidence=60,
                 message="Death cross detected.",
-                created_at=datetime.now(timezone.utc),
+                created_at=datetime.now(UTC),
                 is_active=True,
                 id=str(uuid.uuid4()),
             )
@@ -179,7 +179,7 @@ class SMACrossoverRule(IRule):
 
 
 class RateCutRule(IRule):
-    def evaluate(self, ctx: SignalContext) -> Optional[Signal]:
+    def evaluate(self, ctx: SignalContext) -> Signal | None:
         # Normalize both rates to decimal form (0-1 range)
         # TCMB returns policy_rate as 50.0 (meaning 50%), normalize_rate converts to 0.50
         rate = float(normalize_rate(ctx.policy_rate))
@@ -192,7 +192,7 @@ class RateCutRule(IRule):
                 action=TradeAction.BUY,
                 confidence=80,
                 message=f"Policy rate ({rate * 100:.2f}%) near inflation ({inflation * 100:.2f}%). Real spread: {real_rate_spread * 100:.2f}%. Potential rate cut.",
-                created_at=datetime.now(timezone.utc),
+                created_at=datetime.now(UTC),
                 is_active=True,
                 id=str(uuid.uuid4()),
             )
@@ -203,7 +203,7 @@ class VolatilityRule(IRule):
     def __init__(self, threshold: float = 0.25):
         self.threshold = threshold
 
-    def evaluate(self, ctx: SignalContext) -> Optional[Signal]:
+    def evaluate(self, ctx: SignalContext) -> Signal | None:
         from src.core.models import AssetType
 
         if ctx.asset_type != AssetType.EQUITY:
@@ -217,7 +217,7 @@ class VolatilityRule(IRule):
                 action=TradeAction.SELL,
                 confidence=95,
                 message=f"High volatility detected: {vol * 100:.1f}%. Capital protection activated.",
-                created_at=datetime.now(timezone.utc),
+                created_at=datetime.now(UTC),
                 is_active=True,
                 id=str(uuid.uuid4()),
             )
@@ -225,7 +225,7 @@ class VolatilityRule(IRule):
 
 
 class CeilingBreakRule(IRule):
-    def evaluate(self, ctx: SignalContext) -> Optional[Signal]:
+    def evaluate(self, ctx: SignalContext) -> Signal | None:
         from src.core.models import AssetType
 
         if ctx.asset_type != AssetType.IPO:
@@ -245,7 +245,7 @@ class CeilingBreakRule(IRule):
                 action=TradeAction.SELL,
                 confidence=90,
                 message=f"Ceiling broken! Daily change is only {daily_change * 100:.2f}%. Suggest liquidating 70% of position and setting a 5% trailing stop on remainder.",
-                created_at=datetime.now(timezone.utc),
+                created_at=datetime.now(UTC),
                 is_active=True,
                 id=str(uuid.uuid4()),
             )
@@ -281,7 +281,7 @@ def check_ipo_alert(
                 action=TradeAction.BUY,
                 confidence=confidence,
                 message=f"Active IPO: {ipo['company']}. Book building: {ipo.get('book_building_dates', 'N/A')}. {regime_note}",
-                created_at=datetime.now(timezone.utc),
+                created_at=datetime.now(UTC),
                 is_active=True,
                 id=str(uuid.uuid4()),
             )
@@ -289,7 +289,7 @@ def check_ipo_alert(
     return signals
 
 
-def check_kap_alert(disc: "KAPDisclosure") -> Optional[Signal]:
+def check_kap_alert(disc: "KAPDisclosure") -> Signal | None:
     """Generate KAP_ALERT signal based on LLM sentiment and impact score."""
     if not disc.sentiment or disc.sentiment == "NEUTRAL":
         return None
@@ -304,7 +304,7 @@ def check_kap_alert(disc: "KAPDisclosure") -> Optional[Signal]:
             action=action,
             confidence=confidence,
             message=f"[KAP] {disc.company_name} - {disc.event_type} Haber Özeti: {disc.summary_tr}",
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
             is_active=True,
             id=str(uuid.uuid4()),
         )
@@ -315,7 +315,7 @@ def check_kap_alert(disc: "KAPDisclosure") -> Optional[Signal]:
             action=action,
             confidence=confidence,
             message=f"[KAP Risk] {disc.company_name} - {disc.event_type} Haber Özeti: {disc.summary_tr}",
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
             is_active=True,
             id=str(uuid.uuid4()),
         )
@@ -356,7 +356,7 @@ class StrategyRules:
         self.bollinger_period = kwargs.get("bollinger_period", 20)
         self.bollinger_std = kwargs.get("bollinger_std", 2.0)
 
-    def get_rules(self) -> List[IRule]:
+    def get_rules(self) -> list[IRule]:
         """Returns a configured list of rules."""
         return [
             DipBuyRule(

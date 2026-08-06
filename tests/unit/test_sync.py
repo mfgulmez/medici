@@ -1,10 +1,12 @@
-import pytest
-from decimal import Decimal
 from datetime import datetime
-from src.core.models import Holding, AssetType, TradeAction, Trade
-from src.sync.models import ParsedHolding, ParsedTrade, ParsedPortfolio
-from src.sync.reconciler import Reconciler
+from decimal import Decimal
+
+import pytest
+
+from src.core.models import AssetType, Holding, Trade, TradeAction
 from src.sync.email_parser import EmailStatementParser
+from src.sync.models import ParsedHolding, ParsedPortfolio, ParsedTrade
+from src.sync.reconciler import Reconciler
 
 
 def test_parse_turkish_number():
@@ -332,8 +334,9 @@ def test_parse_xml_ipo_trade_confirmation():
 
 def test_sync_coordinator_out_of_order_trades_sorting():
     from unittest.mock import MagicMock
-    from src.sync.coordinator import SyncCoordinator
+
     from src.core.config import SyncConfig
+    from src.sync.coordinator import SyncCoordinator
 
     config = SyncConfig(auto_apply_trades=True)
     storage = MagicMock()
@@ -378,7 +381,7 @@ def test_sync_coordinator_out_of_order_trades_sorting():
             "parse_trade_confirmation",
             MagicMock(side_effect=[[trade_sell], [trade_buy]]),
         )
-        res = coordinator.run_email_sync()
+        coordinator.run_email_sync()
 
     # Verify that record_trade was called for BUY first, then SELL second
     calls = tracker.record_trade.call_args_list
@@ -391,11 +394,11 @@ def test_sync_coordinator_out_of_order_trades_sorting():
 
 def test_reconcile_and_apply_creates_pending_trades_when_auto_apply_false():
     from unittest.mock import MagicMock
-    from src.sync.coordinator import SyncCoordinator
+
     from src.core.config import SyncConfig
-    from src.core.models import AssetType, TradeAction, Holding
-    from src.sync.models import ParsedPortfolio, ParsedHolding
-    import uuid
+    from src.core.models import AssetType, Holding
+    from src.sync.coordinator import SyncCoordinator
+    from src.sync.models import ParsedHolding
 
     config = SyncConfig(auto_apply_trades=False)
     storage = MagicMock()
@@ -459,10 +462,11 @@ def test_reconcile_and_apply_creates_pending_trades_when_auto_apply_false():
 
 def test_reconcile_and_apply_records_trades_when_auto_apply_true():
     from unittest.mock import MagicMock
-    from src.sync.coordinator import SyncCoordinator
+
     from src.core.config import SyncConfig
-    from src.core.models import AssetType, TradeAction, Holding
-    from src.sync.models import ParsedPortfolio, ParsedHolding
+    from src.core.models import AssetType, Holding
+    from src.sync.coordinator import SyncCoordinator
+    from src.sync.models import ParsedHolding
 
     config = SyncConfig(auto_apply_trades=True)
     storage = MagicMock()
@@ -497,7 +501,7 @@ def test_reconcile_and_apply_records_trades_when_auto_apply_true():
         statement_date=datetime.now(),
     )
 
-    result = coordinator._reconcile_and_apply(
+    coordinator._reconcile_and_apply(
         parsed_portfolio, "browser", datetime.now()
     )
 

@@ -1,8 +1,7 @@
-import pytest
 from datetime import datetime
 from decimal import Decimal
 
-from src.core.models import Order, TradeAction, ExecutionStatus
+from src.core.models import ExecutionStatus, Order, TradeAction
 from src.execution.oems import OrderExecutionSystem
 
 

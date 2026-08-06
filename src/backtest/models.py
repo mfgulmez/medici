@@ -1,10 +1,9 @@
 import os
-from pydantic import BaseModel, Field, field_validator
 from datetime import date
-from typing import Dict, List, Optional, Any
 from decimal import Decimal
+from typing import Any
 
-from src.core.models import Signal
+from pydantic import BaseModel, Field, field_validator
 
 
 def get_default_risk_free_rate() -> float:
@@ -55,13 +54,13 @@ class BacktestConfig(BaseModel):
     bist_slippage_pct: Decimal = Decimal("0.001")  # 0.1%
     bist_commission_pct: Decimal = Decimal("0.0005")  # 0.05%
     tefas_commission_pct: Decimal = Decimal("0.0")
-    initial_holdings: Dict[str, Decimal] = Field(default_factory=dict)
+    initial_holdings: dict[str, Decimal] = Field(default_factory=dict)
 
     # Risk-free rate — single source of truth (annual, e.g. 0.425 = 42.5%)
     risk_free_rate: float = Field(default_factory=get_default_risk_free_rate)
 
     # Benchmark funds to compare against
-    benchmark_tickers: List[str] = Field(
+    benchmark_tickers: list[str] = Field(
         default_factory=lambda: list(BENCHMARK_FUNDS.keys())
     )
 
@@ -118,8 +117,8 @@ class TradeRecord(BaseModel):
     stopaj: Decimal = Decimal("0")
     net_proceeds: Decimal = Decimal("0")
     trade_date: str
-    settlement_date: Optional[str] = None
-    pnl: Optional[Decimal] = None
+    settlement_date: str | None = None
+    pnl: Decimal | None = None
 
 
 class DailySnapshot(BaseModel):
@@ -127,9 +126,9 @@ class DailySnapshot(BaseModel):
     total_value: Decimal
     cash: Decimal
     pending_cash: Decimal = Decimal("0")  # Unsettled proceeds
-    holdings: Dict[str, Decimal]  # asset_code -> quantity
+    holdings: dict[str, Decimal]  # asset_code -> quantity
     active_signals: int
-    regime: Optional[str] = None  # BULL/NEUTRAL/BEAR
+    regime: str | None = None  # BULL/NEUTRAL/BEAR
 
 
 class BacktestResult(BaseModel):
@@ -138,48 +137,48 @@ class BacktestResult(BaseModel):
     total_return_pct: float
     max_drawdown_pct: float
     sharpe_ratio: float
-    daily_snapshots: List[DailySnapshot]
+    daily_snapshots: list[DailySnapshot]
     total_trades_executed: int
-    error_log: List[str] = Field(default_factory=list)
+    error_log: list[str] = Field(default_factory=list)
 
     # Real Returns (Inflation adjusted)
-    real_total_return_pct: Optional[float] = None
-    real_cagr: Optional[float] = None
-    cagr: Optional[float] = None
+    real_total_return_pct: float | None = None
+    real_cagr: float | None = None
+    cagr: float | None = None
 
     # Extended metrics (populated by PerformanceMetrics)
-    sortino_ratio: Optional[float] = None
-    calmar_ratio: Optional[float] = None
-    alpha: Optional[float] = None
-    beta: Optional[float] = None
-    r_squared: Optional[float] = None
-    information_ratio: Optional[float] = None
-    tracking_error: Optional[float] = None
-    var_95: Optional[float] = None
-    cvar_95: Optional[float] = None
-    omega_ratio: Optional[float] = None
-    profit_factor: Optional[float] = None
-    win_rate: Optional[float] = None
-    expectancy: Optional[float] = None
-    max_consecutive_wins: Optional[int] = None
-    max_consecutive_losses: Optional[int] = None
-    max_drawdown_duration_days: Optional[int] = None
-    max_drawdown_recovery_days: Optional[int] = None
+    sortino_ratio: float | None = None
+    calmar_ratio: float | None = None
+    alpha: float | None = None
+    beta: float | None = None
+    r_squared: float | None = None
+    information_ratio: float | None = None
+    tracking_error: float | None = None
+    var_95: float | None = None
+    cvar_95: float | None = None
+    omega_ratio: float | None = None
+    profit_factor: float | None = None
+    win_rate: float | None = None
+    expectancy: float | None = None
+    max_consecutive_wins: int | None = None
+    max_consecutive_losses: int | None = None
+    max_drawdown_duration_days: int | None = None
+    max_drawdown_recovery_days: int | None = None
 
     # Benchmark comparison metrics (per benchmark)
-    benchmark_metrics: Dict[str, Dict[str, float]] = Field(default_factory=dict)
-    benchmark_curves: Dict[str, List[float]] = Field(default_factory=dict)
+    benchmark_metrics: dict[str, dict[str, float]] = Field(default_factory=dict)
+    benchmark_curves: dict[str, list[float]] = Field(default_factory=dict)
 
     # Trade details
-    trade_log: List[TradeRecord] = Field(default_factory=list)
+    trade_log: list[TradeRecord] = Field(default_factory=list)
 
     # Time-series rolling metrics & advanced analytics (Faz 2)
-    rolling_sharpe: List[float] = Field(default_factory=list)
-    rolling_drawdown: List[float] = Field(default_factory=list)
-    rolling_beta: List[float] = Field(default_factory=list)
-    monthly_returns: Dict[int, Dict[int, Optional[float]]] = Field(default_factory=dict)
-    return_distribution: Dict[str, float] = Field(default_factory=dict)
-    trade_summary: Dict[str, Any] = Field(default_factory=dict)
+    rolling_sharpe: list[float] = Field(default_factory=list)
+    rolling_drawdown: list[float] = Field(default_factory=list)
+    rolling_beta: list[float] = Field(default_factory=list)
+    monthly_returns: dict[int, dict[int, float | None]] = Field(default_factory=dict)
+    return_distribution: dict[str, float] = Field(default_factory=dict)
+    trade_summary: dict[str, Any] = Field(default_factory=dict)
 
 
 class WalkForwardWindow(BaseModel):
@@ -188,7 +187,7 @@ class WalkForwardWindow(BaseModel):
     train_end: str
     test_start: str
     test_end: str
-    best_params: Dict[str, Any]
+    best_params: dict[str, Any]
     train_return_pct: float
     train_sharpe: float
     test_return_pct: float
@@ -201,13 +200,13 @@ class WalkForwardResult(BaseModel):
     preset_name: str
     train_months: int
     test_months: int
-    windows: List[WalkForwardWindow]
+    windows: list[WalkForwardWindow]
     total_oos_return_pct: float
     avg_is_return_pct: float
     avg_oos_return_pct: float
     wfe: float  # Walk-Forward Efficiency = avg_oos / avg_is
     is_robust: bool  # wfe > 0.5 and total_oos_return_pct > 0
-    combined_oos_snapshots: List[DailySnapshot] = Field(default_factory=list)
+    combined_oos_snapshots: list[DailySnapshot] = Field(default_factory=list)
 
     @property
     def wfe_ratio(self) -> float:
@@ -223,26 +222,26 @@ class WalkForwardResult(BaseModel):
 
 
 class OptimizationResult(BaseModel):
-    best_params: Dict[str, Any]
+    best_params: dict[str, Any]
     best_score: float
     objective: str  # sharpe, sortino, calmar, return
     method: str  # grid, walk_forward, random_search
     total_combinations_tested: int
     execution_time_seconds: float
-    all_results: List[Dict[str, Any]] = Field(default_factory=list)
-    walk_forward_result: Optional[WalkForwardResult] = None
-    stability_score: Optional[float] = None
-    p_value: Optional[float] = None
-    is_statistically_significant: Optional[bool] = None
-    top_candidates: List[Dict[str, Any]] = Field(default_factory=list)
+    all_results: list[dict[str, Any]] = Field(default_factory=list)
+    walk_forward_result: WalkForwardResult | None = None
+    stability_score: float | None = None
+    p_value: float | None = None
+    is_statistically_significant: bool | None = None
+    top_candidates: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class StabilityReport(BaseModel):
-    best_params: Dict[str, Any]
-    parameter_sensitivity: Dict[str, float]  # param_name -> variation std dev / mean
+    best_params: dict[str, Any]
+    parameter_sensitivity: dict[str, float]  # param_name -> variation std dev / mean
     is_stable: bool  # True if small parameter changes don't cause massive score drops
     stability_score: float  # 0.0 to 1.0
-    recommendations: List[str] = Field(default_factory=list)
+    recommendations: list[str] = Field(default_factory=list)
 
 
 class MonteCarloResult(BaseModel):

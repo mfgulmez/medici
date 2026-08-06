@@ -1,7 +1,9 @@
-from fastapi import APIRouter, HTTPException, Depends
+import json
 import logging
 import os
-import json
+
+from fastapi import APIRouter, Depends, HTTPException
+
 from src.dashboard.deps import get_kap_adapter, get_kap_analyzer, get_storage
 
 logger = logging.getLogger(__name__)
@@ -23,7 +25,7 @@ async def get_raw_kap_disclosures(code: str):
                 continue
             filepath = os.path.join(raw_dir, filename)
             try:
-                with open(filepath, "r", encoding="utf-8") as f:
+                with open(filepath, encoding="utf-8") as f:
                     data = json.load(f)
                     for item in data:
                         raw_codes = item.get("stockCodes")
@@ -59,7 +61,7 @@ async def get_raw_kap_codes():
                 continue
             filepath = os.path.join(raw_dir, filename)
             try:
-                with open(filepath, "r", encoding="utf-8") as f:
+                with open(filepath, encoding="utf-8") as f:
                     data = json.load(f)
                     for item in data:
                         raw_codes = item.get("stockCodes")
@@ -107,10 +109,10 @@ async def get_kap_disclosures(limit: int = 50, storage=Depends(get_storage)):
 
 
 from src.dashboard.deps import (
-    get_signal_engine,
-    get_portfolio_valuator,
-    get_notification_service,
     get_market_service,
+    get_notification_service,
+    get_portfolio_valuator,
+    get_signal_engine,
 )
 
 

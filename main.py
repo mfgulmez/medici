@@ -13,36 +13,35 @@ import sys
 # Ensure project root is on the path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from decimal import Decimal
-from src.core.config import load_config, AppConfig
-from src.core.models import AssetType, AllocationTarget
+from src.core.config import AppConfig, load_config
+from src.core.models import AssetType
+from src.dashboard.api import router as api_router
 
-# --- Adapters (concrete implementations) ---
-from src.persistence.adapters.sqlite_adapter import SQLiteAdapter
-from src.persistence.repository import Repository
-from src.market.adapters.tefas_adapter import TEFASAdapter
-from src.market.adapters.tcmb_adapter import TCMBAdapter
+# --- Dashboard ---
+from src.dashboard.server import create_app
 from src.market.adapters.gold_adapter import GoldAdapter
 from src.market.adapters.ipo_adapter import IPOAdapter
 from src.market.adapters.kap_adapter import KAPAdapter
-from src.market.service import MarketDataService
+from src.market.adapters.tcmb_adapter import TCMBAdapter
+from src.market.adapters.tefas_adapter import TEFASAdapter
 from src.market.cache import MarketCache
-
-# --- Business logic (depends on ports, not adapters) ---
-from src.portfolio.tracker import PortfolioTracker
-from src.portfolio.valuator import PortfolioValuator
-from src.portfolio.rebalancer import Rebalancer
-from src.signals.engine import SignalEngine
-from src.signals.rules import StrategyRules
-from src.signals.kap_analyzer import KAPAnalyzer
+from src.market.service import MarketDataService
 
 # --- Notification ---
 from src.notifications.adapters.email_adapter import EmailAdapter
 from src.notifications.service import NotificationService
 
-# --- Dashboard ---
-from src.dashboard.server import create_app
-from src.dashboard.api import router as api_router
+# --- Adapters (concrete implementations) ---
+from src.persistence.adapters.sqlite_adapter import SQLiteAdapter
+from src.persistence.repository import Repository
+from src.portfolio.rebalancer import Rebalancer
+
+# --- Business logic (depends on ports, not adapters) ---
+from src.portfolio.tracker import PortfolioTracker
+from src.portfolio.valuator import PortfolioValuator
+from src.signals.engine import SignalEngine
+from src.signals.kap_analyzer import KAPAnalyzer
+from src.signals.rules import StrategyRules
 
 logging.basicConfig(
     level=logging.INFO,
@@ -172,7 +171,7 @@ def build_app(config: AppConfig):
 
                 try:
                     await asyncio.wait_for(shutdown_event.wait(), timeout=60)
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     pass
 
         asyncio.create_task(_scheduler_loop())

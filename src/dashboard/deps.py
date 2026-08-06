@@ -1,5 +1,5 @@
+
 from fastapi import Request
-from typing import Optional
 
 
 def get_portfolio_valuator(request: Request):

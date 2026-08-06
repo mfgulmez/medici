@@ -1,5 +1,5 @@
-import pytest
 from decimal import Decimal
+
 from src.market.adapters.bist_adapter import BISTAdapter
 
 
@@ -11,11 +11,11 @@ def test_bist_adapter_fetch():
 
 
 def test_bist_market_summary():
-    from src.market.service import MarketDataService
-    from src.market.adapters.tefas_adapter import TEFASAdapter
-    from src.market.adapters.tcmb_adapter import TCMBAdapter
     from src.market.adapters.gold_adapter import GoldAdapter
+    from src.market.adapters.tcmb_adapter import TCMBAdapter
+    from src.market.adapters.tefas_adapter import TEFASAdapter
     from src.market.cache import MarketCache
+    from src.market.service import MarketDataService
 
     tcmb = TCMBAdapter()
     market = MarketDataService(

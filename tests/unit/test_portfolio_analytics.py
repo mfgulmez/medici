@@ -1,12 +1,9 @@
-import pytest
-import numpy as np
-from decimal import Decimal
-from datetime import datetime, timezone
 from unittest.mock import MagicMock
+
+import numpy as np
 
 from src.backtest.metrics import PerformanceMetrics
 from src.portfolio.valuator import PortfolioValuator
-from src.core.models import AssetType
 
 
 def test_var_and_cvar_edge_cases():

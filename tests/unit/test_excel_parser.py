@@ -1,7 +1,7 @@
-import pytest
 from decimal import Decimal
-from src.sync.excel_parser import ExcelStatementParser
+
 from src.core.models import AssetType
+from src.sync.excel_parser import ExcelStatementParser
 
 
 def test_excel_parser_asset_deduction():

@@ -2,19 +2,18 @@ import logging
 from datetime import date, timedelta
 from decimal import Decimal
 
-from src.core.config import AppConfig, load_config
-from src.market.adapters.tefas_adapter import TEFASAdapter
-from src.market.adapters.tcmb_adapter import TCMBAdapter
-from src.market.adapters.gold_adapter import GoldAdapter
-from src.signals.engine import SignalEngine
-from src.signals.rules import StrategyRules
-from src.portfolio.allocator import PortfolioAllocator
-from src.portfolio.risk_manager import RiskManager
-from src.backtest.models import BacktestConfig, BENCHMARK_FUNDS
 from src.backtest.data_loader import HistoricalDataLoader
 from src.backtest.engine import BacktestEngine
+from src.backtest.models import BENCHMARK_FUNDS, BacktestConfig
 from src.backtest.plotter import generate_html_report
+from src.core.config import load_config
+from src.market.adapters.gold_adapter import GoldAdapter
+from src.market.adapters.tcmb_adapter import TCMBAdapter
+from src.market.adapters.tefas_adapter import TEFASAdapter
 from src.market.isbank_fetcher import ISBankFetcher
+from src.portfolio.allocator import PortfolioAllocator
+from src.signals.engine import SignalEngine
+from src.signals.rules import StrategyRules
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"

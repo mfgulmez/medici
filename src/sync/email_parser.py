@@ -1,17 +1,18 @@
-import imaplib
 import email
-from email.header import decode_header
+import imaplib
 import io
-import re
 import logging
+import re
 import xml.etree.ElementTree as ET
-from decimal import Decimal
 from datetime import datetime
+from decimal import Decimal
+from email.header import decode_header
+
 import pdfplumber
 
-from src.core.models import AssetType, TradeAction
-from src.sync.models import ParsedPortfolio, ParsedHolding, ParsedTrade
+from src.core.models import TradeAction
 from src.core.taxonomy import TaxonomyRegistry
+from src.sync.models import ParsedHolding, ParsedPortfolio, ParsedTrade
 
 logger = logging.getLogger(__name__)
 

@@ -1,7 +1,8 @@
-from decimal import Decimal
-from datetime import datetime, timedelta, timezone
 import uuid
-from src.core.models import Holding, Trade, TradeAction, AssetType
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+
+from src.core.models import AssetType, Holding, Trade, TradeAction
 from src.core.ports import StoragePort
 
 
@@ -26,7 +27,7 @@ class PortfolioTracker:
 
     def process_pending_settlements(self, as_of_date: datetime = None) -> list[dict]:
         """Check and settle all pending settlements whose settlement date is on or before as_of_date."""
-        target_date_str = (as_of_date or datetime.now(timezone.utc)).date().isoformat()
+        target_date_str = (as_of_date or datetime.now(UTC)).date().isoformat()
 
         pending = self._storage.get_pending_settlements()
         settled_list = []
@@ -56,7 +57,7 @@ class PortfolioTracker:
         Valörlü İşlemler: If sell_valor_days > 0, cash proceeds are directed to pending_settlements.
         If is_sync is True, cash balance checks and cash/settlement modifications are skipped.
         """
-        trade_time = timestamp or datetime.now(timezone.utc)
+        trade_time = timestamp or datetime.now(UTC)
         self.process_pending_settlements(trade_time)
 
         try:
@@ -189,7 +190,7 @@ class PortfolioTracker:
             holding.asset_type = asset_type
             if cost_basis > Decimal("0"):
                 holding.cost_basis = cost_basis
-            holding.purchase_date = datetime.now(timezone.utc)
+            holding.purchase_date = datetime.now(UTC)
 
         else:
             holding = Holding(
@@ -197,7 +198,7 @@ class PortfolioTracker:
                 asset_type=asset_type,
                 quantity=quantity,
                 cost_basis=cost_basis if cost_basis > Decimal("0") else Decimal("1.0"),
-                purchase_date=datetime.now(timezone.utc),
+                purchase_date=datetime.now(UTC),
             )
         self._storage.save_holding(holding)
         return holding

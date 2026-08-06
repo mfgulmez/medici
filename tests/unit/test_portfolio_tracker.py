@@ -1,10 +1,11 @@
-import pytest
-from unittest.mock import MagicMock
+from datetime import UTC, datetime
 from decimal import Decimal
-from datetime import datetime, timezone, timedelta
+from unittest.mock import MagicMock
 
+import pytest
+
+from src.core.models import AssetType, Holding, TradeAction
 from src.portfolio.tracker import PortfolioTracker, _add_business_days
-from src.core.models import TradeAction, AssetType, Holding, Trade
 
 
 def test_add_business_days():
@@ -30,7 +31,7 @@ def test_process_pending_settlements():
 
     # Process as of 2026-01-02 -> should settle p1 only
     settled = tracker.process_pending_settlements(
-        datetime(2026, 1, 2, tzinfo=timezone.utc)
+        datetime(2026, 1, 2, tzinfo=UTC)
     )
 
     assert len(settled) == 1
@@ -84,7 +85,7 @@ def test_record_trade_buy_existing_holding_weighted_average():
         asset_type=AssetType.FIXED_INCOME,
         quantity=Decimal("100"),
         cost_basis=Decimal("10.00"),
-        purchase_date=datetime.now(timezone.utc),
+        purchase_date=datetime.now(UTC),
     )
     mock_storage.get_holding.return_value = existing
 
@@ -107,7 +108,7 @@ def test_record_trade_sell_insufficient_holding():
         asset_type=AssetType.FIXED_INCOME,
         quantity=Decimal("50"),
         cost_basis=Decimal("10.00"),
-        purchase_date=datetime.now(timezone.utc),
+        purchase_date=datetime.now(UTC),
     )
     mock_storage.get_holding.return_value = existing
 
@@ -144,7 +145,7 @@ def test_record_trade_sell_with_valor():
         asset_type=AssetType.FIXED_INCOME,
         quantity=Decimal("100"),
         cost_basis=Decimal("10.00"),
-        purchase_date=datetime.now(timezone.utc),
+        purchase_date=datetime.now(UTC),
     )
     mock_storage.get_holding.return_value = existing
 
@@ -169,7 +170,7 @@ def test_record_trade_sell_t0_immediate():
         asset_type=AssetType.MONEY_MARKET,
         quantity=Decimal("100"),
         cost_basis=Decimal("10.00"),
-        purchase_date=datetime.now(timezone.utc),
+        purchase_date=datetime.now(UTC),
     )
     mock_storage.get_holding.return_value = existing
 
@@ -211,7 +212,7 @@ def test_sync_holding():
         asset_type=AssetType.FIXED_INCOME,
         quantity=Decimal("50"),
         cost_basis=Decimal("10.00"),
-        purchase_date=datetime.now(timezone.utc),
+        purchase_date=datetime.now(UTC),
     )
     mock_storage.get_holding.return_value = existing
     tracker.sync_holding(

@@ -1,6 +1,6 @@
-import pytest
-from unittest.mock import MagicMock, patch
 from decimal import Decimal
+from unittest.mock import MagicMock, patch
+
 from src.market.adapters.tcmb_adapter import TCMBAdapter
 
 

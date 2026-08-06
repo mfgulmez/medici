@@ -1,7 +1,8 @@
-import time
 import os
-import sys
 import subprocess
+import sys
+import time
+
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(__file__))))

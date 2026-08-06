@@ -1,14 +1,13 @@
-import pytest
-from unittest.mock import MagicMock
 from datetime import datetime
+from unittest.mock import MagicMock
 
-from src.core.models import SignalType, TradeAction, KAPDisclosure
-from src.signals.rules import StrategyRules, check_kap_alert
+from src.core.models import KAPDisclosure, SignalType, TradeAction
 from src.signals.engine import SignalEngine
+from src.signals.rules import StrategyRules, check_kap_alert
 
 
 def test_check_kap_alert_bullish():
-    rules = StrategyRules()
+    StrategyRules()
     disc = KAPDisclosure(
         disclosure_index=123,
         stock_code="METEN",
@@ -34,7 +33,7 @@ def test_check_kap_alert_bullish():
 
 
 def test_check_kap_alert_bearish():
-    rules = StrategyRules()
+    StrategyRules()
     disc = KAPDisclosure(
         disclosure_index=124,
         stock_code="METEN",
@@ -58,7 +57,7 @@ def test_check_kap_alert_bearish():
 
 
 def test_check_kap_alert_neutral():
-    rules = StrategyRules()
+    StrategyRules()
     disc = KAPDisclosure(
         disclosure_index=125,
         stock_code="METEN",

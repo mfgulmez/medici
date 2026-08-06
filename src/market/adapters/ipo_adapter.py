@@ -1,6 +1,6 @@
 import logging
+
 import httpx
-from datetime import datetime, timedelta
 
 try:
     from bs4 import BeautifulSoup

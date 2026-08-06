@@ -1,6 +1,7 @@
 from decimal import Decimal
-from src.core.models import AllocationTarget, TradeAction, AssetType
-from src.portfolio.models import RebalanceOrder, PortfolioSummary
+
+from src.core.models import AllocationTarget, AssetType, TradeAction
+from src.portfolio.models import PortfolioSummary, RebalanceOrder
 
 
 class Rebalancer:

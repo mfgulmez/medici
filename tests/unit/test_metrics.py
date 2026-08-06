@@ -1,5 +1,5 @@
-import pytest
 import numpy as np
+
 from src.backtest.metrics import PerformanceMetrics
 
 

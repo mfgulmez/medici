@@ -1,6 +1,6 @@
-import pytest
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
+
 from src.core.models import AssetType, KAPDisclosure
 
 
@@ -37,7 +37,7 @@ def test_kap_check_endpoint(full_api_client):
         company_name="THY",
         subject="Subj",
         summary="Sum",
-        publish_date=datetime.now(timezone.utc),
+        publish_date=datetime.now(UTC),
         disclosure_class="Ozel",
         event_type="Ozel",
         sentiment="BULLISH",

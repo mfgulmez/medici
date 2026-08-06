@@ -1,11 +1,10 @@
 from decimal import Decimal
-from typing import Optional
 
-from src.market.adapters.tefas_adapter import TEFASAdapter
-from src.market.adapters.tcmb_adapter import TCMBAdapter
+from src.market.adapters.bist_adapter import BISTAdapter
 from src.market.adapters.gold_adapter import GoldAdapter
 from src.market.adapters.ipo_adapter import IPOAdapter
-from src.market.adapters.bist_adapter import BISTAdapter
+from src.market.adapters.tcmb_adapter import TCMBAdapter
+from src.market.adapters.tefas_adapter import TEFASAdapter
 from src.market.cache import MarketCache
 
 
@@ -22,9 +21,9 @@ class MarketDataService:
         tcmb: TCMBAdapter,
         gold: GoldAdapter,
         cache: MarketCache,
-        ipo: Optional[IPOAdapter] = None,
-        bist: Optional[BISTAdapter] = None,
-        tracked_funds: Optional[list[str]] = None,
+        ipo: IPOAdapter | None = None,
+        bist: BISTAdapter | None = None,
+        tracked_funds: list[str] | None = None,
     ):
         self.tefas = tefas
         self.tcmb = tcmb
@@ -309,7 +308,7 @@ class MarketDataService:
 
                     # Add all actively trading BIST stocks from the bulk cache
                     if hasattr(self.bist, "_price_cache"):
-                        for sym, (price, ts) in self.bist._price_cache.items():
+                        for sym, (price, _ts) in self.bist._price_cache.items():
                             bist_data[sym] = {
                                 "name": default_stocks.get(sym, sym),
                                 "price": str(price),

@@ -1,13 +1,11 @@
-import pytest
-from unittest.mock import MagicMock
-from decimal import Decimal
 from datetime import datetime
+from decimal import Decimal
+from unittest.mock import MagicMock
 
-from src.core.models import AssetType, SignalType, TradeAction, Signal, MarketRegime
+from src.core.models import AssetType, MarketRegime, Signal, SignalType, TradeAction
 from src.signals.engine import SignalEngine
-from src.signals.protocols import IRule
 from src.signals.models import SignalContext
-from src.signals.rules import DipBuyRule
+from src.signals.protocols import IRule
 
 
 def test_evaluate_signals():

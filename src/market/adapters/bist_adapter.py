@@ -1,7 +1,7 @@
 import logging
-import re
+from datetime import date
 from decimal import Decimal
-from datetime import date, datetime
+
 import httpx
 import pandas as pd
 
@@ -100,7 +100,7 @@ class BISTAdapter:
                         val = Decimal(str(price))
                         self._price_cache[sym] = (val, now)
                         return val
-            except Exception as e:
+            except Exception:
                 pass
 
         # If it's not found in IsYatirim bulk data and not a known index, it's an invalid or unlisted symbol.
@@ -110,6 +110,7 @@ class BISTAdapter:
     def get_stock_history(self, symbol: str, start_date, end_date) -> list:
         """Fetch historical adjusted prices for a BIST stock using yfinance."""
         import yfinance as yf
+
         from src.core.models import PricePoint
 
         sym = symbol.strip().upper().replace(".IS", "")

@@ -1,8 +1,7 @@
-from decimal import Decimal
-from typing import List, Dict
 from datetime import datetime, timedelta
+from decimal import Decimal
 
-from src.core.models import Holding, Trade, Signal, PortfolioSnapshot
+from src.core.models import Holding, PortfolioSnapshot, Signal, Trade
 from src.core.ports import StoragePort
 
 
@@ -20,7 +19,7 @@ class Repository:
         """
         self.storage = storage
 
-    def get_current_portfolio(self) -> List[Holding]:
+    def get_current_portfolio(self) -> list[Holding]:
         """
         Get all current holdings.
 
@@ -29,7 +28,7 @@ class Repository:
         """
         return self.storage.get_holdings()
 
-    def get_trade_history(self, limit: int = 50) -> List[Trade]:
+    def get_trade_history(self, limit: int = 50) -> list[Trade]:
         """
         Get recent trades.
 
@@ -44,7 +43,7 @@ class Repository:
         sorted_trades = sorted(trades, key=lambda x: x.date, reverse=True)
         return sorted_trades[:limit]
 
-    def get_latest_prices(self, asset_codes: List[str]) -> Dict[str, Decimal]:
+    def get_latest_prices(self, asset_codes: list[str]) -> dict[str, Decimal]:
         """
         Get most recent price for each given asset code.
 
@@ -61,7 +60,7 @@ class Repository:
                 prices[code] = price
         return prices
 
-    def get_active_signals(self) -> List[Signal]:
+    def get_active_signals(self) -> list[Signal]:
         """
         Get active signals only.
 
@@ -73,7 +72,7 @@ class Repository:
         # assume all returned signals are active or use a hasattr check.
         return [s for s in signals if getattr(s, "is_active", True)]
 
-    def get_portfolio_value_history(self, days: int = 30) -> List[PortfolioSnapshot]:
+    def get_portfolio_value_history(self, days: int = 30) -> list[PortfolioSnapshot]:
         """
         Get snapshots for charting over the specified number of recent days.
 

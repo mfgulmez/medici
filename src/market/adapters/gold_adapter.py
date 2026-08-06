@@ -16,8 +16,8 @@ class GoldAdapter:
             usd_try = self.tcmb_adapter.get_exchange_rate("USD")
 
             # Fetch live ounce price from Yahoo Finance
-            import urllib.request
             import json
+            import urllib.request
 
             req = urllib.request.Request(
                 "https://query1.finance.yahoo.com/v8/finance/chart/GC=F",
@@ -44,11 +44,13 @@ class GoldAdapter:
 
     def get_gold_history(self, start_date, end_date) -> list:
         """Fetch historical Gram Gold price in TRY using yfinance."""
-        import yfinance as yf
-        import pandas as pd
-        from src.core.models import PricePoint
-        from datetime import date
         import logging
+        from datetime import date
+
+        import pandas as pd
+        import yfinance as yf
+
+        from src.core.models import PricePoint
 
         start_str = (
             start_date.strftime("%Y-%m-%d")

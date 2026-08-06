@@ -1,7 +1,6 @@
 import logging
 import os
 import sys
-from datetime import datetime, date
 
 from arq import cron
 from arq.connections import RedisSettings
@@ -9,9 +8,9 @@ from arq.connections import RedisSettings
 # Ensure project root is in path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from main import build_app, CONFIG_PATH
-from src.core.config import load_config
+from main import CONFIG_PATH, build_app
 from scheduler import MediciScheduler
+from src.core.config import load_config
 
 logger = logging.getLogger("arq.worker")
 

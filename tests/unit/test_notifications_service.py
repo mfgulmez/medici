@@ -1,18 +1,16 @@
-import pytest
-from unittest.mock import MagicMock, patch
-from decimal import Decimal
-from datetime import datetime
 import smtplib
+from datetime import datetime
+from unittest.mock import MagicMock, patch
 
-from src.notifications.service import NotificationService
-from src.notifications.adapters.email_adapter import EmailAdapter
+import pytest
+
 from src.core.models import (
     Signal,
-    PortfolioSnapshot,
-    TradeAction,
     SignalType,
-    KAPDisclosure,
+    TradeAction,
 )
+from src.notifications.adapters.email_adapter import EmailAdapter
+from src.notifications.service import NotificationService
 
 
 def test_notification_service_send_signal_alert(sample_signal):

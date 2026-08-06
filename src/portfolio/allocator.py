@@ -1,15 +1,14 @@
 from decimal import Decimal
-from typing import List, Dict
 
-from src.core.models import Signal, Order, TradeAction, AssetType, PricePoint
-from src.portfolio.models import PortfolioSummary
-from src.signals.models import SignalContext
-from src.signals.indicators import TechnicalIndicators
+from src.core.models import Order, PricePoint, Signal, TradeAction
 from src.portfolio.covariance import (
-    rolling_covariance,
-    inverse_volatility_weights,
     correlation_penalty,
+    inverse_volatility_weights,
+    rolling_covariance,
 )
+from src.portfolio.models import PortfolioSummary
+from src.signals.indicators import TechnicalIndicators
+from src.signals.models import SignalContext
 
 
 class PortfolioAllocator:
@@ -33,7 +32,7 @@ class PortfolioAllocator:
         self.use_inverse_vol_weighting = use_inverse_vol_weighting
         self.correlation_threshold = correlation_threshold
 
-    def _kelly_fraction(self, signal: Signal, ctx_prices: List[PricePoint]) -> float:
+    def _kelly_fraction(self, signal: Signal, ctx_prices: list[PricePoint]) -> float:
         """Calculate Kelly fraction from recent 30-day price history."""
         if len(ctx_prices) < 31:
             return 0.05
@@ -70,10 +69,10 @@ class PortfolioAllocator:
 
     def allocate(
         self,
-        signals: List[Signal],
+        signals: list[Signal],
         summary: PortfolioSummary,
-        contexts: Dict[str, SignalContext],
-    ) -> List[Order]:
+        contexts: dict[str, SignalContext],
+    ) -> list[Order]:
         """Convert Signals to Orders with specific monetary amounts."""
         orders = []
         total_value = summary.total_value
@@ -192,7 +191,7 @@ class PortfolioAllocator:
                 # total planned buy amount
                 total_buy_amount = sum(amt for _, amt, _ in buy_orders_temp)
 
-                for i, (sig, amount, pct) in enumerate(buy_orders_temp):
+                for i, (sig, amount, _pct) in enumerate(buy_orders_temp):
                     new_amount = total_buy_amount * Decimal(
                         str(normalized_weights[sig.asset_code])
                     )

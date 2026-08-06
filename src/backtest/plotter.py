@@ -1,12 +1,8 @@
-import os
-import json
 import logging
-from typing import Dict, List, Any, Optional
-from datetime import datetime, date
-from decimal import Decimal
+from datetime import datetime
+
 import numpy as np
 import plotly.graph_objects as go
-from plotly.subplots import make_subplots
 
 from src.backtest.models import BacktestResult, DailySnapshot, TradeRecord
 
@@ -14,8 +10,8 @@ logger = logging.getLogger(__name__)
 
 
 def _compute_monthly_returns(
-    snapshots: List[DailySnapshot],
-) -> Dict[int, Dict[int, float]]:
+    snapshots: list[DailySnapshot],
+) -> dict[int, dict[int, float]]:
     """
     Compute monthly return percentage for each (year, month).
     Returns dict: year -> {month -> pct, 13 -> ytd_pct}.
@@ -23,7 +19,7 @@ def _compute_monthly_returns(
     if not snapshots:
         return {}
 
-    monthly_vals: Dict[int, Dict[int, List[float]]] = {}
+    monthly_vals: dict[int, dict[int, list[float]]] = {}
     for snap in snapshots:
         dt = datetime.strptime(snap.date, "%Y-%m-%d").date()
         yr, mo = dt.year, dt.month
@@ -34,7 +30,7 @@ def _compute_monthly_returns(
             monthly_vals[yr][mo] = []
         monthly_vals[yr][mo].append(val)
 
-    res: Dict[int, Dict[int, float]] = {}
+    res: dict[int, dict[int, float]] = {}
     for yr in sorted(monthly_vals.keys()):
         res[yr] = {}
         yr_start_val = None
@@ -64,7 +60,7 @@ def _build_kpi_cards_html(res: BacktestResult) -> str:
     """Build HTML snippet for Executive Summary KPI dashboard cards."""
 
     def fmt_num(
-        v: Optional[float], suffix: str = "", default: str = "N/A", decimals: int = 2
+        v: float | None, suffix: str = "", default: str = "N/A", decimals: int = 2
     ) -> str:
         if v is None or np.isnan(v):
             return default
@@ -177,7 +173,7 @@ def _build_kpi_cards_html(res: BacktestResult) -> str:
     return html
 
 
-def _build_monthly_table_html(monthly_data: Dict[int, Dict[int, float]]) -> str:
+def _build_monthly_table_html(monthly_data: dict[int, dict[int, float]]) -> str:
     """Build HTML table for monthly returns heatmap."""
     if not monthly_data:
         return "<p>No monthly data available.</p>"
@@ -230,7 +226,7 @@ def _build_monthly_table_html(monthly_data: Dict[int, Dict[int, float]]) -> str:
     return html
 
 
-def _build_trade_log_table_html(trades: List[TradeRecord]) -> str:
+def _build_trade_log_table_html(trades: list[TradeRecord]) -> str:
     """Build HTML table for trade analysis log."""
     if not trades:
         return "<p>No trades executed during this simulation period.</p>"

@@ -1,13 +1,14 @@
-import pytest
-from unittest.mock import MagicMock
-from decimal import Decimal
 from datetime import datetime
+from decimal import Decimal
+from unittest.mock import MagicMock
+
 import jsonschema
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from src.core.models import AssetType, Signal, SignalType, TradeAction
 from src.dashboard.api import router
-from src.core.models import AssetType, TradeAction, SignalType, Signal, Holding
 
 PORTFOLIO_SCHEMA = {
     "type": "object",
@@ -258,16 +259,16 @@ def client_for_contracts():
     mock_config.sync.email_sync_interval_minutes = 15
 
     from src.dashboard.deps import (
-        get_portfolio_valuator,
-        get_signal_engine,
-        get_storage,
-        get_market_service,
-        get_portfolio_tracker,
-        get_rebalancer,
         get_config,
         get_kap_adapter,
         get_kap_analyzer,
+        get_market_service,
         get_notification_service,
+        get_portfolio_tracker,
+        get_portfolio_valuator,
+        get_rebalancer,
+        get_signal_engine,
+        get_storage,
     )
 
     app.dependency_overrides[get_portfolio_valuator] = lambda: mock_valuator

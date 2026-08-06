@@ -1,9 +1,9 @@
-import pytest
-from unittest.mock import patch
+from datetime import UTC, datetime
 from decimal import Decimal
-from datetime import datetime, timezone
+from unittest.mock import patch
+
 from src.core.models import AssetType, TradeAction
-from src.sync.models import SyncLog, PendingTrade
+from src.sync.models import PendingTrade, SyncLog
 
 
 def test_sync_endpoints(full_api_client):
@@ -12,8 +12,8 @@ def test_sync_endpoints(full_api_client):
         id="log1",
         source="email",
         status="success",
-        started_at=datetime.now(timezone.utc),
-        completed_at=datetime.now(timezone.utc),
+        started_at=datetime.now(UTC),
+        completed_at=datetime.now(UTC),
         summary="Sync OK",
         error_detail="",
     )
@@ -26,10 +26,10 @@ def test_sync_endpoints(full_api_client):
         action=TradeAction.BUY,
         quantity=Decimal("100"),
         price=Decimal("10.00"),
-        date=datetime.now(timezone.utc),
+        date=datetime.now(UTC),
         source="email",
         status="pending",
-        created_at=datetime.now(timezone.utc),
+        created_at=datetime.now(UTC),
     )
     mocks["storage"].get_pending_trades.return_value = [pt]
 
@@ -99,7 +99,7 @@ def test_sync_paste_and_browser_endpoints(full_api_client):
         mock_scrape.return_value = ParsedPortfolio(
             holdings=[],
             cash_balance=Decimal("1000"),
-            statement_date=datetime.now(timezone.utc),
+            statement_date=datetime.now(UTC),
         )
         res_brows = client.post("/api/sync/browser")
         assert res_brows.status_code == 200

@@ -1,8 +1,7 @@
-from decimal import Decimal
-from typing import List, Dict
 from collections import defaultdict
+from decimal import Decimal
 
-from src.core.models import Order, TradeAction, AssetType, MarketRegime
+from src.core.models import AssetType, MarketRegime, Order, TradeAction
 from src.core.taxonomy import TaxonomyRegistry
 from src.portfolio.models import PortfolioSummary
 
@@ -14,7 +13,7 @@ class RiskManager:
         self,
         max_asset_weight: float = 0.15,
         max_sector_weight: float = 0.30,
-        regime_scale_factors: Dict[MarketRegime, Decimal] = None,
+        regime_scale_factors: dict[MarketRegime, Decimal] = None,
     ):
         self.max_asset_weight = max_asset_weight
         self.max_sector_weight = max_sector_weight
@@ -26,15 +25,15 @@ class RiskManager:
 
     def filter_orders(
         self,
-        proposed_orders: List[Order],
+        proposed_orders: list[Order],
         summary: PortfolioSummary,
         current_regime: MarketRegime = MarketRegime.NEUTRAL,
-    ) -> List[Order]:
+    ) -> list[Order]:
         """Downsize or reject orders that violate risk limits."""
         filtered_orders = []
 
         # Current weights simulation
-        current_weights: Dict[str, Decimal] = (
+        current_weights: dict[str, Decimal] = (
             {k: Decimal(str(v)) for k, v in summary.allocation.items()}
             if summary.allocation
             else {}
@@ -47,7 +46,7 @@ class RiskManager:
             return proposed_orders
 
         # Build current sector weights from existing portfolio
-        sector_weights: Dict[AssetType, Decimal] = defaultdict(Decimal)
+        sector_weights: dict[AssetType, Decimal] = defaultdict(Decimal)
         for asset_code, weight in current_weights.items():
             asset_type = TaxonomyRegistry.classify(asset_code)
             sector_weights[asset_type] += weight

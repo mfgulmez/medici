@@ -1,8 +1,6 @@
 from datetime import datetime
-from typing import List, Optional
-from decimal import Decimal
 
-from src.core.models import Order, TradeAction, ExecutionStatus, AssetType
+from src.core.models import ExecutionStatus, Order, TradeAction
 
 
 class OrderExecutionSystem:
@@ -14,16 +12,15 @@ class OrderExecutionSystem:
 
     def process_orders(
         self,
-        orders: List[Order],
+        orders: list[Order],
         daily_changes: dict[str, float],
-        eval_time: Optional[datetime] = None,
-    ) -> List[Order]:
+        eval_time: datetime | None = None,
+    ) -> list[Order]:
         """Validate orders against execution constraints like Taban Lockup and TEFAS cutoff."""
         now = eval_time or datetime.now()
         current_minute_of_day = now.hour * 60 + now.minute
         cutoff_minute_of_day = self.tefas_cutoff_hour * 60 + self.tefas_cutoff_minute
 
-        from src.core.taxonomy import TaxonomyRegistry
 
         for order in orders:
             # TEFAS cutoff filter (Funds have 3-letter codes)

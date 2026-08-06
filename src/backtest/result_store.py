@@ -10,8 +10,9 @@ import logging
 import os
 import uuid
 from datetime import datetime
-from typing import Dict, List, Optional, Any
 from decimal import Decimal
+from typing import Any
+
 from filelock import FileLock
 
 from src.backtest.models import BacktestResult
@@ -61,14 +62,14 @@ class BacktestResultStore:
         self._lock_path = os.path.join(self.base_dir, "_index.json.lock")
         self._index = self._load_index()
 
-    def _load_index(self) -> List[Dict]:
+    def _load_index(self) -> list[dict]:
         """Load or initialize the results index."""
         if os.path.exists(self._index_path):
             try:
-                with open(self._index_path, "r", encoding="utf-8") as f:
+                with open(self._index_path, encoding="utf-8") as f:
                     data = json.load(f)
                     return _sanitize_floats(data)
-            except (json.JSONDecodeError, IOError):
+            except (OSError, json.JSONDecodeError):
                 logger.warning("Corrupted backtest index, reinitializing.")
         return []
 
@@ -85,7 +86,7 @@ class BacktestResultStore:
                 os.remove(temp_path)
             raise e
 
-    def _generate_id(self, result: BacktestResult, label: Optional[str] = None) -> str:
+    def _generate_id(self, result: BacktestResult, label: str | None = None) -> str:
         """Generate a descriptive file ID from result metadata."""
         import math
 
@@ -111,7 +112,7 @@ class BacktestResultStore:
 
         return f"bt_{ts}_{funds_str}_{sharpe_str}"
 
-    def save(self, result: BacktestResult, label: Optional[str] = None) -> str:
+    def save(self, result: BacktestResult, label: str | None = None) -> str:
         """
         Save a backtest result as JSON.
         """
@@ -156,7 +157,7 @@ class BacktestResultStore:
         logger.info(f"Saved backtest result: {result_id} ({meta['file_size_kb']}KB)")
         return result_id
 
-    def list_results(self, limit: int = 20) -> List[Dict]:
+    def list_results(self, limit: int = 20) -> list[dict]:
         """
         List saved results with summary metadata.
         Returns most recent first.
@@ -166,7 +167,7 @@ class BacktestResultStore:
         )
         return _sanitize_floats(sorted_results[:limit])
 
-    def load(self, result_id: str) -> Optional[BacktestResult]:
+    def load(self, result_id: str) -> BacktestResult | None:
         """
         Load a saved result by ID.
 
@@ -178,7 +179,7 @@ class BacktestResultStore:
             return None
 
         try:
-            with open(filepath, "r", encoding="utf-8") as f:
+            with open(filepath, encoding="utf-8") as f:
                 data = json.load(f)
             sanitized = _sanitize_floats(data)
             return BacktestResult.model_validate(sanitized)
@@ -188,7 +189,7 @@ class BacktestResultStore:
             logger.error(f"Failed to load backtest result {result_id}: {e}")
             return None
 
-    def compare(self, id1: str, id2: str) -> Optional[Dict[str, Any]]:
+    def compare(self, id1: str, id2: str) -> dict[str, Any] | None:
         """
         Compare two backtest results and return metric deltas.
 

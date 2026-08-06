@@ -1,5 +1,5 @@
-import pytest
 from decimal import Decimal
+
 from src.signals.indicators import TechnicalIndicators
 
 

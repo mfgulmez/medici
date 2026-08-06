@@ -1,7 +1,8 @@
 import logging
-from typing import Dict, Any, List
-import pandas as pd
 from datetime import datetime
+from typing import Any
+
+import pandas as pd
 
 logger = logging.getLogger(__name__)
 
@@ -13,7 +14,7 @@ class ISBankFetcher:
     """
 
     def __init__(self):
-        self._cache: Dict[str, Any] = {}
+        self._cache: dict[str, Any] = {}
 
     def get_stock_data(
         self, symbol: str, start_date: str = None
@@ -47,7 +48,7 @@ class ISBankFetcher:
 
         return None
 
-    def get_financial_ratios(self, symbols: List[str]) -> pd.DataFrame | None:
+    def get_financial_ratios(self, symbols: list[str]) -> pd.DataFrame | None:
         """
         Fetches financial ratios (F/K, PD/DD, etc.) for specified BIST symbols.
         """

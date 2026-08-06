@@ -1,12 +1,10 @@
-import pytest
-from unittest.mock import MagicMock, patch
-from decimal import Decimal
-from datetime import datetime, timezone
 import json
+from datetime import UTC, datetime
+from unittest.mock import MagicMock, patch
 
-from src.signals.kap_analyzer import KAPAnalyzer
-from src.notifications.service import NotificationService
 from src.core.models import KAPDisclosure
+from src.notifications.service import NotificationService
+from src.signals.kap_analyzer import KAPAnalyzer
 
 
 def test_kap_full_pipeline(db_adapter):
@@ -24,7 +22,7 @@ def test_kap_full_pipeline(db_adapter):
         "company_name": "TÜRK HAVA YOLLARI A.Ş.",
         "subject": "Yeni Uçak Siparişi Hakkında",
         "summary": "Şirketimiz 10 adet yeni uçak alım kararı vermiştir.",
-        "publish_date": datetime.now(timezone.utc),
+        "publish_date": datetime.now(UTC),
         "disclosure_class": "Özel Durum Açıklaması (Genel)",
         "event_type": "Yatırım Kararı",
     }

@@ -2,14 +2,15 @@ import logging
 import uuid
 from datetime import datetime
 from decimal import Decimal
+
 from src.core.config import SyncConfig
 from src.persistence.adapters.sqlite_adapter import SQLiteAdapter
 from src.portfolio.tracker import PortfolioTracker
 from src.sync.email_parser import EmailStatementParser
 from src.sync.excel_parser import ExcelStatementParser
-from src.sync.text_parser import TextStatementParser
+from src.sync.models import ParsedPortfolio, PendingTrade, SyncLog, SyncResult
 from src.sync.reconciler import Reconciler
-from src.sync.models import SyncResult, SyncLog, PendingTrade, ParsedPortfolio
+from src.sync.text_parser import TextStatementParser
 
 logger = logging.getLogger(__name__)
 
@@ -260,7 +261,6 @@ class SyncCoordinator:
         Processes uploaded Excel or CSV statement, reconciles against DB, and applies changes.
         """
         started_at = datetime.now()
-        errors = []
         parsed = self.excel_parser.parse_excel_statement(file_bytes, filename)
         if not parsed:
             return SyncResult(

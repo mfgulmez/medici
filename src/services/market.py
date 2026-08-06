@@ -1,5 +1,6 @@
 import logging
-from datetime import datetime, date
+from datetime import date, datetime
+
 from src.core.ports import MarketDataPort
 
 logger = logging.getLogger(__name__)

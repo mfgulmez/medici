@@ -1,18 +1,19 @@
 from __future__ import annotations
-from typing import Protocol
-from decimal import Decimal
+
 from datetime import date, datetime
+from decimal import Decimal
+from typing import Protocol
 
 from .models import (
-    PricePoint,
-    Trade,
     Holding,
-    PriceSnapshot,
-    Signal,
-    PortfolioSnapshot,
+    KAPDisclosure,
     Order,
     OrderResult,
-    KAPDisclosure,
+    PortfolioSnapshot,
+    PricePoint,
+    PriceSnapshot,
+    Signal,
+    Trade,
 )
 
 

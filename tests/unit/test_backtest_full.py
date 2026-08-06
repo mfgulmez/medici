@@ -1,17 +1,18 @@
-import pytest
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from unittest.mock import MagicMock
 
-from src.backtest.models import BacktestConfig
+import pytest
+
 from src.backtest.data_loader import HistoricalDataLoader
+from src.backtest.models import BacktestConfig
 from src.backtest.simulator import (
-    MockStorage,
     MockMarketService,
     MockOEMS,
+    MockStorage,
     _classify_asset,
 )
-from src.core.models import AssetType, TradeAction, Holding
+from src.core.models import AssetType, TradeAction
 
 
 @pytest.fixture
@@ -84,7 +85,6 @@ def test_backtest_engine_run():
     from src.backtest.engine import BacktestEngine
     from src.core.models import Signal, SignalType, TradeAction
     from src.portfolio.models import RebalanceOrder
-    from src.backtest.models import BacktestConfig
 
     cfg = BacktestConfig(
         start_date=date(2026, 1, 1),
@@ -111,7 +111,7 @@ def test_backtest_engine_run():
             action=TradeAction.BUY,
             confidence=80,
             message="test",
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
         )
     ]
 

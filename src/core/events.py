@@ -1,6 +1,6 @@
-from enum import Enum
-from typing import Any, Dict, Optional
 from datetime import datetime
+from enum import Enum
+from typing import Any
 
 
 class EventType(Enum):
@@ -30,7 +30,7 @@ class MarketEvent(Event):
         date: datetime,
         asset_code: str,
         price: float,
-        extra_data: Optional[Dict[str, Any]] = None,
+        extra_data: dict[str, Any] | None = None,
     ):
         self._type = EventType.MARKET
         self.date = date
@@ -74,8 +74,8 @@ class OrderEvent(Event):
         action: str,
         quantity: float,
         order_type: str = "MARKET",
-        limit_price: Optional[float] = None,
-        stop_price: Optional[float] = None,
+        limit_price: float | None = None,
+        stop_price: float | None = None,
     ):
         self._type = EventType.ORDER
         self.asset_code = asset_code

@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from decimal import Decimal
+
 from src.core.models import AssetType, TradeAction
 
 

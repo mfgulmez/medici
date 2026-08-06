@@ -1,17 +1,16 @@
-import pytest
-from decimal import Decimal
 from datetime import date, datetime
+from decimal import Decimal
 
 from src.core.models import (
+    AssetType,
+    Order,
+    PricePoint,
     Signal,
     SignalType,
     TradeAction,
-    AssetType,
-    PricePoint,
-    Order,
 )
-from src.portfolio.models import PortfolioSummary, HoldingSummary
 from src.portfolio.allocator import PortfolioAllocator
+from src.portfolio.models import PortfolioSummary
 from src.portfolio.risk_manager import RiskManager
 from src.signals.models import SignalContext
 

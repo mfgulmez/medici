@@ -7,10 +7,11 @@ These tests verify that:
 3. _forward_fill() respects simulation_end_date boundary
 """
 
-import pytest
 from datetime import date, timedelta
 from decimal import Decimal
 from unittest.mock import MagicMock
+
+import pytest
 
 from src.backtest.data_loader import HistoricalDataLoader
 from src.backtest.simulator import MockMarketService
@@ -98,7 +99,7 @@ class TestLookAheadBiasProtection:
         # Check that the fill loop stopped at simulation_end_date
         d = date(2025, 6, 11)
         while d <= date(2025, 6, 20):
-            dt_str = d.strftime("%Y-%m-%d")
+            d.strftime("%Y-%m-%d")
             # If data exists, it should be from original load, not from forward fill
             # The key test: forward_fill should not have run past simulation_end_date
             d += timedelta(days=1)

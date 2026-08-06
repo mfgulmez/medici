@@ -1,11 +1,10 @@
-import pytest
 from datetime import date
 from decimal import Decimal
 from unittest.mock import MagicMock
 
+from src.backtest.data_loader import HistoricalDataLoader
 from src.backtest.models import BacktestConfig, BacktestResult, DailySnapshot
 from src.backtest.monte_carlo import MonteCarloValidator, NoisyDataLoader
-from src.backtest.data_loader import HistoricalDataLoader
 
 
 def create_dummy_backtest_result():

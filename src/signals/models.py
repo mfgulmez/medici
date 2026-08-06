@@ -1,8 +1,7 @@
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import List
 
-from src.core.models import PricePoint, AssetType
+from src.core.models import AssetType, PricePoint
 
 
 @dataclass
@@ -19,7 +18,7 @@ class SignalContext:
     asset_code: str
     current_price: Decimal
     cost_basis: Decimal = Decimal("0.0")
-    price_history: List[PricePoint] = None
+    price_history: list[PricePoint] = None
     policy_rate: Decimal = Decimal("50.0")
     inflation_rate: float = 0.35  # e.g., 0.35
     asset_type: AssetType = AssetType.EQUITY

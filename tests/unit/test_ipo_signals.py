@@ -1,16 +1,15 @@
-from decimal import Decimal
 from datetime import date
-import pytest
+from decimal import Decimal
 from unittest.mock import MagicMock
 
-from src.core.models import MarketRegime, SignalType, TradeAction, AssetType, PricePoint
-from src.signals.rules import StrategyRules, check_ipo_alert, CeilingBreakRule
-from src.signals.models import SignalContext
+from src.core.models import AssetType, MarketRegime, PricePoint, SignalType, TradeAction
 from src.signals.engine import SignalEngine
+from src.signals.models import SignalContext
+from src.signals.rules import CeilingBreakRule, StrategyRules, check_ipo_alert
 
 
 def test_check_ipo_alert_bull_regime():
-    rules = StrategyRules()
+    StrategyRules()
     ipos = [
         {
             "company": "Test A.S.",
@@ -30,7 +29,7 @@ def test_check_ipo_alert_bull_regime():
 
 
 def test_check_ipo_alert_neutral_regime():
-    rules = StrategyRules()
+    StrategyRules()
     ipos = [
         {
             "company": "Test A.S.",
@@ -47,7 +46,7 @@ def test_check_ipo_alert_neutral_regime():
 
 
 def test_check_ipo_alert_bear_regime():
-    rules = StrategyRules()
+    StrategyRules()
     ipos = [
         {
             "company": "Test A.S.",
@@ -64,7 +63,7 @@ def test_check_ipo_alert_bear_regime():
 
 
 def test_check_ipo_alert_filters_non_active():
-    rules = StrategyRules()
+    StrategyRules()
     ipos = [
         {"company": "Upcoming A.S.", "asset_code": "UPC", "status": "UPCOMING"},
         {"company": "Completed A.S.", "asset_code": "CMP", "status": "COMPLETED"},
@@ -74,7 +73,7 @@ def test_check_ipo_alert_filters_non_active():
 
 
 def test_check_ceiling_break_locked():
-    rules = StrategyRules()
+    StrategyRules()
     ctx = SignalContext(
         asset_code="TEST",
         asset_type=AssetType.IPO,
@@ -92,7 +91,7 @@ def test_check_ceiling_break_locked():
 
 
 def test_check_ceiling_break_broken():
-    rules = StrategyRules()
+    StrategyRules()
     ctx = SignalContext(
         asset_code="TEST",
         asset_type=AssetType.IPO,
@@ -114,7 +113,7 @@ def test_check_ceiling_break_broken():
 
 
 def test_check_ceiling_break_insufficient_history():
-    rules = StrategyRules()
+    StrategyRules()
     ctx = SignalContext(
         asset_code="TEST",
         asset_type=AssetType.IPO,

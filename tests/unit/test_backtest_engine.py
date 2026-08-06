@@ -1,11 +1,10 @@
-import pytest
 from datetime import date
 from decimal import Decimal
 from unittest.mock import MagicMock
 
-from src.backtest.models import BacktestConfig
-from src.backtest.engine import BacktestEngine
 from src.backtest.data_loader import HistoricalDataLoader
+from src.backtest.engine import BacktestEngine
+from src.backtest.models import BacktestConfig
 
 
 def test_backtest_engine_initialization():

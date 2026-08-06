@@ -1,5 +1,5 @@
+
 import numpy as np
-from typing import Dict, List, Optional, Union
 
 
 class PerformanceMetrics:
@@ -70,7 +70,7 @@ class PerformanceMetrics:
         return annualized_return / max_drawdown
 
     @staticmethod
-    def max_drawdown(equity_curve: np.ndarray) -> Dict:
+    def max_drawdown(equity_curve: np.ndarray) -> dict:
         """
         Calculate maximum drawdown and its duration.
         """
@@ -133,7 +133,7 @@ class PerformanceMetrics:
     @staticmethod
     def alpha_beta(
         returns: np.ndarray, benchmark_returns: np.ndarray, risk_free_rate: float
-    ) -> Dict:
+    ) -> dict:
         """
         Calculate Alpha and Beta using CAPM regression.
         """
@@ -286,7 +286,7 @@ class PerformanceMetrics:
         return float(positive_sum / negative_sum)
 
     @staticmethod
-    def profit_factor(trade_pnls: List[float]) -> float:
+    def profit_factor(trade_pnls: list[float]) -> float:
         """
         Profit Factor: Gross profit / gross loss
         """
@@ -303,7 +303,7 @@ class PerformanceMetrics:
         return float(gross_profit / gross_loss)
 
     @staticmethod
-    def win_rate(trade_pnls: List[float]) -> Dict:
+    def win_rate(trade_pnls: list[float]) -> dict:
         """
         Calculate win rate and average win/loss.
         """
@@ -341,7 +341,7 @@ class PerformanceMetrics:
         }
 
     @staticmethod
-    def expectancy(trade_pnls: List[float]) -> float:
+    def expectancy(trade_pnls: list[float]) -> float:
         """
         Expectancy: (win_rate * avg_win) - (loss_rate * abs(avg_loss))
         """
@@ -356,7 +356,7 @@ class PerformanceMetrics:
         )
 
     @staticmethod
-    def max_consecutive(trade_pnls: List[float]) -> Dict:
+    def max_consecutive(trade_pnls: list[float]) -> dict:
         """
         Calculate maximum consecutive wins and losses.
         """
@@ -451,7 +451,7 @@ class PerformanceMetrics:
         return dd_pct
 
     @staticmethod
-    def return_distribution(returns: np.ndarray) -> Dict[str, float]:
+    def return_distribution(returns: np.ndarray) -> dict[str, float]:
         """
         Calculate return distribution statistics (skewness, kurtosis, percentiles, std).
         """
@@ -488,7 +488,7 @@ class PerformanceMetrics:
         }
 
     @staticmethod
-    def trade_analytics(trade_records: List) -> Dict:
+    def trade_analytics(trade_records: list) -> dict:
         """
         Advanced trade-level analytics from a list of TradeRecord objects.
         Computes average holding duration, best/worst trade PnL, asset breakdown.
@@ -508,7 +508,7 @@ class PerformanceMetrics:
             for t in trade_records
             if hasattr(t, "pnl") and t.pnl is not None
         ]
-        assets: Dict[str, Dict] = {}
+        assets: dict[str, dict] = {}
 
         for t in trade_records:
             ac = getattr(t, "asset_code", "UNKNOWN")
@@ -539,9 +539,9 @@ class PerformanceMetrics:
         returns: np.ndarray,
         equity_curve: np.ndarray,
         benchmark_returns: np.ndarray,
-        trade_pnls: List[float],
+        trade_pnls: list[float],
         risk_free_rate: float,
-    ) -> Dict:
+    ) -> dict:
         """
         Convenience method that computes all metrics.
         """

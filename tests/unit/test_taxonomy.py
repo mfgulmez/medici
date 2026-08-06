@@ -1,7 +1,7 @@
-import pytest
 from decimal import Decimal
-from src.core.taxonomy import TaxonomyRegistry
+
 from src.core.models import AssetType
+from src.core.taxonomy import TaxonomyRegistry
 
 
 def test_taxonomy_classify():

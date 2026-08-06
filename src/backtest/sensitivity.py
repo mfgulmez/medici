@@ -7,8 +7,8 @@ versus broad robust plateaus.
 """
 
 import logging
-from typing import Dict, List, Optional, Any
 from dataclasses import dataclass
+from typing import Any
 
 from src.backtest.engine import BacktestEngine
 from src.signals.rules import StrategyRules
@@ -38,12 +38,12 @@ class SensitivityAnalyzer:
 
     def analyze_2d(
         self,
-        funds: List[str],
+        funds: list[str],
         param1_name: str = "rsi_oversold",
-        param1_range: List[Any] = None,
+        param1_range: list[Any] = None,
         param2_name: str = "dip_buy_atr_multiplier",
-        param2_range: List[Any] = None,
-    ) -> Dict[str, Any]:
+        param2_range: list[Any] = None,
+    ) -> dict[str, Any]:
         """
         Run 2D sensitivity analysis over param1 and param2 ranges.
 
@@ -60,7 +60,7 @@ class SensitivityAnalyzer:
         if param2_range is None:
             param2_range = [1.5, 2.0, 2.5, 3.0]
 
-        points: List[SensitivityPoint] = []
+        points: list[SensitivityPoint] = []
         sharpe_matrix = []
 
         base_rules = getattr(self.engine.signal_engine, "rules", {})

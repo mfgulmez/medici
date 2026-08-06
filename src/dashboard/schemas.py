@@ -1,6 +1,7 @@
-from pydantic import BaseModel, Field, field_validator
-from typing import Any, Optional
 from decimal import Decimal
+from typing import Any
+
+from pydantic import BaseModel, Field, field_validator
 
 
 class PortfolioResponse(BaseModel):
@@ -24,7 +25,7 @@ class SignalResponse(BaseModel):
     message: str
     created_at: str
     is_active: bool
-    details: Optional[dict[str, Any]] = None
+    details: dict[str, Any] | None = None
 
 
 class MarketResponse(BaseModel):
@@ -40,7 +41,7 @@ class TradeRequest(BaseModel):
     quantity: str = Field(max_length=30)
     price: str = Field(max_length=30)
     notes: str = Field(default="", max_length=500)
-    timestamp: Optional[str] = Field(default=None, max_length=30)
+    timestamp: str | None = Field(default=None, max_length=30)
 
     @field_validator("quantity", "price")
     @classmethod

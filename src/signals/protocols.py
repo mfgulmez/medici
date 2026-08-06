@@ -1,4 +1,5 @@
-from typing import Protocol, Optional
+from typing import Protocol
+
 from src.core.models import Signal
 from src.signals.models import SignalContext
 
@@ -9,4 +10,4 @@ class IRule(Protocol):
     Any class implementing this protocol must provide an evaluate method.
     """
 
-    def evaluate(self, ctx: SignalContext) -> Optional[Signal]: ...
+    def evaluate(self, ctx: SignalContext) -> Signal | None: ...

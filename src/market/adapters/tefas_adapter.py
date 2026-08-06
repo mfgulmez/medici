@@ -1,14 +1,12 @@
 import logging
-import time
 from datetime import date
 from decimal import Decimal
-from typing import Optional
-
-from src.core.models import PricePoint
-from src.core.exceptions import DataFetchError
 
 import requests
 import requests.api
+
+from src.core.exceptions import DataFetchError
+from src.core.models import PricePoint
 
 old_session_request = requests.Session.request
 
@@ -47,7 +45,7 @@ class TEFASAdapter:
             logger.warning("pytefas is not installed. TEFASAdapter will fail on fetch.")
 
     def get_fund_price(
-        self, fund_code: str, target_date: Optional[date] = None
+        self, fund_code: str, target_date: date | None = None
     ) -> Decimal:
         """Get the latest NAV for a fund. If date is None, gets the latest available within the last 7 days."""
         if Crawler is None:
@@ -102,7 +100,6 @@ class TEFASAdapter:
 
         import pandas as pd
         from dateutil.relativedelta import relativedelta
-        import time
 
         c = Crawler()
         all_data = pd.DataFrame()
@@ -252,6 +249,7 @@ class TEFASAdapter:
             {'buy_valor_days': int, 'sell_valor_days': int}
         """
         import re
+
         import httpx
 
         try:

@@ -1,6 +1,5 @@
-from decimal import Decimal
-from typing import List, Optional
 import math
+from decimal import Decimal
 
 
 class TechnicalIndicators:
@@ -8,8 +7,8 @@ class TechnicalIndicators:
 
     @staticmethod
     def annualized_volatility(
-        prices: List[Decimal], period: int = 20
-    ) -> Optional[float]:
+        prices: list[Decimal], period: int = 20
+    ) -> float | None:
         """Calculates historical annualized volatility (std dev of daily returns * sqrt(252))."""
         if len(prices) <= period or period < 2:
             return None
@@ -34,11 +33,11 @@ class TechnicalIndicators:
 
     @staticmethod
     def atr(
-        prices: List[Decimal],
-        highs: List[Decimal] = None,
-        lows: List[Decimal] = None,
+        prices: list[Decimal],
+        highs: list[Decimal] = None,
+        lows: list[Decimal] = None,
         period: int = 14,
-    ) -> Optional[float]:
+    ) -> float | None:
         """Calculates Average True Range using Wilder's smoothing. Falls back to close difference if highs/lows missing."""
         if len(prices) <= period or period < 1:
             return None
@@ -80,14 +79,14 @@ class TechnicalIndicators:
         return atr_val
 
     @staticmethod
-    def sma(prices: List[Decimal], period: int) -> Optional[Decimal]:
+    def sma(prices: list[Decimal], period: int) -> Decimal | None:
         """Simple Moving Average. Returns None if insufficient data."""
         if len(prices) < period or period <= 0:
             return None
         return sum(prices[-period:]) / Decimal(period)
 
     @staticmethod
-    def rsi(prices: List[Decimal], period: int = 14) -> Optional[float]:
+    def rsi(prices: list[Decimal], period: int = 14) -> float | None:
         """Relative Strength Index (0-100) using Wilder's smoothing. Returns None if insufficient data."""
         if len(prices) <= period or period <= 0:
             return None
@@ -127,7 +126,7 @@ class TechnicalIndicators:
         return float((current - reference) / reference)
 
     @staticmethod
-    def momentum(prices: List[Decimal], period: int = 30) -> Optional[float]:
+    def momentum(prices: list[Decimal], period: int = 30) -> float | None:
         """Rate of change over period. Returns percentage."""
         if len(prices) <= period or period <= 0:
             return None
@@ -139,8 +138,8 @@ class TechnicalIndicators:
 
     @staticmethod
     def sma_crossover(
-        prices: List[Decimal], short_period: int = 20, long_period: int = 50
-    ) -> Optional[str]:
+        prices: list[Decimal], short_period: int = 20, long_period: int = 50
+    ) -> str | None:
         """Detect SMA crossover.
         Returns: 'GOLDEN_CROSS' (bullish), 'DEATH_CROSS' (bearish), 'NONE', or None if insufficient data.
         """
@@ -166,7 +165,7 @@ class TechnicalIndicators:
         return "NONE"
 
     @staticmethod
-    def ema(prices: List[Decimal], period: int = 20) -> Optional[Decimal]:
+    def ema(prices: list[Decimal], period: int = 20) -> Decimal | None:
         if len(prices) < period or period <= 0:
             return None
 
@@ -183,8 +182,8 @@ class TechnicalIndicators:
 
     @staticmethod
     def macd(
-        prices: List[Decimal], fast: int = 12, slow: int = 26, signal: int = 9
-    ) -> Optional[dict]:
+        prices: list[Decimal], fast: int = 12, slow: int = 26, signal: int = 9
+    ) -> dict | None:
         if len(prices) < slow + signal or slow <= 0 or signal <= 0 or fast <= 0:
             return None
 
@@ -229,8 +228,8 @@ class TechnicalIndicators:
 
     @staticmethod
     def bollinger_bands(
-        prices: List[Decimal], period: int = 20, num_std: float = 2.0
-    ) -> Optional[dict]:
+        prices: list[Decimal], period: int = 20, num_std: float = 2.0
+    ) -> dict | None:
         if len(prices) < period or period <= 0:
             return None
 
@@ -260,8 +259,8 @@ class TechnicalIndicators:
 
     @staticmethod
     def stochastic(
-        prices: List[Decimal], k_period: int = 14, d_period: int = 3
-    ) -> Optional[dict]:
+        prices: list[Decimal], k_period: int = 14, d_period: int = 3
+    ) -> dict | None:
         if len(prices) < k_period + d_period - 1 or k_period <= 0 or d_period <= 0:
             return None
 
@@ -297,7 +296,7 @@ class TechnicalIndicators:
         return {"k": current_k, "d": d_val, "signal": signal}
 
     @staticmethod
-    def adx(prices: List[Decimal], period: int = 14) -> Optional[dict]:
+    def adx(prices: list[Decimal], period: int = 14) -> dict | None:
         if len(prices) <= period * 2 or period < 1:
             return None
 
@@ -336,7 +335,7 @@ class TechnicalIndicators:
         smoothed_tr = smooth(tr_list, period)
 
         dx_list = []
-        for p, m, t in zip(smoothed_plus_dm, smoothed_minus_dm, smoothed_tr):
+        for p, m, t in zip(smoothed_plus_dm, smoothed_minus_dm, smoothed_tr, strict=False):
             if t == Decimal(0):
                 continue
             plus_di = (p / t) * Decimal(100)

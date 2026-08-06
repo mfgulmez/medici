@@ -1,12 +1,10 @@
-from typing import Optional
-from datetime import datetime, timezone
-import uuid
-from decimal import Decimal
 import logging
+import uuid
+from datetime import UTC, datetime
 
 from src.core.models import Signal, SignalType, TradeAction
-from src.signals.models import SignalContext
 from src.signals.indicators import TechnicalIndicators
+from src.signals.models import SignalContext
 from src.signals.protocols import IRule
 
 logger = logging.getLogger(__name__)
@@ -17,7 +15,7 @@ class BollingerRule(IRule):
         self.period = period
         self.num_std = num_std
 
-    def evaluate(self, ctx: SignalContext) -> Optional[Signal]:
+    def evaluate(self, ctx: SignalContext) -> Signal | None:
         prices = [p.price for p in ctx.price_history]
         bb_result = TechnicalIndicators.bollinger_bands(
             prices, period=self.period, num_std=self.num_std
@@ -41,7 +39,7 @@ class BollingerRule(IRule):
                 action=TradeAction.BUY,
                 confidence=70,
                 message=f"Price ({ctx.current_price:.2f}) dropped below lower Bollinger Band ({bb_result['lower']:.2f}).",
-                created_at=datetime.now(timezone.utc),
+                created_at=datetime.now(UTC),
                 is_active=True,
                 id=str(uuid.uuid4()),
             )
@@ -52,7 +50,7 @@ class BollingerRule(IRule):
                 action=TradeAction.SELL,
                 confidence=70,
                 message=f"Price ({ctx.current_price:.2f}) broke above upper Bollinger Band ({bb_result['upper']:.2f}).",
-                created_at=datetime.now(timezone.utc),
+                created_at=datetime.now(UTC),
                 is_active=True,
                 id=str(uuid.uuid4()),
             )

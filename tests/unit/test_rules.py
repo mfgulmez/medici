@@ -1,33 +1,31 @@
-import pytest
-from decimal import Decimal
 from datetime import date, datetime
+from decimal import Decimal
 from unittest.mock import patch
 
 from src.core.models import (
-    MarketRegime,
+    AssetType,
+    KAPDisclosure,
+    PricePoint,
     SignalType,
     TradeAction,
-    AssetType,
-    PricePoint,
-    KAPDisclosure,
-)
-from src.signals.rules import (
-    StrategyRules,
-    DipBuyRule,
-    ProfitTakeRule,
-    RSIRule,
-    SMACrossoverRule,
-    RateCutRule,
-    VolatilityRule,
-    CeilingBreakRule,
-    check_kap_alert,
 )
 from src.signals.models import SignalContext
+from src.signals.rules import (
+    CeilingBreakRule,
+    DipBuyRule,
+    ProfitTakeRule,
+    RateCutRule,
+    RSIRule,
+    SMACrossoverRule,
+    StrategyRules,
+    VolatilityRule,
+    check_kap_alert,
+)
 
 
 @patch("src.signals.rules.TechnicalIndicators.atr", return_value=1.0)
 def test_check_dip_buy_triggered(mock_atr):
-    rules = StrategyRules(dip_buy_atr_multiplier=2.0)
+    StrategyRules(dip_buy_atr_multiplier=2.0)
     history = [
         PricePoint(date=date(2026, 1, 1), price=Decimal("10.00")),
         PricePoint(date=date(2026, 1, 2), price=Decimal("10.00")),
@@ -51,7 +49,7 @@ def test_check_dip_buy_triggered(mock_atr):
 
 @patch("src.signals.rules.TechnicalIndicators.atr", return_value=1.0)
 def test_check_dip_buy_not_triggered(mock_atr):
-    rules = StrategyRules(dip_buy_atr_multiplier=2.0)
+    StrategyRules(dip_buy_atr_multiplier=2.0)
     history = [
         PricePoint(date=date(2026, 1, 1), price=Decimal("10.00")),
         PricePoint(date=date(2026, 1, 2), price=Decimal("10.00")),
@@ -72,7 +70,7 @@ def test_check_dip_buy_not_triggered(mock_atr):
 
 @patch("src.signals.rules.TechnicalIndicators.atr", return_value=1.0)
 def test_check_dip_buy_unowned_asset_market_dip(mock_atr):
-    rules = StrategyRules(dip_buy_atr_multiplier=2.0)
+    StrategyRules(dip_buy_atr_multiplier=2.0)
     history = [
         PricePoint(date=date(2026, 1, 1), price=Decimal("10.00")),
         PricePoint(date=date(2026, 1, 2), price=Decimal("10.00")),
@@ -95,7 +93,7 @@ def test_check_dip_buy_unowned_asset_market_dip(mock_atr):
 
 @patch("src.signals.rules.TechnicalIndicators.atr", return_value=1.0)
 def test_check_profit_take_triggered(mock_atr):
-    rules = StrategyRules(profit_take_atr_multiplier=3.0)
+    StrategyRules(profit_take_atr_multiplier=3.0)
     history = [
         PricePoint(date=date(2026, 1, 1), price=Decimal("10.00")),
         PricePoint(date=date(2026, 1, 2), price=Decimal("10.00")),
@@ -118,7 +116,7 @@ def test_check_profit_take_triggered(mock_atr):
 
 
 def test_check_rsi():
-    rules = StrategyRules(rsi_oversold=30, rsi_overbought=70)
+    StrategyRules(rsi_oversold=30, rsi_overbought=70)
     # Generate 15 points to calculate RSI 14
     # All up -> RSI 100
     history_up = [
@@ -150,7 +148,7 @@ def test_check_rsi():
 
 
 def test_check_ceiling_break():
-    rules = StrategyRules()
+    StrategyRules()
     # Prev close 10. Current price 9.50 (-5% from 10, ceiling broken since < 9.5%)
     history = [
         PricePoint(date=date(2026, 1, 1), price=Decimal("9.00")),
@@ -177,7 +175,7 @@ def test_check_ceiling_break():
 
 
 def test_check_kap_alert():
-    rules = StrategyRules()
+    StrategyRules()
     disc = KAPDisclosure(
         disclosure_index=1,
         stock_code="TIE",
@@ -203,7 +201,7 @@ def test_check_kap_alert():
     "src.signals.rules.TechnicalIndicators.sma_crossover", return_value="GOLDEN_CROSS"
 )
 def test_check_sma_crossover(mock_sma):
-    rules = StrategyRules()
+    StrategyRules()
     ctx = SignalContext(
         asset_code="TIE",
         asset_type=AssetType.EQUITY,
@@ -220,7 +218,7 @@ def test_check_sma_crossover(mock_sma):
 
 
 def test_check_rate_cut():
-    rules = StrategyRules()
+    StrategyRules()
     ctx = SignalContext(
         asset_code="TIE",
         asset_type=AssetType.EQUITY,
@@ -238,7 +236,7 @@ def test_check_rate_cut():
 
 @patch("src.signals.rules.TechnicalIndicators.annualized_volatility", return_value=0.30)
 def test_check_volatility(mock_vol):
-    rules = StrategyRules()
+    StrategyRules()
     ctx = SignalContext(
         asset_code="TIE",
         asset_type=AssetType.EQUITY,

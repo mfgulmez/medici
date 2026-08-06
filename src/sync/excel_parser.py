@@ -1,12 +1,13 @@
 import io
-import re
 import logging
-from decimal import Decimal
+import re
 from datetime import datetime
+from decimal import Decimal
+
 import pandas as pd
 
 from src.core.models import AssetType
-from src.sync.models import ParsedPortfolio, ParsedHolding
+from src.sync.models import ParsedHolding, ParsedPortfolio
 
 logger = logging.getLogger(__name__)
 
@@ -56,7 +57,7 @@ class ExcelStatementParser:
             df.columns = [str(col).strip().lower() for col in df.columns]
 
             # Iterate through rows searching for holdings and cash
-            for index, row in df.iterrows():
+            for _index, row in df.iterrows():
                 row_vals = [str(val).strip() for val in row.values if pd.notna(val)]
                 row_str = " ".join(row_vals).lower()
 

@@ -1,10 +1,11 @@
-from unittest.mock import MagicMock, patch
-from decimal import Decimal
 from datetime import date
+from decimal import Decimal
+from unittest.mock import MagicMock, patch
+
 import pytest
 
-from src.market.adapters.tefas_adapter import TEFASAdapter
 from src.core.exceptions import DataFetchError
+from src.market.adapters.tefas_adapter import TEFASAdapter
 
 
 def test_get_fund_price_success():

@@ -1,5 +1,6 @@
 import xml.etree.ElementTree as ET
 from decimal import Decimal
+
 import httpx
 
 from src.core.exceptions import DataFetchError
@@ -88,11 +89,13 @@ class TCMBAdapter:
 
     def get_exchange_rate_history(self, currency: str, start_date, end_date) -> list:
         """Fetch historical exchange rate using yfinance."""
-        import yfinance as yf
-        import pandas as pd
-        from src.core.models import PricePoint
-        from datetime import date
         import logging
+        from datetime import date
+
+        import pandas as pd
+        import yfinance as yf
+
+        from src.core.models import PricePoint
 
         start_str = (
             start_date.strftime("%Y-%m-%d")

@@ -1,5 +1,4 @@
 import os
-import pytest
 from datetime import date
 from decimal import Decimal
 
@@ -10,11 +9,11 @@ from src.backtest.models import (
     TradeRecord,
 )
 from src.backtest.plotter import (
-    generate_html_report,
-    _compute_monthly_returns,
     _build_kpi_cards_html,
     _build_monthly_table_html,
     _build_trade_log_table_html,
+    _compute_monthly_returns,
+    generate_html_report,
 )
 
 
@@ -202,7 +201,7 @@ def test_generate_html_report(tmp_path):
     assert out_path == report_file
     assert os.path.exists(report_file)
 
-    with open(report_file, "r", encoding="utf-8") as f:
+    with open(report_file, encoding="utf-8") as f:
         content = f.read()
         assert "Medici Quant Backtest Dashboard" in content
         assert "Executive Summary & Key Performance Indicators" in content

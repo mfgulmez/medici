@@ -1,15 +1,13 @@
-from fastapi import APIRouter, HTTPException, Depends
-from typing import Any
 import logging
-from decimal import Decimal
 
-from src.dashboard.schemas import SignalResponse
+from fastapi import APIRouter, Depends, HTTPException
+
 from src.dashboard.deps import (
-    get_signal_service,
     get_portfolio_valuator,
     get_rebalancer,
+    get_signal_service,
 )
-from src.core.models import TradeAction
+from src.dashboard.schemas import SignalResponse
 
 logger = logging.getLogger(__name__)
 

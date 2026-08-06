@@ -1,12 +1,11 @@
-import pytest
-from decimal import Decimal
 from datetime import datetime
+from decimal import Decimal
+
 from src.scripts.dump_isbank_dom import parse_turkish_number
 from src.sync.models import (
-    BankAccountDetail,
     AccountTransaction,
+    BankAccountDetail,
     ParsedPortfolio,
-    ReconciliationReport,
 )
 
 
@@ -63,8 +62,8 @@ def test_parsed_portfolio_with_accounts():
 
 
 def test_parse_zero_balance_gold():
-    from src.sync.text_parser import TextStatementParser
     from src.core.models import AssetType
+    from src.sync.text_parser import TextStatementParser
 
     text_parser = TextStatementParser()
     raw_text = """

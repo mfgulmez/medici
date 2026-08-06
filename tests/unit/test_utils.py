@@ -1,6 +1,6 @@
-import pytest
 from decimal import Decimal
-from src.core.utils import parse_turkish_number, normalize_rate
+
+from src.core.utils import normalize_rate, parse_turkish_number
 
 
 def test_parse_turkish_number():

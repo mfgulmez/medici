@@ -1,15 +1,14 @@
-import pytest
 from datetime import date
 from decimal import Decimal
 from unittest.mock import MagicMock
 
+from src.backtest.engine import BacktestEngine
 from src.backtest.models import (
     BacktestConfig,
     BacktestResult,
     DailySnapshot,
     OptimizationResult,
 )
-from src.backtest.engine import BacktestEngine
 from src.backtest.walk_forward import WalkForwardAnalyzer
 
 

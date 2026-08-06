@@ -1,8 +1,8 @@
-import pytest
-from unittest.mock import MagicMock
 from decimal import Decimal
-from src.sync.coordinator import SyncCoordinator
+from unittest.mock import MagicMock
+
 from src.core.config import SyncConfig
+from src.sync.coordinator import SyncCoordinator
 
 
 def test_coordinator_excel_and_text_sync():

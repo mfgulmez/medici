@@ -1,13 +1,12 @@
 import logging
-from typing import Optional, List, Dict
-from datetime import date, datetime, timedelta, timezone
-from decimal import Decimal
 import uuid
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 
-from src.core.models import AssetType, TradeAction, Trade, PortfolioSnapshot, Holding
+from src.backtest.data_loader import HistoricalDataLoader
+from src.core.models import AssetType, Trade, TradeAction
 from src.market.service import MarketDataService
 from src.portfolio.tracker import PortfolioTracker
-from src.backtest.data_loader import HistoricalDataLoader
 
 logger = logging.getLogger(__name__)
 
@@ -100,7 +99,7 @@ class MockMarketService(MarketDataService):
                 history.append(PricePoint(date=d, price=p, high=p, low=p))
         return history
 
-    def fetch_market_data(self, asset_code: str, start_date: str) -> Dict:
+    def fetch_market_data(self, asset_code: str, start_date: str) -> dict:
         return {}
 
 
@@ -194,13 +193,13 @@ class MockOEMS:
 
         self.simulate_valor = getattr(config, "simulate_valor", True)
         self.simulate_stopaj = getattr(config, "simulate_stopaj", True)
-        self.executed_trades: List[Trade] = []
+        self.executed_trades: list[Trade] = []
         self.trade_records = []
 
         # Pending settlements: list of (settlement_date, amount)
-        self.pending_settlements: List[Dict] = []
+        self.pending_settlements: list[dict] = []
         # Pending orders for limit/stop execution
-        self.pending_orders: List[Dict] = []
+        self.pending_orders: list[dict] = []
 
     def process_settlements(self, current_date: date):
         """Credit cash from settled trades."""
@@ -268,9 +267,9 @@ class MockOEMS:
         action: TradeAction,
         quantity: Decimal,
         order_type: str = "MARKET",
-        limit_price: Optional[Decimal] = None,
-        stop_price: Optional[Decimal] = None,
-    ) -> Optional[Trade]:
+        limit_price: Decimal | None = None,
+        stop_price: Decimal | None = None,
+    ) -> Trade | None:
         """Execute a simulated trade with realistic cost modeling or queue if limit/stop."""
         if order_type != "MARKET":
             self.pending_orders.append(
@@ -377,7 +376,7 @@ class MockOEMS:
                             asset_type=actual_asset_type,
                             quantity=quantity,
                             cost_basis=exec_price,
-                            purchase_date=datetime.now(timezone.utc),
+                            purchase_date=datetime.now(UTC),
                         )
                     )
                 self.executed_trades.append(trade)

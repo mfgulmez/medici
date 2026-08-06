@@ -1,10 +1,10 @@
-import pytest
-from unittest.mock import MagicMock, patch
 from decimal import Decimal
-from datetime import datetime
+from unittest.mock import MagicMock
 
-from src.market.service import MarketDataService
+import pytest
+
 from src.market.cache import MarketCache
+from src.market.service import MarketDataService
 
 
 @pytest.fixture

@@ -1,13 +1,12 @@
 """Rolling covariance and correlation utilities for portfolio risk management."""
 
 import math
-from typing import Dict, List, Optional
 from decimal import Decimal
 
 
 def rolling_covariance(
-    price_histories: Dict[str, List[Decimal]], window: int = 60
-) -> Optional[Dict]:
+    price_histories: dict[str, list[Decimal]], window: int = 60
+) -> dict | None:
     """
     Computes daily returns for each asset, then pairwise correlation and covariance matrices.
     Returns dict: {'correlation': {(a,b): float}, 'covariance': {(a,b): float}, 'volatilities': {a: float}}
@@ -86,7 +85,7 @@ def rolling_covariance(
     }
 
 
-def inverse_volatility_weights(volatilities: Dict[str, float]) -> Dict[str, float]:
+def inverse_volatility_weights(volatilities: dict[str, float]) -> dict[str, float]:
     """
     Computes w_i = (1/sigma_i) / sum(1/sigma_j) for each asset.
     Returns normalized weights summing to 1.0.
@@ -108,8 +107,8 @@ def inverse_volatility_weights(volatilities: Dict[str, float]) -> Dict[str, floa
 
 def correlation_penalty(
     asset_code: str,
-    existing_codes: List[str],
-    correlations: Dict[tuple, float],
+    existing_codes: list[str],
+    correlations: dict[tuple, float],
     threshold: float = 0.7,
 ) -> float:
     """

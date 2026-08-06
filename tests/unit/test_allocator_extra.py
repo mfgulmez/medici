@@ -1,11 +1,11 @@
-import pytest
+from datetime import datetime
 from decimal import Decimal
 from unittest.mock import MagicMock
+
+from src.core.models import AssetType, Signal, SignalType, TradeAction
 from src.portfolio.allocator import PortfolioAllocator
-from src.core.models import Signal, TradeAction, SignalType, AssetType
-from src.portfolio.models import PortfolioSummary, HoldingSummary
+from src.portfolio.models import HoldingSummary, PortfolioSummary
 from src.signals.models import SignalContext
-from datetime import datetime
 
 
 def test_allocator_buy_and_sell_branches():

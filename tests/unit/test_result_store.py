@@ -2,16 +2,15 @@
 Tests for BacktestResultStore — JSON-based persistent storage.
 """
 
-import pytest
-import os
 import json
-import shutil
-import tempfile
+import os
 from datetime import date
 from decimal import Decimal
 
+import pytest
+
+from src.backtest.models import BacktestConfig, BacktestResult, DailySnapshot
 from src.backtest.result_store import BacktestResultStore
-from src.backtest.models import BacktestResult, BacktestConfig, DailySnapshot
 
 
 def _make_result(
@@ -141,7 +140,7 @@ class TestBacktestResultStore:
         filepath = os.path.join(store.base_dir, f"{result_id}.json")
         assert os.path.exists(filepath)
 
-        with open(filepath, "r") as f:
+        with open(filepath) as f:
             data = json.load(f)
 
         assert "config" in data

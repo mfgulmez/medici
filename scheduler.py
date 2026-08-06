@@ -10,13 +10,13 @@ Can be run standalone or integrated with Windows Task Scheduler.
 import logging
 import os
 import sys
-from datetime import datetime, date
+from datetime import date, datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from main import build_app, CONFIG_PATH
+from main import CONFIG_PATH, build_app
 from src.core.config import load_config
-from src.core.models import PriceSnapshot, AssetType
+from src.core.models import PriceSnapshot
 from src.signals.models import SignalContext
 
 logging.basicConfig(

@@ -1,5 +1,5 @@
-import pytest
 from unittest.mock import MagicMock, patch
+
 from src.market.adapters.kap_adapter import KAPAdapter
 
 

@@ -1,8 +1,8 @@
-import pytest
-from unittest.mock import MagicMock, patch
 from decimal import Decimal
+from unittest.mock import MagicMock, patch
+
+from src.core.models import TradeAction
 from src.sync.email_parser import EmailStatementParser
-from src.core.models import AssetType, TradeAction
 
 
 def test_email_statement_parser_init():

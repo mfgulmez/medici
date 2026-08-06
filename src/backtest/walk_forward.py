@@ -1,16 +1,16 @@
-import logging
 import copy
-from datetime import datetime, timedelta, date
-from typing import Dict, List, Any, Optional
-from decimal import Decimal
-from dateutil.relativedelta import relativedelta
+import logging
+from datetime import timedelta
+from typing import Any
+
 import numpy as np
+from dateutil.relativedelta import relativedelta
 
 from src.backtest.models import (
-    WalkForwardWindow,
-    WalkForwardResult,
-    DailySnapshot,
     WALK_FORWARD_PRESETS,
+    DailySnapshot,
+    WalkForwardResult,
+    WalkForwardWindow,
 )
 
 logger = logging.getLogger(__name__)
@@ -36,7 +36,7 @@ class WalkForwardAnalyzer:
         train_months: int = 4,
         test_months: int = 1,
         min_trades_per_window: int = 2,
-        preset: Optional[str] = None,
+        preset: str | None = None,
     ):
         self.base_engine = engine
         from src.backtest.optimizer import StrategyOptimizer
@@ -53,9 +53,9 @@ class WalkForwardAnalyzer:
 
     def run(
         self,
-        funds: List[str],
-        param_grid: Optional[Dict[str, List[Any]]] = None,
-        preset: Optional[str] = None,
+        funds: list[str],
+        param_grid: dict[str, list[Any]] | None = None,
+        preset: str | None = None,
         objective: str = "sharpe",
     ) -> WalkForwardResult:
         """Run rolling walk-forward analysis over the base engine's date range."""
@@ -76,8 +76,8 @@ class WalkForwardAnalyzer:
         start_date = self.base_engine.config.start_date
         end_date = self.base_engine.config.end_date
 
-        windows: List[WalkForwardWindow] = []
-        combined_oos_snapshots: List[DailySnapshot] = []
+        windows: list[WalkForwardWindow] = []
+        combined_oos_snapshots: list[DailySnapshot] = []
 
         current_train_start = start_date
         window_id = 1
@@ -273,11 +273,11 @@ class WalkForwardAnalyzer:
 
     def run_multi_preset(
         self,
-        funds: List[str],
-        param_grid: Dict[str, List[Any]],
-        presets: Optional[List[str]] = None,
+        funds: list[str],
+        param_grid: dict[str, list[Any]],
+        presets: list[str] | None = None,
         objective: str = "sharpe",
-    ) -> Dict[str, WalkForwardResult]:
+    ) -> dict[str, WalkForwardResult]:
         """Run walk-forward analysis across multiple Turkish market presets and compare WFE."""
         if presets is None:
             presets = list(WALK_FORWARD_PRESETS.keys())

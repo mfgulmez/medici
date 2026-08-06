@@ -1,8 +1,8 @@
 import json
 import os
-from enum import Enum
+from dataclasses import asdict, dataclass, field
 from decimal import Decimal
-from dataclasses import dataclass, field, asdict
+from enum import Enum
 
 from .models import AllocationTarget, AssetType, MarketRegime
 
@@ -340,7 +340,7 @@ def load_config(path: str) -> AppConfig:
         config = AppConfig()
     else:
         try:
-            with open(path, "r") as f:
+            with open(path) as f:
                 data = json.load(f, object_hook=_decode_config)
 
             portfolio = (

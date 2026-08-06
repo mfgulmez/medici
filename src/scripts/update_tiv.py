@@ -1,6 +1,6 @@
-import sqlite3
 import json
 import os
+import sqlite3
 
 # Update DB
 conn = sqlite3.connect("data/medici.db")
@@ -19,7 +19,7 @@ conn.close()
 # Update settings
 path = "config/settings.json"
 if os.path.exists(path):
-    with open(path, "r") as f:
+    with open(path) as f:
         data = json.load(f)
     s = json.dumps(data)
     s = s.replace("IPB", "TIV")

@@ -1,15 +1,14 @@
-import time
-import random
 import logging
-import subprocess
 import os
+import random
 import shutil
-from decimal import Decimal
+import subprocess
+import time
+from collections.abc import Callable
 from datetime import datetime
-from typing import Optional, Callable
+from decimal import Decimal
 
-from src.core.models import AssetType
-from src.sync.models import ParsedPortfolio, ParsedHolding
+from src.sync.models import ParsedPortfolio
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +18,7 @@ _DEFAULT_PROFILE_DIR = os.path.join(
 )
 
 
-def _find_chrome_path() -> Optional[str]:
+def _find_chrome_path() -> str | None:
     """Auto-detect Chrome executable path on Windows."""
     candidates = [
         os.path.expandvars(r"%ProgramFiles%\Google\Chrome\Application\chrome.exe"),
@@ -398,13 +397,13 @@ class BrowserStatementScraper:
         Returns True if the element was found and clicked."""
         try:
             result = target.evaluate(
-                f"""(id) => {{
+                """(id) => {
                 const el = document.getElementById(id);
                 if (!el) return false;
-                el.scrollIntoView({{behavior: 'instant', block: 'center'}});
+                el.scrollIntoView({behavior: 'instant', block: 'center'});
                 el.click();
                 return true;
-            }}""",
+            }""",
                 element_id,
             )
             return result
@@ -630,7 +629,7 @@ class BrowserStatementScraper:
                 # Method A: Click by known ID
                 if self._js_click_by_id(target, MENU_IDS["fon_portfolyo"]):
                     logger.info(
-                        f"[BrowserScraper] ✅ Clicked 'Fon Portföyüm(Yeni)' by ID"
+                        "[BrowserScraper] ✅ Clicked 'Fon Portföyüm(Yeni)' by ID"
                     )
                     portfoy_clicked = True
                     break
@@ -750,7 +749,7 @@ class BrowserStatementScraper:
             targets = [pg] + list(pg.frames)
             for target in targets:
                 if self._js_click_by_id(target, MENU_IDS["hesap_bilgilerim"]):
-                    logger.info(f"[BrowserScraper] ✅ Clicked 'Hesap Bilgilerim' by ID")
+                    logger.info("[BrowserScraper] ✅ Clicked 'Hesap Bilgilerim' by ID")
                     bilgi_clicked = True
                     break
 
@@ -957,7 +956,7 @@ class BrowserStatementScraper:
                         logger.debug(
                             "Tried all click targets, but row did not expand on this frame."
                         )
-                except Exception as e:
+                except Exception:
                     pass
         return False
 
@@ -1005,7 +1004,7 @@ class BrowserStatementScraper:
                             "[BrowserScraper] ✅ Clicked 'Hesap Detayı' button exactly via native injected ID click (forced)"
                         )
                         return True
-                except Exception as e:
+                except Exception:
                     pass
         logger.debug("Could not click Hesap Detayı on any frame.")
         return False
@@ -1185,7 +1184,7 @@ class BrowserStatementScraper:
         return holdings, cash_balance
 
     def scrape_portfolio(
-        self, status_callback: Optional[Callable[[str], None]] = None
+        self, status_callback: Callable[[str], None] | None = None
     ) -> ParsedPortfolio:
         from playwright.sync_api import sync_playwright
 

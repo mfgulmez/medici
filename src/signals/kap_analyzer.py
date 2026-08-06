@@ -1,8 +1,9 @@
-import logging
 import json
+import logging
 import time
+from typing import Any
+
 import httpx
-from typing import Dict, Any, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -45,7 +46,7 @@ class KAPAnalyzer:
         self,
         api_key: str,
         model: str = "gemini-flash-latest",
-        client: Optional[httpx.Client] = None,
+        client: httpx.Client | None = None,
     ):
         self.api_key = api_key
         self.model = model
@@ -58,7 +59,7 @@ class KAPAnalyzer:
         subject: str,
         summary: str,
         body_text: str,
-    ) -> Optional[Dict[str, Any]]:
+    ) -> dict[str, Any] | None:
         """
         Analyze a KAP disclosure and return a structured analysis dictionary.
         """
@@ -101,7 +102,7 @@ class KAPAnalyzer:
         retries: int,
         delay: float,
         stock_code: str,
-    ) -> Optional[Dict[str, Any]]:
+    ) -> dict[str, Any] | None:
         response = None
         for attempt in range(retries):
             try:

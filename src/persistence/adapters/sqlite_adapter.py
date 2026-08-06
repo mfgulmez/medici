@@ -1,20 +1,19 @@
-import sqlite3
 import json
 import os
-from decimal import Decimal
+import sqlite3
 from datetime import datetime
-from typing import List, Optional
+from decimal import Decimal
 
 from src.core.models import (
-    Trade,
+    AssetType,
     Holding,
+    KAPDisclosure,
+    PortfolioSnapshot,
     PriceSnapshot,
     Signal,
-    PortfolioSnapshot,
-    AssetType,
-    TradeAction,
     SignalType,
-    KAPDisclosure,
+    Trade,
+    TradeAction,
 )
 from src.core.ports import StoragePort
 
@@ -50,7 +49,7 @@ class SQLiteAdapter(StoragePort):
         )
         for sql_file in sql_files:
             migration_path = os.path.join(migrations_dir, sql_file)
-            with open(migration_path, "r", encoding="utf-8") as f:
+            with open(migration_path, encoding="utf-8") as f:
                 script = f.read()
             with self.conn:
                 self.conn.executescript(script)
@@ -79,7 +78,7 @@ class SQLiteAdapter(StoragePort):
                 ),
             )
 
-    def get_trades(self) -> List[Trade]:
+    def get_trades(self) -> list[Trade]:
         """Retrieve all trades from the database."""
         cur = self.conn.cursor()
         cur.execute("SELECT * FROM trades")
@@ -113,7 +112,7 @@ class SQLiteAdapter(StoragePort):
                 ),
             )
 
-    def get_holdings(self) -> List[Holding]:
+    def get_holdings(self) -> list[Holding]:
         """Retrieve all current holdings."""
         cur = self.conn.cursor()
         cur.execute("SELECT * FROM holdings")
@@ -128,7 +127,7 @@ class SQLiteAdapter(StoragePort):
             for row in cur.fetchall()
         ]
 
-    def get_holding(self, asset_code: str) -> Optional[Holding]:
+    def get_holding(self, asset_code: str) -> Holding | None:
         """Retrieve a specific holding."""
         cur = self.conn.cursor()
         cur.execute("SELECT * FROM holdings WHERE asset_code = ?", (asset_code,))
@@ -165,7 +164,7 @@ class SQLiteAdapter(StoragePort):
                 ),
             )
 
-    def get_latest_price(self, asset_code: str) -> Optional[Decimal]:
+    def get_latest_price(self, asset_code: str) -> Decimal | None:
         """Get the latest recorded price for an asset."""
         cur = self.conn.cursor()
         cur.execute(
@@ -206,7 +205,7 @@ class SQLiteAdapter(StoragePort):
                 ),
             )
 
-    def get_signals(self, active_only: bool = True) -> List[Signal]:
+    def get_signals(self, active_only: bool = True) -> list[Signal]:
         """Retrieve all trading signals."""
         cur = self.conn.cursor()
         if active_only:
@@ -227,7 +226,7 @@ class SQLiteAdapter(StoragePort):
             for row in cur.fetchall()
         ]
 
-    def get_signal(self, signal_id: str) -> Optional[Signal]:
+    def get_signal(self, signal_id: str) -> Signal | None:
         """Retrieve a specific trading signal by ID."""
         cur = self.conn.cursor()
         cur.execute("SELECT * FROM signals WHERE id = ?", (signal_id,))
@@ -254,7 +253,7 @@ class SQLiteAdapter(StoragePort):
 
     def get_latest_signal_date(
         self, asset_code: str, action: str
-    ) -> Optional[datetime]:
+    ) -> datetime | None:
         cur = self.conn.cursor()
         cur.execute(
             """
@@ -287,8 +286,8 @@ class SQLiteAdapter(StoragePort):
             )
 
     def get_portfolio_snapshots(
-        self, start: Optional[datetime] = None, end: Optional[datetime] = None
-    ) -> List[PortfolioSnapshot]:
+        self, start: datetime | None = None, end: datetime | None = None
+    ) -> list[PortfolioSnapshot]:
         """Retrieve portfolio snapshots."""
         cur = self.conn.cursor()
         query = "SELECT * FROM portfolio_snapshots"
@@ -317,7 +316,7 @@ class SQLiteAdapter(StoragePort):
 
     def get_price_history(
         self, asset_code: str, start: datetime, end: datetime
-    ) -> List[PriceSnapshot]:
+    ) -> list[PriceSnapshot]:
         cur = self.conn.cursor()
         cur.execute(
             """
@@ -481,7 +480,7 @@ class SQLiteAdapter(StoragePort):
                 ),
             )
 
-    def get_kap_disclosures(self, limit: int = 50) -> List[KAPDisclosure]:
+    def get_kap_disclosures(self, limit: int = 50) -> list[KAPDisclosure]:
         """Retrieve recent KAP disclosures."""
         cur = self.conn.cursor()
         cur.execute(
@@ -555,7 +554,7 @@ class SQLiteAdapter(StoragePort):
                 ),
             )
 
-    def get_pending_settlements(self) -> List[dict]:
+    def get_pending_settlements(self) -> list[dict]:
         """Retrieve all active pending settlements."""
         cur = self.conn.cursor()
         cur.execute(

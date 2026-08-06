@@ -2,15 +2,14 @@
 Unit tests for Faz 4 features: Regime-based position sizing and Sensitivity Analyzer.
 """
 
-import pytest
 from datetime import date
 from decimal import Decimal
 from unittest.mock import MagicMock
 
 from src.backtest.engine import BacktestEngine
-from src.backtest.models import BacktestConfig, TradeRecord
+from src.backtest.models import BacktestConfig
+from src.backtest.sensitivity import SensitivityAnalyzer
 from src.core.models import MarketRegime, TradeAction
-from src.backtest.sensitivity import SensitivityAnalyzer, SensitivityPoint
 
 
 class TestPhase4Features:

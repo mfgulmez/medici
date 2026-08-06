@@ -1,6 +1,6 @@
-import time
 import threading
-from typing import Any, Optional
+import time
+from typing import Any
 
 
 class MarketCache:
@@ -13,7 +13,7 @@ class MarketCache:
         self.default_ttl = default_ttl
         self._lock = threading.Lock()
 
-    def get(self, key: str) -> Optional[Any]:
+    def get(self, key: str) -> Any | None:
         """Get cached value if not expired."""
         with self._lock:
             if key in self._cache:
@@ -24,7 +24,7 @@ class MarketCache:
                     del self._cache[key]
             return None
 
-    def set(self, key: str, value: Any, ttl: Optional[int] = None) -> None:
+    def set(self, key: str, value: Any, ttl: int | None = None) -> None:
         """Set cached value with TTL."""
         actual_ttl = ttl if ttl is not None else self.default_ttl
         with self._lock:

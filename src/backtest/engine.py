@@ -1,39 +1,36 @@
 import logging
-from datetime import date, timedelta, datetime, timezone
-from typing import List, Dict, Optional
-from decimal import Decimal
-import uuid
-import numpy as np
 import queue
-from src.core.events import EventType, MarketEvent, SignalEvent, OrderEvent, FillEvent
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 
-from src.core.models import AssetType, TradeAction, Signal, MarketRegime, Holding
-from src.core.taxonomy import TaxonomyRegistry
-from src.core.config import AppConfig
-from src.portfolio.tracker import PortfolioTracker
-from src.portfolio.valuator import PortfolioValuator
-from src.portfolio.risk_manager import RiskManager
-from src.signals.engine import SignalEngine
-from src.signals.models import SignalContext
-from src.signals.indicators import TechnicalIndicators
-from src.portfolio.allocator import PortfolioAllocator
+import numpy as np
+
+from src.backtest.data_loader import HistoricalDataLoader
+from src.backtest.metrics import PerformanceMetrics
 from src.backtest.models import (
     BacktestConfig,
     BacktestResult,
     DailySnapshot,
-    TradeRecord,
-    BENCHMARK_FUNDS,
 )
-from src.backtest.metrics import PerformanceMetrics
 from src.backtest.plotter import _compute_monthly_returns
-from src.signals.regime_detector import CompositeRegimeDetector
-from src.backtest.data_loader import HistoricalDataLoader
 from src.backtest.simulator import (
     MockMarketService,
     MockOEMS,
     MockStorage,
     _classify_asset,
 )
+from src.core.config import AppConfig
+from src.core.events import EventType, FillEvent, MarketEvent, OrderEvent, SignalEvent
+from src.core.models import AssetType, Holding, MarketRegime, TradeAction
+from src.core.taxonomy import TaxonomyRegistry
+from src.portfolio.allocator import PortfolioAllocator
+from src.portfolio.risk_manager import RiskManager
+from src.portfolio.tracker import PortfolioTracker
+from src.portfolio.valuator import PortfolioValuator
+from src.signals.engine import SignalEngine
+from src.signals.indicators import TechnicalIndicators
+from src.signals.models import SignalContext
+from src.signals.regime_detector import CompositeRegimeDetector
 
 logger = logging.getLogger(__name__)
 
@@ -89,7 +86,7 @@ class BacktestEngine:
                 asset_type=AssetType.EQUITY,
                 quantity=qty,
                 cost_basis=real_price,
-                purchase_date=datetime.now(timezone.utc),
+                purchase_date=datetime.now(UTC),
             )
             self.mock_storage.save_holding(h)
 
@@ -105,8 +102,8 @@ class BacktestEngine:
                 max_asset_weight=self.config.max_asset_weight
             )
 
-        self.snapshots: List[DailySnapshot] = []
-        self.error_log: List[str] = []
+        self.snapshots: list[DailySnapshot] = []
+        self.error_log: list[str] = []
 
         # Market regime tracking (from backtester/simulator.py regime logic)
         self.current_regime = MarketRegime.NEUTRAL
@@ -115,7 +112,7 @@ class BacktestEngine:
         self.events = queue.Queue()
         self._current_funds = []
 
-    def run(self, funds_to_trade: List[str]) -> BacktestResult:
+    def run(self, funds_to_trade: list[str]) -> BacktestResult:
         """Run the full backtest simulation."""
         logger.info(
             f"Starting Backtest from {self.config.start_date} to {self.config.end_date}"
@@ -160,7 +157,7 @@ class BacktestEngine:
 
         return self._generate_report()
 
-    def _update_regime(self, current_date: date, funds_to_trade: List[str]):
+    def _update_regime(self, current_date: date, funds_to_trade: list[str]):
         """
         Detect market regime using TIE as market proxy.
         Consolidated from src/backtester/simulator.py regime detection logic.
@@ -323,11 +320,11 @@ class BacktestEngine:
                                     action=order.action,
                                     quantity=qty,
                                     order_type=o_type_str,
-                                    limit_price=float(getattr(order, "limit_price"))
-                                    if getattr(order, "limit_price")
+                                    limit_price=float(order.limit_price)
+                                    if order.limit_price
                                     else None,
-                                    stop_price=float(getattr(order, "stop_price"))
-                                    if getattr(order, "stop_price")
+                                    stop_price=float(order.stop_price)
+                                    if order.stop_price
                                     else None,
                                 )
                             )
@@ -354,10 +351,10 @@ class BacktestEngine:
             quantity=Decimal(str(event.quantity)),
             order_type=o_type_str,
             limit_price=Decimal(str(event.limit_price))
-            if getattr(event, "limit_price")
+            if event.limit_price
             else None,
             stop_price=Decimal(str(event.stop_price))
-            if getattr(event, "stop_price")
+            if event.stop_price
             else None,
         )
 
@@ -656,12 +653,12 @@ class BacktestEngine:
             trade_summary=trade_sum,
         )
 
-    def _compute_trade_pnls(self) -> List[float]:
+    def _compute_trade_pnls(self) -> list[float]:
         """Extract P&L from executed trades using FIFO matching."""
         from collections import deque
 
         # Dictionary of queues holding (quantity, price)
-        tax_lots: Dict[str, deque] = {}
+        tax_lots: dict[str, deque] = {}
         pnls = []
 
         for trade in self.oems.executed_trades:
@@ -704,7 +701,7 @@ class BacktestEngine:
 
         return pnls
 
-    def _get_benchmark_returns(self, benchmark_code: str) -> Optional[np.ndarray]:
+    def _get_benchmark_returns(self, benchmark_code: str) -> np.ndarray | None:
         """Get daily returns for a benchmark fund from historical data."""
         if len(self.snapshots) < 2:
             return None

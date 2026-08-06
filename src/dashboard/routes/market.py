@@ -1,9 +1,10 @@
-from fastapi import APIRouter, HTTPException, Depends
 import logging
-from decimal import Decimal
+from datetime import UTC
 
-from src.dashboard.schemas import MarketResponse
+from fastapi import APIRouter, Depends, HTTPException
+
 from src.dashboard.deps import get_market_service, get_storage
+from src.dashboard.schemas import MarketResponse
 
 logger = logging.getLogger(__name__)
 
@@ -23,9 +24,9 @@ async def get_market(
 
         # Determine latest market data update time from portfolio prices
         # (This is an approximation using pending_settlements logic or just now)
-        from datetime import datetime, timezone
+        from datetime import datetime
 
-        last_updated = datetime.now(timezone.utc).isoformat()
+        last_updated = datetime.now(UTC).isoformat()
 
         return MarketResponse(
             prices={
@@ -115,7 +116,9 @@ async def get_historical_price(
 ):
     """Fetch historical price range for a specific asset from the given date to today."""
     try:
-        from datetime import datetime, date as dt_date
+        from datetime import date as dt_date
+        from datetime import datetime
+
         from src.services.market import MarketQueryService
 
         start_date = datetime.strptime(date, "%Y-%m-%d").date()

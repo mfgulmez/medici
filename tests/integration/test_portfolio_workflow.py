@@ -1,13 +1,14 @@
-import pytest
-from unittest.mock import MagicMock
+from datetime import UTC, datetime
 from decimal import Decimal
-from datetime import datetime, timezone
+from unittest.mock import MagicMock
 
+import pytest
+
+from src.core.models import AssetType, TradeAction
+from src.market.cache import MarketCache
+from src.market.service import MarketDataService
 from src.portfolio.tracker import PortfolioTracker
 from src.portfolio.valuator import PortfolioValuator
-from src.market.service import MarketDataService
-from src.market.cache import MarketCache
-from src.core.models import AssetType, TradeAction
 
 
 def test_portfolio_full_lifecycle(db_adapter):
@@ -32,7 +33,7 @@ def test_portfolio_full_lifecycle(db_adapter):
         quantity=Decimal("1000"),
         price=Decimal("25.00"),
         notes="Initial BUY of TIE Fund",
-        timestamp=datetime.now(timezone.utc),
+        timestamp=datetime.now(UTC),
     )
 
     assert trade1.asset_code == "TIE"
@@ -84,7 +85,7 @@ def test_portfolio_full_lifecycle(db_adapter):
         quantity=Decimal("400"),
         price=Decimal("30.00"),
         notes="Partial profit taking",
-        timestamp=datetime.now(timezone.utc),
+        timestamp=datetime.now(UTC),
     )
 
     # Holding should now be 600

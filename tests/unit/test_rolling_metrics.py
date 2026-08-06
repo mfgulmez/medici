@@ -2,17 +2,14 @@
 Unit tests for Faz 2 rolling metrics and advanced analytics in PerformanceMetrics.
 """
 
-import pytest
-import numpy as np
-from datetime import date
 from decimal import Decimal
+
+import numpy as np
+import pytest
 
 from src.backtest.metrics import PerformanceMetrics
 from src.backtest.models import (
     TradeRecord,
-    DailySnapshot,
-    BacktestResult,
-    BacktestConfig,
 )
 
 

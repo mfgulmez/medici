@@ -1,16 +1,15 @@
-from unittest.mock import MagicMock
-from decimal import Decimal
 from datetime import datetime, timedelta
-import pytest
+from decimal import Decimal
+from unittest.mock import MagicMock
 
 from src.core.models import (
-    Holding,
-    Trade,
-    Signal,
-    PortfolioSnapshot,
     AssetType,
-    TradeAction,
+    Holding,
+    PortfolioSnapshot,
+    Signal,
     SignalType,
+    Trade,
+    TradeAction,
 )
 from src.persistence.repository import Repository
 

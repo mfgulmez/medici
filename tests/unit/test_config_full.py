@@ -1,23 +1,18 @@
-import os
 import json
-import pytest
+import os
 from decimal import Decimal
 from unittest.mock import patch
-from src.core.models import AssetType, MarketRegime, AllocationTarget
+
 from src.core.config import (
-    default_regime_targets,
-    PortfolioConfig,
-    MarketConfig,
-    SignalConfig,
-    NotificationConfig,
-    SyncConfig,
-    KAPConfig,
     AppConfig,
     ConfigEncoder,
+    PortfolioConfig,
     _decode_config,
+    default_regime_targets,
     load_config,
     save_config,
 )
+from src.core.models import AssetType, MarketRegime
 
 
 def test_default_regime_targets_and_portfolio_config():

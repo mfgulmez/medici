@@ -1,9 +1,10 @@
 from __future__ import annotations
+
 import uuid
-from decimal import Decimal
-from datetime import date, datetime
-from enum import Enum
 from dataclasses import dataclass, field
+from datetime import date, datetime
+from decimal import Decimal
+from enum import Enum
 
 
 class ExecutionStatus(Enum):

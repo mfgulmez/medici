@@ -1,21 +1,22 @@
-import pytest
 import os
-from decimal import Decimal
 from datetime import datetime
+from decimal import Decimal
+
+import pytest
 
 from src.core.models import (
-    Trade,
+    AssetType,
     Holding,
+    KAPDisclosure,
+    PortfolioSnapshot,
     PriceSnapshot,
     Signal,
-    PortfolioSnapshot,
-    AssetType,
-    TradeAction,
     SignalType,
-    KAPDisclosure,
+    Trade,
+    TradeAction,
 )
 from src.persistence.adapters.sqlite_adapter import SQLiteAdapter
-from src.sync.models import SyncLog, PendingTrade
+from src.sync.models import PendingTrade, SyncLog
 
 
 @pytest.fixture

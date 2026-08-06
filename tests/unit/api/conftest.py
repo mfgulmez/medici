@@ -1,20 +1,20 @@
-import pytest
 from unittest.mock import MagicMock
+
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from src.dashboard.api import router
-from src.core.ports import StoragePort, MarketDataPort, NotificationPort
-from src.portfolio.valuator import PortfolioValuator
-from src.portfolio.tracker import PortfolioTracker
-from src.signals.engine import SignalEngine
 from src.core.config import AppConfig
+from src.dashboard.api import router
 from src.market.adapters.kap_adapter import KAPAdapter
-from src.signals.kap_analyzer import KAPAnalyzer
 from src.market.service import MarketDataService
-from src.persistence.adapters.sqlite_adapter import SQLiteAdapter
 from src.notifications.service import NotificationService
+from src.persistence.adapters.sqlite_adapter import SQLiteAdapter
 from src.portfolio.rebalancer import Rebalancer
+from src.portfolio.tracker import PortfolioTracker
+from src.portfolio.valuator import PortfolioValuator
+from src.signals.engine import SignalEngine
+from src.signals.kap_analyzer import KAPAnalyzer
 
 
 @pytest.fixture
@@ -45,16 +45,16 @@ def full_api_client():
     mock_config.signals = MagicMock()
 
     from src.dashboard.deps import (
-        get_portfolio_valuator,
-        get_signal_engine,
-        get_storage,
-        get_market_service,
-        get_portfolio_tracker,
-        get_rebalancer,
         get_config,
         get_kap_adapter,
         get_kap_analyzer,
+        get_market_service,
         get_notification_service,
+        get_portfolio_tracker,
+        get_portfolio_valuator,
+        get_rebalancer,
+        get_signal_engine,
+        get_storage,
     )
 
     app.dependency_overrides[get_portfolio_valuator] = lambda: mock_valuator

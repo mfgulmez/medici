@@ -1,15 +1,15 @@
-from datetime import datetime
-from jinja2 import Environment, FileSystemLoader, select_autoescape
 import os
-from src.core.ports import NotificationPort
+from datetime import datetime
+
+from jinja2 import Environment, FileSystemLoader, select_autoescape
+
 from src.core.models import (
-    Signal,
-    PortfolioSnapshot,
-    TradeAction,
-    SignalType,
     KAPDisclosure,
+    PortfolioSnapshot,
+    Signal,
+    TradeAction,
 )
-from src.core.exceptions import MediciError
+from src.core.ports import NotificationPort
 
 
 class NotificationService:

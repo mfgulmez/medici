@@ -1,9 +1,10 @@
-import logging
-import httpx
-import os
 import json
+import logging
+import os
 from datetime import date
-from typing import List, Dict, Any, Optional
+from typing import Any
+
+import httpx
 
 try:
     from bs4 import BeautifulSoup
@@ -32,8 +33,8 @@ class KAPAdapter:
         )
 
     def fetch_recent_disclosures(
-        self, query_date: Optional[date] = None
-    ) -> List[Dict[str, Any]]:
+        self, query_date: date | None = None
+    ) -> list[dict[str, Any]]:
         """
         Fetch all material disclosures (category 4) for a given date.
         If no date is provided, defaults to today.

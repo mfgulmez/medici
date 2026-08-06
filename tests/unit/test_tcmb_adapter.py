@@ -1,8 +1,10 @@
-import pytest
-from unittest.mock import patch, MagicMock
 from decimal import Decimal
-from src.market.adapters.tcmb_adapter import TCMBAdapter
+from unittest.mock import MagicMock, patch
+
+import pytest
+
 from src.core.exceptions import DataFetchError
+from src.market.adapters.tcmb_adapter import TCMBAdapter
 
 
 def test_get_exchange_rate_today_success():

@@ -1,8 +1,7 @@
-import pytest
-from unittest.mock import patch, MagicMock
 from decimal import Decimal
+from unittest.mock import MagicMock, patch
+
 from src.market.adapters.gold_adapter import GoldAdapter
-from src.core.exceptions import DataFetchError
 
 
 def test_get_gold_price_success():

@@ -1,19 +1,18 @@
-import os
-import sys
-import sqlite3
 import json
-import urllib.request
+import os
+import sqlite3
+import sys
 import time
-from datetime import datetime, timedelta, date
-from decimal import Decimal
+import urllib.request
 from collections import defaultdict
+from datetime import date, datetime, timedelta
+from decimal import Decimal
 
 # Add project root to sys.path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__))))
 
-from src.core.models import AssetType, PortfolioSnapshot
+from src.core.models import PortfolioSnapshot
 from src.persistence.adapters.sqlite_adapter import SQLiteAdapter
-from src.core.config import AppConfig
 
 try:
     from pytefas import Crawler

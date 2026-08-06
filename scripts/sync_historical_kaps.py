@@ -1,12 +1,11 @@
 import json
 import os
-import asyncio
 import time
-from src.persistence.adapters.sqlite_adapter import SQLiteAdapter
-from src.market.adapters.kap_adapter import KAPAdapter
-from src.signals.kap_analyzer import KAPAnalyzer
+
 from src.core.config import load_config
-import os
+from src.market.adapters.kap_adapter import KAPAdapter
+from src.persistence.adapters.sqlite_adapter import SQLiteAdapter
+from src.signals.kap_analyzer import KAPAnalyzer
 
 
 def run():
@@ -32,7 +31,7 @@ def run():
         print(f"Hata: {raw_path} bulunamadı!")
         return
 
-    with open(raw_path, "r", encoding="utf-8") as f:
+    with open(raw_path, encoding="utf-8") as f:
         data = json.load(f)
 
     # 3. Filter unanalyzed disclosures that have stock codes
@@ -52,9 +51,10 @@ def run():
         print("Tüm bildirimler zaten analiz edilmiş. İşlem tamamlandı.")
         return
 
-    from src.core.models import KAPDisclosure
     import uuid
     from datetime import datetime
+
+    from src.core.models import KAPDisclosure
 
     # 4. Process each new disclosure with a 4-second delay to respect API rate limits
     print("Tek tek analiz yapılıyor (Her işlem arası 4 saniye beklenecek)...")
@@ -116,9 +116,9 @@ def run():
                         f"  --> Başarılı! (Etki: {disc.impact_score}, Tür: {disc.sentiment})"
                     )
                 else:
-                    print(f"  --> Atlandı: Analiz boş döndü.")
+                    print("  --> Atlandı: Analiz boş döndü.")
             else:
-                print(f"  --> Hata: KAP metni çekilemedi.")
+                print("  --> Hata: KAP metni çekilemedi.")
         except Exception as e:
             print(f"  --> Hata oluştu: {e}")
 

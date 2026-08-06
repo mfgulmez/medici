@@ -1,7 +1,7 @@
 from dataclasses import dataclass
-from decimal import Decimal
-from typing import Optional
 from datetime import time
+from decimal import Decimal
+
 from src.core.models import AssetType
 
 
@@ -11,8 +11,8 @@ class AssetTaxonomy:
     valor_buy_days: int
     valor_sell_days: int
     stopaj_rate: Decimal
-    market_proxy: Optional[str] = None
-    tefas_cutoff_time: Optional[time] = None
+    market_proxy: str | None = None
+    tefas_cutoff_time: time | None = None
 
 
 class TaxonomyRegistry:

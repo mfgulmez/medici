@@ -1,5 +1,7 @@
 import os
+
 import pytest
+
 from src.persistence.adapters.sqlite_adapter import SQLiteAdapter
 
 

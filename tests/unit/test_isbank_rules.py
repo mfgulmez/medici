@@ -1,18 +1,11 @@
+from datetime import date
 from decimal import Decimal
-from datetime import date, datetime
-import pytest
 from unittest.mock import MagicMock
 
 from src.core.models import (
-    MarketRegime,
-    SignalType,
-    TradeAction,
     AssetType,
-    PricePoint,
     Holding,
 )
-from src.signals.rules import StrategyRules
-from src.signals.models import SignalContext
 from src.market.adapters.tefas_adapter import TEFASAdapter
 from src.portfolio.valuator import PortfolioValuator
 

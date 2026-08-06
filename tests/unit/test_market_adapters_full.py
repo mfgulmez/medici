@@ -1,13 +1,13 @@
-import pytest
 import xml.etree.ElementTree as ET
 from datetime import date
 from decimal import Decimal
 from unittest.mock import MagicMock, patch
+
 import pandas as pd
 
-from src.market.adapters.tefas_adapter import TEFASAdapter
-from src.market.adapters.tcmb_adapter import TCMBAdapter
 from src.market.adapters.ipo_adapter import IPOAdapter
+from src.market.adapters.tcmb_adapter import TCMBAdapter
+from src.market.adapters.tefas_adapter import TEFASAdapter
 
 
 def test_tefas_adapter_methods():

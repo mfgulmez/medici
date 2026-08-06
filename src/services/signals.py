@@ -1,12 +1,13 @@
 import logging
-from typing import List, Dict, Any, Tuple
+from datetime import UTC
 from decimal import Decimal
+from typing import Any
 
-from src.core.models import Signal, TradeAction
-from src.signals.engine import SignalEngine
+from src.core.models import TradeAction
 from src.core.ports import StoragePort
-from src.portfolio.valuator import PortfolioValuator
 from src.portfolio.rebalancer import Rebalancer
+from src.portfolio.valuator import PortfolioValuator
+from src.signals.engine import SignalEngine
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +27,7 @@ class SignalApplicationService:
 
     def get_trading_signals_and_rebalance_orders(
         self,
-    ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         """
         Coordinates the fetching, grouping, deduplication of signals,
         and generation of rebalancing orders.
@@ -64,8 +65,8 @@ class SignalApplicationService:
 
         signals = sorted(deduped, key=lambda x: x.created_at, reverse=True)
         trading_results = []
-        from src.core.taxonomy import TaxonomyRegistry
         from src.core.models import AssetType
+        from src.core.taxonomy import TaxonomyRegistry
 
         for s in signals:
             item = {
@@ -164,13 +165,13 @@ class SignalApplicationService:
             if p["action"] == "SELL":
                 recent_sold_assets.add(p["asset_code"])
 
-        from datetime import datetime, timezone, timedelta
+        from datetime import datetime, timedelta
 
-        three_days_ago = datetime.now(timezone.utc) - timedelta(days=3)
+        three_days_ago = datetime.now(UTC) - timedelta(days=3)
         for t in self.storage.get_trades():
             t_date = t.date
             if t_date.tzinfo is None:
-                t_date = t_date.replace(tzinfo=timezone.utc)
+                t_date = t_date.replace(tzinfo=UTC)
             if t.action == TradeAction.SELL and t_date >= three_days_ago:
                 recent_sold_assets.add(t.asset_code)
 

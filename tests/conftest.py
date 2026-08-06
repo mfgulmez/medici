@@ -1,20 +1,18 @@
-import os
-import pytest
-from decimal import Decimal
 from datetime import datetime
-from unittest.mock import MagicMock
+from decimal import Decimal
+
+import pytest
 
 from src.core.models import (
-    Trade,
+    AssetType,
     Holding,
+    KAPDisclosure,
+    PortfolioSnapshot,
     PriceSnapshot,
     Signal,
-    PortfolioSnapshot,
-    AssetType,
-    TradeAction,
     SignalType,
-    KAPDisclosure,
-    MarketRegime,
+    Trade,
+    TradeAction,
 )
 from src.signals.models import SignalContext
 

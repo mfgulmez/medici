@@ -1,11 +1,9 @@
-from typing import Optional
-from datetime import datetime, timezone
 import uuid
-from decimal import Decimal
+from datetime import UTC, datetime
 
 from src.core.models import Signal, SignalType, TradeAction
-from src.signals.models import SignalContext
 from src.signals.indicators import TechnicalIndicators
+from src.signals.models import SignalContext
 from src.signals.protocols import IRule
 
 
@@ -15,7 +13,7 @@ class MACDRule(IRule):
         self.slow = slow
         self.signal_period = signal_period
 
-    def evaluate(self, ctx: SignalContext) -> Optional[Signal]:
+    def evaluate(self, ctx: SignalContext) -> Signal | None:
         prices = [p.price for p in ctx.price_history]
         macd_result = TechnicalIndicators.macd(
             prices, fast=self.fast, slow=self.slow, signal=self.signal_period
@@ -34,7 +32,7 @@ class MACDRule(IRule):
                 action=TradeAction.BUY,
                 confidence=65,
                 message=f"MACD Bullish crossover detected (MACD: {macd_result['macd']:.4f}, Signal: {macd_result['signal']:.4f}).",
-                created_at=datetime.now(timezone.utc),
+                created_at=datetime.now(UTC),
                 is_active=True,
                 id=str(uuid.uuid4()),
             )
@@ -45,7 +43,7 @@ class MACDRule(IRule):
                 action=TradeAction.SELL,
                 confidence=65,
                 message=f"MACD Bearish crossover detected (MACD: {macd_result['macd']:.4f}, Signal: {macd_result['signal']:.4f}).",
-                created_at=datetime.now(timezone.utc),
+                created_at=datetime.now(UTC),
                 is_active=True,
                 id=str(uuid.uuid4()),
             )

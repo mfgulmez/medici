@@ -1,6 +1,6 @@
+import pathlib
 import sqlite3
 import sys
-import pathlib
 
 sys.stdout.reconfigure(encoding="utf-8")
 

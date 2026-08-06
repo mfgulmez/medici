@@ -1,5 +1,6 @@
-from decimal import Decimal
 import logging
+from decimal import Decimal
+
 from src.core.models import Holding, Trade
 from src.sync.models import ParsedHolding, ParsedTrade, ReconciliationReport
 

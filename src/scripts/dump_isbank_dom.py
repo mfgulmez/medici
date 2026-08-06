@@ -8,19 +8,17 @@ Captures:
 - Dumps both raw DOM text (data/isbank_dom_dump.txt) and structured JSON (data/isbank_dump.json)
 """
 
-import time
-import os
-import sys
-import json
-import re
 import argparse
+import json
+import os
 import subprocess
-from decimal import Decimal
+import sys
+import time
 from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
 
-from src.sync.browser_sync import _find_chrome_path, _human_delay
+from src.sync.browser_sync import _find_chrome_path
 
 
 def parse_turkish_number(val_str: str) -> float:
@@ -219,9 +217,9 @@ def main():
     )
     os.makedirs(os.path.dirname(txt_output_path), exist_ok=True)
 
-    print(f"==================================================")
-    print(f"   İşBank DOM & Account Details Dump Tool")
-    print(f"==================================================")
+    print("==================================================")
+    print("   İşBank DOM & Account Details Dump Tool")
+    print("==================================================")
     print(f"Port: {port}")
     print(f"Text Dump Output: {txt_output_path}")
     print(f"JSON Dump Output: {json_output_path}\n")
@@ -337,7 +335,7 @@ def main():
 
             # Open text dump file
             with open(txt_output_path, "w", encoding="utf-8") as f_txt:
-                f_txt.write(f"İş Bankası İnternet Şubesi Comprehensive DOM Dump\n")
+                f_txt.write("İş Bankası İnternet Şubesi Comprehensive DOM Dump\n")
                 f_txt.write(
                     f"Timestamp: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n"
                 )
@@ -422,7 +420,7 @@ def main():
             with open(json_output_path, "w", encoding="utf-8") as f_json:
                 json.dump(structured_data, f_json, ensure_ascii=False, indent=2)
 
-            print(f"\n[BAŞARILI]")
+            print("\n[BAŞARILI]")
             print(f"- Metin DOM dökümü: {txt_output_path}")
             print(f"- Yapılandırılmış JSON dökümü: {json_output_path}")
             print(f"Çıkarılan Tablo Sayısı: {len(structured_data['tables'])}")

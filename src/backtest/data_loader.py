@@ -1,14 +1,13 @@
 import logging
-import sqlite3
 import os
-from typing import Dict, List, Optional
+import sqlite3
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
-from src.market.adapters.tefas_adapter import TEFASAdapter
+from src.core.models import PricePoint
 from src.market.adapters.gold_adapter import GoldAdapter
 from src.market.adapters.tcmb_adapter import TCMBAdapter
-from src.core.models import PricePoint
+from src.market.adapters.tefas_adapter import TEFASAdapter
 
 logger = logging.getLogger(__name__)
 
@@ -46,19 +45,19 @@ class HistoricalDataLoader:
         self._init_db()
 
         # In-memory storage structure: date_str -> asset_code -> price
-        self.price_history: Dict[str, Dict[str, Decimal]] = {}
+        self.price_history: dict[str, dict[str, Decimal]] = {}
         # In-memory storage for indicators or macro conditions: date_str -> macro_key -> value
-        self.macro_history: Dict[str, Dict[str, Decimal]] = {}
+        self.macro_history: dict[str, dict[str, Decimal]] = {}
 
         # Look-ahead bias guard: when set, get_price() returns None for dates after this
-        self._simulation_end_date: Optional[date] = None
+        self._simulation_end_date: date | None = None
 
     @property
-    def simulation_end_date(self) -> Optional[date]:
+    def simulation_end_date(self) -> date | None:
         return self._simulation_end_date
 
     @simulation_end_date.setter
-    def simulation_end_date(self, value: Optional[date]):
+    def simulation_end_date(self, value: date | None):
         self._simulation_end_date = value
         if value:
             logger.debug(f"Look-ahead bias guard set: simulation_end_date={value}")
@@ -78,7 +77,7 @@ class HistoricalDataLoader:
 
     def _get_cached_prices(
         self, asset_code: str, start_str: str, end_str: str
-    ) -> List[PricePoint]:
+    ) -> list[PricePoint]:
         """Fetch cached price points from SQLite."""
         points = []
         with sqlite3.connect(self.db_path) as conn:
@@ -100,7 +99,7 @@ class HistoricalDataLoader:
                 )
         return points
 
-    def _save_prices_to_cache(self, asset_code: str, price_points: List[PricePoint]):
+    def _save_prices_to_cache(self, asset_code: str, price_points: list[PricePoint]):
         """Save new price points into SQLite cache."""
         if not price_points:
             return
@@ -120,7 +119,7 @@ class HistoricalDataLoader:
             )
             conn.commit()
 
-    def load_data(self, start_date: date, end_date: date, funds: List[str]):
+    def load_data(self, start_date: date, end_date: date, funds: list[str]):
         """Load data from start_date to end_date with local SQLite caching."""
         start_str = start_date.strftime("%Y-%m-%d")
         end_str = end_date.strftime("%Y-%m-%d")
@@ -154,8 +153,8 @@ class HistoricalDataLoader:
                 )
                 points_to_use = cached_points
             else:
-                from src.core.taxonomy import TaxonomyRegistry
                 from src.core.models import AssetType
+                from src.core.taxonomy import TaxonomyRegistry
 
                 asset_type = TaxonomyRegistry.classify(code)
                 logger.info(
@@ -224,7 +223,7 @@ class HistoricalDataLoader:
         self._forward_fill(start_date, end_date, funds)
         logger.info("Finished loading historical data.")
 
-    def _forward_fill(self, start_date: date, end_date: date, funds: List[str]):
+    def _forward_fill(self, start_date: date, end_date: date, funds: list[str]):
         """Fills missing weekend or holiday data with the last known price.
 
         Look-ahead bias protection: if simulation_end_date is set,
@@ -263,7 +262,7 @@ class HistoricalDataLoader:
 
             current_date += timedelta(days=1)
 
-    def get_price(self, asset_code: str, as_of_date: date) -> Optional[Decimal]:
+    def get_price(self, asset_code: str, as_of_date: date) -> Decimal | None:
         """Get the price of an asset on a specific date.
 
         Look-ahead bias protection: returns None if as_of_date is

@@ -1,5 +1,5 @@
-import sys
 import subprocess
+import sys
 from pathlib import Path
 
 
@@ -47,7 +47,6 @@ assert mock_fail.failure.call_count == 1
 print("ALL_SCENARIOS_PASSED")
 """
     import os
-    import sys
 
     root_dir = os.path.dirname(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
