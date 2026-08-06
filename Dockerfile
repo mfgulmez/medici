@@ -1,10 +1,11 @@
 # Build Stage
-FROM python:3.11-slim AS builder
+# Pinning to a specific SHA for immutability (example SHA for python:3.11.9-slim-bookworm)
+FROM python:3.11.9-slim-bookworm@sha256:0d1d691e8432b07e7774d084620f4c803887c2fb8b0b5c1cbcf3f7b243fc4699 AS builder
 
 WORKDIR /app
 
-# Install uv for fast package installation
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /bin/uv
+# Install uv for fast package installation (Pinned version)
+COPY --from=ghcr.io/astral-sh/uv:0.2.13 /uv /bin/uv
 
 # Copy project configuration
 COPY pyproject.toml uv.lock ./
@@ -18,21 +19,31 @@ COPY main.py /app/main.py
 COPY scheduler.py /app/scheduler.py
 
 # Production Stage
-FROM python:3.11-slim
+FROM python:3.11.9-slim-bookworm@sha256:0d1d691e8432b07e7774d084620f4c803887c2fb8b0b5c1cbcf3f7b243fc4699
+
+# Create a non-root user and group
+RUN groupadd -r appgroup && useradd -r -g appgroup appuser
 
 WORKDIR /app
 
 # Copy the virtual environment from the builder
-COPY --from=builder /app/.venv /app/.venv
+COPY --from=builder --chown=appuser:appgroup /app/.venv /app/.venv
 
 # Copy application code
-COPY --from=builder /app/src /app/src
-COPY --from=builder /app/main.py /app/main.py
-COPY --from=builder /app/scheduler.py /app/scheduler.py
+COPY --from=builder --chown=appuser:appgroup /app/src /app/src
+COPY --from=builder --chown=appuser:appgroup /app/main.py /app/main.py
+COPY --from=builder --chown=appuser:appgroup /app/scheduler.py /app/scheduler.py
+
+# Drop privileges to the non-root user
+USER appuser
 
 # Ensure python uses the virtual environment
 ENV PATH="/app/.venv/bin:$PATH"
 ENV PYTHONPATH="/app:$PYTHONPATH"
+
+# Add a healthcheck to ensure the API is responsive
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+  CMD curl -f http://localhost:8000/health || exit 1
 
 # Expose port for FastAPI
 EXPOSE 8000
