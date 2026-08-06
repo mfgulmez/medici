@@ -99,7 +99,7 @@ export function BacktestForm({ mode, onSubmit, isLoading }) {
             max={end_date} 
             {...register("start_date")} 
             className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)] focus:outline-none focus:border-[var(--color-primary)]" 
-          />>
+          />
           {errors.start_date && <span className="text-[var(--color-danger)] text-xs">{errors.start_date.message}</span>}
         </div>
         <div>
@@ -109,7 +109,7 @@ export function BacktestForm({ mode, onSubmit, isLoading }) {
             min={start_date} 
             {...register("end_date")} 
             className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)] focus:outline-none focus:border-[var(--color-primary)]" 
-          />>
+          />
           {errors.end_date && <span className="text-[var(--color-danger)] text-xs">{errors.end_date.message}</span>}
         </div>
         <div>
@@ -235,7 +235,7 @@ export function BacktestForm({ mode, onSubmit, isLoading }) {
           <div className="pt-2 space-y-3 border-t border-white/5">
             <div>
               <label htmlFor="method_input" className="block text-xs text-[var(--color-text-secondary)] uppercase tracking-wider mb-1">Search Method</label>
-          <select id="method_input" {...register("method")} className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]">>
+          <select id="method_input" {...register("method")} className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]">
                 <option value="grid">Grid Search</option>
                 <option value="random">Random Search</option>
                 <option value="bayesian">Bayesian Optimization</option>
@@ -243,7 +243,7 @@ export function BacktestForm({ mode, onSubmit, isLoading }) {
             </div>
             <div>
               <label htmlFor="objective_input" className="block text-xs text-[var(--color-text-secondary)] uppercase tracking-wider mb-1">Objective</label>
-          <select id="objective_input" {...register("objective")} className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]">>
+          <select id="objective_input" {...register("objective")} className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]">
                 <option value="sharpe_ratio">Sharpe Ratio</option>
                 <option value="total_return">Total Return</option>
                 <option value="sortino_ratio">Sortino Ratio</option>
@@ -265,15 +265,15 @@ export function BacktestForm({ mode, onSubmit, isLoading }) {
             </div>
             <div>
               <label htmlFor="rsi_oversold_range_input" className="block text-xs text-[var(--color-text-secondary)] uppercase tracking-wider mb-1">RSI Oversold Range</label>
-          <input id="rsi_oversold_range_input" type="text" {...register("rsi_oversold_range")} placeholder="20,25,30" className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]" />>
+          <input id="rsi_oversold_range_input" type="text" {...register("rsi_oversold_range")} placeholder="20,25,30" className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]" />
             </div>
             <div>
               <label htmlFor="dip_buy_atr_range_input" className="block text-xs text-[var(--color-text-secondary)] uppercase tracking-wider mb-1">Dip Buy ATR Range</label>
-          <input id="dip_buy_atr_range_input" type="text" {...register("dip_buy_atr_range")} placeholder="1.5,2.0,2.5" className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]" />>
+          <input id="dip_buy_atr_range_input" type="text" {...register("dip_buy_atr_range")} placeholder="1.5,2.0,2.5" className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]" />
             </div>
             <div>
               <label htmlFor="profit_take_atr_range_input" className="block text-xs text-[var(--color-text-secondary)] uppercase tracking-wider mb-1">Profit Take ATR Range</label>
-          <input id="profit_take_atr_range_input" type="text" {...register("profit_take_atr_range")} placeholder="2.5,3.0,3.5" className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]" />>
+          <input id="profit_take_atr_range_input" type="text" {...register("profit_take_atr_range")} placeholder="2.5,3.0,3.5" className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]" />
             </div>
           </div>
         )}
