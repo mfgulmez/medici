@@ -7,6 +7,22 @@ from typing import Optional
 from src.core.models import PricePoint
 from src.core.exceptions import DataFetchError
 
+import requests
+import requests.api
+
+old_session_request = requests.Session.request
+def new_session_request(self, method, url, **kwargs):
+    kwargs.setdefault('timeout', 5.0)
+    return old_session_request(self, method, url, **kwargs)
+requests.Session.request = new_session_request
+
+old_api_request = requests.api.request
+def new_api_request(method, url, **kwargs):
+    kwargs.setdefault('timeout', 5.0)
+    return old_api_request(method, url, **kwargs)
+requests.api.request = new_api_request
+requests.request = new_api_request
+
 logger = logging.getLogger(__name__)
 
 try:
@@ -39,8 +55,12 @@ class TEFASAdapter:
         
         try:
             c = Crawler()
-            data = c.fetch(start=start_str, end=end_str, fund_code=fund_code)
-            
+            data = c.fetch(start=start_str, end=end_str, fund_code=fund_code, kind='YAT')
+            if data is None or data.empty:
+                data = c.fetch(start=start_str, end=end_str, fund_code=fund_code, kind='BYF')
+            if data is None or data.empty:
+                data = c.fetch(start=start_str, end=end_str, fund_code=fund_code, kind='EMK')
+                
             if data is None or data.empty:
                 raise DataFetchError(f"No data found for fund {fund_code} between {start_str} and {end_str}")
             
@@ -55,23 +75,70 @@ class TEFASAdapter:
             raise DataFetchError(f"Failed to fetch TEFAS data for {fund_code}: {e}") from e
     
     def get_fund_history(self, fund_code: str, start_date: date, end_date: date) -> list[PricePoint]:
-        """Get historical NAV data for a fund."""
+        """Get historical NAV data for a fund, chunked to prevent TEFAS server hangs."""
         if Crawler is None:
             raise DataFetchError("pytefas is not installed")
             
-        start_str = start_date.strftime("%Y-%m-%d")
-        end_str = end_date.strftime("%Y-%m-%d")
+        import pandas as pd
+        from dateutil.relativedelta import relativedelta
+        import time
+        
+        c = Crawler()
+        all_data = pd.DataFrame()
+        
+        current_start = start_date
+        known_kind = None
+        consecutive_failures = 0
         
         try:
-            c = Crawler()
-            time.sleep(10)  # Rate limit handling (6 req/min = 1 req/10s)
-            data = c.fetch(start=start_str, end=end_str, fund_code=fund_code)
-            
-            if data is None or data.empty:
+            while current_start <= end_date:
+                # Chunk in 12 month intervals to prevent TEFAS server hanging but reduce request count
+                current_end = min(current_start + relativedelta(months=12), end_date)
+                
+                start_str = current_start.strftime("%Y-%m-%d")
+                end_str = current_end.strftime("%Y-%m-%d")
+                
+                logger.info(f"Fetching TEFAS chunk for {fund_code}: {start_str} to {end_str}")
+                
+                data = None
+                kinds_to_try = [known_kind] if known_kind else ['YAT', 'BYF', 'EMK']
+                
+                for k in kinds_to_try:
+                    import time
+                    original_sleep = time.sleep
+                    try:
+                        time.sleep = lambda x: original_sleep(0.1)
+                        data = c.fetch(start=start_str, end=end_str, fund_code=fund_code, kind=k)
+                        if data is not None and not data.empty:
+                            known_kind = k
+                            break
+                    except Exception as fetch_err:
+                        import logging
+                        logging.getLogger(__name__).warning(f"TEFAS fetch error for {fund_code} ({k}): {fetch_err}")
+                        data = None
+                    finally:
+                        time.sleep = original_sleep
+                
+                if data is not None and not data.empty:
+                    all_data = pd.concat([all_data, data])
+                    consecutive_failures = 0
+                else:
+                    consecutive_failures += 1
+                    
+                if consecutive_failures > 0:
+                    logger.warning(f"Aborting TEFAS fetch for {fund_code} due to chunk failure (likely blocked).")
+                    break
+                    
+                current_start = current_end + relativedelta(days=1)
+                time.sleep(0.5)
+
+            if all_data.empty:
                 return []
                 
+            all_data = all_data.drop_duplicates(subset=['date']).sort_values('date')
+                
             history = []
-            for _, row in data.iterrows():
+            for _, row in all_data.iterrows():
                 row_date = row['date']
                 if hasattr(row_date, 'date'):
                     d = row_date.date()

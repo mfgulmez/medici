@@ -79,3 +79,60 @@ class TCMBAdapter:
     def get_policy_rate(self) -> Decimal:
         """Get current TCMB policy rate."""
         return Decimal('37.00')
+
+    def get_exchange_rate_history(self, currency: str, start_date, end_date) -> list:
+        """Fetch historical exchange rate using yfinance."""
+        import yfinance as yf
+        import pandas as pd
+        from src.core.models import PricePoint
+        from datetime import date
+        import logging
+        
+        start_str = start_date.strftime("%Y-%m-%d") if isinstance(start_date, date) else start_date
+        
+        if isinstance(end_date, date):
+            import datetime
+            end_date_yf = end_date + datetime.timedelta(days=1)
+            end_str = end_date_yf.strftime("%Y-%m-%d")
+        else:
+            end_str = end_date
+            
+        yf_symbol = f"{currency}TRY=X"
+        
+        try:
+            df = yf.download(yf_symbol, start=start_str, end=end_str, progress=False)
+            if df.empty:
+                return []
+                
+            points = []
+            for index, row in df.iterrows():
+                adj_close = None
+                if 'Adj Close' in df.columns:
+                    adj_close = row['Adj Close']
+                elif 'Close' in df.columns:
+                    adj_close = row['Close']
+                    
+                high = row['High'] if 'High' in df.columns else adj_close
+                low = row['Low'] if 'Low' in df.columns else adj_close
+                
+                if hasattr(adj_close, 'iloc'):
+                    adj_close = adj_close.iloc[0]
+                    high = high.iloc[0] if hasattr(high, 'iloc') else high
+                    low = low.iloc[0] if hasattr(low, 'iloc') else low
+                
+                if pd.isna(adj_close):
+                    continue
+                    
+                dt = index.date() if hasattr(index, 'date') else index
+                
+                price = Decimal(str(float(adj_close))).quantize(Decimal('0.0001'))
+                points.append(PricePoint(
+                    date=dt,
+                    price=price,
+                    high=Decimal(str(float(high))).quantize(Decimal('0.0001')),
+                    low=Decimal(str(float(low))).quantize(Decimal('0.0001'))
+                ))
+            return points
+        except Exception as e:
+            logging.getLogger(__name__).error(f"[TCMBAdapter] Failed to fetch historical FX for {yf_symbol}: {e}")
+            return []

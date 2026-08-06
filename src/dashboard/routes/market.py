@@ -91,7 +91,7 @@ async def get_fund_detail(code: str, market_service=Depends(get_market_service))
 @router.get('/market/bist/{symbol}')
 async def get_bist_stock_data(symbol: str, market_service=Depends(get_market_service)):
     try:
-        price = market_service.get_fund_price(symbol.upper())
+        price = market_service.get_stock_price(symbol.upper())
         # To get the full details without hasattr, we rely on the implementation or a new service method
         details = {}
         if hasattr(market_service.bist, '_bulk_details_cache'):
@@ -109,16 +109,74 @@ async def get_bist_stock_data(symbol: str, market_service=Depends(get_market_ser
 
 @router.get('/market/historical')
 async def get_historical_price(asset_code: str, date: str, market_service=Depends(get_market_service)):
-    """Fetch historical price for a specific asset on a specific date."""
+    """Fetch historical price range for a specific asset from the given date to today."""
     try:
-        from datetime import datetime
+        from datetime import datetime, date as dt_date
         from src.services.market import MarketQueryService
         
-        target_date = datetime.strptime(date, "%Y-%m-%d").date()
+        start_date = datetime.strptime(date, "%Y-%m-%d").date()
+        end_date = dt_date.today()
         query_service = MarketQueryService(market_service)
-        price = query_service.get_historical_price(asset_code, target_date)
+        history = query_service.get_historical_price_range(asset_code, start_date, end_date)
         
-        return {"price": price}
+        if history:
+            return {"data": history}
+            
+        # Fallback to single price
+        price = query_service.get_historical_price(asset_code, start_date)
+        return {"data": [{"date": start_date.isoformat(), "price": price}]}
     except Exception as e:
         logger.error(f'API Error: {e}')
+        raise HTTPException(status_code=500, detail='Sunucu hatası oluştu.')
+
+@router.get('/market/search')
+async def search_market(q: str = "", market_service=Depends(get_market_service)):
+    """Search all available market assets by symbol or name."""
+    try:
+        query = q.lower().strip()
+        data = market_service.get_full_market_data()
+        
+        results = []
+        
+        # 1. BIST Equities
+        for sym, info in data.get('bist', {}).items():
+            name = info.get('name', '')
+            if not query or query in sym.lower() or query in name.lower():
+                results.append({
+                    "value": sym,
+                    "label": f"{sym} - {name}",
+                    "type": "BIST Equity"
+                })
+                
+        # 2. TEFAS Funds
+        for code, info in data.get('funds', {}).items():
+            name = info.get('name', '')
+            if not query or query in code.lower() or query in name.lower():
+                results.append({
+                    "value": code,
+                    "label": f"{code} - {name}",
+                    "type": "TEFAS Fund"
+                })
+                
+        # 3. Currencies (TCMB)
+        for code in data.get('currencies', {}).keys():
+            if not query or query in code.lower() or query in "currency fx döviz":
+                results.append({
+                    "value": code,
+                    "label": f"{code} - Exchange Rate",
+                    "type": "Currency"
+                })
+                
+        # 4. Gold
+        if not query or query in "gld xau gold altın":
+            results.append({
+                "value": "GLD",
+                "label": "GLD - Gram Gold (TRY)",
+                "type": "Commodity"
+            })
+            
+        # Return top 50 matches
+        return results[:50]
+    except Exception as e:
+        logger.error(f'API Error in search: {e}')
         raise HTTPException(status_code=500, detail='Sunucu hatası oluştu.')

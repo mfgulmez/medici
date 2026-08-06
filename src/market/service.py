@@ -299,6 +299,8 @@ class MarketDataService:
                 
                 # 1. Warm up bulk cache if not done
                 if self.bist:
+                    if hasattr(self.bist, '_refresh_bulk_data'):
+                        self.bist._refresh_bulk_data()
                     self.bist.get_stock_price('XU100')
                     
                     # Add all actively trading BIST stocks from the bulk cache

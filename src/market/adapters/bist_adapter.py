@@ -1,7 +1,9 @@
 import logging
 import re
 from decimal import Decimal
+from datetime import date, datetime
 import httpx
+import pandas as pd
 
 logger = logging.getLogger(__name__)
 
@@ -86,3 +88,63 @@ class BISTAdapter:
         # If it's not found in IsYatirim bulk data and not a known index, it's an invalid or unlisted symbol.
         # We don't fall back to other sources to prevent HTTP 404 spam.
         return Decimal('0')
+
+    def get_stock_history(self, symbol: str, start_date, end_date) -> list:
+        """Fetch historical adjusted prices for a BIST stock using yfinance."""
+        import yfinance as yf
+        from src.core.models import PricePoint
+        
+        sym = symbol.strip().upper().replace('.IS', '')
+        if sym in ('GLD', 'USD', 'EUR', 'TRY', 'GOLD', 'CASH', 'DEPOSIT'):
+            return []
+            
+        yf_symbol = f"{sym}.IS"
+        
+        start_str = start_date.strftime("%Y-%m-%d") if isinstance(start_date, date) else start_date
+        
+        # yfinance end date is exclusive, so we add 1 day to fetch up to end_date
+        if isinstance(end_date, date):
+            import datetime
+            end_date_yf = end_date + datetime.timedelta(days=1)
+            end_str = end_date_yf.strftime("%Y-%m-%d")
+        else:
+            end_str = end_date
+            
+        try:
+            df = yf.download(yf_symbol, start=start_str, end=end_str, progress=False)
+            if df.empty:
+                return []
+            
+            points = []
+            for index, row in df.iterrows():
+                adj_close = None
+                if 'Adj Close' in df.columns:
+                    adj_close = row['Adj Close']
+                elif 'Close' in df.columns:
+                    adj_close = row['Close']
+                    
+                high = row['High'] if 'High' in df.columns else adj_close
+                low = row['Low'] if 'Low' in df.columns else adj_close
+                
+                # Handle multi-level columns in recent yfinance versions
+                if hasattr(adj_close, 'iloc'):
+                    adj_close = adj_close.iloc[0]
+                    high = high.iloc[0] if hasattr(high, 'iloc') else high
+                    low = low.iloc[0] if hasattr(low, 'iloc') else low
+                
+                if pd.isna(adj_close):
+                    continue
+                    
+                dt = index.date() if hasattr(index, 'date') else index
+                
+                points.append(PricePoint(
+                    date=dt,
+                    price=Decimal(str(float(adj_close))).quantize(Decimal('0.0001')),
+                    high=Decimal(str(float(high))).quantize(Decimal('0.0001')),
+                    low=Decimal(str(float(low))).quantize(Decimal('0.0001'))
+                ))
+            return points
+        except Exception as e:
+            logger.error(f"[BISTAdapter] Failed to fetch history for {yf_symbol}: {e}")
+            return []
+
