@@ -81,17 +81,23 @@ export function Backtest() {
       {/* Sidebar Configuration & History */}
       <div className="lg:col-span-1 space-y-6">
         <Card title="Mode">
-          <div className="flex bg-[rgba(255,255,255,0.05)] rounded p-1 mb-2">
+          <div role="tablist" aria-label="Backtest Modes" className="flex bg-[rgba(255,255,255,0.05)] rounded p-1 mb-2">
             <button 
-              className={`flex-1 text-xs py-1.5 rounded ${mode === 'backtest' ? 'bg-[var(--color-primary)] text-white' : 'text-gray-400'}`}
+              role="tab"
+              aria-selected={mode === 'backtest'}
+              className={`flex-1 text-xs py-1.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] ${mode === 'backtest' ? 'bg-[var(--color-primary)] text-white' : 'text-gray-400'}`}
               onClick={() => setMode('backtest')}
             >Standard</button>
             <button 
-              className={`flex-1 text-xs py-1.5 rounded ${mode === 'optimize' ? 'bg-[var(--color-warning)] text-black font-bold' : 'text-gray-400'}`}
+              role="tab"
+              aria-selected={mode === 'optimize'}
+              className={`flex-1 text-xs py-1.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] ${mode === 'optimize' ? 'bg-[var(--color-warning)] text-black font-bold' : 'text-gray-400'}`}
               onClick={() => setMode('optimize')}
             >Optimize</button>
             <button 
-              className={`flex-1 text-xs py-1.5 rounded ${mode === 'compare' ? 'bg-purple-600 text-white' : 'text-gray-400'}`}
+              role="tab"
+              aria-selected={mode === 'compare'}
+              className={`flex-1 text-xs py-1.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] ${mode === 'compare' ? 'bg-[var(--color-accent-purple)] text-white' : 'text-gray-400'}`}
               onClick={() => setMode('compare')}
             >Compare</button>
           </div>

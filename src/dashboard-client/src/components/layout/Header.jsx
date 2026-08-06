@@ -30,8 +30,8 @@ export function Header() {
             </Link>
           )}
           
-          <Button variant="secondary" onClick={() => setIsSyncOpen(true)}>🔄 İşCep Sync</Button>
-          <Button variant="primary" onClick={() => setIsTradeOpen(true)}>+ Quick Log Trade</Button>
+          <Button variant="secondary" onClick={() => setIsSyncOpen(true)} aria-haspopup="dialog" aria-expanded={isSyncOpen}>🔄 İşCep Sync</Button>
+          <Button variant="primary" onClick={() => setIsTradeOpen(true)} aria-haspopup="dialog" aria-expanded={isTradeOpen}>+ Quick Log Trade</Button>
         </div>
       </header>
 
