@@ -1,0 +1,15 @@
+{
+  "name": "medici-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Medici Investment Dashboard Process Manager",
+  "scripts": {
+    "dev": "concurrently -n \"VITE,FASTAPI\" -c \"yellow,blue\" \"npm run dev:frontend\" \"npm run dev:backend\"",
+    "dev:frontend": "cd src/dashboard-client && npm run dev",
+    "dev:backend": "python main.py",
+    "install:all": "npm install && cd src/dashboard-client && npm install"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.4"
+  }
+}
