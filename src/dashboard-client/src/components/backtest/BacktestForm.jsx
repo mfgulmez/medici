@@ -98,9 +98,11 @@ export function BacktestForm({ mode, onSubmit, isLoading }) {
             type="date" 
             max={end_date} 
             {...register("start_date")} 
+            aria-invalid={!!errors.start_date}
+            aria-describedby={errors.start_date ? "start_date_error" : undefined}
             className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)] focus:outline-none focus:border-[var(--color-primary)]" 
           />
-          {errors.start_date && <span className="text-[var(--color-danger)] text-xs">{errors.start_date.message}</span>}
+          {errors.start_date && <span id="start_date_error" role="alert" className="text-[var(--color-danger)] text-xs">{errors.start_date.message}</span>}
         </div>
         <div>
           <label htmlFor="end_date_input" className="block text-xs text-[var(--color-text-secondary)] uppercase tracking-wider mb-1">End Date</label>
@@ -108,18 +110,23 @@ export function BacktestForm({ mode, onSubmit, isLoading }) {
             type="date" 
             min={start_date} 
             {...register("end_date")} 
+            aria-invalid={!!errors.end_date}
+            aria-describedby={errors.end_date ? "end_date_error" : undefined}
             className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)] focus:outline-none focus:border-[var(--color-primary)]" 
           />
-          {errors.end_date && <span className="text-[var(--color-danger)] text-xs">{errors.end_date.message}</span>}
+          {errors.end_date && <span id="end_date_error" role="alert" className="text-[var(--color-danger)] text-xs">{errors.end_date.message}</span>}
         </div>
         <div>
-          <label className="block text-xs text-[var(--color-text-secondary)] uppercase tracking-wider mb-1">Initial Capital (₺)</label>
+          <label htmlFor="initial_capital_input" className="block text-xs text-[var(--color-text-secondary)] uppercase tracking-wider mb-1">Initial Capital (₺)</label>
           <input 
+            id="initial_capital_input"
             type="number" 
             {...register("initial_capital", { valueAsNumber: true })} 
+            aria-invalid={!!errors.initial_capital}
+            aria-describedby={errors.initial_capital ? "initial_capital_error" : undefined}
             className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)] focus:outline-none focus:border-[var(--color-primary)]" 
           />
-          {errors.initial_capital && <span className="text-[var(--color-danger)] text-xs">{errors.initial_capital.message}</span>}
+          {errors.initial_capital && <span id="initial_capital_error" role="alert" className="text-[var(--color-danger)] text-xs">{errors.initial_capital.message}</span>}
         </div>
         <div>
           <label className="block text-xs text-[var(--color-text-secondary)] uppercase tracking-wider mb-1" htmlFor="funds_to_trade_input">Funds</label>
@@ -131,6 +138,8 @@ export function BacktestForm({ mode, onSubmit, isLoading }) {
                 {...field}
                 isMulti
                 inputId="funds_to_trade_input"
+                aria-invalid={!!errors.funds_to_trade}
+                aria-describedby={errors.funds_to_trade ? "funds_to_trade_error" : undefined}
                 cacheOptions
                 defaultOptions={[
                   {
@@ -210,25 +219,25 @@ export function BacktestForm({ mode, onSubmit, isLoading }) {
               />
             )}
           />
-          {errors.funds_to_trade && <span className="text-[var(--color-danger)] text-xs">{errors.funds_to_trade.message}</span>}
+          {errors.funds_to_trade && <span id="funds_to_trade_error" role="alert" className="text-[var(--color-danger)] text-xs">{errors.funds_to_trade.message}</span>}
         </div>
         
         {mode === 'backtest' ? (
           <div className="pt-2 space-y-2 border-t border-white/5">
-            <label className="flex items-center gap-2 text-sm text-[var(--color-text-main)] cursor-pointer">
-              <input type="checkbox" {...register("use_kelly")} className="accent-[var(--color-primary)]" /> Use Kelly Criterion
+            <label htmlFor="use_kelly_input" className="flex items-center gap-2 text-sm text-[var(--color-text-main)] cursor-pointer">
+              <input id="use_kelly_input" type="checkbox" {...register("use_kelly")} className="accent-[var(--color-primary)]" /> Use Kelly Criterion
             </label>
-            <label className="flex items-center gap-2 text-sm text-[var(--color-text-main)] cursor-pointer">
-              <input type="checkbox" {...register("use_atr")} className="accent-[var(--color-primary)]" /> Use ATR Risk Mgmt
+            <label htmlFor="use_atr_input" className="flex items-center gap-2 text-sm text-[var(--color-text-main)] cursor-pointer">
+              <input id="use_atr_input" type="checkbox" {...register("use_atr")} className="accent-[var(--color-primary)]" /> Use ATR Risk Mgmt
             </label>
-            <label className="flex items-center gap-2 text-sm text-[var(--color-text-main)] cursor-pointer">
-              <input type="checkbox" {...register("run_walk_forward")} className="accent-[var(--color-primary)]" /> Walk Forward Opt.
+            <label htmlFor="run_walk_forward_input" className="flex items-center gap-2 text-sm text-[var(--color-text-main)] cursor-pointer">
+              <input id="run_walk_forward_input" type="checkbox" {...register("run_walk_forward")} className="accent-[var(--color-primary)]" /> Walk Forward Opt.
             </label>
-            <label className="flex items-center gap-2 text-sm text-[var(--color-text-main)] cursor-pointer">
-              <input type="checkbox" {...register("run_monte_carlo")} className="accent-[var(--color-primary)]" /> Monte Carlo Sim.
+            <label htmlFor="run_monte_carlo_input" className="flex items-center gap-2 text-sm text-[var(--color-text-main)] cursor-pointer">
+              <input id="run_monte_carlo_input" type="checkbox" {...register("run_monte_carlo")} className="accent-[var(--color-primary)]" /> Monte Carlo Sim.
             </label>
-            <label className="flex items-center gap-2 text-sm text-[var(--color-text-main)] cursor-pointer">
-              <input type="checkbox" {...register("accrue_cash_yield")} className="accent-[var(--color-primary)]" /> Accrue Cash Yield
+            <label htmlFor="accrue_cash_yield_input" className="flex items-center gap-2 text-sm text-[var(--color-text-main)] cursor-pointer">
+              <input id="accrue_cash_yield_input" type="checkbox" {...register("accrue_cash_yield")} className="accent-[var(--color-primary)]" /> Accrue Cash Yield
             </label>
           </div>
         ) : (
@@ -251,17 +260,17 @@ export function BacktestForm({ mode, onSubmit, isLoading }) {
               </select>
             </div>
             <div>
-              <label className="block text-xs text-[var(--color-text-secondary)] uppercase tracking-wider mb-1">Max Evaluations</label>
-              <input type="number" {...register("max_evals", { valueAsNumber: true })} className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]" />
-              {errors.max_evals && <span className="text-[var(--color-danger)] text-xs">{errors.max_evals.message}</span>}
+              <label htmlFor="max_evals_input" className="block text-xs text-[var(--color-text-secondary)] uppercase tracking-wider mb-1">Max Evaluations</label>
+              <input id="max_evals_input" aria-describedby="max_evals_error" type="number" {...register("max_evals", { valueAsNumber: true })} className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]" />
+              {errors.max_evals && <span id="max_evals_error" role="alert" className="text-[var(--color-danger)] text-xs">{errors.max_evals.message}</span>}
             </div>
             <div className="flex flex-col">
-              <label className="text-sm text-gray-400 mb-1">Cash Yield Rate (Annual)</label>
-              <input type="number" step="0.01" {...register("cash_yield_rate", { valueAsNumber: true })} className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]" />
+              <label htmlFor="cash_yield_input" className="text-sm text-[var(--color-text-secondary)] mb-1">Cash Yield Rate (Annual)</label>
+              <input id="cash_yield_input" type="number" step="0.01" {...register("cash_yield_rate", { valueAsNumber: true })} className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]" />
             </div>
             <div className="flex flex-col">
-              <label className="text-sm text-gray-400 mb-1">Inflation Rate (Annual)</label>
-              <input type="number" step="0.01" {...register("inflation_annual_rate", { valueAsNumber: true })} className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]" />
+              <label htmlFor="inflation_rate_input" className="text-sm text-[var(--color-text-secondary)] mb-1">Inflation Rate (Annual)</label>
+              <input id="inflation_rate_input" type="number" step="0.01" {...register("inflation_annual_rate", { valueAsNumber: true })} className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]" />
             </div>
             <div>
               <label htmlFor="rsi_oversold_range_input" className="block text-xs text-[var(--color-text-secondary)] uppercase tracking-wider mb-1">RSI Oversold Range</label>

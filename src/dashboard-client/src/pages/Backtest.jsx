@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import * as Tabs from '@radix-ui/react-tabs';
 import { Card } from '../components/ui/Card';
 import { 
   useBacktestHistory, 
@@ -14,14 +16,35 @@ import { BacktestHistoryList } from '../components/backtest/BacktestHistoryList'
 import { StandardResults } from '../components/backtest/results/StandardResults';
 import { OptimizerResults } from '../components/backtest/results/OptimizerResults';
 import { ComparisonResults } from '../components/backtest/results/ComparisonResults';
+import { Skeleton } from '../components/ui/Skeleton';
 
-export function Backtest() {
-  const [mode, setMode] = useState('backtest'); // 'backtest', 'optimize', 'compare'
+export default function Backtest() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  
+  const mode = searchParams.get('mode') || 'backtest'; // 'backtest', 'optimize', 'compare'
+  const selectedHistoryIdParam = searchParams.get('historyId');
+  const selectedHistoryId = selectedHistoryIdParam ? 
+    (isNaN(Number(selectedHistoryIdParam)) ? selectedHistoryIdParam : Number(selectedHistoryIdParam)) 
+    : null;
+    
+  const setMode = (newMode) => {
+    setSearchParams(prev => {
+      prev.set('mode', newMode);
+      return prev;
+    }, { replace: true });
+  };
+  
+  const setSelectedHistoryId = (id) => {
+    setSearchParams(prev => {
+      if (id) prev.set('historyId', id);
+      else prev.delete('historyId');
+      return prev;
+    }, { replace: true });
+  };
   
   const [activeResult, setActiveResult] = useState(null);
   const [optResult, setOptResult] = useState(null);
   
-  const [selectedHistoryId, setSelectedHistoryId] = useState(null);
   const [compareIds, setCompareIds] = useState([]);
 
   const { data: history, isLoading: isHistoryLoading } = useBacktestHistory();
@@ -81,26 +104,22 @@ export function Backtest() {
       {/* Sidebar Configuration & History */}
       <div className="lg:col-span-1 space-y-6">
         <Card title="Mode">
-          <div role="tablist" aria-label="Backtest Modes" className="flex bg-[rgba(255,255,255,0.05)] rounded p-1 mb-2">
-            <button 
-              role="tab"
-              aria-selected={mode === 'backtest'}
-              className={`flex-1 text-xs py-1.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] ${mode === 'backtest' ? 'bg-[var(--color-primary)] text-white' : 'text-gray-400'}`}
-              onClick={() => setMode('backtest')}
-            >Standard</button>
-            <button 
-              role="tab"
-              aria-selected={mode === 'optimize'}
-              className={`flex-1 text-xs py-1.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] ${mode === 'optimize' ? 'bg-[var(--color-warning)] text-black font-bold' : 'text-gray-400'}`}
-              onClick={() => setMode('optimize')}
-            >Optimize</button>
-            <button 
-              role="tab"
-              aria-selected={mode === 'compare'}
-              className={`flex-1 text-xs py-1.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] ${mode === 'compare' ? 'bg-[var(--color-accent-purple)] text-white' : 'text-gray-400'}`}
-              onClick={() => setMode('compare')}
-            >Compare</button>
-          </div>
+          <Tabs.Root value={mode} onValueChange={setMode}>
+            <Tabs.List aria-label="Backtest Modes" className="flex bg-[rgba(255,255,255,0.05)] rounded p-1 mb-2">
+              <Tabs.Trigger 
+                value="backtest"
+                className="flex-1 text-xs py-1.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] data-[state=active]:bg-[var(--color-primary)] data-[state=active]:text-white text-[var(--color-text-muted)]"
+              >Standard</Tabs.Trigger>
+              <Tabs.Trigger 
+                value="optimize"
+                className="flex-1 text-xs py-1.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] data-[state=active]:bg-[var(--color-warning)] data-[state=active]:text-black data-[state=active]:font-bold text-[var(--color-text-muted)]"
+              >Optimize</Tabs.Trigger>
+              <Tabs.Trigger 
+                value="compare"
+                className="flex-1 text-xs py-1.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] data-[state=active]:bg-[var(--color-accent-purple)] data-[state=active]:text-white text-[var(--color-text-muted)]"
+              >Compare</Tabs.Trigger>
+            </Tabs.List>
+          </Tabs.Root>
         </Card>
 
         {mode !== 'compare' && (
@@ -129,11 +148,14 @@ export function Backtest() {
       {/* Main Results */}
       <div className="lg:col-span-3 space-y-6">
         {isLoading ? (
-          <div className="w-full h-[500px] flex items-center justify-center border border-white/10 rounded-lg bg-[rgba(255,255,255,0.02)]">
-            <div className="flex flex-col items-center gap-3">
-              <div className="w-8 h-8 border-2 border-[var(--color-primary)] border-t-transparent rounded-full animate-spin"></div>
-              <span className="text-[var(--color-text-muted)] text-sm tracking-widest uppercase">Calculating...</span>
-            </div>
+          <div className="space-y-4">
+             <Skeleton className="h-[200px] w-full rounded-lg" />
+             <div className="grid grid-cols-3 gap-4">
+                 <Skeleton className="h-[100px] w-full rounded-lg" />
+                 <Skeleton className="h-[100px] w-full rounded-lg" />
+                 <Skeleton className="h-[100px] w-full rounded-lg" />
+             </div>
+             <Skeleton className="h-[300px] w-full rounded-lg" />
           </div>
         ) : mode === 'optimize' && optResult ? (
           <Card title="Optimization Results">

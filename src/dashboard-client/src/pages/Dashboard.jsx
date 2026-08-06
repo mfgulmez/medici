@@ -28,6 +28,7 @@ import { HoldingsTable } from '../components/dashboard/HoldingsTable';
 import { TradeHistoryTable } from '../components/dashboard/TradeHistoryTable';
 
 import { usePortfolio, usePerformance, useSignals, useMarketOverview, useKap, useTrades } from '../hooks/useDashboardData';
+import { useModalStore } from '../stores/useModalStore';
 
 ChartJS.register(
   CategoryScale,
@@ -40,19 +41,11 @@ ChartJS.register(
   Filler
 );
 
-export function Dashboard() {
-  const [isBalanceOpen, setIsBalanceOpen] = useState(false);
-  const [isTradeOpen, setIsTradeOpen] = useState(false);
-  const [tradePreset, setTradePreset] = useState(null);
+export default function Dashboard() {
   const [activeMarketTab, setActiveMarketTab] = useState('currencies');
   const [marketSearch, setMarketSearch] = useState('');
 
-  // Modal states
-  const [selectedFund, setSelectedFund] = useState(null);
-  const [selectedStock, setSelectedStock] = useState(null);
-  const [selectedIpo, setSelectedIpo] = useState(null);
-  const [selectedSignal, setSelectedSignal] = useState(null);
-  const [selectedKap, setSelectedKap] = useState(null);
+  const { activeModal, modalData, openModal, closeModal } = useModalStore();
 
   // Fetch data
   const { data: portfolio, isLoading: isPortfolioLoading } = usePortfolio();
@@ -63,18 +56,7 @@ export function Dashboard() {
   const { data: trades, isLoading: isTradesLoading } = useTrades();
 
   const handleTrade = (asset, action, price, amount, qty) => {
-    setTradePreset({ asset, action: action || 'BUY', price, amount, qty });
-    setIsTradeOpen(true);
-  };
-
-  const closeModals = () => {
-    setSelectedFund(null);
-    setSelectedStock(null);
-    setSelectedIpo(null);
-    setSelectedSignal(null);
-    setSelectedKap(null);
-    setIsTradeOpen(false);
-    setTradePreset(null);
+    openModal('trade', { asset, action: action || 'BUY', price, amount, qty });
   };
 
   return (
@@ -85,19 +67,19 @@ export function Dashboard() {
           performance={performance}
           isPortfolioLoading={isPortfolioLoading} 
           isPerfLoading={isPerfLoading}
-          onActionClick={() => setIsBalanceOpen(true)} 
+          onActionClick={() => openModal('balance')} 
         />
         
         <ActiveSignals 
           signals={signals} 
           isSignalsLoading={isSignalsLoading} 
-          onSignalClick={setSelectedSignal} 
+          onSignalClick={(signal) => openModal('signal', signal)} 
         />
         
         <KapDisclosures 
           kapDisclosures={kapDisclosures} 
           isKapLoading={isKapLoading} 
-          onKapClick={setSelectedKap} 
+          onKapClick={(kap) => openModal('kap', kap)} 
         />
         
         <MarketOverview 
@@ -109,9 +91,9 @@ export function Dashboard() {
           marketSearch={marketSearch}
           setMarketSearch={setMarketSearch}
           onItemClick={(tab, item) => {
-            if (tab === 'funds') setSelectedFund(item.code);
-            else if (tab === 'ipos') setSelectedIpo(item);
-            else if (tab === 'bist') setSelectedStock(item.code);
+            if (tab === 'funds') openModal('fund', item.code);
+            else if (tab === 'ipos') openModal('ipo', item);
+            else if (tab === 'bist') openModal('stock', item.code);
           }}
         />
         
@@ -119,8 +101,8 @@ export function Dashboard() {
           portfolio={portfolio}
           isPortfolioLoading={isPortfolioLoading}
           onAssetClick={(code, isBistOrIpo) => {
-            if (isBistOrIpo) setSelectedStock(code);
-            else setSelectedFund(code);
+            if (isBistOrIpo) openModal('stock', code);
+            else openModal('fund', code);
           }}
         />
         
@@ -130,39 +112,39 @@ export function Dashboard() {
         />
       </div>
 
-      <BalanceModal isOpen={isBalanceOpen} onClose={() => setIsBalanceOpen(false)} />
-      <TradeModal isOpen={isTradeOpen} onClose={closeModals} initialData={tradePreset} />
+      <BalanceModal isOpen={activeModal === 'balance'} onClose={closeModal} />
+      <TradeModal isOpen={activeModal === 'trade'} onClose={closeModal} initialData={activeModal === 'trade' ? modalData : null} />
 
       {/* Detail Modals */}
       <FundDetailModal 
-        isOpen={!!selectedFund} 
-        onClose={closeModals} 
-        fundCode={selectedFund} 
-        onTrade={(asset, action, price) => { closeModals(); handleTrade(asset, action, price); }} 
+        isOpen={activeModal === 'fund'} 
+        onClose={closeModal} 
+        fundCode={activeModal === 'fund' ? modalData : null} 
+        onTrade={(asset, action, price) => handleTrade(asset, action, price)} 
       />
       <BistDetailModal 
-        isOpen={!!selectedStock} 
-        onClose={closeModals} 
-        stockCode={selectedStock} 
-        onTrade={(asset, action, price) => { closeModals(); handleTrade(asset, action, price); }} 
+        isOpen={activeModal === 'stock'} 
+        onClose={closeModal} 
+        stockCode={activeModal === 'stock' ? modalData : null} 
+        onTrade={(asset, action, price) => handleTrade(asset, action, price)} 
       />
       <IpoDetailModal 
-        isOpen={!!selectedIpo} 
-        onClose={closeModals} 
-        ipoData={selectedIpo} 
-        onTrade={(asset, action, price) => { closeModals(); handleTrade(asset, action, price); }} 
+        isOpen={activeModal === 'ipo'} 
+        onClose={closeModal} 
+        ipoData={activeModal === 'ipo' ? modalData : null} 
+        onTrade={(asset, action, price) => handleTrade(asset, action, price)} 
       />
       <SignalDetailModal 
-        isOpen={!!selectedSignal} 
-        onClose={closeModals} 
-        signalData={selectedSignal} 
-        onTrade={(asset, action, price) => { closeModals(); handleTrade(asset, action, price, selectedSignal?.details?.suggested_amount, selectedSignal?.details?.suggested_qty); }} 
+        isOpen={activeModal === 'signal'} 
+        onClose={closeModal} 
+        signalData={activeModal === 'signal' ? modalData : null} 
+        onTrade={(asset, action, price) => handleTrade(asset, action, price, modalData?.details?.suggested_amount, modalData?.details?.suggested_qty)} 
       />
       <KapDetailModal 
-        isOpen={!!selectedKap} 
-        onClose={closeModals} 
-        kapData={selectedKap} 
-        onTrade={(asset, action) => { closeModals(); handleTrade(asset, action); }} 
+        isOpen={activeModal === 'kap'} 
+        onClose={closeModal} 
+        kapData={activeModal === 'kap' ? modalData : null} 
+        onTrade={(asset, action) => handleTrade(asset, action)} 
       />
     </>
   );

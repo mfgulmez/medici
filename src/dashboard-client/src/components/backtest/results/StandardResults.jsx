@@ -5,10 +5,14 @@ import { TradeLogTable } from '../../ui/TradeLogTable';
 import { Heatmap } from '../../ui/Heatmap';
 import { ReturnStats } from '../../ui/ReturnStats';
 import { UnderwaterChart } from '../../ui/UnderwaterChart';
+import { Button } from '../../ui/Button';
+import { useExportBacktest } from '../../../hooks/useBacktest';
 
 import { motion } from 'framer-motion';
 
 export function StandardResults({ activeResult }) {
+  const exportMutation = useExportBacktest();
+
   if (!activeResult) return null;
 
   const formatMoney = (val) => parseFloat(val || 0).toLocaleString('tr-TR', { style: 'currency', currency: 'TRY' });
@@ -26,6 +30,24 @@ export function StandardResults({ activeResult }) {
   const item = {
     hidden: { opacity: 0, y: 20 },
     show: { opacity: 1, y: 0, transition: { duration: 0.4, ease: [0.25, 0.46, 0.45, 0.94] } }
+  };
+
+  const handleExportCsv = () => {
+    if (!activeResult || !activeResult.trade_log) return;
+    exportMutation.mutate({ trades: activeResult.trade_log }, {
+      onSuccess: (data) => {
+        const url = window.URL.createObjectURL(new Blob([data]));
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', 'backtest_trades.csv');
+        document.body.appendChild(link);
+        link.click();
+        link.parentNode.removeChild(link);
+      },
+      onError: (err) => {
+        console.error("Export failed:", err);
+      }
+    });
   };
 
   return (
@@ -91,7 +113,19 @@ export function StandardResults({ activeResult }) {
         </Card>
       </div>
       
-      <Card title="İşlem Geçmişi">
+      <Card 
+        title="İşlem Geçmişi"
+        titleAction={
+          <Button 
+            variant="secondary" 
+            onClick={handleExportCsv} 
+            disabled={exportMutation.isPending || !activeResult?.trade_log?.length}
+            className="text-xs py-1"
+          >
+            {exportMutation.isPending ? 'Dışa Aktarılıyor...' : 'CSV İndir'}
+          </Button>
+        }
+      >
         <TradeLogTable trades={activeResult.trade_log} />
       </Card>
     </motion.div>
