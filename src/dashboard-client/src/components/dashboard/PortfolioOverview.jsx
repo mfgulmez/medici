@@ -2,6 +2,7 @@ import React from 'react';
 import { Line, Doughnut } from 'react-chartjs-2';
 import { Card, CardValue } from '../ui/Card';
 import { Button } from '../ui/Button';
+import { Skeleton } from '../ui/Skeleton';
 
 export function PortfolioOverview({ portfolio, performance, isPortfolioLoading, isPerfLoading, onActionClick }) {
   const takasHolding = portfolio?.holdings?.find(h => h.asset_code === 'TAKAS');
@@ -11,7 +12,7 @@ export function PortfolioOverview({ portfolio, performance, isPortfolioLoading, 
     <>
       <Card title="Total Value">
         {isPortfolioLoading ? (
-           <div className="h-8 w-32 bg-white/10 rounded animate-pulse"></div>
+           <Skeleton variant="line" width="128px" height="32px" />
         ) : (
            <CardValue>{parseFloat(portfolio?.total_value || 0).toLocaleString('tr-TR', { style: 'currency', currency: 'TRY' })}</CardValue>
         )}
@@ -19,7 +20,7 @@ export function PortfolioOverview({ portfolio, performance, isPortfolioLoading, 
       
       <Card title="Total Return">
         {isPortfolioLoading ? (
-           <div className="h-8 w-32 bg-white/10 rounded animate-pulse"></div>
+           <Skeleton variant="line" width="128px" height="32px" />
         ) : (
            <CardValue 
               subtitle={`${parseFloat(portfolio?.total_return || 0) > 0 ? '+' : ''}${parseFloat(portfolio?.total_return || 0).toLocaleString('tr-TR', { style: 'currency', currency: 'TRY' })}`}
@@ -35,7 +36,7 @@ export function PortfolioOverview({ portfolio, performance, isPortfolioLoading, 
         titleAction={<Button variant="primary" size="sm" onClick={onActionClick}>İşlem</Button>}
       >
         {isPortfolioLoading ? (
-           <div className="h-8 w-32 bg-white/10 rounded animate-pulse"></div>
+           <Skeleton variant="line" width="128px" height="32px" />
         ) : (
            <div className="flex flex-col gap-3">
              <CardValue subtitle="Kullanılabilir Serbest Bakiye">
@@ -57,32 +58,34 @@ export function PortfolioOverview({ portfolio, performance, isPortfolioLoading, 
 
       <Card title="Performance History (30 Days)" className="md:col-span-2 min-h-[300px]">
         {isPerfLoading ? (
-          <div className="w-full h-full flex items-center justify-center">Yükleniyor...</div>
+          <Skeleton variant="card" className="w-full h-48 sm:h-64 mt-4" />
         ) : (
           <div className="w-full h-48 sm:h-64 mt-4">
             {performance && performance.length > 0 ? (
-              <Line 
-                data={{
-                  labels: performance.map(p => new Date(p.timestamp).toLocaleDateString('tr-TR')),
-                  datasets: [{
-                    label: 'Total Value',
-                    data: performance.map(p => parseFloat(p.total_value)),
-                    borderColor: '#3B82F6',
-                    backgroundColor: 'rgba(59, 130, 246, 0.1)',
-                    fill: true,
-                    tension: 0.4
-                  }]
-                }}
-                options={{
-                  responsive: true,
-                  maintainAspectRatio: false,
-                  plugins: { legend: { display: false } },
-                  scales: {
-                    y: { ticks: { color: '#94A3B8' }, grid: { color: 'rgba(255,255,255,0.05)' } },
-                    x: { ticks: { color: '#94A3B8' }, grid: { display: false } }
-                  }
-                }}
-              />
+              <div role="img" aria-label="30-day portfolio performance trend" style={{ width: '100%', height: '100%' }}>
+                <Line 
+                  data={{
+                    labels: performance.map(p => new Date(p.timestamp).toLocaleDateString('tr-TR')),
+                    datasets: [{
+                      label: 'Total Value',
+                      data: performance.map(p => parseFloat(p.total_value)),
+                      borderColor: '#3B82F6',
+                      backgroundColor: 'rgba(59, 130, 246, 0.15)',
+                      fill: true,
+                      tension: 0.4
+                    }]
+                  }}
+                  options={{
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                      y: { ticks: { color: '#CBD5E1' }, grid: { color: 'rgba(255, 255, 255, 0.05)' } },
+                      x: { ticks: { color: '#CBD5E1' }, grid: { display: false } }
+                    }
+                  }}
+                />
+              </div>
             ) : (
               <div className="w-full h-full flex items-center justify-center text-[var(--color-text-muted)]">Veri bulunmuyor</div>
             )}
@@ -92,27 +95,31 @@ export function PortfolioOverview({ portfolio, performance, isPortfolioLoading, 
 
       <Card title="Asset Allocation" className="min-h-[300px]">
         {isPortfolioLoading ? (
-          <div className="w-full h-full flex items-center justify-center">Yükleniyor...</div>
+          <div className="w-full h-48 sm:h-64 mt-4 flex items-center justify-center">
+            <Skeleton variant="circle" className="w-48 h-48" />
+          </div>
         ) : (
           <div className="w-full h-48 sm:h-64 mt-4 flex items-center justify-center">
             {portfolio?.allocation && Object.keys(portfolio.allocation).length > 0 ? (
-              <Doughnut 
-                data={{
-                  labels: Object.keys(portfolio.allocation),
-                  datasets: [{
-                    data: Object.values(portfolio.allocation),
-                    backgroundColor: ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6'],
-                    borderWidth: 0,
-                    hoverOffset: 4
-                  }]
-                }}
-                options={{
-                  responsive: true,
-                  maintainAspectRatio: false,
-                  plugins: { legend: { position: 'right', labels: { color: '#F1F5F9' } } },
-                  cutout: '75%'
-                }}
-              />
+              <div role="img" aria-label="Portfolio asset allocation breakdown" style={{ width: '100%', height: '100%' }}>
+                <Doughnut 
+                  data={{
+                    labels: Object.keys(portfolio.allocation),
+                    datasets: [{
+                      data: Object.values(portfolio.allocation),
+                      backgroundColor: ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#9333ea'],
+                      borderWidth: 0,
+                      hoverOffset: 4
+                    }]
+                  }}
+                  options={{
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'right', labels: { color: 'var(--color-text-main)' } } },
+                    cutout: '75%'
+                  }}
+                />
+              </div>
             ) : (
               <div className="flex flex-col items-center justify-center space-y-4 text-[var(--color-text-muted)] mt-8">
                 <span className="text-sm">Portföyünüz şu an boş.</span>

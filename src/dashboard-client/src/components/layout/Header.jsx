@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '../ui/Button';
 import { SyncModal } from '../modals/SyncModal';
 import { TradeModal } from '../modals/TradeModal';
 
 export function Header() {
   const location = useLocation();
+  const navigate = useNavigate();
   const [isSyncOpen, setIsSyncOpen] = useState(false);
   const [isTradeOpen, setIsTradeOpen] = useState(false);
 
@@ -20,14 +21,10 @@ export function Header() {
         
         <div className="flex gap-2 items-center">
           {location.pathname !== '/backtest' && (
-            <Link to="/backtest">
-              <Button variant="secondary">🧪 Quant Backtest</Button>
-            </Link>
+            <Button variant="secondary" onClick={() => navigate('/backtest')}>🧪 Quant Backtest</Button>
           )}
           {location.pathname === '/backtest' && (
-            <Link to="/">
-              <Button variant="secondary">📊 Dashboard</Button>
-            </Link>
+            <Button variant="secondary" onClick={() => navigate('/')}>📊 Dashboard</Button>
           )}
           
           <Button variant="secondary" onClick={() => setIsSyncOpen(true)} aria-haspopup="dialog" aria-expanded={isSyncOpen}>🔄 İşCep Sync</Button>

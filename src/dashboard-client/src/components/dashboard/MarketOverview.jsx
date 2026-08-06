@@ -1,6 +1,7 @@
 import React from 'react';
 import { Card } from '../ui/Card';
 import { Search } from 'lucide-react';
+import { Skeleton } from '../ui/Skeleton';
 
 export function MarketOverview({ 
   market, 
@@ -17,18 +18,19 @@ export function MarketOverview({
       <Card title="Market Overview" className="md:col-span-3 min-h-[300px]">
         <div className="space-y-4" aria-busy="true">
           <div className="flex gap-4">
-            <div className="h-8 w-24 bg-white/10 rounded"></div>
-            <div className="h-8 w-24 bg-white/5 rounded"></div>
-            <div className="h-8 w-24 bg-white/5 rounded"></div>
+            <Skeleton variant="line" width="96px" height="32px" />
+            <Skeleton variant="line" width="96px" height="32px" />
+            <Skeleton variant="line" width="96px" height="32px" />
           </div>
-          <div className="h-32 bg-white/5 rounded"></div>
+          <Skeleton variant="card" height="128px" />
         </div>
       </Card>
     );
   }
 
   let items = [];
-  const search = marketSearch.toLowerCase();
+  const deferredSearch = React.useDeferredValue(marketSearch);
+  const search = deferredSearch.toLowerCase();
   
   if (activeMarketTab === 'currencies') {
     items = Object.entries(market?.currencies || {}).map(([c, r]) => ({ code: c, name: c, price: r, isCurrency: true }));

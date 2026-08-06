@@ -1,14 +1,15 @@
 import React from 'react';
 import { Card } from '../ui/Card';
 import { TrendingUp, TrendingDown, Zap } from 'lucide-react';
+import { Skeleton } from '../ui/Skeleton';
 
 export function ActiveSignals({ signals, isSignalsLoading, onSignalClick }) {
   if (isSignalsLoading) {
     return (
       <Card title="Active Signals" className="md:col-span-3 min-h-[200px]">
         <div className="space-y-4" aria-busy="true">
-          <div className="h-12 bg-white/5 rounded animate-pulse"></div>
-          <div className="h-12 bg-white/5 rounded animate-pulse"></div>
+          <Skeleton variant="card" height="48px" />
+          <Skeleton variant="card" height="48px" />
         </div>
       </Card>
     );
@@ -19,7 +20,10 @@ export function ActiveSignals({ signals, isSignalsLoading, onSignalClick }) {
   if (activeSignals.length === 0) {
     return (
       <Card title="Active Signals" className="md:col-span-3 min-h-[200px]">
-        <div className="text-[var(--color-text-muted)] text-sm">Aktif sinyal bulunmuyor.</div>
+        <div className="flex flex-col items-center justify-center py-8 text-[var(--color-text-muted)] space-y-3">
+          <Zap size={32} className="opacity-50" aria-hidden="true" />
+          <span className="text-sm">Yeni sinyaller oluştuğunda burada görünecek.</span>
+        </div>
       </Card>
     );
   }

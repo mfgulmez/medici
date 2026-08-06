@@ -43,10 +43,12 @@ export function SyncModal({ isOpen, onClose }) {
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Portföy Senkronizasyonu">
-      <div className="flex border-b border-[rgba(255,255,255,0.1)] mb-4">
+      <div role="tablist" aria-label="Sync Method Tabs" className="flex border-b border-[rgba(255,255,255,0.1)] mb-4">
         {['browser', 'paste', 'email', 'pending', 'history'].map(tab => (
           <button
             key={tab}
+            role="tab"
+            aria-selected={activeTab === tab}
             onClick={() => setActiveTab(tab)}
             className={`px-4 py-2 text-sm font-medium ${
               activeTab === tab 
@@ -56,7 +58,7 @@ export function SyncModal({ isOpen, onClose }) {
           >
             {tab.charAt(0).toUpperCase() + tab.slice(1)}
             {tab === 'pending' && pending?.length > 0 && (
-              <span className="ml-2 bg-red-500 text-white text-xs px-2 py-0.5 rounded-full">
+              <span className="ml-2 bg-[var(--color-danger)] text-white text-xs px-2 py-0.5 rounded-full">
                 {pending.length}
               </span>
             )}
@@ -64,7 +66,7 @@ export function SyncModal({ isOpen, onClose }) {
         ))}
       </div>
 
-      <div className="max-h-[60vh] overflow-y-auto pr-2">
+      <div role="tabpanel" className="max-h-[60vh] overflow-y-auto pr-2">
         {activeTab === 'browser' && (
           <div className="space-y-4">
             <div className="bg-[rgba(0,0,0,0.25)] p-4 rounded-lg border border-[rgba(255,255,255,0.06)]">
@@ -86,10 +88,11 @@ export function SyncModal({ isOpen, onClose }) {
         {activeTab === 'paste' && (
           <form onSubmit={handlePasteSync} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-[var(--color-text-secondary)] mb-2">
+              <label htmlFor="sync-paste-input" className="block text-sm font-medium text-[var(--color-text-secondary)] mb-2">
                 İşCep Portföy Tablosunu Yapıştırın
               </label>
               <textarea
+                id="sync-paste-input"
                 value={pasteData}
                 onChange={e => setPasteData(e.target.value)}
                 rows={10}

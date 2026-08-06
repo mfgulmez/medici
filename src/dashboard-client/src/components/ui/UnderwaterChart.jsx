@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useMemo } from 'react';
 import { createChart, AreaSeries } from 'lightweight-charts';
 
 export function UnderwaterChart({ data = [], height = 150 }) {
@@ -7,19 +7,48 @@ export function UnderwaterChart({ data = [], height = 150 }) {
   const seriesRef = useRef(null);
   const [error, setError] = useState(null);
 
+  // Calculate Drawdown Data with useMemo
+  const uniqueData = useMemo(() => {
+    if (!data || data.length === 0) return [];
+    let peak = 0;
+    const chartData = data.map(d => ({
+      time: d.date, 
+      value: parseFloat(d.total_value)
+    })).sort((a, b) => new Date(a.time) - new Date(b.time));
+
+    const result = [];
+    let lastTime = null;
+    for (const d of chartData) {
+      if (d.time !== lastTime && !isNaN(d.value)) {
+        if (d.value > peak) {
+          peak = d.value;
+        }
+        const drawdown = peak > 0 ? ((d.value - peak) / peak) * 100 : 0;
+        result.push({ time: d.time, value: drawdown });
+        lastTime = d.time;
+      }
+    }
+    return result;
+  }, [data]);
+
   useEffect(() => {
     if (!chartContainerRef.current) return;
 
     let chart = null;
     try {
+      const rootStyle = getComputedStyle(document.documentElement);
+      const textColor = rootStyle.getPropertyValue('--color-chart-text') || '#94A3B8';
+      const gridColor = 'rgba(255, 255, 255, 0.05)';
+      const dangerColor = rootStyle.getPropertyValue('--color-danger') || '#EF4444';
+
       chart = createChart(chartContainerRef.current, {
         layout: {
           background: { type: 'solid', color: 'transparent' },
-          textColor: '#94A3B8',
+          textColor: textColor,
         },
         grid: {
-          vertLines: { color: 'rgba(255, 255, 255, 0.05)' },
-          horzLines: { color: 'rgba(255, 255, 255, 0.05)' },
+          vertLines: { color: gridColor },
+          horzLines: { color: gridColor },
         },
         width: chartContainerRef.current.clientWidth,
         height: height,
@@ -42,47 +71,23 @@ export function UnderwaterChart({ data = [], height = 150 }) {
       chartRef.current = chart;
 
       const areaSeries = chart.addSeries(AreaSeries, {
-        lineColor: '#EF4444', // Red for drawdowns
+        lineColor: dangerColor,
         topColor: 'rgba(239, 68, 68, 0.0)',
         bottomColor: 'rgba(239, 68, 68, 0.4)',
         lineWidth: 1,
       });
       seriesRef.current = areaSeries;
 
-      // Calculate Drawdown Data
-      let peak = 0;
-      const chartData = data.map(d => ({
-        time: d.date, 
-        value: parseFloat(d.total_value)
-      })).sort((a, b) => new Date(a.time) - new Date(b.time));
-
-      const uniqueData = [];
-      let lastTime = null;
-      for (const d of chartData) {
-        if (d.time !== lastTime && !isNaN(d.value)) {
-          if (d.value > peak) {
-            peak = d.value;
-          }
-          const drawdown = peak > 0 ? ((d.value - peak) / peak) * 100 : 0;
-          uniqueData.push({ time: d.time, value: drawdown });
-          lastTime = d.time;
-        }
-      }
-
-      if (uniqueData.length > 0) {
-        areaSeries.setData(uniqueData);
-      }
-
-      const handleResize = () => {
-        if (chartContainerRef.current) {
-          chart.applyOptions({ width: chartContainerRef.current.clientWidth });
-        }
-      };
-      
-      window.addEventListener('resize', handleResize);
+      // ResizeObserver
+      const resizeObserver = new ResizeObserver(entries => {
+        if (entries.length === 0 || entries[0].target !== chartContainerRef.current) return;
+        const newRect = entries[0].contentRect;
+        chart.applyOptions({ width: newRect.width, height: newRect.height || height });
+      });
+      resizeObserver.observe(chartContainerRef.current);
 
       return () => {
-        window.removeEventListener('resize', handleResize);
+        resizeObserver.disconnect();
         if (chart) {
             chart.remove();
         }
@@ -92,11 +97,15 @@ export function UnderwaterChart({ data = [], height = 150 }) {
     } catch (e) {
       console.error("UnderwaterChart Error:", e);
       setError(e.toString());
-      if (chart) {
-        try { chart.remove(); } catch (err) {}
-      }
     }
-  }, [data, height]);
+  }, [height]);
+
+  // Update Data
+  useEffect(() => {
+    if (seriesRef.current && uniqueData.length > 0) {
+      seriesRef.current.setData(uniqueData);
+    }
+  }, [uniqueData]);
 
   if (error) {
     return <div className="text-red-500 bg-red-100 p-4 rounded-md">Underwater Chart Error: {error}</div>;

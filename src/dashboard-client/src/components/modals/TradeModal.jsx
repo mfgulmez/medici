@@ -55,8 +55,9 @@ export function TradeModal({ isOpen, onClose, initialData = null }) {
     <Modal isOpen={isOpen} onClose={onClose} title="Hızlı İşlem (Emir İletimi)">
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">Varlık (Hisse / Fon Kodu)</label>
+          <label htmlFor="trade-asset" className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">Varlık (Hisse / Fon Kodu)</label>
           <input 
+            id="trade-asset"
             type="text" 
             value={assetCode}
             onChange={(e) => setAssetCode(e.target.value.toUpperCase())}
@@ -67,8 +68,9 @@ export function TradeModal({ isOpen, onClose, initialData = null }) {
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">İşlem Yönü</label>
+          <label htmlFor="trade-action" className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">İşlem Yönü</label>
           <select 
+            id="trade-action"
             value={action}
             onChange={(e) => setAction(e.target.value)}
             className={`w-full bg-[rgba(0,0,0,0.25)] border border-[rgba(255,255,255,0.06)] rounded-lg px-3 py-2 font-bold focus:outline-none focus:border-[var(--color-primary)] ${action === 'BUY' ? 'text-[var(--color-success)]' : 'text-[var(--color-danger)]'}`}
@@ -80,8 +82,9 @@ export function TradeModal({ isOpen, onClose, initialData = null }) {
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">İşlem Fiyatı (Piyasa Emri)</label>
+          <label htmlFor="trade-price" className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">İşlem Fiyatı (Piyasa Emri)</label>
           <input 
+            id="trade-price"
             type="text" 
             value={price ? `${price} TRY (Anlık)` : 'Fiyat Belirsiz (Piyasa)'}
             readOnly
@@ -108,8 +111,9 @@ export function TradeModal({ isOpen, onClose, initialData = null }) {
 
         {tradeMode === 'AMOUNT' ? (
           <div>
-            <label className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">Toplam İşlem Tutarı (TRY)</label>
+            <label htmlFor="trade-amount" className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">Toplam İşlem Tutarı (TRY)</label>
             <input 
+              id="trade-amount"
               type="number" 
               inputMode="decimal"
               step="0.01"
@@ -121,8 +125,9 @@ export function TradeModal({ isOpen, onClose, initialData = null }) {
           </div>
         ) : (
           <div>
-            <label className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">İşlem Adedi (Lot)</label>
+            <label htmlFor="trade-quantity" className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">İşlem Adedi (Lot)</label>
             <input 
+              id="trade-quantity"
               type="number" 
               inputMode="decimal"
               step="0.0001"

@@ -1,13 +1,15 @@
 import React from 'react';
 import { Card } from '../ui/Card';
+import { FileText } from 'lucide-react';
+import { Skeleton } from '../ui/Skeleton';
 
 export function KapDisclosures({ kapDisclosures, isKapLoading, onKapClick }) {
   if (isKapLoading) {
     return (
       <Card title="Son KAP Analizleri" className="md:col-span-3 min-h-[200px]">
         <div className="space-y-4" aria-busy="true">
-          <div className="h-16 bg-white/5 rounded animate-pulse"></div>
-          <div className="h-16 bg-white/5 rounded animate-pulse"></div>
+          <Skeleton variant="card" height="64px" />
+          <Skeleton variant="card" height="64px" />
         </div>
       </Card>
     );
@@ -44,7 +46,10 @@ export function KapDisclosures({ kapDisclosures, isKapLoading, onKapClick }) {
           </div>
         ))}
         {(!kapDisclosures || kapDisclosures.length === 0) && (
-          <div className="text-[var(--color-text-muted)] text-sm">KAP analizi bulunmuyor.</div>
+          <div className="flex flex-col items-center justify-center py-8 text-[var(--color-text-muted)] space-y-3">
+            <FileText size={32} className="opacity-50" aria-hidden="true" />
+            <span className="text-sm">Yeni KAP analizi oluştuğunda burada görünecek.</span>
+          </div>
         )}
       </div>
     </Card>

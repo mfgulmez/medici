@@ -1,13 +1,15 @@
 import React from 'react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { cn } from '../../lib/utils';
 
 export function Card({ children, className = '', title, titleAction, delay = 0 }) {
+  const shouldReduceMotion = useReducedMotion();
+  
   return (
     <motion.div 
-      initial={{ opacity: 0, y: 15 }}
+      initial={shouldReduceMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 15 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, delay, ease: [0.25, 0.46, 0.45, 0.94] }}
+      transition={{ duration: shouldReduceMotion ? 0 : 0.4, delay: shouldReduceMotion ? 0 : delay, ease: [0.25, 0.46, 0.45, 0.94] }}
       className={cn(
         "bg-[var(--color-card-bg)] hover:bg-[var(--color-card-bg-hover)]",
         "border border-[var(--color-card-border)] hover:border-[var(--color-card-border-hover)]",

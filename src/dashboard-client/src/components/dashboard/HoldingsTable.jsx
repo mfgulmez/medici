@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
+import { Skeleton } from '../ui/Skeleton';
 
 export function HoldingsTable({ portfolio, isPortfolioLoading, onAssetClick }) {
   const [showAll, setShowAll] = useState(false);
@@ -8,9 +9,9 @@ export function HoldingsTable({ portfolio, isPortfolioLoading, onAssetClick }) {
     return (
       <Card title="Current Holdings" className="md:col-span-3 min-h-[300px]">
         <div className="space-y-4" aria-busy="true">
-          <div className="h-12 bg-white/5 rounded animate-pulse"></div>
-          <div className="h-12 bg-white/5 rounded animate-pulse"></div>
-          <div className="h-12 bg-white/5 rounded animate-pulse"></div>
+          <Skeleton variant="line" height="48px" />
+          <Skeleton variant="line" height="48px" />
+          <Skeleton variant="line" height="48px" />
         </div>
       </Card>
     );
