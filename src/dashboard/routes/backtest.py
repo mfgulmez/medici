@@ -4,7 +4,7 @@ from pydantic import BaseModel, field_validator, model_validator
 import logging
 import os
 
-from src.dashboard.deps import get_config, get_market_service, get_backtest_service, get_backtest_service
+from src.dashboard.deps import get_config, get_market_service, get_backtest_service
 
 logger = logging.getLogger(__name__)
 
@@ -92,14 +92,23 @@ class OptimizeRequest(BaseModel):
 @router.get('/backtest/report/{report_name}')
 def get_backtest_report(report_name: str):
     """Serve backtest HTML report."""
-    reports_dir = os.path.join(os.getcwd(), "data", "reports")
-    file_path = os.path.join(reports_dir, report_name)
+    if '..' in report_name or '/' in report_name or '\\' in report_name:
+        raise HTTPException(status_code=400, detail="Invalid report name.")
+    
+    safe_name = os.path.basename(report_name)
+    if not safe_name.endswith('.html'):
+        raise HTTPException(status_code=400, detail="Only .html reports are allowed.")
+
+    reports_dir = os.path.abspath(os.path.join(os.getcwd(), "data", "reports"))
+    file_path = os.path.join(reports_dir, safe_name)
+    
     if not os.path.exists(file_path):
-        fallback = os.path.join(os.getcwd(), report_name)
+        fallback = os.path.join(os.getcwd(), safe_name)
         if os.path.exists(fallback):
             file_path = fallback
         else:
             raise HTTPException(status_code=404, detail="Rapor bulunamadı.")
+            
     return FileResponse(file_path, media_type="text/html")
 
 @router.post('/backtest/run')
@@ -147,30 +156,36 @@ def export_trades_csv(req: CSVExportRequest):
     import io
     from fastapi.responses import StreamingResponse
 
-    output = io.StringIO()
-    writer = csv.writer(output)
-    writer.writerow([
-        "Trade Date", "Settlement Date", "Asset Code", "Action", 
-        "Quantity", "Price", "Commission", "Stopaj", "Net Proceeds", "P&L"
-    ])
-
-    for t in req.trades:
+    def iter_csv():
+        output = io.StringIO()
+        writer = csv.writer(output)
         writer.writerow([
-            t.get("trade_date", ""),
-            t.get("settlement_date", ""),
-            t.get("asset_code", ""),
-            t.get("action", ""),
-            t.get("quantity", 0),
-            t.get("execution_price", 0),
-            t.get("commission", 0),
-            t.get("stopaj", 0),
-            t.get("net_proceeds", 0),
-            t.get("pnl", ""),
+            "Trade Date", "Settlement Date", "Asset Code", "Action", 
+            "Quantity", "Price", "Commission", "Stopaj", "Net Proceeds", "P&L"
         ])
+        yield output.getvalue().encode("utf-8")
+        output.seek(0)
+        output.truncate(0)
 
-    output.seek(0)
+        for t in req.trades:
+            writer.writerow([
+                t.get("trade_date", ""),
+                t.get("settlement_date", ""),
+                t.get("asset_code", ""),
+                t.get("action", ""),
+                t.get("quantity", 0),
+                t.get("execution_price", 0),
+                t.get("commission", 0),
+                t.get("stopaj", 0),
+                t.get("net_proceeds", 0),
+                t.get("pnl", ""),
+            ])
+            yield output.getvalue().encode("utf-8")
+            output.seek(0)
+            output.truncate(0)
+
     return StreamingResponse(
-        io.BytesIO(output.getvalue().encode("utf-8")),
+        iter_csv(),
         media_type="text/csv",
         headers={"Content-Disposition": "attachment; filename=backtest_trades.csv"}
     )

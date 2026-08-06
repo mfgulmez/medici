@@ -4,6 +4,7 @@ import hashlib
 import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, Response, JSONResponse, RedirectResponse
 from pydantic import BaseModel
@@ -39,6 +40,14 @@ def create_app(api_router, market_service=None, startup_callback=None) -> FastAP
 
     app = FastAPI(title='Medici', version='1.0.0', lifespan=lifespan)
 
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["http://localhost:5173", "http://localhost:8000", "http://127.0.0.1:5173", "http://127.0.0.1:8000"],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
 
     static_dir = os.path.join(os.path.dirname(__file__), 'static')
 
@@ -58,6 +67,14 @@ def create_app(api_router, market_service=None, startup_callback=None) -> FastAP
         # Allow login endpoints and static assets without auth
         if path in ("/login", "/favicon.ico") or path.startswith("/static/"):
             response = await call_next(request)
+            return response
+
+        # Check API Key
+        api_key_header = request.headers.get("X-API-Key")
+        if api_key_header and secrets.compare_digest(api_key_header, current_password):
+            response = await call_next(request)
+            response.headers["X-Content-Type-Options"] = "nosniff"
+            response.headers["X-Frame-Options"] = "DENY"
             return response
 
         # Check session cookie
