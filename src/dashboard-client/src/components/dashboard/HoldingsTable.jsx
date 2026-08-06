@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Card } from '../ui/Card';
+import { Button } from '../ui/Button';
 
 export function HoldingsTable({ portfolio, isPortfolioLoading, onAssetClick }) {
+  const [showAll, setShowAll] = useState(false);
   if (isPortfolioLoading) {
     return (
       <Card title="Current Holdings" className="md:col-span-3 min-h-[300px]">
@@ -14,7 +16,8 @@ export function HoldingsTable({ portfolio, isPortfolioLoading, onAssetClick }) {
     );
   }
 
-  const displayHoldings = portfolio?.holdings?.filter(h => h.asset_code !== 'TAKAS') || [];
+  const allHoldings = portfolio?.holdings?.filter(h => h.asset_code !== 'TAKAS') || [];
+  const displayHoldings = showAll ? allHoldings : allHoldings.slice(0, 5);
 
   return (
     <Card title="Current Holdings" className="md:col-span-3 min-h-[300px]">
@@ -72,6 +75,13 @@ export function HoldingsTable({ portfolio, isPortfolioLoading, onAssetClick }) {
           </tbody>
         </table>
       </div>
+      {allHoldings.length > 5 && (
+        <div className="p-4 flex justify-center border-t border-white/5">
+          <Button variant="ghost" size="sm" onClick={() => setShowAll(!showAll)}>
+            {showAll ? 'Daralt' : 'Tümünü Gör'}
+          </Button>
+        </div>
+      )}
     </Card>
   );
 }

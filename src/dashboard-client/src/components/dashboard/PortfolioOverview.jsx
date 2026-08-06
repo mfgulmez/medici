@@ -114,7 +114,10 @@ export function PortfolioOverview({ portfolio, performance, isPortfolioLoading, 
                 }}
               />
             ) : (
-              <div className="text-[var(--color-text-muted)]">Portföy boş</div>
+              <div className="flex flex-col items-center justify-center space-y-4 text-[var(--color-text-muted)] mt-8">
+                <span className="text-sm">Portföyünüz şu an boş.</span>
+                <Button variant="primary" size="sm" onClick={onActionClick}>İlk İşleminizi Yapın</Button>
+              </div>
             )}
           </div>
         )}

@@ -1,7 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Card } from '../ui/Card';
+import { Button } from '../ui/Button';
 
 export function TradeHistoryTable({ trades, isTradesLoading }) {
+  const [showAll, setShowAll] = useState(false);
+  const displayTrades = trades ? [...trades].reverse() : [];
+  const paginatedTrades = showAll ? displayTrades : displayTrades.slice(0, 5);
   if (isTradesLoading) {
     return (
       <Card title="Trade History" className="md:col-span-3 min-h-[300px]">
@@ -28,8 +32,8 @@ export function TradeHistoryTable({ trades, isTradesLoading }) {
             </tr>
           </thead>
           <tbody className="divide-y divide-white/5">
-            {trades && trades.length > 0 ? (
-              [...trades].reverse().map((t, i) => (
+            {paginatedTrades.length > 0 ? (
+              paginatedTrades.map((t, i) => (
                 <tr key={i} className="hover:bg-white/5 transition-colors">
                   <td className="py-2 px-4 text-xs text-[var(--color-text-secondary)]">{t.timestamp ? new Date(t.timestamp).toLocaleString('tr-TR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '---'}</td>
                   <td className="py-2 px-4 font-bold text-white">{t.asset_code}</td>
@@ -51,6 +55,13 @@ export function TradeHistoryTable({ trades, isTradesLoading }) {
           </tbody>
         </table>
       </div>
+      {displayTrades.length > 5 && (
+        <div className="p-4 flex justify-center border-t border-white/5">
+          <Button variant="ghost" size="sm" onClick={() => setShowAll(!showAll)}>
+            {showAll ? 'Daralt' : 'Tümünü Gör'}
+          </Button>
+        </div>
+      )}
     </Card>
   );
 }
