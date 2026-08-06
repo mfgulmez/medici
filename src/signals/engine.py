@@ -147,6 +147,15 @@ class SignalEngine:
 
         new_signals = []
         active_signals = self.get_active_signals()
+        
+        # Deactivate any IPO_ALERT signals that are no longer active
+        active_ipo_asset_codes = {ipo['asset_code'] for ipo in active_ipos if ipo.get('status') == 'ACTIVE'}
+        for sig in active_signals:
+            if sig.signal_type == SignalType.IPO_ALERT and sig.asset_code not in active_ipo_asset_codes:
+                self.deactivate_signal(sig.id)
+
+        # Re-fetch active signals after potentially deactivating some
+        active_signals = self.get_active_signals()
         active_pairs = {(s.asset_code, s.signal_type) for s in active_signals}
         
         candidates = check_ipo_alert(active_ipos, market_regime=market_regime)

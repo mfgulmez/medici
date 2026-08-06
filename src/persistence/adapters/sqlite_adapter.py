@@ -200,6 +200,24 @@ class SQLiteAdapter(StoragePort):
             ) for row in cur.fetchall()
         ]
 
+    def get_signal(self, signal_id: str) -> Optional[Signal]:
+        """Retrieve a specific trading signal by ID."""
+        cur = self.conn.cursor()
+        cur.execute("SELECT * FROM signals WHERE id = ?", (signal_id,))
+        row = cur.fetchone()
+        if row:
+            return Signal(
+                id=row['id'],
+                signal_type=SignalType(row['signal_type']),
+                asset_code=row['asset_code'],
+                action=TradeAction(row['action']),
+                confidence=row['confidence'],
+                message=row['message'],
+                created_at=datetime.fromisoformat(row['created_at']),
+                is_active=bool(row['is_active'])
+            )
+        return None
+
     def deactivate_signals_for_asset(self, asset_code: str) -> None:
         """Deactivate all active signals for an asset once a trade is executed."""
         with self.conn:

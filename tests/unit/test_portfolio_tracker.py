@@ -134,7 +134,7 @@ def test_get_holdings_and_history():
     mock_storage = MagicMock()
     tracker = PortfolioTracker(mock_storage)
     mock_storage.get_holdings.return_value = []
-    mock_storage.get_trade_history.return_value = []
+    mock_storage.get_trades.return_value = []
     
     assert tracker.get_holdings() == []
     assert tracker.get_trade_history() == []

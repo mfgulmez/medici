@@ -217,6 +217,8 @@ def load_config(path: str) -> AppConfig:
         config.sync.isbank_password = os.environ['ISBANK_PASSWORD']
     if os.environ.get('GEMINI_API_KEY'):
         config.kap.gemini_api_key = os.environ['GEMINI_API_KEY']
+    if os.environ.get('DASHBOARD_HOST'):
+        config.dashboard_host = os.environ['DASHBOARD_HOST']
 
     # Warn about missing secrets — .env is the authoritative source
     import logging

@@ -110,10 +110,21 @@ def create_app(api_router, market_service=None, startup_callback=None) -> FastAP
 
     @app.get('/')
     async def index():
+        dist_index = os.path.join(static_dir, '../dashboard-client/dist/index.html')
+        if os.path.exists(dist_index):
+            return FileResponse(dist_index)
         return FileResponse(os.path.join(static_dir, 'index.html'))
 
     @app.get('/backtest')
     async def backtest_page():
+        dist_index = os.path.join(static_dir, '../dashboard-client/dist/index.html')
+        if os.path.exists(dist_index):
+            return FileResponse(dist_index)
         return FileResponse(os.path.join(static_dir, 'backtest.html'))
+
+    # Serve Vite assets
+    dist_assets_dir = os.path.join(static_dir, '../dashboard-client/dist/assets')
+    if os.path.exists(dist_assets_dir):
+        app.mount('/assets', StaticFiles(directory=dist_assets_dir), name='vite-assets')
 
     return app

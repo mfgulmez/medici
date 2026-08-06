@@ -10,12 +10,9 @@ Can be run standalone or integrated with Windows Task Scheduler.
 import logging
 import os
 import sys
-import time
 from datetime import datetime, date
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-
-import schedule
 
 from main import build_app, CONFIG_PATH
 from src.core.config import load_config
@@ -92,6 +89,8 @@ class MediciScheduler:
 
             contexts = []
             for holding in holdings:
+                if holding.asset_code in ('TAKAS', 'YATIRIM'):
+                    continue
                 try:
                     current_price = self._market.get_fund_price(holding.asset_code)
                     # Try to get price history for technical indicators
@@ -344,71 +343,19 @@ class MediciScheduler:
         logger.info('=== All tasks complete ===')
 
 
-def setup_schedule(scheduler: MediciScheduler, config):
-    """Configure the recurring schedule."""
-    report_hour = config.notifications.daily_report_hour
-    report_minute = config.notifications.daily_report_minute
-    report_time = f'{report_hour:02d}:{report_minute:02d}'
-
-    # Fetch market data every 15 minutes during market hours (10:00-18:30 Turkey time)
-    schedule.every(15).minutes.do(scheduler.fetch_and_cache_prices)
-
-    # Take portfolio snapshot every hour
-    schedule.every(1).hours.do(scheduler.take_portfolio_snapshot)
-
-    # Evaluate signals every 30 minutes
-    schedule.every(30).minutes.do(scheduler.evaluate_signals)
-
-    # Check KAP disclosures every 5 minutes
-    if config.kap.enabled:
-        schedule.every(5).minutes.do(scheduler.check_kap_disclosures)
-
-    # Check rebalance daily at market close
-    schedule.every().day.at('18:35').do(scheduler.check_rebalance)
-
-    # Daily report after market close
-    schedule.every().day.at(report_time).do(scheduler.send_daily_report)
-
-    # Weekly report on Sundays
-    schedule.every().sunday.at('20:00').do(scheduler.send_weekly_report)
-
-    logger.info(f'Schedule configured:')
-    logger.info(f'  - Market data: every 15 min')
-    logger.info(f'  - Portfolio snapshot: every 1 hour')
-    logger.info(f'  - Signal evaluation: every 30 min')
-    if config.kap.enabled:
-        logger.info(f'  - KAP disclosures check: every 5 min')
-    logger.info(f'  - Rebalance check: daily at 18:35')
-    logger.info(f'  - Daily report: daily at {report_time}')
-    logger.info(f'  - Weekly report: Sundays at 20:00')
-
-
 def main():
-    """Run the scheduler in continuous mode."""
+    """Run the scheduler tasks once."""
     config = load_config(CONFIG_PATH)
     components = build_app(config)
     scheduler = MediciScheduler(components)
 
-    # Check for single-shot mode (used by Windows Task Scheduler)
-    if '--once' in sys.argv:
-        scheduler.run_all()
-        if '--daily-report' in sys.argv:
-            scheduler.send_daily_report()
-        components['storage'].close()
-        return
-
-    # Continuous mode
-    setup_schedule(scheduler, config)
-    logger.info('Scheduler running. Press Ctrl+C to stop.')
-
-    try:
-        while True:
-            schedule.run_pending()
-            time.sleep(30)
-    except KeyboardInterrupt:
-        logger.info('Scheduler stopped.')
-    finally:
-        components['storage'].close()
+    logger.info("Running in one-shot mode.")
+    scheduler.run_all()
+    if '--daily-report' in sys.argv:
+        scheduler.send_daily_report()
+        
+    components['storage'].close()
+    logger.info("For continuous scheduling, please run the ARQ worker using: python -m arq src.worker.WorkerSettings")
 
 
 if __name__ == '__main__':

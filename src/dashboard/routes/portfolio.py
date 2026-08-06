@@ -129,3 +129,26 @@ async def record_trade(trade: TradeRequest, tracker=Depends(get_portfolio_tracke
         traceback.print_exc()
         logger.error(f'API Error: {e}')
         raise HTTPException(status_code=500, detail='Sunucu hatası oluştu.')
+
+@router.get('/trades')
+async def get_trades_list(tracker=Depends(get_portfolio_tracker)):
+    """Get all historical trades."""
+    try:
+        trades = tracker.get_trade_history()
+        return [
+            {
+                "id": getattr(t, 'id', None) or getattr(t, 'trade_id', None),
+                "asset_code": t.asset_code,
+                "asset_type": t.asset_type.value,
+                "action": t.action.value,
+                "quantity": str(t.quantity),
+                "price": str(t.price),
+                "timestamp": t.date.isoformat() if hasattr(t, 'date') and t.date else (t.timestamp.isoformat() if hasattr(t, 'timestamp') and t.timestamp else None),
+                "notes": getattr(t, 'notes', '')
+            } for t in trades
+        ]
+    except Exception as e:
+        logger.error(f'API Error: {e}')
+        raise HTTPException(status_code=500, detail='Sunucu hatası oluştu.')
+
+

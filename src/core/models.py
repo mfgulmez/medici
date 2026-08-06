@@ -10,6 +10,13 @@ class ExecutionStatus(Enum):
     EXECUTED = "EXECUTED"
     REJECTED = "REJECTED"
     QUEUED = "QUEUED"
+    CANCELLED = "CANCELLED"
+
+class OrderType(Enum):
+    MARKET = "MARKET"
+    LIMIT = "LIMIT"
+    STOP = "STOP"
+    TRAILING_STOP = "TRAILING_STOP"
 
 class AssetType(Enum):
     MONEY_MARKET = "MONEY_MARKET"
@@ -107,6 +114,9 @@ class Order:
     reason: str
     status: ExecutionStatus = ExecutionStatus.PENDING
     execution_notes: str = ""
+    order_type: OrderType = OrderType.MARKET
+    limit_price: Decimal | None = None
+    stop_price: Decimal | None = None
 
 @dataclass
 class OrderResult:

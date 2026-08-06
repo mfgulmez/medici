@@ -143,7 +143,7 @@ class PortfolioTracker:
     
     def get_trade_history(self) -> list[Trade]:
         """Get all trades."""
-        return self._storage.get_trade_history()
+        return self._storage.get_trades()
 
     def sync_holding(self, asset_code: str, asset_type: AssetType, quantity: Decimal, cost_basis: Decimal = Decimal('0')) -> Holding | None:
         """

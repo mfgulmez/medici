@@ -187,26 +187,36 @@ def build_app(config: AppConfig):
     }
 
 
-def main():
-    """Entry point: load config, build app, run dashboard server."""
-    logger.info('Starting Medici...')
-
+# --- Global App Instance for ASGI Servers ---
+try:
     config = load_config(CONFIG_PATH)
     components = build_app(config)
+    app = components['app']
+except Exception as e:
+    logger.error(f"Failed to initialize global app: {e}")
+    raise
 
+
+def main():
+    """Entry point: run dashboard server."""
+    logger.info('Starting Medici...')
     logger.info(f'Dashboard: http://{config.dashboard_host}:{config.dashboard_port}')
     logger.info('Press Ctrl+C to stop.')
 
+    # Suppress watchfiles OS-level change detection spam
+    logging.getLogger("watchfiles.main").setLevel(logging.WARNING)
+
     import uvicorn
+    # Use the import string "main:app" to enable reload
     uvicorn.run(
-        components['app'],
+        "main:app",
         host=config.dashboard_host,
         port=config.dashboard_port,
         log_level='info',
+        reload=True
     )
-
-
 
 
 if __name__ == '__main__':
     main()
+
