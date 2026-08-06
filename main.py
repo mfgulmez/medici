@@ -110,13 +110,15 @@ def build_app(config: AppConfig):
     )
 
     # --- Dashboard Layer ---
+    import asyncio
+    shutdown_event = asyncio.Event()
+
     async def start_background_scheduler():
-        import asyncio
         from datetime import datetime
 
         async def _scheduler_loop():
             sched_logger = logging.getLogger("scheduler")
-            while True:
+            while not shutdown_event.is_set():
                 now = datetime.now()
                 try:
                     # TCMB: 15:35 on weekdays
@@ -155,11 +157,20 @@ def build_app(config: AppConfig):
                 except Exception as e:
                     sched_logger.error(f"Scheduled refresh error: {e}")
 
-                await asyncio.sleep(60)
+                try:
+                    await asyncio.wait_for(shutdown_event.wait(), timeout=60)
+                except asyncio.TimeoutError:
+                    pass
 
         asyncio.create_task(_scheduler_loop())
 
     app = create_app(api_router, market_service=market_service, startup_callback=start_background_scheduler)
+    app.state.shutdown_event = shutdown_event
+    
+    @app.on_event("shutdown")
+    async def shutdown_event_handler():
+        logger.info("Gracefully shutting down background scheduler...")
+        shutdown_event.set()
     app.state.portfolio_valuator = valuator
     app.state.signal_engine = signal_engine
     app.state.storage = storage
