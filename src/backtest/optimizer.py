@@ -25,7 +25,7 @@ class StrategyOptimizer:
     - Integration with Walk-Forward Analysis
     """
     
-    def __init__(self, engine=None, base_engine=None):
+    def __init__(self, engine=None, base_engine=None, config=None):
         """
         Initialize with a base BacktestEngine instance.
         The data_loader from this engine will be shared across all simulation runs.
@@ -33,6 +33,7 @@ class StrategyOptimizer:
         self.base_engine = engine or base_engine
         if not self.base_engine:
             raise ValueError("An engine instance must be provided to StrategyOptimizer.")
+        self.config = config or getattr(self.base_engine, 'app_config', None)
         
     def clone(self, new_engine):
         """Clone optimizer with a new base engine."""
@@ -159,8 +160,9 @@ class StrategyOptimizer:
             )
 
         # Standard grid search or random search
-        keys = list(param_grid.keys())
-        value_lists = list(param_grid.values())
+        filtered_param_grid = {k: v for k, v in param_grid.items() if v}
+        keys = list(filtered_param_grid.keys())
+        value_lists = list(filtered_param_grid.values())
         combinations = list(product(*value_lists)) if keys else [{}]
         
         # Random search sampling if requested or if combinations exceed limit
@@ -228,7 +230,9 @@ class StrategyOptimizer:
                     cand['is_statistically_significant'] = mc_res.is_statistically_significant
                     
                     # Quick stability check vs neighbor variations
-                    stab_score = max(0.0, min(1.0, 1.0 - (cand.get('max_dd_pct', 0.0) / 50.0)))
+                    max_dd_limit = getattr(self.config.portfolio, 'max_drawdown_limit', 50.0) if self.config and hasattr(self.config, 'portfolio') else 50.0
+                    if max_dd_limit <= 0: max_dd_limit = 50.0
+                    stab_score = max(0.0, min(1.0, 1.0 - (cand.get('max_dd_pct', 0.0) / max_dd_limit)))
                     cand['stability_score'] = round(stab_score, 2)
                 except Exception as e:
                     cand['p_value'] = 1.0

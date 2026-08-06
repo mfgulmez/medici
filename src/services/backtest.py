@@ -1,8 +1,23 @@
 import logging
 import os
+from datetime import datetime, timedelta
+from decimal import Decimal
 from fastapi import HTTPException
 from src.dashboard.routes.backtest import BacktestRequest, OptimizeRequest
 from src.core.config import AppConfig
+from src.core.exceptions import DataFetchError
+from src.backtest.models import BacktestConfig, BENCHMARK_FUNDS
+from src.backtest.data_loader import HistoricalDataLoader
+from src.backtest.engine import BacktestEngine
+from src.backtest.plotter import generate_html_report
+from src.portfolio.allocator import PortfolioAllocator
+from src.backtest.simulator import MockStorage
+from src.signals.engine import SignalEngine
+from src.signals.rules import StrategyRules
+from src.backtest.walk_forward import WalkForwardAnalyzer
+from src.backtest.monte_carlo import MonteCarloValidator
+from src.backtest.result_store import BacktestResultStore
+from src.backtest.optimizer import StrategyOptimizer
 
 logger = logging.getLogger(__name__)
 
@@ -29,13 +44,6 @@ class BacktestService:
         market_service = self.market_service
         """Run a backtest and generate HTML report with WFE and Monte Carlo."""
         try:
-            from datetime import datetime, timedelta
-            from decimal import Decimal
-            from src.backtest.models import BacktestConfig, BENCHMARK_FUNDS
-            from src.backtest.data_loader import HistoricalDataLoader
-            from src.backtest.engine import BacktestEngine
-            from src.backtest.plotter import generate_html_report
-            from src.portfolio.allocator import PortfolioAllocator
         
             start = datetime.strptime(req.start_date, "%Y-%m-%d").date()
             end = datetime.strptime(req.end_date, "%Y-%m-%d").date()
@@ -70,10 +78,6 @@ class BacktestService:
         
             allocator = PortfolioAllocator()
         
-            from src.backtest.simulator import MockStorage
-            from src.signals.engine import SignalEngine
-            from src.signals.rules import StrategyRules
-        
             bt_rules = StrategyRules(
                 dip_buy_atr_multiplier=config.signals.dip_buy_atr_multiplier if config else 2.0,
                 profit_take_atr_multiplier=config.signals.profit_take_atr_multiplier if config else 3.0,
@@ -93,17 +97,12 @@ class BacktestService:
         
             try:
                 result = engine.run(req.funds_to_trade)
-            except Exception as e:
-                from src.core.exceptions import DataFetchError
-                if isinstance(e, DataFetchError):
-                    raise HTTPException(status_code=400, detail=str(e))
-                else:
-                    raise e
+            except DataFetchError as e:
+                raise HTTPException(status_code=400, detail=str(e))
         
             wf_res_dict = None
             if req.run_walk_forward:
                 try:
-                    from src.backtest.walk_forward import WalkForwardAnalyzer
                     wf_analyzer = WalkForwardAnalyzer(engine=engine, preset=req.wf_preset)
                     wf_rep = wf_analyzer.run(req.funds_to_trade)
                     wf_res_dict = {
@@ -120,7 +119,6 @@ class BacktestService:
             mc_res_dict = None
             if req.run_monte_carlo:
                 try:
-                    from src.backtest.monte_carlo import MonteCarloValidator
                     mc_validator = MonteCarloValidator(n_simulations=req.mc_simulations)
                     mc_rep = mc_validator.validate(original_result=result)
                     mc_res_dict = {
@@ -137,7 +135,6 @@ class BacktestService:
             # Auto-save backtest result to persistent JSON store (Faz 1 / B7)
             saved_result_id = None
             try:
-                from src.backtest.result_store import BacktestResultStore
                 store = BacktestResultStore()
                 saved_result_id = store.save(result)
             except Exception as e_save:
@@ -148,11 +145,6 @@ class BacktestService:
             report_filename = "backtest_report.html"
             report_path = os.path.join(reports_dir, report_filename)
             generate_html_report(result, report_path)
-        
-            try:
-                generate_html_report(result, "backtest_report.html")
-            except Exception:
-                pass
         
             snapshots = [
                 {"date": s.date, "total_value": float(s.total_value), "cash": float(s.cash)}
@@ -225,6 +217,8 @@ class BacktestService:
 
             return _sanitize_json_floats(raw_response)
         
+        except HTTPException:
+            raise
         except Exception as e:
             logger.error(f'Backtest Failed: {e}')
             raise HTTPException(status_code=500, detail=f'Backtest failed: {str(e)}')
@@ -236,13 +230,6 @@ class BacktestService:
         market_service = self.market_service
         """Run strategy parameter optimization and validate top candidates."""
         try:
-            from datetime import datetime, timedelta
-            from decimal import Decimal
-            from src.backtest.models import BacktestConfig
-            from src.backtest.data_loader import HistoricalDataLoader
-            from src.backtest.engine import BacktestEngine
-            from src.backtest.optimizer import StrategyOptimizer
-            from src.portfolio.allocator import PortfolioAllocator
         
             start = datetime.strptime(req.start_date, "%Y-%m-%d").date()
             end = datetime.strptime(req.end_date, "%Y-%m-%d").date()
@@ -274,10 +261,6 @@ class BacktestService:
         
             allocator = PortfolioAllocator()
         
-            from src.backtest.simulator import MockStorage
-            from src.signals.engine import SignalEngine
-            from src.signals.rules import StrategyRules
-        
             bt_rules = StrategyRules(
                 dip_buy_atr_multiplier=2.0,
                 profit_take_atr_multiplier=3.0,
@@ -294,7 +277,7 @@ class BacktestService:
                 app_config=config
             )
         
-            optimizer = StrategyOptimizer(engine)
+            optimizer = StrategyOptimizer(engine, config=config)
         
             param_grid = {
                 'rsi_oversold': req.rsi_oversold_range,

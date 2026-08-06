@@ -109,13 +109,26 @@ def _is_tefas_fund(asset_code: str) -> bool:
     return len(asset_code) == 3 and asset_code != 'GLD'
 
 
+# Static list of Turkish holidays (YYYY-MM-DD) for valör calculation
+TR_HOLIDAYS = {
+    "2023-01-01", "2023-04-21", "2023-04-22", "2023-04-23", "2023-05-01", "2023-05-19", 
+    "2023-06-28", "2023-06-29", "2023-06-30", "2023-07-01", "2023-07-15", "2023-08-30", 
+    "2023-10-29",
+    "2024-01-01", "2024-04-10", "2024-04-11", "2024-04-12", "2024-04-23", "2024-05-01",
+    "2024-05-19", "2024-06-16", "2024-06-17", "2024-06-18", "2024-06-19", "2024-07-15",
+    "2024-08-30", "2024-10-29",
+    "2025-01-01", "2025-03-30", "2025-03-31", "2025-04-01", "2025-04-23", "2025-05-01",
+    "2025-05-19", "2025-06-06", "2025-06-07", "2025-06-08", "2025-06-09", "2025-07-15",
+    "2025-08-30", "2025-10-29"
+}
+
 def _add_business_days(start_date: date, days: int) -> date:
-    """Add N business days to a date, skipping weekends."""
+    """Add N business days to a date, skipping weekends and TR holidays."""
     current = start_date
     added = 0
     while added < days:
         current += timedelta(days=1)
-        if current.weekday() < 5:  # Mon-Fri
+        if current.weekday() < 5 and current.strftime("%Y-%m-%d") not in TR_HOLIDAYS:
             added += 1
     return current
 
@@ -236,7 +249,10 @@ class MockOEMS:
             if hasattr(self, 'dynamic_slippage') and self.dynamic_slippage:
                 # sqrt(order_value / reference_volume) scaling
                 order_value = float(base_price * quantity)
-                ref_volume = getattr(self, 'reference_daily_volume', 1_000_000)
+                ref_volume = self.market.data_loader.get_volume(asset_code, self.market.current_date)
+                if not ref_volume or ref_volume <= 0:
+                    ref_volume = getattr(self, 'reference_daily_volume', 1_000_000)
+                    
                 if ref_volume > 0:
                     impact_factor = min(3.0, (order_value / ref_volume) ** 0.5)
                     effective_slippage = self.bist_slippage * Decimal(str(max(1.0, impact_factor)))

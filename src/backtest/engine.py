@@ -1,5 +1,5 @@
 import logging
-from datetime import date, timedelta
+from datetime import date, timedelta, datetime, timezone
 from typing import List, Dict, Optional
 from decimal import Decimal
 import uuid
@@ -7,7 +7,8 @@ import numpy as np
 import queue
 from src.core.events import EventType, MarketEvent, SignalEvent, OrderEvent, FillEvent
 
-from src.core.models import AssetType, TradeAction, Signal, MarketRegime
+from src.core.models import AssetType, TradeAction, Signal, MarketRegime, Holding
+from src.core.taxonomy import TaxonomyRegistry
 from src.core.config import AppConfig
 from src.portfolio.tracker import PortfolioTracker
 from src.portfolio.valuator import PortfolioValuator
@@ -20,8 +21,11 @@ from src.backtest.models import (
     BacktestConfig, BacktestResult, DailySnapshot, TradeRecord,
     BENCHMARK_FUNDS
 )
+from src.backtest.metrics import PerformanceMetrics
+from src.backtest.plotter import _compute_monthly_returns
+from src.signals.regime_detector import CompositeRegimeDetector
 from src.backtest.data_loader import HistoricalDataLoader
-from src.backtest.simulator import MockMarketService, MockOEMS, MockStorage
+from src.backtest.simulator import MockMarketService, MockOEMS, MockStorage, _classify_asset
 
 logger = logging.getLogger(__name__)
 
@@ -68,8 +72,6 @@ class BacktestEngine:
         self.market.set_date(self.config.start_date)
         
         # Initialize holdings at actual first-day prices
-        from datetime import datetime, timezone
-        from src.core.models import Holding
         for asset_code, qty in self.config.initial_holdings.items():
             real_price = self.market.get_latest_price(asset_code)
             if real_price <= Decimal('0'):
@@ -97,7 +99,6 @@ class BacktestEngine:
         # Market regime tracking (from backtester/simulator.py regime logic)
         self.current_regime = MarketRegime.NEUTRAL
         
-        from src.signals.regime_detector import CompositeRegimeDetector
         self.regime_detector = CompositeRegimeDetector()
         self.events = queue.Queue()
         self._current_funds = []
@@ -167,9 +168,6 @@ class BacktestEngine:
 
         # Fall back to old logic if detector fails
         # Find an equity fund to use as market proxy
-        from src.core.taxonomy import TaxonomyRegistry
-        from src.core.models import AssetType
-        
         market_proxy = None
         for f in funds_to_trade:
             code = f.split(":")[1] if ":" in f else f
@@ -231,7 +229,6 @@ class BacktestEngine:
             for fund in self._current_funds:
                 parts = fund.split(":")
                 asset_code = parts[1] if len(parts) == 2 else fund
-                from src.backtest.simulator import _classify_asset
                 asset_type = _classify_asset(asset_code)
                 price = self.market.get_latest_price(asset_code)
                 if price and price > 0:
@@ -258,19 +255,10 @@ class BacktestEngine:
                     orders = self.allocator.allocate(new_signals, summary, ctx_map)
                     
                     if self.risk_manager and orders:
-                        orders = self.risk_manager.filter_orders(orders, summary)
-                        
-                    regime_scale = Decimal('1.0')
-                    regime_val = self.current_regime.value if hasattr(self.current_regime, 'value') else str(self.current_regime)
-                    if 'BEAR' in regime_val:
-                        regime_scale = Decimal('0.50')
-                    elif 'BULL' in regime_val:
-                        regime_scale = Decimal('1.00')
+                        orders = self.risk_manager.filter_orders(orders, summary, current_regime=self.current_regime)
                         
                     for order in orders:
                         effective_amount = order.amount
-                        if order.action == TradeAction.BUY and regime_scale < Decimal('1.0'):
-                            effective_amount = order.amount * regime_scale
                         if effective_amount <= Decimal('0'):
                             continue
                         p = self.market.get_latest_price(order.asset_code)
@@ -380,7 +368,6 @@ class BacktestEngine:
         
         if len(equity_curve) > 0:
             try:
-                from src.backtest.metrics import PerformanceMetrics
                 dd_result = PerformanceMetrics.max_drawdown(equity_curve)
                 max_dd = dd_result['max_drawdown']
                 max_dd_duration = dd_result.get('duration_days')
@@ -419,8 +406,6 @@ class BacktestEngine:
         
         if len(dr_array) > 2:
             try:
-                from src.backtest.metrics import PerformanceMetrics
-                
                 # Risk-adjusted returns
                 sharpe = PerformanceMetrics.sharpe_ratio(dr_array, rf_annual)
                 sortino = PerformanceMetrics.sortino_ratio(dr_array, rf_annual)
@@ -512,7 +497,6 @@ class BacktestEngine:
 
                 return_dist = PerformanceMetrics.return_distribution(dr_array)
                 
-                from src.backtest.plotter import _compute_monthly_returns
                 monthly_rets = _compute_monthly_returns(self.snapshots)
 
                 trade_records = getattr(self.oems, 'trade_records', [])

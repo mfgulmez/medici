@@ -11,6 +11,7 @@ import uuid
 from datetime import datetime
 from typing import Dict, List, Optional, Any
 from decimal import Decimal
+from filelock import FileLock
 
 from src.backtest.models import BacktestResult
 
@@ -54,6 +55,7 @@ class BacktestResultStore:
         self.base_dir = base_dir
         os.makedirs(self.base_dir, exist_ok=True)
         self._index_path = os.path.join(self.base_dir, "_index.json")
+        self._lock_path = os.path.join(self.base_dir, "_index.json.lock")
         self._index = self._load_index()
     
     def _load_index(self) -> List[Dict]:
@@ -68,10 +70,17 @@ class BacktestResultStore:
         return []
     
     def _save_index(self):
-        """Persist the index to disk."""
+        """Persist the index to disk with atomic write."""
         sanitized = _sanitize_floats(self._index)
-        with open(self._index_path, "w", encoding="utf-8") as f:
-            json.dump(sanitized, f, indent=2, ensure_ascii=False)
+        temp_path = self._index_path + f".tmp.{uuid.uuid4().hex}"
+        try:
+            with open(temp_path, "w", encoding="utf-8") as f:
+                json.dump(sanitized, f, indent=2, ensure_ascii=False)
+            os.replace(temp_path, self._index_path)
+        except Exception as e:
+            if os.path.exists(temp_path):
+                os.remove(temp_path)
+            raise e
     
     def _generate_id(self, result: BacktestResult, label: Optional[str] = None) -> str:
         """Generate a descriptive file ID from result metadata."""
@@ -129,8 +138,11 @@ class BacktestResultStore:
             "total_trades": result.total_trades_executed,
             "file_size_kb": round(os.path.getsize(filepath) / 1024, 1),
         }
-        self._index.append(meta)
-        self._save_index()
+        
+        with FileLock(self._lock_path):
+            self._index = self._load_index()
+            self._index.append(meta)
+            self._save_index()
         
         logger.info(f"Saved backtest result: {result_id} ({meta['file_size_kb']}KB)")
         return result_id
@@ -165,14 +177,6 @@ class BacktestResultStore:
             return BacktestResult.model_validate(sanitized)
         except Exception as e:
             logger.error(f"Failed to load backtest result {result_id}: {e}")
-            return None
-            logger.warning(f"Backtest result not found: {result_id}")
-            return None
-        
-        try:
-            with open(filepath, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            return BacktestResult.model_validate(data)
         except Exception as e:
             logger.error(f"Failed to load backtest result {result_id}: {e}")
             return None
@@ -228,6 +232,8 @@ class BacktestResultStore:
                 "end_date": str(r2.config.end_date),
                 "initial_capital": float(r2.config.initial_capital),
             },
+            "daily_snapshots_a": [s.model_dump(mode='json') for s in getattr(r1, 'daily_snapshots', [])] if hasattr(r1, 'daily_snapshots') else [],
+            "daily_snapshots_b": [s.model_dump(mode='json') for s in getattr(r2, 'daily_snapshots', [])] if hasattr(r2, 'daily_snapshots') else [],
         }
     
     def delete(self, result_id: str) -> bool:
@@ -235,8 +241,10 @@ class BacktestResultStore:
         filepath = os.path.join(self.base_dir, f"{result_id}.json")
         if os.path.exists(filepath):
             os.remove(filepath)
-            self._index = [r for r in self._index if r["id"] != result_id]
-            self._save_index()
+            with FileLock(self._lock_path):
+                self._index = self._load_index()
+                self._index = [r for r in self._index if r["id"] != result_id]
+                self._save_index()
             logger.info(f"Deleted backtest result: {result_id}")
             return True
         return False

@@ -23,12 +23,13 @@ class HistoricalDataLoader:
         `get_price()` will refuse to return data beyond that date,
         and `_forward_fill()` will not fill beyond it.
     """
-    def __init__(self, tefas: TEFASAdapter, gold: GoldAdapter, tcmb: TCMBAdapter, cache_dir: str = "data/cache", bist=None):
+    def __init__(self, tefas: TEFASAdapter, gold: GoldAdapter, tcmb: TCMBAdapter, cache_dir: str = "data/cache", bist=None, max_forward_fill_days: int = 5):
         self.tefas = tefas
         self.gold = gold
         self.tcmb = tcmb
         self.cache_dir = cache_dir
         self.bist = bist
+        self.max_forward_fill_days = max_forward_fill_days
         
         os.makedirs(self.cache_dir, exist_ok=True)
         self.db_path = os.path.join(self.cache_dir, "historical_prices.db")
@@ -184,6 +185,7 @@ class HistoricalDataLoader:
         
         current_date = start_date
         last_prices = {}
+        stale_counts = {}
         
         while current_date <= fill_limit:
             dt_str = current_date.strftime("%Y-%m-%d")
@@ -197,9 +199,14 @@ class HistoricalDataLoader:
                 if fund in day_data:
                     last_prices[fund] = day_data[fund]
                     last_prices[code] = day_data[fund]
+                    stale_counts[code] = 0
                 elif fund in last_prices:
-                    day_data[fund] = last_prices[fund]
-                    day_data[code] = last_prices[code]
+                    stale_counts[code] = stale_counts.get(code, 0) + 1
+                    if stale_counts[code] <= self.max_forward_fill_days:
+                        day_data[fund] = last_prices[fund]
+                        day_data[code] = last_prices[code]
+                    elif stale_counts[code] == self.max_forward_fill_days + 1:
+                        logger.warning(f"Asset {code} missing data for > {self.max_forward_fill_days} days. Marking as STALE (stopping forward fill).")
                     
             current_date += timedelta(days=1)
 
@@ -220,3 +227,9 @@ class HistoricalDataLoader:
         if dt_str in self.price_history:
             return self.price_history[dt_str].get(asset_code)
         return None
+
+    def get_volume(self, asset_code: str, as_of_date: date) -> float:
+        """Get the actual historical volume for slippage modeling."""
+        # For Phase 5.1 implementation, returning a placeholder until DB schema is updated
+        # to include volume data.
+        return 1_000_000.0

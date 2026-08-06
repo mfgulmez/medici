@@ -1,3 +1,4 @@
+import os
 from pydantic import BaseModel, Field, field_validator
 from datetime import date
 from typing import Dict, List, Optional, Any
@@ -5,6 +6,14 @@ from decimal import Decimal
 
 from src.core.models import Signal
 
+def get_default_risk_free_rate() -> float:
+    return float(os.getenv("MEDICI_RISK_FREE_RATE", "0.425"))
+
+def get_default_inflation_rate() -> float:
+    return float(os.getenv("MEDICI_INFLATION_RATE", "0.50"))
+
+def get_default_cash_yield_rate() -> float:
+    return float(os.getenv("MEDICI_CASH_YIELD_RATE", "0.40"))
 
 # --- Benchmark Configuration ---
 
@@ -45,7 +54,7 @@ class BacktestConfig(BaseModel):
     initial_holdings: Dict[str, Decimal] = Field(default_factory=dict)
 
     # Risk-free rate — single source of truth (annual, e.g. 0.425 = 42.5%)
-    risk_free_rate: float = 0.425
+    risk_free_rate: float = Field(default_factory=get_default_risk_free_rate)
 
     # Benchmark funds to compare against
     benchmark_tickers: List[str] = Field(default_factory=lambda: list(BENCHMARK_FUNDS.keys()))
@@ -69,10 +78,10 @@ class BacktestConfig(BaseModel):
 
     # Cash Yield / PPF Accrual integration (40% annual net PPF return by default)
     accrue_cash_yield: bool = True
-    cash_yield_annual_rate: float = 0.40
+    cash_yield_annual_rate: float = Field(default_factory=get_default_cash_yield_rate)
 
     # Inflation rate for Real Return calculations (e.g. 0.50 = 50% annual inflation)
-    inflation_annual_rate: float = 0.50
+    inflation_annual_rate: float = Field(default_factory=get_default_inflation_rate)
 
     @field_validator('risk_free_rate', 'cash_yield_annual_rate', 'inflation_annual_rate', mode='before')
     @classmethod
