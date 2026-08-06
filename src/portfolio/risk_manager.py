@@ -2,7 +2,7 @@ from decimal import Decimal
 from typing import List, Dict
 from collections import defaultdict
 
-from src.core.models import Order, TradeAction, AssetType
+from src.core.models import Order, TradeAction, AssetType, MarketRegime
 from src.core.taxonomy import TaxonomyRegistry
 from src.portfolio.models import PortfolioSummary
 
@@ -10,11 +10,16 @@ from src.portfolio.models import PortfolioSummary
 class RiskManager:
     """Evaluates proposed orders against portfolio constraints."""
     
-    def __init__(self, max_asset_weight: float = 0.15, max_sector_weight: float = 0.30):
+    def __init__(self, max_asset_weight: float = 0.15, max_sector_weight: float = 0.30, regime_scale_factors: Dict[MarketRegime, Decimal] = None):
         self.max_asset_weight = max_asset_weight
         self.max_sector_weight = max_sector_weight
+        self.regime_scale_factors = regime_scale_factors or {
+            MarketRegime.BEAR: Decimal('0.50'),
+            MarketRegime.NEUTRAL: Decimal('1.00'),
+            MarketRegime.BULL: Decimal('1.00')
+        }
 
-    def filter_orders(self, proposed_orders: List[Order], summary: PortfolioSummary) -> List[Order]:
+    def filter_orders(self, proposed_orders: List[Order], summary: PortfolioSummary, current_regime: MarketRegime = MarketRegime.NEUTRAL) -> List[Order]:
         """Downsize or reject orders that violate risk limits."""
         filtered_orders = []
         
@@ -39,6 +44,13 @@ class RiskManager:
                 filtered_orders.append(order)
                 continue
                 
+            # Apply regime scaling for BUY orders
+            regime_scale = self.regime_scale_factors.get(current_regime, Decimal('1.0'))
+            if order.action == TradeAction.BUY and regime_scale < Decimal('1.0'):
+                order.amount *= regime_scale
+                if "SCALED by Regime" not in order.reason:
+                    order.reason += f" [SCALED by Regime: {regime_scale}]"
+                    
             # For BUY orders, check against max_asset_weight
             order_weight_pct = order.amount / total_value
             current_weight = current_weights.get(order.asset_code, Decimal('0'))
