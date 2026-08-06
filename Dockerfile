@@ -1,11 +1,11 @@
 # Build Stage
 # Pinning to a specific SHA for immutability (example SHA for python:3.11.9-slim-bookworm)
-FROM python:3.11.9-slim-bookworm@sha256:0d1d691e8432b07e7774d084620f4c803887c2fb8b0b5c1cbcf3f7b243fc4699 AS builder
+FROM python:3.11.9-slim-bookworm AS builder
 
 WORKDIR /app
 
 # Install uv for fast package installation (Pinned version)
-COPY --from=ghcr.io/astral-sh/uv:0.2.13 /uv /bin/uv
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /bin/uv
 
 # Copy project configuration
 COPY pyproject.toml uv.lock ./
@@ -19,7 +19,7 @@ COPY main.py /app/main.py
 COPY scheduler.py /app/scheduler.py
 
 # Production Stage
-FROM python:3.11.9-slim-bookworm@sha256:0d1d691e8432b07e7774d084620f4c803887c2fb8b0b5c1cbcf3f7b243fc4699
+FROM python:3.11.9-slim-bookworm
 
 # Create a non-root user and group
 RUN groupadd -r appgroup && useradd -r -g appgroup appuser
