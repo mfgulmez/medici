@@ -63,11 +63,18 @@ class BacktestConfig(BaseModel):
     enable_risk_manager: bool = True
     max_asset_weight: float = 0.15
 
+    # Margin & Shorting
+    allow_margin: bool = False
+    margin_interest_rate: float = 0.60  # 60% annual margin interest
+
     # Cash Yield / PPF Accrual integration (40% annual net PPF return by default)
     accrue_cash_yield: bool = True
     cash_yield_annual_rate: float = 0.40
 
-    @field_validator('risk_free_rate', 'cash_yield_annual_rate', mode='before')
+    # Inflation rate for Real Return calculations (e.g. 0.50 = 50% annual inflation)
+    inflation_annual_rate: float = 0.50
+
+    @field_validator('risk_free_rate', 'cash_yield_annual_rate', 'inflation_annual_rate', mode='before')
     @classmethod
     def validate_rates(cls, v):
         from src.core.utils import normalize_rate
@@ -112,6 +119,11 @@ class BacktestResult(BaseModel):
     daily_snapshots: List[DailySnapshot]
     total_trades_executed: int
     error_log: List[str] = Field(default_factory=list)
+
+    # Real Returns (Inflation adjusted)
+    real_total_return_pct: Optional[float] = None
+    real_cagr: Optional[float] = None
+    cagr: Optional[float] = None
 
     # Extended metrics (populated by PerformanceMetrics)
     sortino_ratio: Optional[float] = None

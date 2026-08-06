@@ -50,10 +50,18 @@ class TestPhase4Features:
         mock_order.asset_code = "TIE"
         mock_order.action = TradeAction.BUY
         mock_order.amount = Decimal("10000")  # 10,000 TL buy order
+        mock_order.order_type = "MARKET"
         allocator.allocate.return_value = [mock_order]
 
-        # Run one day simulation
-        engine._simulate_day(date(2025, 1, 2), ["TEFAS:TIE"])
+        # Run one day simulation using Event
+        from src.core.events import MarketEvent
+        engine._current_funds = ["TEFAS:TIE"]
+        engine._update_regime = MagicMock()
+        engine._process_market_event(MarketEvent(date=date(2025, 1, 2), asset_code="MARKET", price=0.0))
+        while not engine.events.empty():
+            ev = engine.events.get()
+            if ev.type.value == "ORDER" or str(ev.type) == "EventType.ORDER":
+                engine._process_order_event(ev)
 
         # Check OEMS executed trade
         executed = engine.oems.executed_trades
@@ -94,10 +102,18 @@ class TestPhase4Features:
         mock_order.asset_code = "TIE"
         mock_order.action = TradeAction.BUY
         mock_order.amount = Decimal("10000")
+        mock_order.order_type = "MARKET"
         allocator.allocate.return_value = [mock_order]
         signal_engine.evaluate.return_value = [MagicMock()]
 
-        engine._simulate_day(date(2025, 1, 2), ["TEFAS:TIE"])
+        from src.core.events import MarketEvent
+        engine._current_funds = ["TEFAS:TIE"]
+        engine._update_regime = MagicMock()
+        engine._process_market_event(MarketEvent(date=date(2025, 1, 2), asset_code="MARKET", price=0.0))
+        while not engine.events.empty():
+            ev = engine.events.get()
+            if ev.type.value == "ORDER" or str(ev.type) == "EventType.ORDER":
+                engine._process_order_event(ev)
 
         executed = engine.oems.executed_trades
         assert len(executed) == 1

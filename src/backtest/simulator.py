@@ -66,6 +66,9 @@ class MockMarketService(MarketDataService):
             return Decimal("0.0")
         return price
 
+    def get_stock_price(self, symbol: str) -> Decimal:
+        return self.get_latest_price(symbol)
+
     def get_fund_price(self, fund_code: str) -> Decimal:
         return self.get_latest_price(fund_code)
         
@@ -126,9 +129,13 @@ class MockOEMS:
     def __init__(self, tracker: PortfolioTracker, market: MockMarketService, config):
         self.tracker = tracker
         self.market = market
+        self.config = config
         self.bist_slippage = config.bist_slippage_pct
         self.bist_comm = config.bist_commission_pct
         self.tefas_comm = config.tefas_commission_pct
+        self.dynamic_slippage = True
+        self.reference_daily_volume = 1_000_000
+        
         self.simulate_valor = getattr(config, 'simulate_valor', True)
         self.simulate_stopaj = getattr(config, 'simulate_stopaj', True)
         self.executed_trades: List[Trade] = []
@@ -136,6 +143,8 @@ class MockOEMS:
         
         # Pending settlements: list of (settlement_date, amount)
         self.pending_settlements: List[Dict] = []
+        # Pending orders for limit/stop execution
+        self.pending_orders: List[Dict] = []
         
     def process_settlements(self, current_date: date):
         """Credit cash from settled trades."""
@@ -150,15 +159,65 @@ class MockOEMS:
                 )
         for s in settled:
             self.pending_settlements.remove(s)
+            
+    def process_pending_orders(self):
+        """Check pending limit/stop orders against current prices and execute if triggered."""
+        triggered = []
+        for order in self.pending_orders:
+            base_price = self.market.get_latest_price(order["asset_code"])
+            if base_price <= Decimal('0'):
+                continue
+                
+            trigger = False
+            if order["order_type"] == "LIMIT":
+                if order["action"] == TradeAction.BUY and base_price <= order["limit_price"]:
+                    trigger = True
+                elif order["action"] == TradeAction.SELL and base_price >= order["limit_price"]:
+                    trigger = True
+            elif order["order_type"] in ("STOP", "TRAILING_STOP"):
+                if order["action"] == TradeAction.BUY and base_price >= order["stop_price"]:
+                    trigger = True
+                elif order["action"] == TradeAction.SELL and base_price <= order["stop_price"]:
+                    trigger = True
+                    
+            if trigger:
+                triggered.append(order)
+                
+        for order in triggered:
+            self.pending_orders.remove(order)
+            self.execute_trade(
+                asset_code=order["asset_code"],
+                asset_type=order["asset_type"],
+                action=order["action"],
+                quantity=order["quantity"],
+                order_type="MARKET" # Execute as market now that it's triggered
+            )
         
     def execute_trade(
         self, 
         asset_code: str, 
         asset_type: AssetType, 
         action: TradeAction, 
-        quantity: Decimal
-    ) -> Trade:
-        """Execute a simulated trade with realistic cost modeling."""
+        quantity: Decimal,
+        order_type: str = "MARKET",
+        limit_price: Optional[Decimal] = None,
+        stop_price: Optional[Decimal] = None
+    ) -> Optional[Trade]:
+        """Execute a simulated trade with realistic cost modeling or queue if limit/stop."""
+        if order_type != "MARKET":
+            self.pending_orders.append({
+                "asset_code": asset_code,
+                "asset_type": asset_type,
+                "action": action,
+                "quantity": quantity,
+                "order_type": order_type,
+                "limit_price": limit_price,
+                "stop_price": stop_price,
+                "status": "QUEUED"
+            })
+            logger.debug(f"[BACKTEST] Queued {order_type} {action.name} order for {quantity} {asset_code}")
+            return None
+            
         from src.backtest.models import TradeRecord
         
         base_price = self.market.get_latest_price(asset_code)
@@ -212,7 +271,7 @@ class MockOEMS:
         
         if action == TradeAction.BUY:
             total_cost = gross_value + commission
-            if self.tracker.cash_balance >= total_cost:
+            if self.tracker.cash_balance >= total_cost or getattr(self.config, 'allow_margin', False):
                 self.tracker.cash_balance -= total_cost
                 # Update holding
                 existing = None

@@ -54,12 +54,14 @@ class BacktestService:
                 max_asset_weight=0.15,
                 accrue_cash_yield=req.accrue_cash_yield,
                 cash_yield_annual_rate=req.cash_yield_rate,
+                inflation_annual_rate=req.inflation_annual_rate,
             )
         
             loader = HistoricalDataLoader(
                 tefas=market_service.tefas,
                 gold=market_service.gold,
-                tcmb=market_service.tcmb
+                tcmb=market_service.tcmb,
+                bist=market_service.bist
             )
         
             all_funds = list(set(req.funds_to_trade + [f"TEFAS:{bm}" for bm in BENCHMARK_FUNDS.keys()]))
@@ -89,7 +91,14 @@ class BacktestService:
                 app_config=config
             )
         
-            result = engine.run(req.funds_to_trade)
+            try:
+                result = engine.run(req.funds_to_trade)
+            except Exception as e:
+                from src.core.exceptions import DataFetchError
+                if isinstance(e, DataFetchError):
+                    raise HTTPException(status_code=400, detail=str(e))
+                else:
+                    raise e
         
             wf_res_dict = None
             if req.run_walk_forward:
@@ -209,6 +218,9 @@ class BacktestService:
                 "return_distribution": result.return_distribution,
                 "trade_summary": result.trade_summary,
                 "trade_log": formatted_trades,
+                "cagr": result.cagr,
+                "real_total_return_pct": result.real_total_return_pct,
+                "real_cagr": result.real_cagr,
             }
 
             return _sanitize_json_floats(raw_response)
@@ -246,13 +258,15 @@ class BacktestService:
                 enable_risk_manager=True,
                 max_asset_weight=0.15,
                 accrue_cash_yield=req.accrue_cash_yield,
-                cash_yield_annual_rate=req.cash_yield_rate
+                cash_yield_annual_rate=req.cash_yield_rate,
+                inflation_annual_rate=req.inflation_annual_rate,
             )
         
             loader = HistoricalDataLoader(
                 tefas=market_service.tefas,
                 gold=market_service.gold,
-                tcmb=market_service.tcmb
+                tcmb=market_service.tcmb,
+                bist=market_service.bist
             )
         
             warmup_start = start - timedelta(days=60)

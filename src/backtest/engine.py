@@ -4,6 +4,8 @@ from typing import List, Dict, Optional
 from decimal import Decimal
 import uuid
 import numpy as np
+import queue
+from src.core.events import EventType, MarketEvent, SignalEvent, OrderEvent, FillEvent
 
 from src.core.models import AssetType, TradeAction, Signal, MarketRegime
 from src.core.config import AppConfig
@@ -97,6 +99,8 @@ class BacktestEngine:
         
         from src.signals.regime_detector import CompositeRegimeDetector
         self.regime_detector = CompositeRegimeDetector()
+        self.events = queue.Queue()
+        self._current_funds = []
         
     def run(self, funds_to_trade: List[str]) -> BacktestResult:
         """Run the full backtest simulation."""
@@ -106,52 +110,33 @@ class BacktestEngine:
                      f"stopaj={self.config.simulate_stopaj}, "
                      f"risk_mgr={self.config.enable_risk_manager}")
         
-        # Activate look-ahead bias protection
         self.data_loader.simulation_end_date = self.config.end_date
-        
         current_date = self.config.start_date
+        self._current_funds = funds_to_trade
         
-        while current_date <= self.config.end_date:
-            self.market.set_date(current_date)
-            
-            if current_date.weekday() >= 5:  # Skip weekends
+        while True:
+            if self.events.empty():
+                while current_date <= self.config.end_date and current_date.weekday() >= 5:
+                    current_date += timedelta(days=1)
+                if current_date > self.config.end_date:
+                    break
+                self.events.put(MarketEvent(date=current_date, asset_code="MARKET", price=0.0))
                 current_date += timedelta(days=1)
+            
+            try:
+                event = self.events.get(False)
+            except queue.Empty:
                 continue
                 
-            try:
-                # 0. Process pending valör settlements
-                self.oems.process_settlements(current_date)
+            if event.type == EventType.MARKET:
+                self._process_market_event(event)
+            elif event.type == EventType.SIGNAL:
+                self._process_signal_event(event)
+            elif event.type == EventType.ORDER:
+                self._process_order_event(event)
+            elif event.type == EventType.FILL:
+                self._process_fill_event(event)
                 
-                # 1. Accrue daily interest on idle cash (PPF / Money Market fund accrual including weekends/holidays)
-                if getattr(self.config, 'accrue_cash_yield', True) and self.tracker.cash_balance > Decimal('0'):
-                    days_elapsed = (current_date - self._last_accrual_date).days if hasattr(self, '_last_accrual_date') and self._last_accrual_date else 1
-                    rate_to_use = getattr(self.config, 'cash_yield_annual_rate', self.config.risk_free_rate)
-                    if rate_to_use > 1.0:
-                        rate_to_use = rate_to_use / 100.0
-                    daily_yield = Decimal(str(rate_to_use)) / Decimal('365')
-                    interest_earned = self.tracker.cash_balance * (daily_yield * Decimal(str(days_elapsed)))
-                    self.tracker.cash_balance += interest_earned
-                self._last_accrual_date = current_date
-                    
-                # 2. Update market regime
-                self._update_regime(current_date, funds_to_trade)
-                
-                # 3. Simulate trading day
-                self._simulate_day(current_date, funds_to_trade)
-            except Exception as e:
-                msg = f"Error simulating day {current_date}: {e}"
-                logger.error(msg)
-                self.error_log.append(msg)
-                
-            # 4. Snapshot end of day
-            self._take_snapshot(current_date)
-            
-            # Assertion: market date must match loop date (consistency check)
-            assert self.market.current_date == current_date, \
-                f"Date mismatch: market={self.market.current_date}, loop={current_date}"
-            
-            current_date += timedelta(days=1)
-            
         return self._generate_report()
     
     def _update_regime(self, current_date: date, funds_to_trade: List[str]):
@@ -181,17 +166,18 @@ class BacktestEngine:
             logger.warning(f"Composite regime detector failed: {e}")
 
         # Fall back to old logic if detector fails
-        # Use TIE as BIST market proxy (or first equity fund available)
-        market_proxy = 'TIE'
-        proxy_found = False
+        # Find an equity fund to use as market proxy
+        from src.core.taxonomy import TaxonomyRegistry
+        from src.core.models import AssetType
+        
+        market_proxy = None
         for f in funds_to_trade:
             code = f.split(":")[1] if ":" in f else f
-            if code in ('TIE', 'TTE', 'AYA'):
+            if TaxonomyRegistry.classify(code) == AssetType.EQUITY:
                 market_proxy = code
-                proxy_found = True
                 break
         
-        if not proxy_found:
+        if not market_proxy:
             return  # Can't determine regime without equity proxy
         
         history = self.market.get_price_history(market_proxy, 60)
@@ -214,85 +200,122 @@ class BacktestEngine:
             self.current_regime = MarketRegime.BEAR
         # Otherwise maintain current regime (no change on NONE)
         
-    def _simulate_day(self, current_date: date, funds_to_trade: List[str]):
-        """Simulate one day of trading."""
-        # 1. Generate Signals
-        contexts = []
-        for fund in funds_to_trade:
-            parts = fund.split(":")
-            if len(parts) == 2:
-                asset_code = parts[1]
-            else:
-                asset_code = fund
-                
-            # Use proper asset type classification
-            from src.backtest.simulator import _classify_asset
-            asset_type = _classify_asset(asset_code)
-                
-            price = self.market.get_latest_price(asset_code)
-            if price and price > 0:
-                history = self.market.get_price_history(asset_code, 60)
-                cb = Decimal('0.0')
-                for h in self.tracker.get_holdings():
-                    if h.asset_code == asset_code:
-                        cb = h.cost_basis
-                        break
-                ctx = SignalContext(
-                    asset_code=asset_code, 
-                    asset_type=asset_type, 
-                    current_price=price,
-                    cost_basis=cb,
-                    price_history=history
-                )
-                contexts.append(ctx)
-                
-        new_signals = self.signal_engine.evaluate(contexts)
+    def _process_market_event(self, event: MarketEvent):
+        current_date = event.date
+        self.market.set_date(current_date)
+        try:
+            self.oems.process_settlements(current_date)
+            self.oems.process_pending_orders()
+            
+            if getattr(self.config, 'accrue_cash_yield', True) and self.tracker.cash_balance > Decimal('0'):
+                days_elapsed = (current_date - self._last_accrual_date).days if hasattr(self, '_last_accrual_date') and self._last_accrual_date else 1
+                rate_to_use = getattr(self.config, 'cash_yield_annual_rate', self.config.risk_free_rate)
+                if rate_to_use > 1.0:
+                    rate_to_use = rate_to_use / 100.0
+                daily_yield = Decimal(str(rate_to_use)) / Decimal('365')
+                interest_earned = self.tracker.cash_balance * (daily_yield * Decimal(str(days_elapsed)))
+                self.tracker.cash_balance += interest_earned
+            elif getattr(self.config, 'allow_margin', False) and self.tracker.cash_balance < Decimal('0'):
+                days_elapsed = (current_date - self._last_accrual_date).days if hasattr(self, '_last_accrual_date') and self._last_accrual_date else 1
+                margin_rate = getattr(self.config, 'margin_interest_rate', 0.60)
+                if margin_rate > 1.0:
+                    margin_rate = margin_rate / 100.0
+                daily_margin_rate = Decimal(str(margin_rate)) / Decimal('365')
+                interest_charged = abs(self.tracker.cash_balance) * (daily_margin_rate * Decimal(str(days_elapsed)))
+                self.tracker.cash_balance -= interest_charged
+            self._last_accrual_date = current_date
+            
+            self._update_regime(current_date, self._current_funds)
+            
+            contexts = []
+            for fund in self._current_funds:
+                parts = fund.split(":")
+                asset_code = parts[1] if len(parts) == 2 else fund
+                from src.backtest.simulator import _classify_asset
+                asset_type = _classify_asset(asset_code)
+                price = self.market.get_latest_price(asset_code)
+                if price and price > 0:
+                    history = self.market.get_price_history(asset_code, 60)
+                    cb = Decimal('0.0')
+                    for h in self.tracker.get_holdings():
+                        if h.asset_code == asset_code:
+                            cb = h.cost_basis
+                            break
+                    ctx = SignalContext(
+                        asset_code=asset_code, 
+                        asset_type=asset_type, 
+                        current_price=price,
+                        cost_basis=cb,
+                        price_history=history
+                    )
+                    contexts.append(ctx)
+                    
+            new_signals = self.signal_engine.evaluate(contexts)
+            if new_signals:
+                summary = self.valuator.get_portfolio_summary()
+                try:
+                    ctx_map = {c.asset_code: c for c in contexts}
+                    orders = self.allocator.allocate(new_signals, summary, ctx_map)
+                    
+                    if self.risk_manager and orders:
+                        orders = self.risk_manager.filter_orders(orders, summary)
+                        
+                    regime_scale = Decimal('1.0')
+                    regime_val = self.current_regime.value if hasattr(self.current_regime, 'value') else str(self.current_regime)
+                    if 'BEAR' in regime_val:
+                        regime_scale = Decimal('0.50')
+                    elif 'BULL' in regime_val:
+                        regime_scale = Decimal('1.00')
+                        
+                    for order in orders:
+                        effective_amount = order.amount
+                        if order.action == TradeAction.BUY and regime_scale < Decimal('1.0'):
+                            effective_amount = order.amount * regime_scale
+                        if effective_amount <= Decimal('0'):
+                            continue
+                        p = self.market.get_latest_price(order.asset_code)
+                        if p > Decimal('0'):
+                            qty = float(effective_amount / p)
+                            a_type = _classify_asset(order.asset_code, ctx_map[order.asset_code].asset_type if order.asset_code in ctx_map else None)
+                            o_type = getattr(order, 'order_type', "MARKET")
+                            o_type_str = o_type.value if hasattr(o_type, 'value') else str(o_type)
+                            self.events.put(OrderEvent(
+                                asset_code=order.asset_code,
+                                asset_type=a_type,
+                                action=order.action,
+                                quantity=qty,
+                                order_type=o_type_str,
+                                limit_price=float(getattr(order, 'limit_price')) if getattr(order, 'limit_price') else None,
+                                stop_price=float(getattr(order, 'stop_price')) if getattr(order, 'stop_price') else None
+                            ))
+                except Exception as e:
+                    logger.warning(f"Allocation failed on {current_date}: {e}")
+                    
+        except Exception as e:
+            msg = f"Error processing market event {current_date}: {e}"
+            logger.error(msg)
+            self.error_log.append(msg)
+            
+        self._take_snapshot(current_date)
+
+    def _process_signal_event(self, event: SignalEvent):
+        pass
+
+    def _process_order_event(self, event: OrderEvent):
+        o_type = getattr(event, 'order_type', 'MARKET')
+        o_type_str = o_type.value if hasattr(o_type, 'value') else str(o_type)
+        self.oems.execute_trade(
+            asset_code=event.asset_code,
+            asset_type=event.asset_type,
+            action=event.action,
+            quantity=Decimal(str(event.quantity)),
+            order_type=o_type_str,
+            limit_price=Decimal(str(event.limit_price)) if getattr(event, 'limit_price') else None,
+            stop_price=Decimal(str(event.stop_price)) if getattr(event, 'stop_price') else None
+        )
         
-        # 2. Convert Signals to Execution Orders via Allocator
-        if new_signals:
-            summary = self.valuator.get_portfolio_summary()
-            try:
-                ctx_map = {c.asset_code: c for c in contexts}
-                orders = self.allocator.allocate(new_signals, summary, ctx_map)
-                
-                # 2.5 Apply RiskManager filter (NEW: was missing in original engine)
-                if self.risk_manager and orders:
-                    orders = self.risk_manager.filter_orders(orders, summary)
-                
-                # 3. Execute Orders (with Regime-based Position Sizing)
-                regime_scale = Decimal('1.0')
-                if getattr(self, 'current_regime', None) and hasattr(self.current_regime, 'value'):
-                    regime_val = self.current_regime.value
-                else:
-                    regime_val = str(getattr(self, 'current_regime', 'NEUTRAL'))
-
-                if 'BEAR' in regime_val:
-                    regime_scale = Decimal('0.50')  # Reduce position sizing by 50% in Bear market
-                elif 'BULL' in regime_val:
-                    regime_scale = Decimal('1.00')  # Full size in Bull market
-
-                for order in orders:
-                    effective_amount = order.amount
-                    if order.action == TradeAction.BUY and regime_scale < Decimal('1.0'):
-                        effective_amount = order.amount * regime_scale
-
-                    if effective_amount <= Decimal('0'):
-                        continue  # Skip rejected orders
-                    p = self.market.get_latest_price(order.asset_code)
-                    if p > Decimal('0'):
-                        qty = effective_amount / p
-                        a_type = _classify_asset(
-                            order.asset_code,
-                            ctx_map[order.asset_code].asset_type if order.asset_code in ctx_map else None
-                        )
-                        self.oems.execute_trade(
-                            asset_code=order.asset_code,
-                            asset_type=a_type,
-                            action=order.action,
-                            quantity=qty
-                        )
-            except Exception as e:
-                logger.warning(f"Allocation failed on {current_date}: {e}")
+    def _process_fill_event(self, event: FillEvent):
+        pass
                 
     def _take_snapshot(self, current_date: date):
         """Record end-of-day portfolio state."""
@@ -323,6 +346,19 @@ class BacktestEngine:
             (final_value - self.config.initial_capital) / self.config.initial_capital
         ) * 100.0
         
+        # Calculate years elapsed
+        total_days = (self.config.end_date - self.config.start_date).days
+        years = max(total_days / 365.25, 0.01)
+        
+        # Calculate nominal CAGR
+        cagr = ((float(final_value) / float(self.config.initial_capital)) ** (1 / years) - 1.0)
+        
+        # Calculate Real Returns (Inflation Adjusted)
+        inflation = self.config.inflation_annual_rate
+        real_final_value = float(final_value) / ((1 + inflation) ** years)
+        real_total_return_pct = ((real_final_value - float(self.config.initial_capital)) / float(self.config.initial_capital)) * 100.0
+        real_cagr = ((real_final_value / float(self.config.initial_capital)) ** (1 / years) - 1.0)
+
         # Calculate daily returns
         daily_returns = []
         if len(self.snapshots) > 1:
@@ -488,6 +524,9 @@ class BacktestEngine:
             config=self.config,
             final_value=final_value,
             total_return_pct=total_return_pct,
+            cagr=cagr,
+            real_total_return_pct=real_total_return_pct,
+            real_cagr=real_cagr,
             max_drawdown_pct=max_dd * 100.0,
             sharpe_ratio=float(sharpe),
             daily_snapshots=self.snapshots,
@@ -524,20 +563,44 @@ class BacktestEngine:
         )
     
     def _compute_trade_pnls(self) -> List[float]:
-        """Extract P&L from executed trades (matching buys to sells)."""
-        # Simple approach: pair consecutive BUY-SELL for same asset
-        buy_prices: Dict[str, List[Decimal]] = {}
+        """Extract P&L from executed trades using FIFO matching."""
+        from collections import deque
+        # Dictionary of queues holding (quantity, price)
+        tax_lots: Dict[str, deque] = {}
         pnls = []
         
         for trade in self.oems.executed_trades:
+            code = trade.asset_code
             if trade.action == TradeAction.BUY:
-                if trade.asset_code not in buy_prices:
-                    buy_prices[trade.asset_code] = []
-                buy_prices[trade.asset_code].append(trade.price)
+                if code not in tax_lots:
+                    tax_lots[code] = deque()
+                tax_lots[code].append({"qty": trade.quantity, "price": trade.price})
             elif trade.action == TradeAction.SELL:
-                if trade.asset_code in buy_prices and buy_prices[trade.asset_code]:
-                    avg_buy = sum(buy_prices[trade.asset_code]) / len(buy_prices[trade.asset_code])
-                    pnl = float((trade.price - avg_buy) / avg_buy)
+                if code not in tax_lots or not tax_lots[code]:
+                    continue
+                
+                sell_qty = trade.quantity
+                total_cost = Decimal('0')
+                total_sold = Decimal('0')
+                
+                while sell_qty > Decimal('0') and tax_lots[code]:
+                    lot = tax_lots[code][0]
+                    if lot["qty"] <= sell_qty:
+                        # Consume whole lot
+                        total_cost += lot["qty"] * lot["price"]
+                        total_sold += lot["qty"]
+                        sell_qty -= lot["qty"]
+                        tax_lots[code].popleft()
+                    else:
+                        # Consume partial lot
+                        total_cost += sell_qty * lot["price"]
+                        total_sold += sell_qty
+                        lot["qty"] -= sell_qty
+                        sell_qty = Decimal('0')
+                        
+                if total_sold > Decimal('0'):
+                    avg_cost = total_cost / total_sold
+                    pnl = float((trade.price - avg_cost) / avg_cost) if avg_cost > 0 else 0.0
                     pnls.append(pnl)
         
         return pnls

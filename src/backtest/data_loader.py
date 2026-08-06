@@ -23,12 +23,12 @@ class HistoricalDataLoader:
         `get_price()` will refuse to return data beyond that date,
         and `_forward_fill()` will not fill beyond it.
     """
-    def __init__(self, tefas: TEFASAdapter, gold: GoldAdapter, tcmb: TCMBAdapter, cache_dir: str = "data/cache", isbank_fetcher=None):
+    def __init__(self, tefas: TEFASAdapter, gold: GoldAdapter, tcmb: TCMBAdapter, cache_dir: str = "data/cache", bist=None):
         self.tefas = tefas
         self.gold = gold
         self.tcmb = tcmb
         self.cache_dir = cache_dir
-        self.isbank_fetcher = isbank_fetcher
+        self.bist = bist
         
         os.makedirs(self.cache_dir, exist_ok=True)
         self.db_path = os.path.join(self.cache_dir, "historical_prices.db")
@@ -126,20 +126,37 @@ class HistoricalDataLoader:
                 logger.info(f"Loaded {len(cached_points)} prices for {code} from local disk cache.")
                 points_to_use = cached_points
             else:
-                if len(code) > 3 and code not in ('GLD', 'GOLD', 'ALTIN', 'XAU', 'GA1', 'GRAM_GOLD'):
-                    logger.warning(f"Historical fetcher for BIST ({code}) not provided, using cache.")
-                    points_to_use = cached_points
-                else:
-                    logger.info(f"Fetching historical data for {code} from TEFAS API...")
-                    try:
-                        fetch_code = 'TTA' if code.upper() in ('GLD', 'GOLD', 'ALTIN', 'XAU', 'GA1', 'GRAM_GOLD') else code
-                        fetched_points = self.tefas.get_fund_history(fetch_code, start_date, end_date)
+                from src.core.taxonomy import TaxonomyRegistry
+                from src.core.models import AssetType
+                
+                asset_type = TaxonomyRegistry.classify(code)
+                logger.info(f"Fetching historical data for {code} (Type: {asset_type.name})...")
+                
+                try:
+                    if asset_type in (AssetType.TEFAS_FUND, AssetType.BES_FUND, AssetType.MONEY_MARKET, AssetType.FIXED_INCOME, AssetType.FOREIGN_EQUITY) or (asset_type == AssetType.EQUITY and len(code) == 3):
+                        fetched_points = self.tefas.get_fund_history(code, start_date, end_date)
+                    elif asset_type == AssetType.EQUITY or asset_type == AssetType.IPO:
+                        if self.bist:
+                            fetched_points = self.bist.get_stock_history(code, start_date, end_date)
+                        else:
+                            logger.warning(f"No BIST adapter provided to fetch history for {code}")
+                            fetched_points = []
+                    elif asset_type == AssetType.GOLD:
+                        fetched_points = self.gold.get_gold_history(start_date, end_date)
+                    elif asset_type == AssetType.CURRENCY:
+                        fetched_points = self.tcmb.get_exchange_rate_history(code, start_date, end_date)
+                    else:
+                        fetched_points = []
+                        
+                    if fetched_points:
                         self._save_prices_to_cache(code, fetched_points)
-                        points_to_use = fetched_points
                         logger.info(f"Cached {len(fetched_points)} prices for {code} into local DB.")
-                    except Exception as e:
-                        logger.error(f"Failed to fetch TEFAS history for {code}: {e}")
-                        points_to_use = cached_points  # Fallback to whatever cache we have
+                        points_to_use = fetched_points
+                    else:
+                        points_to_use = cached_points
+                except Exception as e:
+                    logger.error(f"Failed to fetch history for {code}: {e}")
+                    points_to_use = cached_points
 
             # Store in RAM structure
             for entry in points_to_use:

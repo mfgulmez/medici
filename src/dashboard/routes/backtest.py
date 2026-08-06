@@ -1,6 +1,6 @@
 from fastapi import APIRouter, HTTPException, Depends
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, field_validator, model_validator
 import logging
 import os
 
@@ -23,8 +23,22 @@ class BacktestRequest(BaseModel):
     mc_simulations: int = 500
     accrue_cash_yield: bool = True
     cash_yield_rate: float = 0.40
+    inflation_annual_rate: float = 0.50
 
-    @field_validator('cash_yield_rate', mode='before')
+    @model_validator(mode='after')
+    def check_dates(self):
+        from datetime import datetime
+        try:
+            start = datetime.strptime(self.start_date, "%Y-%m-%d").date()
+            end = datetime.strptime(self.end_date, "%Y-%m-%d").date()
+            if start >= end:
+                raise ValueError("start_date must be before end_date")
+        except ValueError as e:
+            raise ValueError(f"Invalid date formats or range: {e}")
+        return self
+
+
+    @field_validator('cash_yield_rate', 'inflation_annual_rate', mode='before')
     @classmethod
     def normalize_rate(cls, v):
         try:
@@ -49,8 +63,22 @@ class OptimizeRequest(BaseModel):
     profit_take_atr_range: list[float] = [2.5, 3.0, 3.5, 4.0]
     accrue_cash_yield: bool = True
     cash_yield_rate: float = 0.40
+    inflation_annual_rate: float = 0.50
 
-    @field_validator('cash_yield_rate', mode='before')
+    @model_validator(mode='after')
+    def check_dates(self):
+        from datetime import datetime
+        try:
+            start = datetime.strptime(self.start_date, "%Y-%m-%d").date()
+            end = datetime.strptime(self.end_date, "%Y-%m-%d").date()
+            if start >= end:
+                raise ValueError("start_date must be before end_date")
+        except ValueError as e:
+            raise ValueError(f"Invalid date formats or range: {e}")
+        return self
+
+
+    @field_validator('cash_yield_rate', 'inflation_annual_rate', mode='before')
     @classmethod
     def normalize_rate(cls, v):
         try:
