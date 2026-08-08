@@ -70,7 +70,7 @@ def test_kap_analyzer_rate_limit_retry(mock_post, mock_sleep):
         "candidates": [
             {
                 "content": {
-                    "parts": [{"text": '{"sentiment": "NEUTRAL", "impact_score": 0.1}'}]
+                    "parts": [{"text": '{"event_type": "DIGER", "sentiment": "NEUTRAL", "impact_score": 0.1, "summary_tr": "Test summary", "urgency": "LOW"}'}]
                 }
             }
         ]

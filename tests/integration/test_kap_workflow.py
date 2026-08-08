@@ -37,7 +37,7 @@ def test_kap_full_pipeline(db_adapter):
                         {
                             "text": json.dumps(
                                 {
-                                    "event_type": "BÜYÜME / YATIRIM",
+                                    "event_type": "SIPARIS",
                                     "sentiment": "BULLISH",
                                     "impact_score": 0.90,
                                     "summary_tr": "Şirket filo genişletmek amacıyla 10 yeni uçak siparişi vermiştir.",

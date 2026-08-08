@@ -250,3 +250,68 @@ def test_check_volatility(mock_vol):
     assert sig is not None
     assert sig.signal_type == SignalType.HIGH_VOLATILITY
     assert sig.action == TradeAction.SELL
+
+
+@patch("src.signals.rules.bollinger_rule.TechnicalIndicators.bollinger_bands")
+def test_bollinger_rule_buy_and_sell(mock_bb):
+    from src.signals.rules.bollinger_rule import BollingerRule
+
+    ctx = SignalContext(
+        asset_code="TIE",
+        asset_type=AssetType.EQUITY,
+        current_price=Decimal("10.00"),
+        cost_basis=Decimal("10.00"),
+        price_history=[PricePoint(date=date(2026, 1, 1), price=Decimal("10.00"))],
+        policy_rate=Decimal("0.5"),
+        inflation_rate=0.3,
+    )
+
+    # Buy when percent_b < 0
+    mock_bb.return_value = {"percent_b": -0.1, "bandwidth": 0.03, "lower": 10.5, "upper": 12.0}
+    rule = BollingerRule()
+    sig = rule.evaluate(ctx)
+    assert sig is not None
+    assert sig.action == TradeAction.BUY
+
+    # Sell when percent_b > 1
+    mock_bb.return_value = {"percent_b": 1.2, "bandwidth": 0.05, "lower": 8.0, "upper": 9.5}
+    sig_sell = rule.evaluate(ctx)
+    assert sig_sell is not None
+    assert sig_sell.action == TradeAction.SELL
+
+    # None when percent_b in [0, 1]
+    mock_bb.return_value = {"percent_b": 0.5, "bandwidth": 0.05, "lower": 8.0, "upper": 12.0}
+    assert rule.evaluate(ctx) is None
+
+
+@patch("src.signals.rules.macd_rule.TechnicalIndicators.macd")
+def test_macd_rule_buy_and_sell(mock_macd):
+    from src.signals.rules.macd_rule import MACDRule
+
+    ctx = SignalContext(
+        asset_code="TIE",
+        asset_type=AssetType.EQUITY,
+        current_price=Decimal("10.00"),
+        cost_basis=Decimal("10.00"),
+        price_history=[PricePoint(date=date(2026, 1, 1), price=Decimal("10.00"))],
+        policy_rate=Decimal("0.5"),
+        inflation_rate=0.3,
+    )
+
+    # Bullish crossover
+    mock_macd.return_value = {"crossover": "BULLISH", "histogram": 0.5, "macd": 1.2, "signal": 0.7}
+    rule = MACDRule()
+    sig = rule.evaluate(ctx)
+    assert sig is not None
+    assert sig.action == TradeAction.BUY
+
+    # Bearish crossover
+    mock_macd.return_value = {"crossover": "BEARISH", "histogram": -0.5, "macd": 0.7, "signal": 1.2}
+    sig_sell = rule.evaluate(ctx)
+    assert sig_sell is not None
+    assert sig_sell.action == TradeAction.SELL
+
+    # Neutral
+    mock_macd.return_value = {"crossover": "NONE", "histogram": 0.0, "macd": 1.0, "signal": 1.0}
+    assert rule.evaluate(ctx) is None
+
