@@ -1,7 +1,9 @@
 import hashlib
+import hmac
 import logging
 import os
 import secrets
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -19,14 +21,95 @@ except Exception:
 
 logger = logging.getLogger(__name__)
 
+_SESSION_STORE: dict[str, dict] = {}
+_LOGIN_ATTEMPTS: dict[str, list[float]] = {}
+_MAX_LOGIN_ATTEMPTS = 5
+_LOGIN_WINDOW_SECONDS = 300
+_SESSION_MAX_AGE = 30 * 86400
+_INSTANCE_SECRET: bytes | None = None
+
+
+def _get_instance_secret(data_dir='data') -> bytes:
+    global _INSTANCE_SECRET
+    if _INSTANCE_SECRET is not None:
+        return _INSTANCE_SECRET
+    os.makedirs(data_dir, exist_ok=True)
+    secret_path = os.path.join(data_dir, '.session_secret')
+    if os.path.exists(secret_path):
+        with open(secret_path, 'rb') as f:
+            _INSTANCE_SECRET = f.read()
+    else:
+        _INSTANCE_SECRET = secrets.token_bytes(32)
+        with open(secret_path, 'wb') as f:
+            f.write(_INSTANCE_SECRET)
+        try:
+            os.chmod(secret_path, 0o600)
+        except Exception:
+            pass
+    return _INSTANCE_SECRET
+
+
+def _verify_password(provided: str, expected: str) -> bool:
+    if not provided or not expected:
+        return False
+    secret = _get_instance_secret()
+    provided_hmac = hmac.new(secret, provided.encode(), hashlib.sha256).digest()
+    expected_hmac = hmac.new(secret, expected.encode(), hashlib.sha256).digest()
+    return secrets.compare_digest(provided_hmac, expected_hmac)
+
+
+def _create_session(client_ip: str) -> str:
+    token = secrets.token_urlsafe(32)
+    _SESSION_STORE[token] = {
+        'ip': client_ip,
+        'created_at': time.time()
+    }
+    return token
+
+
+def _validate_session(token: str) -> bool:
+    if not token:
+        return False
+    session = _SESSION_STORE.get(token)
+    if not session:
+        return False
+    if time.time() - session['created_at'] > _SESSION_MAX_AGE:
+        del _SESSION_STORE[token]
+        return False
+    return True
+
+
+def _is_rate_limited(client_ip: str) -> bool:
+    if not client_ip:
+        return False
+    now = time.time()
+    attempts = _LOGIN_ATTEMPTS.get(client_ip, [])
+    attempts = [a for a in attempts if now - a < _LOGIN_WINDOW_SECONDS]
+    _LOGIN_ATTEMPTS[client_ip] = attempts
+    return len(attempts) >= _MAX_LOGIN_ATTEMPTS
+
+
+def _record_login_attempt(client_ip: str):
+    if not client_ip:
+        return
+    now = time.time()
+    if client_ip not in _LOGIN_ATTEMPTS:
+        _LOGIN_ATTEMPTS[client_ip] = []
+    _LOGIN_ATTEMPTS[client_ip].append(now)
+
+
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "X-XSS-Protection": "1; mode=block",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "geolocation=(), microphone=()",
+    "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline';"
+}
+
 
 class LoginRequest(BaseModel):
     password: str
-
-
-def get_expected_token(password: str) -> str:
-    """Generate deterministic session token from dashboard password."""
-    return hashlib.sha256(f"{password}_medici_salt_2026".encode()).hexdigest()
 
 
 def create_app(api_router, market_service=None, startup_callback=None) -> FastAPI:
@@ -52,8 +135,8 @@ def create_app(api_router, market_service=None, startup_callback=None) -> FastAP
             "http://127.0.0.1:8000",
         ],
         allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Content-Type", "X-API-Key", "Authorization"],
     )
 
     static_dir = os.path.join(os.path.dirname(__file__), "static")
@@ -61,44 +144,49 @@ def create_app(api_router, market_service=None, startup_callback=None) -> FastAP
     @app.middleware("http")
     async def auth_middleware(request: Request, call_next):
         current_password = os.environ.get("DASHBOARD_PASSWORD", "").strip().strip("'\"")
+        path = request.url.path
 
         # If no password set, bypass authentication completely
         if not current_password:
             response = await call_next(request)
-            response.headers["X-Content-Type-Options"] = "nosniff"
-            response.headers["X-Frame-Options"] = "DENY"
+            for header, value in SECURITY_HEADERS.items():
+                response.headers[header] = value
             return response
 
-        path = request.url.path
-
-        # Allow login endpoints and static assets without auth
-        if path in ("/login", "/favicon.ico") or path.startswith("/static/"):
+        # Allow login endpoints, static assets and health without auth
+        if path in ("/login", "/favicon.ico", "/health") or path.startswith("/static/"):
             response = await call_next(request)
+            for header, value in SECURITY_HEADERS.items():
+                response.headers[header] = value
             return response
 
         # Check API Key
         api_key_header = request.headers.get("X-API-Key")
-        if api_key_header and secrets.compare_digest(api_key_header, current_password):
+        if api_key_header and _verify_password(api_key_header, current_password):
             response = await call_next(request)
-            response.headers["X-Content-Type-Options"] = "nosniff"
-            response.headers["X-Frame-Options"] = "DENY"
+            for header, value in SECURITY_HEADERS.items():
+                response.headers[header] = value
             return response
 
         # Check session cookie
         session_token = request.cookies.get("medici_session")
-        expected_token = get_expected_token(current_password)
-
-        if session_token and secrets.compare_digest(session_token, expected_token):
+        if _validate_session(session_token):
             response = await call_next(request)
-            response.headers["X-Content-Type-Options"] = "nosniff"
-            response.headers["X-Frame-Options"] = "DENY"
+            for header, value in SECURITY_HEADERS.items():
+                response.headers[header] = value
             return response
 
         # Unauthorized access
         if path.startswith("/api/"):
-            return JSONResponse(status_code=401, content={"detail": "Unauthorized"})
+            response = JSONResponse(status_code=401, content={"detail": "Unauthorized"})
+            for header, value in SECURITY_HEADERS.items():
+                response.headers[header] = value
+            return response
 
-        return RedirectResponse(url="/login", status_code=302)
+        response = RedirectResponse(url="/login", status_code=302)
+        for header, value in SECURITY_HEADERS.items():
+            response.headers[header] = value
+        return response
 
     @app.get("/login")
     async def login_page(request: Request):
@@ -108,24 +196,36 @@ def create_app(api_router, market_service=None, startup_callback=None) -> FastAP
         return FileResponse(os.path.join(static_dir, "login.html"))
 
     @app.post("/login")
-    async def login_action(data: LoginRequest):
+    async def login_action(data: LoginRequest, request: Request):
         current_password = os.environ.get("DASHBOARD_PASSWORD", "").strip().strip("'\"")
+        client_ip = request.client.host if request.client else "unknown"
+
         if not current_password:
             return JSONResponse({"status": "ok"})
 
-        if secrets.compare_digest(data.password.strip(), current_password):
-            token = get_expected_token(current_password)
+        if _is_rate_limited(client_ip):
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "Too many login attempts. Please try again later."},
+                headers={"Retry-After": str(_LOGIN_WINDOW_SECONDS)}
+            )
+
+        if _verify_password(data.password.strip(), current_password):
+            token = _create_session(client_ip)
+            if client_ip in _LOGIN_ATTEMPTS:
+                del _LOGIN_ATTEMPTS[client_ip]
             response = JSONResponse({"status": "ok"})
             response.set_cookie(
                 key="medici_session",
                 value=token,
-                max_age=30 * 86400,  # 30 days
+                max_age=_SESSION_MAX_AGE,
                 httponly=True,
                 samesite="lax",
                 path="/",
             )
             return response
 
+        _record_login_attempt(client_ip)
         return JSONResponse(status_code=401, content={"detail": "Hatalı şifre"})
 
     app.include_router(api_router, prefix="/api")

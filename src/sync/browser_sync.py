@@ -1,3 +1,4 @@
+import atexit
 import logging
 import os
 import random
@@ -11,6 +12,19 @@ from decimal import Decimal
 from src.sync.models import ParsedPortfolio
 
 logger = logging.getLogger(__name__)
+
+_SENSITIVE_FIELDS = {"password", "customer_id", "ISBANK_PASSWORD", "ISBANK_CUSTOMER_ID"}
+
+class _CredentialFilter(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        msg = str(record.msg)
+        for field in _SENSITIVE_FIELDS:
+            if field.lower() in msg.lower():
+                record.msg = "[REDACTED — credential field detected in log output]"
+                break
+        return True
+
+logger.addFilter(_CredentialFilter())
 
 # Default Chrome profile directory for persistent sessions
 _DEFAULT_PROFILE_DIR = os.path.join(
@@ -78,6 +92,7 @@ class BrowserStatementScraper:
             _DEFAULT_PROFILE_DIR
         )
         self._chrome_process = None
+        atexit.register(self._cleanup_chrome)
 
     def _parse_turkish_number(self, val_str: str) -> Decimal:
         from src.core.utils import parse_turkish_number

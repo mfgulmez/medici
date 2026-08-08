@@ -9,6 +9,9 @@ Protocol interfaces (ports), never on concrete implementations.
 import logging
 import os
 import sys
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
 
 # Ensure project root is on the path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -53,8 +56,21 @@ logger = logging.getLogger(__name__)
 CONFIG_PATH = os.path.join(os.path.dirname(__file__), "config", "settings.json")
 
 
+def _audit_env_file():
+    """Audit .env file permissions."""
+    env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
+    if os.path.exists(env_path):
+        try:
+            mode = os.stat(env_path).st_mode
+            if mode & 0o077:
+                logger.warning("Insecure .env permissions detected. Consider restricting access.")
+        except Exception as e:
+            logger.error(f"Error checking .env file permissions: {e}")
+
+
 def build_app(config: AppConfig):
     """Wire all dependencies and return the running application components."""
+    _audit_env_file()
 
     # --- Infrastructure Layer ---
     storage = SQLiteAdapter(config.db_path)
@@ -176,17 +192,20 @@ def build_app(config: AppConfig):
 
         asyncio.create_task(_scheduler_loop())
 
+    @asynccontextmanager
+    async def app_lifespan(app: FastAPI):
+        if start_background_scheduler:
+            await start_background_scheduler()
+        yield
+        logger.info("Gracefully shutting down background scheduler...")
+        shutdown_event.set()
+
     app = create_app(
         api_router,
         market_service=market_service,
-        startup_callback=start_background_scheduler,
     )
+    app.router.lifespan_context = app_lifespan
     app.state.shutdown_event = shutdown_event
-
-    @app.on_event("shutdown")
-    async def shutdown_event_handler():
-        logger.info("Gracefully shutting down background scheduler...")
-        shutdown_event.set()
 
     app.state.portfolio_valuator = valuator
     app.state.signal_engine = signal_engine

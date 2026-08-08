@@ -201,14 +201,14 @@ async def get_sync_status(config=Depends(get_config), storage=Depends(get_storag
         logs = storage.get_sync_logs(limit=1)
         last_run = None
         if logs:
-            l = logs[0]
+            log_item = logs[0]
             last_run = {
-                "source": l.source,
-                "status": l.status,
-                "started_at": l.started_at.isoformat(),
-                "completed_at": l.completed_at.isoformat() if l.completed_at else None,
-                "summary": l.summary,
-                "error_detail": l.error_detail,
+                "source": log_item.source,
+                "status": log_item.status,
+                "started_at": log_item.started_at.isoformat(),
+                "completed_at": log_item.completed_at.isoformat() if log_item.completed_at else None,
+                "summary": log_item.summary,
+                "error_detail": log_item.error_detail,
             }
 
         return {
@@ -234,15 +234,15 @@ async def get_sync_history(storage=Depends(get_storage)):
         logs = storage.get_sync_logs(limit=20)
         return [
             {
-                "id": l.id,
-                "source": l.source,
-                "status": l.status,
-                "started_at": l.started_at.isoformat(),
-                "completed_at": l.completed_at.isoformat() if l.completed_at else None,
-                "summary": l.summary,
-                "error_detail": l.error_detail,
+                "id": log_item.id,
+                "source": log_item.source,
+                "status": log_item.status,
+                "started_at": log_item.started_at.isoformat(),
+                "completed_at": log_item.completed_at.isoformat() if log_item.completed_at else None,
+                "summary": log_item.summary,
+                "error_detail": log_item.error_detail,
             }
-            for l in logs
+            for log_item in logs
         ]
     except Exception as e:
         logger.error(f"API Error: {e}")
