@@ -1,3 +1,4 @@
+import typing
 from decimal import Decimal
 
 from src.core.exceptions import DataFetchError
@@ -42,7 +43,7 @@ class GoldAdapter:
         except Exception as e:
             raise DataFetchError(f"Failed to calculate gold price: {e}") from e
 
-    def get_gold_history(self, start_date, end_date) -> list:
+    def get_gold_history(self, start_date: typing.Any, end_date: typing.Any) -> list[typing.Any]:
         """Fetch historical Gram Gold price in TRY using yfinance."""
         import logging
         from datetime import date

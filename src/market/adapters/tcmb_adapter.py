@@ -1,3 +1,4 @@
+import typing
 import xml.etree.ElementTree as ET
 from decimal import Decimal
 
@@ -11,13 +12,13 @@ class TCMBAdapter:
 
     TCMB_FX_URL = "https://www.tcmb.gov.tr/kurlar/today.xml"
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.client = httpx.Client(timeout=10.0)
-        self._xml_cache = None
+        self._xml_cache: ET.Element | None = None
         self._xml_cache_ts = 0.0
         self._xml_cache_ttl = 21600  # 6 hours safety net
 
-    def _fetch_xml(self):
+    def _fetch_xml(self) -> ET.Element:
         """Fetch and parse the TCMB XML once with in-memory caching."""
         import time
 
@@ -87,7 +88,7 @@ class TCMBAdapter:
         """Get current TCMB policy rate."""
         return Decimal("37.00")
 
-    def get_exchange_rate_history(self, currency: str, start_date, end_date) -> list:
+    def get_exchange_rate_history(self, currency: str, start_date: typing.Any, end_date: typing.Any) -> list[typing.Any]:
         """Fetch historical exchange rate using yfinance."""
         import logging
         from datetime import date
@@ -130,22 +131,25 @@ class TCMBAdapter:
                 low = row["Low"] if "Low" in df.columns else adj_close
 
                 if hasattr(adj_close, "iloc"):
-                    adj_close = adj_close.iloc[0]
-                    high = high.iloc[0] if hasattr(high, "iloc") else high
-                    low = low.iloc[0] if hasattr(low, "iloc") else low
+                    adj_close = typing.cast(typing.Any, adj_close).iloc[0]
+                    high = typing.cast(typing.Any, high).iloc[0] if hasattr(high, "iloc") else high
+                    low = typing.cast(typing.Any, low).iloc[0] if hasattr(low, "iloc") else low
 
-                if pd.isna(adj_close):
+                if adj_close is None or pd.isna(adj_close):
                     continue
 
                 dt = index.date() if hasattr(index, "date") else index
+                
+                high_val = float(high) if high is not None else float(adj_close)
+                low_val = float(low) if low is not None else float(adj_close)
 
                 price = Decimal(str(float(adj_close))).quantize(Decimal("0.0001"))
                 points.append(
                     PricePoint(
                         date=dt,
                         price=price,
-                        high=Decimal(str(float(high))).quantize(Decimal("0.0001")),
-                        low=Decimal(str(float(low))).quantize(Decimal("0.0001")),
+                        high=Decimal(str(high_val)).quantize(Decimal("0.0001")),
+                        low=Decimal(str(low_val)).quantize(Decimal("0.0001")),
                     )
                 )
             return points

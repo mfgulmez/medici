@@ -1,3 +1,4 @@
+import typing
 import logging
 from datetime import date
 from decimal import Decimal
@@ -11,23 +12,23 @@ from src.core.models import PricePoint
 old_session_request = requests.Session.request
 
 
-def new_session_request(self, method, url, **kwargs):
+def new_session_request(self: requests.Session, method: str, url: str, **kwargs: typing.Any) -> requests.Response:
     kwargs.setdefault("timeout", 5.0)
     return old_session_request(self, method, url, **kwargs)
 
 
-requests.Session.request = new_session_request
+setattr(requests.Session, "request", new_session_request)
 
 old_api_request = requests.api.request
 
 
-def new_api_request(method, url, **kwargs):
+def new_api_request(method: str, url: str, **kwargs: typing.Any) -> requests.Response:
     kwargs.setdefault("timeout", 5.0)
     return old_api_request(method, url, **kwargs)
 
 
-requests.api.request = new_api_request
-requests.request = new_api_request
+setattr(requests.api, "request", new_api_request)
+setattr(requests, "request", new_api_request)
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +41,7 @@ except ImportError:
 class TEFASAdapter:
     """Fetches mutual fund NAV data from TEFAS."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         if Crawler is None:
             logger.warning("pytefas is not installed. TEFASAdapter will fail on fetch.")
 
@@ -182,7 +183,7 @@ class TEFASAdapter:
                 f"Failed to fetch TEFAS history for {fund_code}: {e}"
             ) from e
 
-    def get_all_fund_prices(self) -> dict[str, dict]:
+    def get_all_fund_prices(self) -> dict[str, dict[str, typing.Any]]:
         """Fetch ALL TEFAS funds in bulk (concurrent API calls per kind).
 
         Returns dict of {fund_code: {'price': Decimal, 'name': str, 'kind': str}}
@@ -200,9 +201,9 @@ class TEFASAdapter:
 
         all_funds = {}
 
-        def _fetch_kind(kind: str) -> list[tuple[str, dict]]:
+        def _fetch_kind(kind: str) -> list[tuple[str, dict[typing.Any, typing.Any]]]:
             """Fetch a single TEFAS kind and return list of (code, info) tuples."""
-            results = []
+            results: list[tuple[str, dict[typing.Any, typing.Any]]] = []
             try:
                 c = Crawler()
                 data = c.fetch(start=start_str, end=end_str, kind=kind)
@@ -254,13 +255,14 @@ class TEFASAdapter:
 
         try:
             from bs4 import BeautifulSoup
+            has_bs4 = True
         except ImportError:
-            BeautifulSoup = None
+            has_bs4 = False
 
         default_result = {"buy_valor_days": 1, "sell_valor_days": 2}
         if len(fund_code) != 3:
             return default_result
-        if BeautifulSoup is None:
+        if not has_bs4:
             return default_result
 
         url = f"https://www.tefas.gov.tr/tr/fon-detayli-analiz/{fund_code.upper()}"

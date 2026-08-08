@@ -1,3 +1,4 @@
+import typing
 import logging
 from datetime import date
 from decimal import Decimal
@@ -14,7 +15,7 @@ class BISTAdapter:
     Supports multiple fallbacks: Yahoo Finance API, Google Finance, and Bigpara.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         # Silence httpx INFO logs globally
         logging.getLogger("httpx").setLevel(logging.WARNING)
 
@@ -25,10 +26,11 @@ class BISTAdapter:
                 "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
             },
         )
-        self._price_cache = {}
+        self._price_cache: dict[str, tuple[Decimal, float]] = {}
         self._cache_ttl = 60  # 1 minute cache
+        self._bulk_last_fetch: float = 0.0
 
-    def _refresh_bulk_data(self):
+    def _refresh_bulk_data(self) -> None:
         import time
 
         now = time.time()
@@ -45,7 +47,7 @@ class BISTAdapter:
                 data = resp.json()
                 count = 0
                 if not hasattr(self, "_bulk_details_cache"):
-                    self._bulk_details_cache = {}
+                    self._bulk_details_cache: dict[str, dict[str, typing.Any]] = {}
                 for item in data:
                     sym = item.get("symbol")
                     if sym:
@@ -107,7 +109,7 @@ class BISTAdapter:
         # We don't fall back to other sources to prevent HTTP 404 spam.
         return Decimal("0")
 
-    def get_stock_history(self, symbol: str, start_date, end_date) -> list:
+    def get_stock_history(self, symbol: str, start_date: date | str, end_date: date | str) -> list[typing.Any]:
         """Fetch historical adjusted prices for a BIST stock using yfinance."""
         import yfinance as yf
 
@@ -152,14 +154,17 @@ class BISTAdapter:
 
                 # Handle multi-level columns in recent yfinance versions
                 if hasattr(adj_close, "iloc"):
-                    adj_close = adj_close.iloc[0]
-                    high = high.iloc[0] if hasattr(high, "iloc") else high
-                    low = low.iloc[0] if hasattr(low, "iloc") else low
+                    adj_close = typing.cast(typing.Any, adj_close).iloc[0]
+                    high = typing.cast(typing.Any, high).iloc[0] if hasattr(high, "iloc") else high
+                    low = typing.cast(typing.Any, low).iloc[0] if hasattr(low, "iloc") else low
 
-                if pd.isna(adj_close):
+                if adj_close is None or pd.isna(adj_close):
                     continue
 
                 dt = index.date() if hasattr(index, "date") else index
+
+                high_val = float(high) if high is not None else float(adj_close)
+                low_val = float(low) if low is not None else float(adj_close)
 
                 points.append(
                     PricePoint(
@@ -167,8 +172,8 @@ class BISTAdapter:
                         price=Decimal(str(float(adj_close))).quantize(
                             Decimal("0.0001")
                         ),
-                        high=Decimal(str(float(high))).quantize(Decimal("0.0001")),
-                        low=Decimal(str(float(low))).quantize(Decimal("0.0001")),
+                        high=Decimal(str(high_val)).quantize(Decimal("0.0001")),
+                        low=Decimal(str(low_val)).quantize(Decimal("0.0001")),
                     )
                 )
             return points

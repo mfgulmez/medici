@@ -1,3 +1,4 @@
+import typing
 from decimal import Decimal
 
 from src.market.adapters.bist_adapter import BISTAdapter
@@ -44,12 +45,12 @@ class MarketDataService:
 
         return prices
 
-    def get_fund_price(self, fund_code: str, date=None) -> Decimal:
+    def get_fund_price(self, fund_code: str, date: typing.Any = None) -> Decimal:
         """Get fund price with caching and bulk fallback."""
         cache_key = f"fund_{fund_code}_{date or 'latest'}"
         cached = self.cache.get(cache_key)
         if cached is not None:
-            return cached
+            return typing.cast(Decimal, cached)
 
         # Check bulk fund cache first (0ms lookup if bulk data is cached)
         if date is None:
@@ -95,7 +96,7 @@ class MarketDataService:
         cache_key = f"stock_{sym}"
         cached = self.cache.get(cache_key)
         if cached is not None:
-            return cached
+            return typing.cast(Decimal, cached)
         if self.bist:
             price = self.bist.get_stock_price(sym)
             if price > 0:
@@ -103,7 +104,7 @@ class MarketDataService:
                 return price
         return Decimal("0")
 
-    def get_fund_history(self, fund_code: str, start_date, end_date):
+    def get_fund_history(self, fund_code: str, start_date: typing.Any, end_date: typing.Any) -> list[typing.Any]:
         if len(fund_code) != 3:
             return []
         return self.tefas.get_fund_history(fund_code, start_date, end_date)
@@ -112,7 +113,7 @@ class MarketDataService:
         cache_key = f"fx_{currency}"
         cached = self.cache.get(cache_key)
         if cached is not None:
-            return cached
+            return typing.cast(Decimal, cached)
         rate = self.tcmb.get_exchange_rate(currency)
         self.cache.set(cache_key, rate, ttl=86400)
         return rate
@@ -121,7 +122,7 @@ class MarketDataService:
         cache_key = "gold_price"
         cached = self.cache.get(cache_key)
         if cached is not None:
-            return cached
+            return typing.cast(Decimal, cached)
         price = self.gold.get_gold_price()
         self.cache.set(cache_key, price, ttl=7200)
         return price
@@ -130,23 +131,23 @@ class MarketDataService:
         cache_key = "policy_rate"
         cached = self.cache.get(cache_key)
         if cached is not None:
-            return cached
+            return typing.cast(Decimal, cached)
         rate = self.tcmb.get_policy_rate()
         self.cache.set(cache_key, rate, ttl=86400)
         return rate
 
-    def get_active_ipos(self) -> list[dict]:
+    def get_active_ipos(self) -> list[dict[typing.Any, typing.Any]]:
         if not self.ipo:
             return []
         cache_key = "active_ipos"
         cached = self.cache.get(cache_key)
         if cached is not None:
-            return cached
+            return typing.cast(list[dict[typing.Any, typing.Any]], cached)
         ipos = self.ipo.get_active_ipos()
         self.cache.set(cache_key, ipos, ttl=21600)
         return ipos
 
-    def warm_up_cache(self):
+    def warm_up_cache(self) -> None:
         """Pre-populate cache with all critical data on application startup."""
         import logging
         from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -154,14 +155,14 @@ class MarketDataService:
         logger = logging.getLogger(__name__)
 
         # Run independent fetches concurrently: TCMB rates + TEFAS bulk funds
-        def _fetch_tcmb():
+        def _fetch_tcmb() -> tuple[str, int]:
             rates = self.tcmb.get_all_exchange_rates()
             self.cache.set("tcmb_all_rates", rates, ttl=86400)
             for code, rate in rates.items():
                 self.cache.set(f"fx_{code}", rate, ttl=86400)
             return ("tcmb", len(rates))
 
-        def _fetch_tefas():
+        def _fetch_tefas() -> tuple[str, int]:
             funds = self.tefas.get_all_fund_prices()
             self.cache.set("tefas_all_funds", funds, ttl=900)
             # Also seed individual fund caches for get_fund_price() fast path
@@ -174,7 +175,11 @@ class MarketDataService:
             futures = [executor.submit(_fetch_tcmb), executor.submit(_fetch_tefas)]
             for future in as_completed(futures):
                 try:
-                    source, count = future.result()
+                    res = future.result()
+                    if res is not None:
+                        source, count = res
+                    else:
+                        continue
                     if source == "tcmb":
                         logger.info(f"TCMB: {count} exchange rates cached.")
                     else:
@@ -210,7 +215,7 @@ class MarketDataService:
         except Exception as e:
             logger.warning(f"BIST warm-up failed: {e}")
 
-    def get_market_summary(self) -> dict:
+    def get_market_summary(self) -> dict[typing.Any, typing.Any]:
         """Get a full market summary: FX, Gold, BİST 100 Index, BİST Stocks, fund prices, policy rate."""
         summary = {
             "USD/TRY": self.get_exchange_rate("USD"),
@@ -227,7 +232,7 @@ class MarketDataService:
 
         return summary
 
-    def get_full_market_data(self) -> dict:
+    def get_full_market_data(self) -> dict[typing.Any, typing.Any]:
         """Get ALL available market data: TCMB currencies, TEFAS funds, IPOs, BIST data.
 
         Returns {

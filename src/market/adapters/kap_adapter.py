@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+import typing
 from datetime import date
 from typing import Any
 
@@ -8,8 +9,9 @@ import httpx
 
 try:
     from bs4 import BeautifulSoup
+    has_bs4 = True
 except ImportError:
-    BeautifulSoup = None
+    has_bs4 = False
 
 logger = logging.getLogger(__name__)
 
@@ -24,7 +26,7 @@ class KAPAdapter:
         "https://www.kap.org.tr/tr/api/notification/attachment-detail"
     )
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.client = httpx.Client(
             timeout=15.0,
             headers={
@@ -83,7 +85,7 @@ class KAPAdapter:
             except Exception as e:
                 logger.warning(f"Could not save raw KAP data to {raw_file}: {e}")
 
-            return data
+            return typing.cast(list[dict[str, Any]], data)
         except Exception as e:
             logger.error(f"Failed to fetch KAP disclosures: {e}")
             return []
@@ -111,7 +113,7 @@ class KAPAdapter:
             if not body_html.strip():
                 return ""
 
-            if BeautifulSoup is None:
+            if not has_bs4:
                 logger.warning("BeautifulSoup not installed. Returning raw HTML body.")
                 return body_html
 

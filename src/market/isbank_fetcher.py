@@ -1,6 +1,6 @@
 import logging
 from datetime import datetime
-from typing import Any
+from typing import Optional, Any
 
 import pandas as pd
 
@@ -13,11 +13,11 @@ class ISBankFetcher:
     using the isyatirimhisse package.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         self._cache: dict[str, Any] = {}
 
     def get_stock_data(
-        self, symbol: str, start_date: str = None
+        self, symbol: str, start_date: Optional[str] = None
     ) -> pd.DataFrame | None:
         """
         Fetches daily stock price data for a BIST symbol (e.g., 'THYAO', 'GARAN').

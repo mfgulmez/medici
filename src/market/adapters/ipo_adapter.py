@@ -1,3 +1,4 @@
+import typing
 import logging
 
 import httpx
@@ -5,7 +6,7 @@ import httpx
 try:
     from bs4 import BeautifulSoup
 except ImportError:
-    BeautifulSoup = None
+    BeautifulSoup: typing.Any = None  # type: ignore
 
 logger = logging.getLogger(__name__)
 
@@ -22,7 +23,7 @@ class IPOAdapter:
                 "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
             },
         )
-        self._page_cache = {}
+        self._page_cache: dict[str, tuple[str, float]] = {}
         self._page_cache_ttl = 600  # 10 minutes
 
     def _fetch_page(self, url: str) -> str:
@@ -33,13 +34,13 @@ class IPOAdapter:
         if url in self._page_cache:
             text, ts = self._page_cache[url]
             if (now - ts) < self._page_cache_ttl:
-                return text
+                return str(text)
         response = self.client.get(url)
         response.raise_for_status()
         self._page_cache[url] = (response.text, now)
         return response.text
 
-    def get_active_ipos(self) -> list[dict]:
+    def get_active_ipos(self) -> list[dict[typing.Any, typing.Any]]:
         """
         Scrapes halkaarz.net for IPOs.
         Returns a list of dictionaries with IPO details.
@@ -122,7 +123,7 @@ class IPOAdapter:
 
                         # Only include if there is an actual ticker (skips empty blocks)
                         if code_text:
-                            ipo_dict = {
+                            ipo_dict: dict[str, typing.Any] = {
                                 "company": title_text,
                                 "asset_code": code_text,
                                 "book_building_dates": date_text,
@@ -160,7 +161,8 @@ class IPOAdapter:
                 if code_elem and code_elem.text.strip().upper() == asset_code.upper():
                     a_tag = card.find("a")
                     if a_tag and "href" in a_tag.attrs:
-                        detail_url = a_tag["href"]
+                        href_val = a_tag["href"]
+                        detail_url = str(href_val[0]) if isinstance(href_val, list) else str(href_val)
                         break
 
             if not detail_url:

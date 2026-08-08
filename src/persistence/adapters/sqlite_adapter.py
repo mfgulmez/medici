@@ -1,10 +1,11 @@
+import typing
 import functools
 import json
 import logging
 import os
 import sqlite3
 import time
-from datetime import datetime
+from datetime import datetime, date
 from decimal import Decimal
 
 from src.core.models import (
@@ -21,11 +22,11 @@ from src.core.models import (
 from src.core.ports import StoragePort
 
 
-def sqlite_retry(max_retries: int = 3, base_delay: float = 0.1):
+def sqlite_retry(max_retries: int = 3, base_delay: float = 0.1) -> typing.Callable[[typing.Any], typing.Any]:
     """Decorator that retries SQLite write operations on database lock errors."""
-    def decorator(func):
+    def decorator(func: typing.Callable[..., typing.Any]) -> typing.Callable[..., typing.Any]:
         @functools.wraps(func)
-        def wrapper(*args, **kwargs):
+        def wrapper(*args: typing.Any, **kwargs: typing.Any) -> typing.Any:
             _logger = logging.getLogger(__name__)
             for attempt in range(max_retries):
                 try:
@@ -290,6 +291,12 @@ class SQLiteAdapter(StoragePort):
                 "UPDATE signals SET is_active = 0 WHERE asset_code = ?", (asset_code,)
             )
 
+    @sqlite_retry()
+    def delete_signal(self, signal_id: str) -> None:
+        """Delete a trading signal."""
+        with self.conn:
+            self.conn.execute("DELETE FROM signals WHERE id = ?", (signal_id,))
+
     def get_latest_signal_date(self, asset_code: str, action: str) -> datetime | None:
         cur = self.conn.cursor()
         cur.execute(
@@ -324,7 +331,7 @@ class SQLiteAdapter(StoragePort):
             )
 
     def get_portfolio_snapshots(
-        self, start: datetime | None = None, end: datetime | None = None
+        self, start: date | None = None, end: date | None = None
     ) -> list[PortfolioSnapshot]:
         """Retrieve portfolio snapshots with safe parameterized date filtering."""
         cur = self.conn.cursor()
@@ -356,7 +363,7 @@ class SQLiteAdapter(StoragePort):
         ]
 
     def get_price_history(
-        self, asset_code: str, start: datetime, end: datetime
+        self, asset_code: str, start: date, end: date
     ) -> list[PriceSnapshot]:
         cur = self.conn.cursor()
         cur.execute(
@@ -396,7 +403,7 @@ class SQLiteAdapter(StoragePort):
 
     # Sync Subsystem persistence methods
     @sqlite_retry()
-    def save_sync_log(self, log) -> None:
+    def save_sync_log(self, log: typing.Any) -> None:
         """Saves a sync log entry to the database."""
         with self.conn:
             self.conn.execute(
@@ -414,7 +421,7 @@ class SQLiteAdapter(StoragePort):
                 ),
             )
 
-    def get_sync_logs(self, limit: int = 20):
+    def get_sync_logs(self, limit: int = 20) -> list[typing.Any]:
         """Retrieves recent sync log entries."""
         from src.sync.models import SyncLog
 
@@ -436,7 +443,7 @@ class SQLiteAdapter(StoragePort):
         ]
 
     @sqlite_retry()
-    def save_pending_trade(self, trade) -> None:
+    def save_pending_trade(self, trade: typing.Any) -> None:
         """Saves a pending trade to the database."""
         with self.conn:
             self.conn.execute(
@@ -461,7 +468,7 @@ class SQLiteAdapter(StoragePort):
                 ),
             )
 
-    def get_pending_trades(self):
+    def get_pending_trades(self) -> list[typing.Any]:
         """Retrieves all pending trades."""
         from src.sync.models import PendingTrade
 
@@ -601,7 +608,7 @@ class SQLiteAdapter(StoragePort):
                 ),
             )
 
-    def get_pending_settlements(self) -> list[dict]:
+    def get_pending_settlements(self) -> list[dict[typing.Any, typing.Any]]:
         """Retrieve all active pending settlements."""
         cur = self.conn.cursor()
         cur.execute(
@@ -616,6 +623,12 @@ class SQLiteAdapter(StoragePort):
             self.conn.execute(
                 "UPDATE pending_settlements SET status = 'SETTLED' WHERE id = ?", (id,)
             )
+
+    @sqlite_retry()
+    def delete_pending_settlement(self, id: str) -> None:
+        """Delete a pending settlement."""
+        with self.conn:
+            self.conn.execute("DELETE FROM pending_settlements WHERE id = ?", (id,))
 
     def get_pending_cash(self) -> Decimal:
         """Get total pending cash balance from active settlements."""
