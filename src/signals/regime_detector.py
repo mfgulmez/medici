@@ -139,7 +139,7 @@ class CompositeRegimeDetector:
             "current_regime": self._previous_regime,
         }
 
-    def reset(self):
+    def reset(self) -> None:
         self._regime_score = 0.0
         self._previous_regime = MarketRegime.NEUTRAL
         self._factor_scores = {}

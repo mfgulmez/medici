@@ -27,7 +27,7 @@ class SignalEngine:
         from src.signals.rules import StrategyRules
 
         if isinstance(rules, StrategyRules):
-            self._strategy_rules = rules
+            self._strategy_rules: Any = rules
             self._rules = rules.get_rules()
         else:
             self._strategy_rules = None
@@ -46,7 +46,7 @@ class SignalEngine:
             else current_dt
         )
 
-        last_dt = self._storage.get_latest_signal_date(sig.asset_code, sig.action)
+        last_dt = self._storage.get_latest_signal_date(sig.asset_code, sig.action.value)
         if last_dt is None:
             return False
 
@@ -179,11 +179,11 @@ class SignalEngine:
         active_signals = self.get_active_signals()
 
         for sig in active_signals:
-            if sig.asset_code == asset_code and sig.action == opposing_action:
+            if sig.asset_code == asset_code and sig.action == opposing_action and sig.id is not None:
                 self.deactivate_signal(sig.id)
 
     def evaluate_ipos(
-        self, active_ipos: list[dict], market_regime: MarketRegime | None = None
+        self, active_ipos: list[dict[Any, Any]], market_regime: MarketRegime | None = None
     ) -> list[Signal]:
         """Evaluate upcoming IPOs for alerts with market regime gating."""
         if market_regime is None:
@@ -200,6 +200,7 @@ class SignalEngine:
             if (
                 sig.signal_type == SignalType.IPO_ALERT
                 and sig.asset_code not in active_ipo_asset_codes
+                and sig.id is not None
             ):
                 self.deactivate_signal(sig.id)
 
@@ -265,7 +266,7 @@ class SignalEngine:
 
     def evaluate_kap_disclosures(
         self,
-        raw_disclosures: list[dict],
+        raw_disclosures: list[dict[Any, Any]],
         adapter: Any,
         analyzer: Any,
         watched_tickers: list[str],

@@ -1,7 +1,7 @@
 import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from src.core.models import KAPDisclosure, MarketRegime
@@ -27,8 +27,8 @@ class DipBuyRule(IRule):
 
     def evaluate(self, ctx: SignalContext) -> Signal | None:
         prices = [p.price for p in ctx.price_history]
-        highs = [p.high for p in ctx.price_history]
-        lows = [p.low for p in ctx.price_history]
+        highs = [p.high if p.high is not None else p.price for p in ctx.price_history]
+        lows = [p.low if p.low is not None else p.price for p in ctx.price_history]
 
         if ctx.cost_basis > Decimal("0"):
             ref_price = ctx.cost_basis
@@ -79,8 +79,8 @@ class ProfitTakeRule(IRule):
             return None
 
         prices = [p.price for p in ctx.price_history]
-        highs = [p.high for p in ctx.price_history]
-        lows = [p.low for p in ctx.price_history]
+        highs = [p.high if p.high is not None else p.price for p in ctx.price_history]
+        lows = [p.low if p.low is not None else p.price for p in ctx.price_history]
 
         atr_val = TechnicalIndicators.atr(prices, highs, lows, period=self.atr_period)
         if atr_val is None or atr_val == 0:
@@ -256,7 +256,7 @@ class CeilingBreakRule(IRule):
 
 
 def check_ipo_alert(
-    active_ipos: list[dict], market_regime: "MarketRegime" = None
+    active_ipos: list[dict[Any, Any]], market_regime: Optional["MarketRegime"] = None
 ) -> list[Signal]:
     """Generate IPO_ALERT signals for upcoming IPOs with regime-based confidence gating."""
     from src.core.models import MarketRegime
@@ -328,18 +328,20 @@ def check_kap_alert(disc: "KAPDisclosure") -> Signal | None:
 class StrategyRules:
     """Factory for generating rule instances based on strategy parameters."""
 
-    def __init__(self, **kwargs):
+    def __init__(self, **kwargs: Any) -> None:
         # Support both old threshold-based config and new ATR-based config
         self.dip_buy_atr_multiplier = kwargs.get(
             "dip_buy_atr_multiplier", kwargs.get("dip_buy_threshold", 2.0)
         )
-        # Ensure it's positive for ATR multiplier
-        if self.dip_buy_atr_multiplier < 0:
+        if self.dip_buy_atr_multiplier is None:
             self.dip_buy_atr_multiplier = 2.0
-
-        self.profit_take_atr_multiplier = kwargs.get(
+        elif float(self.dip_buy_atr_multiplier) < 0:
+            self.dip_buy_atr_multiplier = 2.0
+        self.dip_buy_atr_multiplier = float(self.dip_buy_atr_multiplier)
+        
+        self.profit_take_atr_multiplier = float(kwargs.get(
             "profit_take_atr_multiplier", kwargs.get("profit_take_threshold", 3.0)
-        )
+        ) or 3.0)
         self.profit_take_ratio = kwargs.get("profit_take_ratio", 0.25)
         self.rsi_oversold = kwargs.get("rsi_oversold", 25)
         self.rsi_overbought = kwargs.get("rsi_overbought", 75)

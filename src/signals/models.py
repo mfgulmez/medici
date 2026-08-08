@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 
 from src.core.models import AssetType, PricePoint
@@ -18,14 +18,8 @@ class SignalContext:
     asset_code: str
     current_price: Decimal
     cost_basis: Decimal = Decimal("0.0")
-    price_history: list[PricePoint] = None
+    price_history: list[PricePoint] = field(default_factory=list)
     policy_rate: Decimal = Decimal("50.0")
     inflation_rate: float = 0.35  # e.g., 0.35
     asset_type: AssetType = AssetType.EQUITY
-    portfolio_drawdown: float = (
-        0.0  # Current portfolio max drawdown as decimal (0.15 = 15%)
-    )
-
-    def __post_init__(self):
-        if self.price_history is None:
-            self.price_history = []
+    portfolio_drawdown: float = 0.0  # Current portfolio max drawdown as decimal (0.15 = 15%)

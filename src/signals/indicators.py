@@ -1,5 +1,7 @@
 import math
+import typing
 from decimal import Decimal
+from typing import Any, Literal, Optional
 
 
 class TechnicalIndicators:
@@ -32,8 +34,8 @@ class TechnicalIndicators:
     @staticmethod
     def atr(
         prices: list[Decimal],
-        highs: list[Decimal] = None,
-        lows: list[Decimal] = None,
+        highs: typing.Sequence[Decimal | None] | None = None,
+        lows: typing.Sequence[Decimal | None] | None = None,
         period: int = 14,
     ) -> float | None:
         """Calculates Average True Range using Wilder's smoothing. Falls back to close difference if highs/lows missing."""
@@ -44,17 +46,10 @@ class TechnicalIndicators:
         for i in range(1, len(prices)):
             prev_close = prices[i - 1]
             curr_close = prices[i]
+            curr_high = highs[i] if highs and len(highs) > i else None
+            curr_low = lows[i] if lows and len(lows) > i else None
 
-            if (
-                highs
-                and lows
-                and len(highs) >= len(prices)
-                and len(lows) >= len(prices)
-                and highs[i] is not None
-                and lows[i] is not None
-            ):
-                curr_high = highs[i]
-                curr_low = lows[i]
+            if curr_high is not None and curr_low is not None:
                 tr1 = abs(curr_high - curr_low)
                 tr2 = abs(curr_high - prev_close)
                 tr3 = abs(curr_low - prev_close)
@@ -68,11 +63,11 @@ class TechnicalIndicators:
             return None
 
         # Initial ATR is simple moving average of first 'period' true ranges
-        atr_val = sum(true_ranges[:period]) / period
+        atr_val = sum(true_ranges[:period]) / float(period)
 
         # Apply Wilder's smoothing for remaining periods
-        for tr in true_ranges[period:]:
-            atr_val = (atr_val * (period - 1) + tr) / period
+        for tr_val in true_ranges[period:]:
+            atr_val = (atr_val * float(period - 1) + tr_val) / float(period)
 
         return atr_val
 
@@ -151,7 +146,7 @@ class TechnicalIndicators:
         curr_short = TechnicalIndicators.sma(prices, short_period)
         curr_long = TechnicalIndicators.sma(prices, long_period)
 
-        if None in (prev_short, prev_long, curr_short, curr_long):
+        if prev_short is None or prev_long is None or curr_short is None or curr_long is None:
             return None
 
         if prev_short <= prev_long and curr_short > curr_long:
@@ -181,7 +176,7 @@ class TechnicalIndicators:
     @staticmethod
     def macd(
         prices: list[Decimal], fast: int = 12, slow: int = 26, signal: int = 9
-    ) -> dict | None:
+    ) -> dict[str, Any] | None:
         if len(prices) < slow + signal or slow <= 0 or signal <= 0 or fast <= 0:
             return None
 
@@ -227,7 +222,7 @@ class TechnicalIndicators:
     @staticmethod
     def bollinger_bands(
         prices: list[Decimal], period: int = 20, num_std: float = 2.0
-    ) -> dict | None:
+    ) -> dict[str, Any] | None:
         if len(prices) < period or period <= 0:
             return None
 
@@ -258,7 +253,7 @@ class TechnicalIndicators:
     @staticmethod
     def stochastic(
         prices: list[Decimal], k_period: int = 14, d_period: int = 3
-    ) -> dict | None:
+    ) -> dict[str, Any] | None:
         if len(prices) < k_period + d_period - 1 or k_period <= 0 or d_period <= 0:
             return None
 
@@ -294,7 +289,7 @@ class TechnicalIndicators:
         return {"k": current_k, "d": d_val, "signal": signal}
 
     @staticmethod
-    def adx(prices: list[Decimal], period: int = 14) -> dict | None:
+    def adx(prices: list[Decimal], period: int = 14) -> dict[str, Any] | None:
         if len(prices) <= period * 2 or period < 1:
             return None
 
@@ -322,8 +317,10 @@ class TechnicalIndicators:
             minus_dm_list.append(minus_dm)
             tr_list.append(tr)
 
-        def smooth(values, period):
-            smoothed = [sum(values[:period])]
+        def smooth(values: list[Decimal], period: int) -> list[Decimal]:
+            # sum() might return 0 (int) if the list is empty, so we cast to Decimal.
+            start_val = sum(values[:period])
+            smoothed = [Decimal(str(start_val))]
             for val in values[period:]:
                 smoothed.append(smoothed[-1] - (smoothed[-1] / Decimal(period)) + val)
             return smoothed

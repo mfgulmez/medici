@@ -69,7 +69,7 @@ _ANALYSIS_SCHEMA = {
     "additionalProperties": False,
 }
 
-def _validate_analysis(analysis: dict) -> dict | None:
+def _validate_analysis(analysis: dict[Any, Any]) -> dict[Any, Any] | None:
     """Validate LLM output against expected schema."""
     try:
         jsonschema.validate(analysis, _ANALYSIS_SCHEMA)
@@ -176,8 +176,8 @@ class KAPAnalyzer:
         self,
         client: httpx.Client,
         url: str,
-        payload: dict,
-        headers: dict,
+        payload: dict[Any, Any],
+        headers: dict[Any, Any],
         retries: int,
         delay: float,
         stock_code: str,
