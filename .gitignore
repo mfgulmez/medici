@@ -60,3 +60,8 @@ node_modules/
 # Security
 data/.session_secret
 .semgrep/
+
+# Debug and Task Logs
+*errors.txt
+mypy_*.txt
+task.md
