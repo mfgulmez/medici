@@ -1,7 +1,10 @@
 import uuid
-from datetime import UTC, datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
-from typing import List, Optional
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from src.core.models import KAPDisclosure, MarketRegime
 
 from src.core.models import Signal, SignalType, TradeAction
 from src.core.utils import normalize_rate

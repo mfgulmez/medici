@@ -19,11 +19,11 @@ with sync_playwright() as p:
 
     out = []
     links = page.query_selector_all("a, button, div.btn, span")
-    for l in links:
+    for link in links:
         try:
-            txt = l.inner_text().strip() if l.inner_text() else ""
-            href = l.get_attribute("href") or ""
-            cls = l.get_attribute("class") or ""
+            txt = link.inner_text().strip() if link.inner_text() else ""
+            href = link.get_attribute("href") or ""
+            cls = link.get_attribute("class") or ""
             if any(
                 k in txt.lower() for k in ["internet", "bireysel", "şube", "giriş"]
             ) or any(

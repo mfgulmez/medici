@@ -56,3 +56,7 @@ graphify-out/
 dev.py
 test_bt.py
 node_modules/
+
+# Security
+data/.session_secret
+.semgrep/

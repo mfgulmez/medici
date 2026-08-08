@@ -80,7 +80,7 @@ def main():
                         safe_print("Giris algilandi!")
                         time.sleep(3)
                         break
-                except:
+                except Exception:
                     pass
                 time.sleep(2)
 

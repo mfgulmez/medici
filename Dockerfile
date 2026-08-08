@@ -23,12 +23,12 @@ FROM python:3.11.9-slim-bookworm
 
 # Apply OS security patches and upgrade vulnerable system Python tools
 RUN apt-get update && apt-get upgrade -y \
-    && pip install --upgrade setuptools wheel \
+    && pip install --no-cache-dir --upgrade setuptools wheel \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
 # Create a non-root user and group
-RUN groupadd -r appgroup && useradd -r -g appgroup appuser
+RUN groupadd -r appgroup && useradd -r -g appgroup -s /usr/sbin/nologin appuser
 
 WORKDIR /app
 
@@ -46,10 +46,12 @@ USER appuser
 # Ensure python uses the virtual environment
 ENV PATH="/app/.venv/bin:$PATH"
 ENV PYTHONPATH="/app:$PYTHONPATH"
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
 
 # Add a healthcheck to ensure the API is responsive
-HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-  CMD curl -f http://localhost:8000/health || exit 1
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"
 
 # Expose port for FastAPI
 EXPOSE 8000

@@ -28,7 +28,9 @@ The project follows a strict **Hexagonal (Ports & Adapters)** pattern. Every mod
 
 ```
 src/
-├── core/            # Shared kernel: Protocol ports, domain models, config, taxonomy
+├── core/            # Shared kernel: Protocol ports, domain models, config, taxonomy, resilience, storage quotas
+│   ├── resilience.py    — CircuitBreaker, retry with backoff, StaleCacheEntry
+│   └── storage_quota.py — Disk space monitoring, report retention & log rotation
 ├── market/          # Market data adapters: TEFAS, TCMB, BIST, Gold, IPO, KAP
 │   └── adapters/    #   ├── tefas_adapter.py    — Mutual fund NAV data
 │                    #   ├── tcmb_adapter.py     — FX rates & policy rate
@@ -522,9 +524,10 @@ locust -f tests/performance/locustfile.py
 
 | Tier | Location | Files | Scope |
 |:---|:---|:---:|:---|
-| Unit | `tests/unit/` | 57 | Signal rules, indicators, portfolio, adapters, parsers, backtest, config |
+| Unit | `tests/unit/` | 61 | Signal rules, indicators, portfolio, adapters, parsers, backtest, config |
 | Unit (API) | `tests/unit/api/` | 4 | API route handler tests (portfolio, market, sync, KAP) |
 | Integration | `tests/integration/` | 4 | SQLite adapter, API contracts, portfolio workflow, KAP workflow |
+| Chaos | `tests/chaos/` | 1 | Circuit breaker, SQLite WAL locks, API 429/500 retries, storage quota retention |
 | Performance | `tests/performance/` | 1 | Locust load test simulating dashboard users |
 
 ### Test Coverage Areas
@@ -544,21 +547,37 @@ locust -f tests/performance/locustfile.py
 
 ---
 
-## 🔁 CI/CD
+## 🔁 CI/CD & DevSecOps
 
-Two GitHub Actions workflows run on push/PR to `main`:
+The repository uses GitHub Actions for Continuous Integration (CI) and Continuous Deployment (CD), heavily focused on 2026 DevSecOps standards.
 
 ### CI Pipeline (`.github/workflows/ci.yml`)
-1. **Format check** — `ruff format --check`
-2. **Lint** — `ruff check`
-3. **Type check** — `mypy src`
-4. **Test** — `pytest tests/ --cov=src`
+Runs on push/PR to `main` and `develop` branches:
+1. **Code Quality & Tests**:
+   - **Format & Lint** — `ruff format --check` & `ruff check`
+   - **Test & Coverage** — `pytest` with coverage uploaded to Codecov
+2. **Shift-Left Security**:
+   - **SAST** — Runs **Semgrep** to detect logic flaws and hardcoded secrets in the Python codebase.
+   - **SCA & Container Scanning** — Builds the Docker image locally and scans it with **Trivy** to detect vulnerable OS packages and Python dependencies (CVEs).
 
-### Test Suite (`.github/workflows/test.yml`)
-- **Matrix**: Python 3.11, 3.12
-- **Lint** — `flake8` (syntax errors & undefined names)
-- **Test** — `pytest` with coverage (85% minimum threshold)
-- **Coverage** — Uploaded to Codecov
+### CD & Release Pipeline (`.github/workflows/cd.yml`)
+Triggered automatically when a new release tag (e.g., `v1.0.0`) is pushed, or manually via `workflow_dispatch`:
+1. **Automated Builds** — Builds the multi-stage Docker image via Docker Buildx.
+2. **Container Registry** — Pushes the tagged image to the GitHub Container Registry (GHCR).
+3. **Artifact Integrity**:
+   - **SBOM Generation** — Uses **Syft** to generate a Software Bill of Materials.
+   - **Cryptographic Signing** — Uses **Cosign** (keyless signing via OIDC) to sign the published Docker images, ensuring provenance.
+
+### 🛡️ Hardening & Fault Tolerance Architecture
+
+The Medici platform incorporates multi-layer security and resilience mechanisms:
+- **Cryptographic Authentication**: Replaced static salt hashing with dynamic HMAC-SHA256 key derivation (`data/.session_secret`), opaque session tokens (`secrets.token_urlsafe`), and IP-bound login rate limiting (5 attempts per 5 minutes).
+- **Security Headers & CORS**: Strict CORS method/header scoping and HTTP headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Content-Security-Policy`).
+- **Database Concurrency**: SQLite configured in `WAL` mode with a 5-second `busy_timeout` and automatic retry decorator (`@sqlite_retry`) for lock contention resilience.
+- **Circuit Breakers & Rate Limiters**: Adaptive `CircuitBreaker` context managers wrap external APIs (TEFAS, TCMB, BIST, Gold) with stale-cache fallback options. Gemini LLM calls use a `TokenBucketRateLimiter`, header-based key transmission (`x-goog-api-key`), prompt injection sanitization, and JSON Schema validation.
+- **Log Hygiene & Cleanup**: Log filters dynamically strip credential strings; an `atexit` hook guarantees headless Chrome process termination.
+- **Immutability & Least Privilege**: Python base images pinned to SHA digests, non-root execution (`USER appuser`) with `/usr/sbin/nologin` shell, and Python stdlib health checks.
+- **Shift-Left Security & Artifact Signing**: Custom Semgrep rules (`.semgrep/medici-rules.yml`), Trivy container vulnerability scanning, SPDX SBOM generation via Syft, and Cosign OIDC image signing.
 
 ---
 

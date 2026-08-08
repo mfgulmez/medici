@@ -45,7 +45,7 @@ target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP"]
-ignore = ["E501", "F841", "E722", "E741", "F821", "E402", "UP035", "F401"]
+ignore = ["E501", "E402"]
 
 [tool.mypy]
 python_version = "3.11"
@@ -57,7 +57,13 @@ ignore_missing_imports = true
 testpaths = ["tests"]
 pythonpath = ["."]
 asyncio_mode = "auto"
-addopts = "-v --tb=short"
+addopts = "-v -n auto --dist=loadfile --tb=short --cov-fail-under=70"
+markers = [
+    "unit: Quick unit tests for individual functions and classes",
+    "integration: Multi-component workflow and database tests",
+    "chaos: Failure injection, resilience, and recovery tests",
+    "performance: Load testing and scenario latency benchmarks",
+]
 filterwarnings = [
     "ignore:.*starlette.testclient.*",
     "ignore::DeprecationWarning:starlette.*",

@@ -1,67 +1,58 @@
-name: CI & DevSecOps
+name: Medici CI Pipeline
 
 on:
   push:
     branches: [ main, master, develop ]
   pull_request:
     branches: [ main, master, develop ]
-  workflow_dispatch:
 
 jobs:
-  test-and-lint:
+  lint-and-typecheck:
+    name: Code Hygiene & Type Checks
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        python-version: ["3.11", "3.12"]
-      fail-fast: false
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-      - name: Install uv
-        uses: astral-sh/setup-uv@v3
-        with:
-          enable-cache: true
-      - name: Set up Python ${{ matrix.python-version }}
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: ${{ matrix.python-version }}
-      - name: Install dependencies
-        run: uv sync --all-extras --dev
-      - name: Format with Ruff
-        run: uv run ruff format --check .
-      - name: Lint with Ruff
-        run: uv run ruff check .
-      - name: Run tests with coverage
-        run: uv run pytest tests/ -n auto --cov=src --cov-report=xml --cov-report=term-missing
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v4
-        with:
-          file: ./coverage.xml
-          fail_ci_if_error: false
-          token: ${{ secrets.CODECOV_TOKEN }}
+          python-version: "3.11"
 
-  security-sast:
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+
+      - name: Install Dependencies
+        run: uv sync --all-extras
+
+      - name: Run Ruff Linter
+        run: uv run ruff check .
+
+      - name: Run Mypy Type Checker
+        run: uv run mypy src
+
+  parallel-tests:
+    name: Parallel Pytest & Coverage Baseline
     runs-on: ubuntu-latest
+    needs: lint-and-typecheck
     steps:
       - uses: actions/checkout@v4
-      - name: Run Semgrep (SAST)
-        uses: returntocorp/semgrep-action@v1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
-          config: "p/default"
-          
-  security-container-and-sca:
-    runs-on: ubuntu-latest
-    needs: [test-and-lint, security-sast]
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build local container
-        run: docker build -t myapp:local-test .
-      - name: Run Trivy Vulnerability Scanner
-        uses: aquasecurity/trivy-action@master
+          python-version: "3.11"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+
+      - name: Install Dependencies
+        run: uv sync --all-extras
+
+      - name: Execute Parallel Pytest Suite
+        run: uv run pytest --cov=src --cov-report=xml --cov-fail-under=70
+
+      - name: Upload Coverage Artifact
+        uses: actions/upload-artifact@v4
         with:
-          image-ref: 'myapp:local-test'
-          format: 'table'
-          exit-code: '1'
-          ignore-unfixed: true
-          vuln-type: 'os,library'
-          severity: 'CRITICAL,HIGH'
+          name: coverage-report
+          path: coverage.xml

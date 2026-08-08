@@ -17,7 +17,7 @@ class MarketQueryService:
             try:
                 price = self.market_port.gold.get_gold_price()
                 return str(price)
-            except:
+            except Exception:
                 pass
 
         # Check TEFAS first
