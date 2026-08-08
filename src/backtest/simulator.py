@@ -7,54 +7,153 @@ from src.backtest.data_loader import HistoricalDataLoader
 from src.core.models import AssetType, Trade, TradeAction
 from src.market.service import MarketDataService
 from src.portfolio.tracker import PortfolioTracker
+from typing import Optional
 
 logger = logging.getLogger(__name__)
 
 from src.core.taxonomy import TaxonomyRegistry
 
 
-class MockStorage:
-    def __init__(self):
-        self.holdings = []
+import typing
+from src.core.models import Holding, PricePoint, Signal
+from typing import Any
 
-    def get_holdings(self):
+from src.core.ports import StoragePort, MarketDataPort
+
+class MockStorage(StoragePort):
+    def __init__(self) -> None:
+        self.holdings: list[Any] = []
+        self.signals: list[Any] = []
+        self.cash_balance: Decimal = Decimal("0")
+
+    def get_holdings(self) -> list[Any]:
         return self.holdings
 
-    def save_holding(self, holding):
+    def save_holding(self, holding: Any) -> None:
         for h in self.holdings:
             if h.asset_code == holding.asset_code:
                 h.quantity = holding.quantity
-                h.average_cost = holding.average_cost
+                if hasattr(holding, "average_cost"):
+                    h.average_cost = holding.average_cost
+                if hasattr(holding, "cost_basis"):
+                    h.cost_basis = holding.cost_basis
                 return
         self.holdings.append(holding)
 
-    def delete_holding(self, asset_code):
+    def delete_holding(self, asset_code: str) -> None:
         self.holdings = [h for h in self.holdings if h.asset_code != asset_code]
 
-    def get_cash_balance(self):
-        return (
-            getattr(self, "tracker", None).cash_balance
-            if hasattr(self, "tracker")
-            else Decimal("0")
-        )
+    def get_cash_balance(self) -> Decimal:
+        tracker = getattr(self, "tracker", None)
+        if tracker is not None:
+            from typing import cast
+            return cast(Decimal, tracker.cash_balance)
+        return self.cash_balance
 
-    def save_signal(self, signal):
-        if not hasattr(self, "signals"):
-            self.signals = []
+    def set_cash_balance(self, value: Decimal) -> None:
+        if hasattr(self, "tracker"):
+            self.tracker.cash_balance = value
+        else:
+            self.cash_balance = value
+
+    def save_signal(self, signal: Any) -> None:
         self.signals.append(signal)
 
-    def get_latest_signal_date(self, asset_code, action):
-        if not hasattr(self, "signals") or not self.signals:
+    def get_latest_signal_date(self, asset_code: str, action: Any) -> datetime | None:
+        if not self.signals:
             return None
         relevant = [
             s for s in self.signals if s.asset_code == asset_code and s.action == action
         ]
         if not relevant:
             return None
-        return max(s.created_at for s in relevant)
+        max_date = max(s.created_at for s in relevant)
+        if isinstance(max_date, str):
+            return datetime.fromisoformat(max_date)
+        from typing import cast
+        return cast(datetime, max_date)
+
+    @property
+    def conn(self) -> Any:
+        return None
+
+    def get_holding(self, asset_code: str) -> Any | None:
+        return None
+
+    def get_pending_cash(self) -> Decimal:
+        return Decimal("0")
+
+    def save_trade(self, trade: Any) -> None:
+        pass
+
+    def get_trades(self) -> list[Any]:
+        return []
+
+    def save_pending_trade(self, trade: Any) -> None:
+        pass
+
+    def get_pending_trades(self) -> list[Any]:
+        return []
+
+    def save_price_snapshot(self, snapshot: Any) -> None:
+        pass
+
+    def get_price_history(self, asset_code: str, start: Any, end: Any) -> list[Any]:
+        return []
+
+    def get_latest_price(self, asset_code: str) -> Decimal | None:
+        return None
+
+    def get_signals(self, active_only: bool = True) -> list[Any]:
+        return self.signals
+
+    def get_signal(self, signal_id: str) -> Any | None:
+        return None
+
+    def delete_signal(self, signal_id: str) -> None:
+        pass
+
+    def deactivate_signals_for_asset(self, asset_code: str) -> None:
+        pass
+
+    def save_portfolio_snapshot(self, snapshot: Any) -> None:
+        pass
+
+    def get_portfolio_snapshots(self, start: Any = None, end: Any = None) -> list[Any]:
+        return []
+
+    def save_kap_disclosure(self, disc: Any) -> None:
+        pass
+
+    def get_kap_disclosures(self, limit: int = 50) -> list[Any]:
+        return []
+
+    def get_last_disclosure_index(self) -> int:
+        return 0
+
+    def has_kap_disclosure(self, disclosure_index: int) -> bool:
+        return False
+
+    def save_pending_settlement(self, id: str, trade_id: str, asset_code: str, action: str, amount: Any, settlement_date: str) -> None:
+        pass
+
+    def get_pending_settlements(self) -> list[Any]:
+        return []
+
+    def delete_pending_settlement(self, settlement_id: str) -> None:
+        pass
+
+    def settle_pending_settlement(self, id: str) -> None:
+        pass
+
+    def save_sync_log(self, log: Any) -> None:
+        pass
+
+    def get_sync_logs(self, limit: int = 50) -> list[Any]:
+        return []
 
 
-class MockMarketService(MarketDataService):
+class MockMarketService(MarketDataService, MarketDataPort):
     """
     A time-machine market service that returns data as of a simulated date.
     """
@@ -63,7 +162,7 @@ class MockMarketService(MarketDataService):
         self.data_loader = data_loader
         self.current_date: date = date.today()
 
-    def set_date(self, new_date: date):
+    def set_date(self, new_date: date) -> None:
         self.current_date = new_date
 
     def get_latest_price(self, asset_code: str) -> Decimal:
@@ -75,7 +174,7 @@ class MockMarketService(MarketDataService):
     def get_stock_price(self, symbol: str) -> Decimal:
         return self.get_latest_price(symbol)
 
-    def get_fund_price(self, fund_code: str) -> Decimal:
+    def get_fund_price(self, fund_code: str, date: Any = None) -> Decimal:
         return self.get_latest_price(fund_code)
 
     def get_gold_price(self) -> Decimal:
@@ -84,10 +183,8 @@ class MockMarketService(MarketDataService):
     def get_exchange_rate(self, currency: str) -> Decimal:
         return self.get_latest_price(currency)
 
-    def get_price_history(self, asset_code: str, limit: int = 30):
-        from src.core.models import PricePoint
-
-        history = []
+    def get_price_history(self, asset_code: str, limit: int = 30) -> list[PricePoint]:
+        history: list[PricePoint] = []
         # Go backwards from current_date up to limit days
         for i in range(limit - 1, -1, -1):
             d = self.current_date - timedelta(days=i)
@@ -99,11 +196,15 @@ class MockMarketService(MarketDataService):
                 history.append(PricePoint(date=d, price=p, high=p, low=p))
         return history
 
-    def fetch_market_data(self, asset_code: str, start_date: str) -> dict:
+    def get_fund_history(self, fund_code: str, start_date: date, end_date: date) -> list[PricePoint]:
+        # Implement enough for the interface
+        return self.get_price_history(fund_code, 30)
+
+    def fetch_market_data(self, asset_code: str, start_date: str) -> dict[typing.Any, typing.Any]:
         return {}
 
 
-def _classify_asset(asset_code: str, asset_type: AssetType = None) -> AssetType:
+def _classify_asset(asset_code: str, asset_type: Optional[AssetType] = None) -> AssetType:
     """Classify an asset code to its correct AssetType."""
     if asset_type is not None:
         return asset_type
@@ -181,7 +282,7 @@ class MockOEMS:
     valör settlement delays, and stopaj (withholding tax) applied.
     """
 
-    def __init__(self, tracker: PortfolioTracker, market: MockMarketService, config):
+    def __init__(self, tracker: PortfolioTracker, market: MockMarketService, config: Any):
         self.tracker = tracker
         self.market = market
         self.config = config
@@ -194,14 +295,14 @@ class MockOEMS:
         self.simulate_valor = getattr(config, "simulate_valor", True)
         self.simulate_stopaj = getattr(config, "simulate_stopaj", True)
         self.executed_trades: list[Trade] = []
-        self.trade_records = []
+        self.trade_records: list[Any] = []
 
         # Pending settlements: list of (settlement_date, amount)
-        self.pending_settlements: list[dict] = []
+        self.pending_settlements: list[dict[typing.Any, typing.Any]] = []
         # Pending orders for limit/stop execution
-        self.pending_orders: list[dict] = []
+        self.pending_orders: list[dict[typing.Any, typing.Any]] = []
 
-    def process_settlements(self, current_date: date):
+    def process_settlements(self, current_date: date) -> None:
         """Credit cash from settled trades."""
         settled = []
         for ps in self.pending_settlements:
@@ -215,7 +316,7 @@ class MockOEMS:
         for s in settled:
             self.pending_settlements.remove(s)
 
-    def process_pending_orders(self):
+    def process_pending_orders(self) -> None:
         """Check pending limit/stop orders against current prices and execute if triggered."""
         triggered = []
         for order in self.pending_orders:

@@ -12,6 +12,7 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
+import typing
 
 from filelock import FileLock
 
@@ -23,13 +24,13 @@ logger = logging.getLogger(__name__)
 class _DecimalEncoder(json.JSONEncoder):
     """JSON encoder that handles Decimal values."""
 
-    def default(self, obj):
+    def default(self, obj: typing.Any) -> typing.Any:
         if isinstance(obj, Decimal):
             return float(obj)
         return super().default(obj)
 
 
-def _sanitize_floats(obj):
+def _sanitize_floats(obj: typing.Any) -> typing.Any:
     """Recursively replace NaN, Inf, and -Inf with None for JSON compliance."""
     import math
 
@@ -62,18 +63,18 @@ class BacktestResultStore:
         self._lock_path = os.path.join(self.base_dir, "_index.json.lock")
         self._index = self._load_index()
 
-    def _load_index(self) -> list[dict]:
+    def _load_index(self) -> list[dict[typing.Any, typing.Any]]:
         """Load or initialize the results index."""
         if os.path.exists(self._index_path):
             try:
                 with open(self._index_path, encoding="utf-8") as f:
                     data = json.load(f)
-                    return _sanitize_floats(data)
+                    return typing.cast(list[dict[typing.Any, typing.Any]], _sanitize_floats(data))
             except (OSError, json.JSONDecodeError):
                 logger.warning("Corrupted backtest index, reinitializing.")
         return []
 
-    def _save_index(self):
+    def _save_index(self) -> None:
         """Persist the index to disk with atomic write."""
         sanitized = _sanitize_floats(self._index)
         temp_path = self._index_path + f".tmp.{uuid.uuid4().hex}"
@@ -127,7 +128,7 @@ class BacktestResultStore:
         with open(filepath, "w", encoding="utf-8") as f:
             json.dump(data, f, cls=_DecimalEncoder, indent=2, ensure_ascii=False)
 
-        def safe_float(v):
+        def safe_float(v: typing.Any) -> float:
             if v is None or (isinstance(v, float) and (math.isnan(v) or math.isinf(v))):
                 return 0.0
             return float(v)
@@ -157,7 +158,7 @@ class BacktestResultStore:
         logger.info(f"Saved backtest result: {result_id} ({meta['file_size_kb']}KB)")
         return result_id
 
-    def list_results(self, limit: int = 20) -> list[dict]:
+    def list_results(self, limit: int = 20) -> list[dict[typing.Any, typing.Any]]:
         """
         List saved results with summary metadata.
         Returns most recent first.
@@ -165,7 +166,7 @@ class BacktestResultStore:
         sorted_results = sorted(
             self._index, key=lambda x: x.get("saved_at", ""), reverse=True
         )
-        return _sanitize_floats(sorted_results[:limit])
+        return typing.cast(list[dict[typing.Any, typing.Any]], _sanitize_floats(sorted_results[:limit]))
 
     def load(self, result_id: str) -> BacktestResult | None:
         """
@@ -183,8 +184,6 @@ class BacktestResultStore:
                 data = json.load(f)
             sanitized = _sanitize_floats(data)
             return BacktestResult.model_validate(sanitized)
-        except Exception as e:
-            logger.error(f"Failed to load backtest result {result_id}: {e}")
         except Exception as e:
             logger.error(f"Failed to load backtest result {result_id}: {e}")
             return None

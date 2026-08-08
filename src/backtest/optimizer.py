@@ -3,7 +3,10 @@ import logging
 import time
 from decimal import Decimal
 from itertools import product
-from typing import Any
+from typing import Any, cast, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from src.backtest.engine import BacktestEngine
 
 import numpy as np
 
@@ -27,7 +30,7 @@ class StrategyOptimizer:
     - Integration with Walk-Forward Analysis
     """
 
-    def __init__(self, engine=None, base_engine=None, config=None):
+    def __init__(self, engine: Any = None, base_engine: Any = None, config: Any = None) -> None:
         """
         Initialize with a base BacktestEngine instance.
         The data_loader from this engine will be shared across all simulation runs.
@@ -39,18 +42,18 @@ class StrategyOptimizer:
             )
         self.config = config or getattr(self.base_engine, "app_config", None)
 
-    def clone(self, new_engine):
+    def clone(self, new_engine: Any) -> 'StrategyOptimizer':
         """Clone optimizer with a new base engine."""
         return self.__class__(new_engine)
 
     def create_engine_with_params(
         self,
         param_dict: dict[str, Any],
-        start_date=None,
-        end_date=None,
-        initial_capital=None,
-        initial_holdings=None,
-    ):
+        start_date: Any = None,
+        end_date: Any = None,
+        initial_capital: Any = None,
+        initial_holdings: Any = None,
+    ) -> 'BacktestEngine':
         """Creates a fresh BacktestEngine instance with modified parameters and optional overrides."""
         new_config = self.base_engine.config.model_copy(deep=True)
         if start_date:
@@ -106,11 +109,11 @@ class StrategyOptimizer:
         from src.signals.engine import SignalEngine
         from src.signals.rules import StrategyRules
 
-        new_rules = StrategyRules(**rule_kwargs)
+        new_rules = cast(Any, StrategyRules)(**rule_kwargs)
         new_signal_engine = SignalEngine(
-            rules=new_rules,
+            rules=new_rules.get_rules(),
             cooldown_days=new_rules.cooldown_days,
-            storage=getattr(self.base_engine.signal_engine, "_storage", None),
+            storage=cast(Any, getattr(self.base_engine.signal_engine, "_storage", None)),
         )
 
         from src.portfolio.allocator import PortfolioAllocator
@@ -145,7 +148,7 @@ class StrategyOptimizer:
         param_grid: dict[str, list[Any]],
         method: str = "grid",
         objective: str = "sharpe",
-        **kwargs,
+        **kwargs: Any,
     ) -> OptimizationResult:
         """
         Run strategy parameter optimization.
@@ -186,7 +189,7 @@ class StrategyOptimizer:
         filtered_param_grid = {k: v for k, v in param_grid.items() if v}
         keys = list(filtered_param_grid.keys())
         value_lists = list(filtered_param_grid.values())
-        combinations = list(product(*value_lists)) if keys else [{}]
+        combinations = list(product(*value_lists)) if keys else [()]
 
         # Random search sampling if requested or if combinations exceed limit
         max_evals = kwargs.get(
@@ -249,7 +252,7 @@ class StrategyOptimizer:
         )
 
         # Sort results descending by score
-        all_results.sort(key=lambda x: x["score"], reverse=True)
+        all_results.sort(key=lambda x: float(cast(Any, x["score"])), reverse=True)
 
         # Validate Top Candidates with P-Value (Monte Carlo) and Stability Analysis
         top_candidates = []
@@ -262,7 +265,7 @@ class StrategyOptimizer:
             for i in range(top_n):
                 cand = copy.deepcopy(all_results[i])
                 try:
-                    eng = self.create_engine_with_params(cand["params"])
+                    eng = self.create_engine_with_params(cast(dict[str, Any], cand["params"]))
                     res = eng.run(funds)
                     mc_res = mc_validator.shuffle_trades(res)
                     cand["p_value"] = mc_res.p_value
@@ -278,9 +281,10 @@ class StrategyOptimizer:
                     )
                     if max_dd_limit <= 0:
                         max_dd_limit = 50.0
+                    cand_max_dd = float(cast(Any, cand.get("max_dd_pct", 0.0)))
                     stab_score = max(
                         0.0,
-                        min(1.0, 1.0 - (cand.get("max_dd_pct", 0.0) / max_dd_limit)),
+                        min(1.0, 1.0 - (cand_max_dd / max_dd_limit)),
                     )
                     cand["stability_score"] = round(stab_score, 2)
                 except Exception:
@@ -289,13 +293,13 @@ class StrategyOptimizer:
                     cand["stability_score"] = 0.0
                 top_candidates.append(cand)
 
-        top_p_value = top_candidates[0]["p_value"] if top_candidates else None
+        top_p_value = float(cast(Any, top_candidates[0]["p_value"])) if top_candidates else None
         top_sig = (
-            top_candidates[0]["is_statistically_significant"]
+            bool(top_candidates[0]["is_statistically_significant"])
             if top_candidates
             else None
         )
-        top_stab = top_candidates[0]["stability_score"] if top_candidates else None
+        top_stab = float(cast(Any, top_candidates[0]["stability_score"])) if top_candidates else None
 
         return OptimizationResult(
             best_params=best_params,

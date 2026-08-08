@@ -2,8 +2,14 @@ import copy
 import logging
 from datetime import date
 from decimal import Decimal
+from typing import Any, cast, TYPE_CHECKING
 
 import numpy as np
+
+if TYPE_CHECKING:
+    from src.backtest.data_loader import HistoricalDataLoader
+    from src.signals.ports import StoragePort
+    from src.backtest.engine import BacktestEngine
 
 from src.backtest.metrics import PerformanceMetrics
 from src.backtest.models import BacktestResult, MonteCarloResult
@@ -14,19 +20,19 @@ logger = logging.getLogger(__name__)
 class NoisyDataLoader:
     """Wraps a HistoricalDataLoader and injects Gaussian noise into historical prices."""
 
-    def __init__(self, base_loader, noise_std: float, seed: int):
+    def __init__(self, base_loader: 'HistoricalDataLoader', noise_std: float, seed: int) -> None:
         self.base_loader = base_loader
         self.noise_std = noise_std
         self.seed = seed
         self._rng = np.random.RandomState(seed)
-        self._price_cache = {}
+        self._price_cache: dict[tuple[str, date], Decimal] = {}
 
-    def __getattr__(self, name):
+    def __getattr__(self, name: str) -> Any:
         return getattr(self.base_loader, name)
 
-    def load_data(self, start_date: date, end_date: date, funds: list[str]):
+    def load_data(self, start_date: date, end_date: date, funds: list[str]) -> None:
         """Delegate load_data to base loader."""
-        return self.base_loader.load_data(start_date, end_date, funds)
+        self.base_loader.load_data(start_date, end_date, funds)
 
     def get_price(self, asset_code: str, as_of_date: date) -> Decimal | None:
         """Get price with Gaussian noise perturbation injected."""
@@ -146,7 +152,7 @@ class MonteCarloValidator:
         )
 
     def validate(
-        self, original_result: BacktestResult, method: str = "trade_shuffling", **kwargs
+        self, original_result: BacktestResult, method: str = "trade_shuffling", **kwargs: Any
     ) -> MonteCarloResult:
         """Run Monte Carlo validation on a backtest result."""
         if method == "bootstrap":
@@ -252,7 +258,7 @@ class MonteCarloValidator:
 
     def noise_injection(
         self,
-        engine,
+        engine: 'BacktestEngine',
         funds: list[str],
         noise_pct: float = 0.5,
         n_sims: int | None = None,
@@ -290,13 +296,13 @@ class MonteCarloValidator:
             # Recreate stateless components
             new_signal_engine = SignalEngine(
                 rules=engine.signal_engine._rules,
-                storage=getattr(engine.signal_engine, "_storage", None),
+                storage=cast('StoragePort', getattr(engine.signal_engine, "_storage", None)),
             )
             new_allocator = PortfolioAllocator()
 
             sim_engine = BacktestEngine(
                 config=new_config,
-                data_loader=noisy_loader,
+                data_loader=cast('HistoricalDataLoader', noisy_loader),
                 signal_engine=new_signal_engine,
                 allocator=new_allocator,
                 app_config=new_app_config,

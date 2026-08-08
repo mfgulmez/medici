@@ -1,7 +1,9 @@
 import os
 from datetime import date
 from decimal import Decimal
+from decimal import Decimal
 from typing import Any
+import typing
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -95,7 +97,7 @@ class BacktestConfig(BaseModel):
         mode="before",
     )
     @classmethod
-    def validate_rates(cls, v):
+    def validate_rates(cls: typing.Any, v: typing.Any) -> typing.Any:
         from src.core.utils import normalize_rate
 
         try:

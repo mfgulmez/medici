@@ -8,6 +8,7 @@ from src.core.models import PricePoint
 from src.market.adapters.gold_adapter import GoldAdapter
 from src.market.adapters.tcmb_adapter import TCMBAdapter
 from src.market.adapters.tefas_adapter import TEFASAdapter
+from src.market.adapters.bist_adapter import BISTAdapter
 
 logger = logging.getLogger(__name__)
 
@@ -30,9 +31,9 @@ class HistoricalDataLoader:
         gold: GoldAdapter,
         tcmb: TCMBAdapter,
         cache_dir: str = "data/cache",
-        bist=None,
+        bist: BISTAdapter | None = None,
         max_forward_fill_days: int = 5,
-    ):
+    ) -> None:
         self.tefas = tefas
         self.gold = gold
         self.tcmb = tcmb
@@ -57,12 +58,12 @@ class HistoricalDataLoader:
         return self._simulation_end_date
 
     @simulation_end_date.setter
-    def simulation_end_date(self, value: date | None):
+    def simulation_end_date(self, value: date | None) -> None:
         self._simulation_end_date = value
         if value:
             logger.debug(f"Look-ahead bias guard set: simulation_end_date={value}")
 
-    def _init_db(self):
+    def _init_db(self) -> None:
         """Initialize SQLite cache table."""
         with sqlite3.connect(self.db_path) as conn:
             conn.execute("""
@@ -99,7 +100,7 @@ class HistoricalDataLoader:
                 )
         return points
 
-    def _save_prices_to_cache(self, asset_code: str, price_points: list[PricePoint]):
+    def _save_prices_to_cache(self, asset_code: str, price_points: list[PricePoint]) -> None:
         """Save new price points into SQLite cache."""
         if not price_points:
             return
@@ -119,7 +120,7 @@ class HistoricalDataLoader:
             )
             conn.commit()
 
-    def load_data(self, start_date: date, end_date: date, funds: list[str]):
+    def load_data(self, start_date: date, end_date: date, funds: list[str]) -> None:
         """Load data from start_date to end_date with local SQLite caching."""
         start_str = start_date.strftime("%Y-%m-%d")
         end_str = end_date.strftime("%Y-%m-%d")
@@ -223,7 +224,7 @@ class HistoricalDataLoader:
         self._forward_fill(start_date, end_date, funds)
         logger.info("Finished loading historical data.")
 
-    def _forward_fill(self, start_date: date, end_date: date, funds: list[str]):
+    def _forward_fill(self, start_date: date, end_date: date, funds: list[str]) -> None:
         """Fills missing weekend or holiday data with the last known price.
 
         Look-ahead bias protection: if simulation_end_date is set,

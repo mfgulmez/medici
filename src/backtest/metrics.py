@@ -1,3 +1,4 @@
+import typing
 import numpy as np
 
 
@@ -11,7 +12,7 @@ class PerformanceMetrics:
     @staticmethod
     def _to_daily_rate(annual_rate: float, periods: int = 252) -> float:
         """Convert annual rate to daily rate using compounding."""
-        return (1.0 + annual_rate) ** (1.0 / periods) - 1.0
+        return float((1.0 + annual_rate) ** (1.0 / periods) - 1.0)
 
     @staticmethod
     def sharpe_ratio(
@@ -31,7 +32,7 @@ class PerformanceMetrics:
         if std < 1e-8 or np.isnan(std):
             return 0.0
 
-        return (np.mean(excess_returns) / std) * np.sqrt(periods)
+        return float((np.mean(excess_returns) / std) * np.sqrt(periods))
 
     @staticmethod
     def sortino_ratio(
@@ -55,7 +56,7 @@ class PerformanceMetrics:
         if downside_std < 1e-8:
             return 0.0
 
-        return (np.mean(excess_returns) / downside_std) * np.sqrt(periods)
+        return float((np.mean(excess_returns) / downside_std) * np.sqrt(periods))
 
     @staticmethod
     def calmar_ratio(total_return: float, max_drawdown: float, years: float) -> float:
@@ -65,11 +66,11 @@ class PerformanceMetrics:
         if years <= 0 or max_drawdown <= 0 or np.isnan(max_drawdown):
             return 0.0
 
-        annualized_return = (1.0 + total_return) ** (1.0 / years) - 1.0
-        return annualized_return / max_drawdown
+        annualized_return = float((1.0 + total_return) ** (1.0 / years) - 1.0)
+        return float(annualized_return / max_drawdown)
 
     @staticmethod
-    def max_drawdown(equity_curve: np.ndarray) -> dict:
+    def max_drawdown(equity_curve: np.ndarray) -> dict[typing.Any, typing.Any]:
         """
         Calculate maximum drawdown and its duration.
         """
@@ -132,7 +133,7 @@ class PerformanceMetrics:
     @staticmethod
     def alpha_beta(
         returns: np.ndarray, benchmark_returns: np.ndarray, risk_free_rate: float
-    ) -> dict:
+    ) -> dict[typing.Any, typing.Any]:
         """
         Calculate Alpha and Beta using CAPM regression.
         """
@@ -302,7 +303,7 @@ class PerformanceMetrics:
         return float(gross_profit / gross_loss)
 
     @staticmethod
-    def win_rate(trade_pnls: list[float]) -> dict:
+    def win_rate(trade_pnls: list[float]) -> dict[typing.Any, typing.Any]:
         """
         Calculate win rate and average win/loss.
         """
@@ -355,7 +356,7 @@ class PerformanceMetrics:
         )
 
     @staticmethod
-    def max_consecutive(trade_pnls: list[float]) -> dict:
+    def max_consecutive(trade_pnls: list[float]) -> dict[typing.Any, typing.Any]:
         """
         Calculate maximum consecutive wins and losses.
         """
@@ -487,7 +488,7 @@ class PerformanceMetrics:
         }
 
     @staticmethod
-    def trade_analytics(trade_records: list) -> dict:
+    def trade_analytics(trade_records: list[typing.Any]) -> dict[typing.Any, typing.Any]:
         """
         Advanced trade-level analytics from a list of TradeRecord objects.
         Computes average holding duration, best/worst trade PnL, asset breakdown.
@@ -507,7 +508,7 @@ class PerformanceMetrics:
             for t in trade_records
             if hasattr(t, "pnl") and t.pnl is not None
         ]
-        assets: dict[str, dict] = {}
+        assets: dict[str, dict[str, typing.Any]] = {}
 
         for t in trade_records:
             ac = getattr(t, "asset_code", "UNKNOWN")
@@ -540,7 +541,7 @@ class PerformanceMetrics:
         benchmark_returns: np.ndarray,
         trade_pnls: list[float],
         risk_free_rate: float,
-    ) -> dict:
+    ) -> dict[typing.Any, typing.Any]:
         """
         Convenience method that computes all metrics.
         """

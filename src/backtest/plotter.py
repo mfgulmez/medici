@@ -11,7 +11,7 @@ logger = logging.getLogger(__name__)
 
 def _compute_monthly_returns(
     snapshots: list[DailySnapshot],
-) -> dict[int, dict[int, float]]:
+) -> dict[int, dict[int, float | None]]:
     """
     Compute monthly return percentage for each (year, month).
     Returns dict: year -> {month -> pct, 13 -> ytd_pct}.
@@ -30,7 +30,7 @@ def _compute_monthly_returns(
             monthly_vals[yr][mo] = []
         monthly_vals[yr][mo].append(val)
 
-    res: dict[int, dict[int, float]] = {}
+    res: dict[int, dict[int, float | None]] = {}
     for yr in sorted(monthly_vals.keys()):
         res[yr] = {}
         yr_start_val = None
@@ -173,7 +173,7 @@ def _build_kpi_cards_html(res: BacktestResult) -> str:
     return html
 
 
-def _build_monthly_table_html(monthly_data: dict[int, dict[int, float]]) -> str:
+def _build_monthly_table_html(monthly_data: dict[int, dict[int, float | None]]) -> str:
     """Build HTML table for monthly returns heatmap."""
     if not monthly_data:
         return "<p>No monthly data available.</p>"

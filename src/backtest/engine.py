@@ -1,5 +1,6 @@
 import logging
 import queue
+import typing
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
@@ -65,12 +66,14 @@ class BacktestEngine:
         self.app_config = app_config
 
         # Override config flags for A/B testing
-        self.allocator._use_kelly = self.config.use_kelly
-        self.allocator._use_atr = self.config.use_atr
+        if hasattr(self.allocator, "use_kelly"):
+            setattr(self.allocator, "use_kelly", self.config.use_kelly)
+        if hasattr(self.allocator, "use_atr"):
+            setattr(self.allocator, "use_atr", self.config.use_atr)
 
         self.mock_storage = MockStorage()
         self.tracker = PortfolioTracker(self.mock_storage)
-        self.mock_storage.tracker = self.tracker
+        setattr(self.mock_storage, "tracker", self.tracker)
         self.tracker.cash_balance = self.config.initial_capital
 
         self.market = MockMarketService(self.data_loader)
@@ -109,8 +112,10 @@ class BacktestEngine:
         self.current_regime = MarketRegime.NEUTRAL
 
         self.regime_detector = CompositeRegimeDetector()
-        self.events = queue.Queue()
-        self._current_funds = []
+        from typing import Any
+        self.events: queue.Queue[Any] = queue.Queue()
+        self._current_funds: list[str] = []
+        self._last_accrual_date: date | None = None
 
     def run(self, funds_to_trade: list[str]) -> BacktestResult:
         """Run the full backtest simulation."""
@@ -137,7 +142,7 @@ class BacktestEngine:
                 if current_date > self.config.end_date:
                     break
                 self.events.put(
-                    MarketEvent(date=current_date, asset_code="MARKET", price=0.0)
+                    MarketEvent(date=datetime.combine(current_date, datetime.min.time(), tzinfo=UTC), asset_code="MARKET", price=0.0)
                 )
                 current_date += timedelta(days=1)
 
@@ -157,13 +162,14 @@ class BacktestEngine:
 
         return self._generate_report()
 
-    def _update_regime(self, current_date: date, funds_to_trade: list[str]):
+    def _update_regime(self, current_date: date, funds_to_trade: list[str]) -> None:
         """
         Detect market regime using TIE as market proxy.
         Consolidated from src/backtester/simulator.py regime detection logic.
         """
         # Build market data
-        market_data = {
+        from typing import Any
+        market_data: dict[str, Any] = {
             "price_histories": {},
             "policy_rate": Decimal("50.0"),
             "usd_try_rate": [],
@@ -196,7 +202,7 @@ class BacktestEngine:
             return  # Can't determine regime without equity proxy
 
         history = self.market.get_price_history(market_proxy, 60)
-        if len(history) < 51:  # Need enough data for SMA(50)
+        if history is None or len(history) < 51:  # Need enough data for SMA(50)
             return
 
         prices_dec = [p.price for p in history]
@@ -215,8 +221,8 @@ class BacktestEngine:
             self.current_regime = MarketRegime.BEAR
         # Otherwise maintain current regime (no change on NONE)
 
-    def _process_market_event(self, event: MarketEvent):
-        current_date = event.date
+    def _process_market_event(self, event: MarketEvent) -> None:
+        current_date = event.date.date() if isinstance(event.date, datetime) else event.date
         self.market.set_date(current_date)
         try:
             self.oems.process_settlements(current_date)
@@ -316,8 +322,8 @@ class BacktestEngine:
                             self.events.put(
                                 OrderEvent(
                                     asset_code=order.asset_code,
-                                    asset_type=a_type,
-                                    action=order.action,
+                                    asset_type=a_type.value if hasattr(a_type, "value") else str(a_type),
+                                    action=order.action.value if hasattr(order.action, "value") else str(order.action),
                                     quantity=qty,
                                     order_type=o_type_str,
                                     limit_price=float(order.limit_price)
@@ -338,26 +344,26 @@ class BacktestEngine:
 
         self._take_snapshot(current_date)
 
-    def _process_signal_event(self, event: SignalEvent):
+    def _process_signal_event(self, event: SignalEvent) -> None:
         pass
 
-    def _process_order_event(self, event: OrderEvent):
+    def _process_order_event(self, event: OrderEvent) -> None:
         o_type = getattr(event, "order_type", "MARKET")
         o_type_str = o_type.value if hasattr(o_type, "value") else str(o_type)
         self.oems.execute_trade(
             asset_code=event.asset_code,
-            asset_type=event.asset_type,
-            action=event.action,
+            asset_type=AssetType(event.asset_type) if hasattr(AssetType, "__call__") else getattr(AssetType, str(event.asset_type), AssetType.EQUITY),
+            action=TradeAction(event.action) if hasattr(TradeAction, "__call__") else getattr(TradeAction, str(event.action), TradeAction.BUY),
             quantity=Decimal(str(event.quantity)),
             order_type=o_type_str,
             limit_price=Decimal(str(event.limit_price)) if event.limit_price else None,
             stop_price=Decimal(str(event.stop_price)) if event.stop_price else None,
         )
 
-    def _process_fill_event(self, event: FillEvent):
+    def _process_fill_event(self, event: FillEvent) -> None:
         pass
 
-    def _take_snapshot(self, current_date: date):
+    def _take_snapshot(self, current_date: date) -> None:
         """Record end-of-day portfolio state."""
         self.valuator.invalidate_cache()
         summary = self.valuator.get_portfolio_summary()
@@ -652,9 +658,10 @@ class BacktestEngine:
     def _compute_trade_pnls(self) -> list[float]:
         """Extract P&L from executed trades using FIFO matching."""
         from collections import deque
+        from typing import Any
 
         # Dictionary of queues holding (quantity, price)
-        tax_lots: dict[str, deque] = {}
+        tax_lots: dict[str, deque[dict[str, Any]]] = {}
         pnls = []
 
         for trade in self.oems.executed_trades:

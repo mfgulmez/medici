@@ -31,13 +31,13 @@ class WalkForwardAnalyzer:
 
     def __init__(
         self,
-        engine,
-        optimizer=None,
+        engine: Any,
+        optimizer: Any = None,
         train_months: int = 4,
         test_months: int = 1,
         min_trades_per_window: int = 2,
         preset: str | None = None,
-    ):
+    ) -> None:
         self.base_engine = engine
         from src.backtest.optimizer import StrategyOptimizer
 
