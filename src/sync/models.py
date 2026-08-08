@@ -1,6 +1,6 @@
-import typing
 from __future__ import annotations
 
+import typing
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal

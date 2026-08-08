@@ -2,10 +2,9 @@ import os
 import subprocess
 import sys
 import time
-
 from typing import Any, TextIO
 
-from playwright.sync_api import sync_playwright, Page
+from playwright.sync_api import Page, sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
 from src.sync.browser_sync import _find_chrome_path

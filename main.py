@@ -9,8 +9,9 @@ Protocol interfaces (ports), never on concrete implementations.
 import logging
 import os
 import sys
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Any, AsyncGenerator, AsyncIterator
+from typing import Any
 
 from fastapi import FastAPI
 

@@ -1,5 +1,5 @@
-import typing
 import logging
+import typing
 from datetime import date, datetime
 
 from src.core.ports import MarketDataPort

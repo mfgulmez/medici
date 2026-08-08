@@ -1,7 +1,7 @@
 import math
 import typing
 from decimal import Decimal
-from typing import Any, Literal, Optional
+from typing import Any
 
 
 class TechnicalIndicators:

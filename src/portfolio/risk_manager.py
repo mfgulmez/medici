@@ -4,7 +4,6 @@ from decimal import Decimal
 from src.core.models import AssetType, MarketRegime, Order, TradeAction
 from src.core.taxonomy import TaxonomyRegistry
 from src.portfolio.models import PortfolioSummary
-from typing import Optional
 
 
 class RiskManager:
@@ -14,7 +13,7 @@ class RiskManager:
         self,
         max_asset_weight: float = 0.15,
         max_sector_weight: float = 0.30,
-        regime_scale_factors: Optional[dict[MarketRegime, Decimal]] = None,
+        regime_scale_factors: dict[MarketRegime, Decimal] | None = None,
     ):
         self.max_asset_weight = max_asset_weight
         self.max_sector_weight = max_sector_weight

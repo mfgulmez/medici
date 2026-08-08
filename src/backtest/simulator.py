@@ -7,18 +7,16 @@ from src.backtest.data_loader import HistoricalDataLoader
 from src.core.models import AssetType, Trade, TradeAction
 from src.market.service import MarketDataService
 from src.portfolio.tracker import PortfolioTracker
-from typing import Optional
 
 logger = logging.getLogger(__name__)
 
-from src.core.taxonomy import TaxonomyRegistry
-
-
 import typing
-from src.core.models import Holding, PricePoint, Signal
 from typing import Any
 
-from src.core.ports import StoragePort, MarketDataPort
+from src.core.models import PricePoint
+from src.core.ports import MarketDataPort, StoragePort
+from src.core.taxonomy import TaxonomyRegistry
+
 
 class MockStorage(StoragePort):
     def __init__(self) -> None:
@@ -204,7 +202,7 @@ class MockMarketService(MarketDataService, MarketDataPort):
         return {}
 
 
-def _classify_asset(asset_code: str, asset_type: Optional[AssetType] = None) -> AssetType:
+def _classify_asset(asset_code: str, asset_type: AssetType | None = None) -> AssetType:
     """Classify an asset code to its correct AssetType."""
     if asset_type is not None:
         return asset_type

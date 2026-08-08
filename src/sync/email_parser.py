@@ -1,9 +1,9 @@
 import email
 import imaplib
-import typing
 import io
 import logging
 import re
+import typing
 import xml.etree.ElementTree as ET
 from datetime import datetime
 from decimal import Decimal

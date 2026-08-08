@@ -2,14 +2,14 @@ import copy
 import logging
 from datetime import date
 from decimal import Decimal
-from typing import Any, cast, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
 if TYPE_CHECKING:
     from src.backtest.data_loader import HistoricalDataLoader
-    from src.signals.ports import StoragePort
     from src.backtest.engine import BacktestEngine
+    from src.signals.ports import StoragePort
 
 from src.backtest.metrics import PerformanceMetrics
 from src.backtest.models import BacktestResult, MonteCarloResult

@@ -3,10 +3,10 @@ import functools
 import logging
 import random
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import datetime, timedelta
-from typing import Any, Generic, TypeVar, Iterator
+from typing import Any, Generic, TypeVar
 
 _logger = logging.getLogger(__name__)
 

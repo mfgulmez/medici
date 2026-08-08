@@ -1,9 +1,9 @@
 from __future__ import annotations
 
+import typing
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Protocol
-import typing
 
 from .models import (
     Holding,

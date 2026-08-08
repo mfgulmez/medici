@@ -8,9 +8,9 @@ import time
 from collections.abc import Callable
 from datetime import datetime
 from decimal import Decimal
+from typing import Any
 
 from src.sync.models import ParsedPortfolio
-from typing import Optional, Any
 
 logger = logging.getLogger(__name__)
 
@@ -92,7 +92,7 @@ class BrowserStatementScraper:
         self.chrome_profile_dir = chrome_profile_dir or os.path.abspath(
             _DEFAULT_PROFILE_DIR
         )
-        self._chrome_process: Optional[subprocess.Popen[bytes]] = None
+        self._chrome_process: subprocess.Popen[bytes] | None = None
         atexit.register(self._cleanup_chrome)
 
     def _parse_turkish_number(self, val_str: str) -> Decimal:
@@ -427,7 +427,7 @@ class BrowserStatementScraper:
             logger.debug(f"JS click by ID '{element_id}' failed: {e}")
             return False
 
-    def _js_click_by_text(self, target: Any, text: str, tag_filter: Optional[str] = None) -> bool:
+    def _js_click_by_text(self, target: Any, text: str, tag_filter: str | None = None) -> bool:
         """Click a DOM element by its text content using JavaScript.
         Optionally filter by tag name. Works even if element is not visible."""
         try:

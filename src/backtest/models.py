@@ -1,9 +1,8 @@
 import os
+import typing
 from datetime import date
 from decimal import Decimal
-from decimal import Decimal
 from typing import Any
-import typing
 
 from pydantic import BaseModel, Field, field_validator
 

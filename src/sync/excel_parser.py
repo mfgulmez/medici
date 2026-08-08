@@ -1,7 +1,7 @@
 import io
 import logging
-import typing
 import re
+import typing
 from datetime import datetime
 from decimal import Decimal
 

@@ -67,10 +67,10 @@ class SignalApplicationService:
 
         signals = sorted(deduped, key=lambda x: x.created_at, reverse=True)
         trading_results = []
+        from typing import cast
+
         from src.core.models import AssetType
         from src.core.taxonomy import TaxonomyRegistry
-
-        from typing import Any, cast
         for s in signals:
             item: dict[str, Any] = {
                 "id": s.id,

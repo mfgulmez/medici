@@ -14,7 +14,7 @@ from src.core.config import load_config
 
 logger = logging.getLogger("arq.worker")
 
-from typing import Any, cast
+from typing import Any
 
 # Global components initialization for worker
 _components: dict[str, Any] | None = None

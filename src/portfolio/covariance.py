@@ -1,4 +1,5 @@
 import typing
+
 """Rolling covariance and correlation utilities for portfolio risk management."""
 
 import math

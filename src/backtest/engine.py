@@ -1,6 +1,5 @@
 import logging
 import queue
-import typing
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 

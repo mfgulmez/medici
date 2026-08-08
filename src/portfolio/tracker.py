@@ -1,10 +1,10 @@
 import uuid
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from typing import Any
 
 from src.core.models import AssetType, Holding, Trade, TradeAction
 from src.core.ports import StoragePort
-from typing import Optional, Any
 
 
 def _add_business_days(start_dt: datetime, num_days: int) -> str:
@@ -34,7 +34,7 @@ class PortfolioTracker:
     def cash_balance(self, value: Decimal) -> None:
         self._storage.set_cash_balance(value)
 
-    def process_pending_settlements(self, as_of_date: Optional[datetime] = None) -> list[dict[Any, Any]]:
+    def process_pending_settlements(self, as_of_date: datetime | None = None) -> list[dict[Any, Any]]:
         """Check and settle all pending settlements whose settlement date is on or before as_of_date."""
         target_date_str = (as_of_date or datetime.now(UTC)).date().isoformat()
 
@@ -57,7 +57,7 @@ class PortfolioTracker:
         quantity: Decimal,
         price: Decimal,
         notes: str = "",
-        timestamp: Optional[datetime] = None,
+        timestamp: datetime | None = None,
         is_sync: bool = False,
     ) -> Trade:
         """Record a trade and update holdings accordingly.

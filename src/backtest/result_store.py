@@ -8,11 +8,11 @@ data/backtest_results/ with a descriptive filename and metadata index.
 import json
 import logging
 import os
+import typing
 import uuid
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
-import typing
 
 from filelock import FileLock
 

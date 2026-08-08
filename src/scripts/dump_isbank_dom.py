@@ -1,4 +1,5 @@
 import typing
+
 """
 Diagnostic & Dump Script for İş Bankası İnternet Şubesi / İşCep.
 Captures:

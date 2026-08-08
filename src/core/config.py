@@ -1,9 +1,9 @@
 import json
 import os
+import typing
 from dataclasses import asdict, dataclass, field
 from decimal import Decimal
 from enum import Enum
-import typing
 
 from .models import AllocationTarget, AssetType, MarketRegime
 

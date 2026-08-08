@@ -3,7 +3,7 @@ import logging
 import time
 from decimal import Decimal
 from itertools import product
-from typing import Any, cast, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, cast
 
 if TYPE_CHECKING:
     from src.backtest.engine import BacktestEngine

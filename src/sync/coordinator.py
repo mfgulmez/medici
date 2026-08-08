@@ -1,6 +1,6 @@
 import logging
-import uuid
 import typing
+import uuid
 from datetime import datetime
 from decimal import Decimal
 
@@ -9,7 +9,13 @@ from src.persistence.adapters.sqlite_adapter import SQLiteAdapter
 from src.portfolio.tracker import PortfolioTracker
 from src.sync.email_parser import EmailStatementParser
 from src.sync.excel_parser import ExcelStatementParser
-from src.sync.models import ParsedPortfolio, PendingTrade, SyncLog, SyncResult, ReconciliationReport
+from src.sync.models import (
+    ParsedPortfolio,
+    PendingTrade,
+    ReconciliationReport,
+    SyncLog,
+    SyncResult,
+)
 from src.sync.reconciler import Reconciler
 from src.sync.text_parser import TextStatementParser
 
@@ -334,7 +340,7 @@ class SyncCoordinator:
                 errors.append(f"Nakit güncelleme hatası: {e}")
 
         # Process reconciliation diffs to trades/pending trades
-        from src.core.models import TradeAction
+        from src.core.models import AssetType, TradeAction
 
         parsed_map = {h.asset_code: h for h in parsed.holdings}
         local_map = {lh.asset_code: lh for lh in local_holdings}

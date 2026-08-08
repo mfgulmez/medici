@@ -1,7 +1,7 @@
 import json
 import logging
-import typing
 import os
+import typing
 
 from fastapi import APIRouter, Depends, HTTPException
 

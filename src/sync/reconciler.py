@@ -1,10 +1,9 @@
 import logging
+import typing
 from decimal import Decimal
 
 from src.core.models import Holding, Trade
 from src.sync.models import ParsedHolding, ParsedTrade, ReconciliationReport
-from typing import Optional
-import typing
 
 logger = logging.getLogger(__name__)
 
@@ -30,7 +29,7 @@ class Reconciler:
         local_cash: Decimal,
         parsed_trades: list[ParsedTrade],
         local_trades: list[Trade],
-        pending_trades: Optional[list[typing.Any]] = None,
+        pending_trades: list[typing.Any] | None = None,
     ) -> ReconciliationReport:
         """
         Runs full reconciliation pipeline between bank data and local tracking state.

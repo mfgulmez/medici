@@ -1,6 +1,6 @@
 import logging
 from datetime import datetime
-from typing import Optional, Any
+from typing import Any
 
 import pandas as pd
 
@@ -17,7 +17,7 @@ class ISBankFetcher:
         self._cache: dict[str, Any] = {}
 
     def get_stock_data(
-        self, symbol: str, start_date: Optional[str] = None
+        self, symbol: str, start_date: str | None = None
     ) -> pd.DataFrame | None:
         """
         Fetches daily stock price data for a BIST symbol (e.g., 'THYAO', 'GARAN').
