@@ -39,11 +39,12 @@ class SignalApplicationService:
         total_value = summary.total_value
 
         holdings_map = {h.asset_code: h for h in summary.holdings}
-        grouped_signals = {}
+        grouped_signals: dict[tuple[str, str], list[Any]] = {}
         for s in signals:
             if s.action == TradeAction.SELL and s.asset_code not in holdings_map:
                 try:
-                    self.storage.delete_signal(s.id)
+                    if s.id is not None:
+                        self.storage.delete_signal(s.id)
                 except Exception:
                     pass
                 continue
@@ -58,7 +59,8 @@ class SignalApplicationService:
             for s in group:
                 if s.id != best_sig.id:
                     try:
-                        self.storage.delete_signal(s.id)
+                        if s.id is not None:
+                            self.storage.delete_signal(s.id)
                     except Exception:
                         pass
             deduped.append(best_sig)
@@ -68,8 +70,9 @@ class SignalApplicationService:
         from src.core.models import AssetType
         from src.core.taxonomy import TaxonomyRegistry
 
+        from typing import Any, cast
         for s in signals:
-            item = {
+            item: dict[str, Any] = {
                 "id": s.id,
                 "signal_type": s.signal_type.value,
                 "asset_code": s.asset_code,
@@ -87,14 +90,15 @@ class SignalApplicationService:
             item["details"]["stopaj_rate"] = float(tax.stopaj_rate)
 
             price = Decimal("0")
+            _mkt = cast(Any, self.valuator._market)
             if tax.asset_type in (AssetType.EQUITY, AssetType.IPO):
-                price = self.valuator._market.get_stock_price(s.asset_code)
+                price = _mkt.get_stock_price(s.asset_code)
                 if price == 0 and tax.asset_type == AssetType.IPO:
                     price = self.valuator._market.get_fund_price(s.asset_code)
             else:
                 price = self.valuator._market.get_fund_price(s.asset_code)
                 if price == 0:
-                    price = self.valuator._market.get_stock_price(s.asset_code)
+                    price = _mkt.get_stock_price(s.asset_code)
             if price > 0:
                 item["details"]["nav_price"] = float(price)
 
@@ -204,14 +208,15 @@ class SignalApplicationService:
                 details["suggested_qty"] = float(ro.quantity)
 
             price = Decimal("0")
+            _mkt2 = cast(Any, self.valuator._market)
             if tax.asset_type in (AssetType.EQUITY, AssetType.IPO):
-                price = self.valuator._market.get_stock_price(ro.asset_code)
+                price = _mkt2.get_stock_price(ro.asset_code)
                 if price == 0 and tax.asset_type == AssetType.IPO:
                     price = self.valuator._market.get_fund_price(ro.asset_code)
             else:
                 price = self.valuator._market.get_fund_price(ro.asset_code)
                 if price == 0:
-                    price = self.valuator._market.get_stock_price(ro.asset_code)
+                    price = _mkt2.get_stock_price(ro.asset_code)
             if price > 0:
                 details["nav_price"] = float(price)
 

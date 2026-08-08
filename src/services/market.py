@@ -1,3 +1,4 @@
+import typing
 import logging
 from datetime import date, datetime
 
@@ -103,7 +104,7 @@ class MarketQueryService:
 
     def get_historical_price_range(
         self, asset_code: str, start_date: date, end_date: date
-    ) -> list[dict]:
+    ) -> list[dict[typing.Any, typing.Any]]:
         """Fetch historical price range for a specific asset."""
         from datetime import timedelta
 

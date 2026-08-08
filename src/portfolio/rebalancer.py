@@ -1,4 +1,5 @@
 from decimal import Decimal
+from typing import Any
 
 from src.core.models import AllocationTarget, AssetType, TradeAction
 from src.portfolio.models import PortfolioSummary, RebalanceOrder
@@ -17,7 +18,7 @@ class Rebalancer:
     and EQUITY has a target via TIE).
     """
 
-    def __init__(self, config):
+    def __init__(self, config: Any):
         self._config = config
 
     @property
@@ -26,7 +27,7 @@ class Rebalancer:
 
     @property
     def _drift_threshold(self) -> float:
-        return self._config.rebalance_drift_threshold
+        return float(self._config.rebalance_drift_threshold)
 
     # ── Asset-Class Intelligence ──────────────────────────────────────
 
@@ -59,13 +60,13 @@ class Rebalancer:
                 type_map[code] = TaxonomyRegistry.classify(code)
         return type_map
 
-    def _get_class_targets(self) -> dict[AssetType, dict]:
+    def _get_class_targets(self) -> dict[AssetType, dict[str, Any]]:
         """Aggregate per-ticker targets into asset-class-level targets.
 
         Returns a dict keyed by AssetType with aggregated target/min/max
         weights and a list of preferred AllocationTarget tickers.
         """
-        classes: dict[AssetType, dict] = {}
+        classes: dict[AssetType, dict[str, Any]] = {}
         for t in self._config.targets:
             if t.asset_type not in classes:
                 classes[t.asset_type] = {
@@ -83,13 +84,13 @@ class Rebalancer:
 
     def _group_by_class(
         self, effective_allocation: dict[str, float], type_map: dict[str, AssetType]
-    ) -> dict[AssetType, dict]:
+    ) -> dict[AssetType, dict[str, Any]]:
         """Group actual holdings by asset class.
 
         Returns a dict keyed by AssetType with total weight and
         a list of (asset_code, weight, is_preferred) tuples.
         """
-        classes: dict[AssetType, dict] = {}
+        classes: dict[AssetType, dict[str, Any]] = {}
         for code, weight in effective_allocation.items():
             atype = type_map.get(code, AssetType.TEFAS_FUND)
             if atype not in classes:
@@ -107,7 +108,7 @@ class Rebalancer:
         """Calculates effective allocation, grouping IPOs into IPO_FUND and ignoring CASH."""
         if isinstance(summary, dict):
             return summary
-        effective = {}
+        effective: dict[str, float] = {}
         for h in summary.holdings:
             # Skip CASH or DEPOSIT
             if (

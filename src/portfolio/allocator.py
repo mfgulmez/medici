@@ -74,7 +74,7 @@ class PortfolioAllocator:
         contexts: dict[str, SignalContext],
     ) -> list[Order]:
         """Convert Signals to Orders with specific monetary amounts."""
-        orders = []
+        orders: list[Order] = []
         total_value = summary.total_value
 
         if total_value <= Decimal("0"):
@@ -100,7 +100,7 @@ class PortfolioAllocator:
         ]
 
         buy_orders_temp = []
-        buy_assets_volatilities = {}
+        buy_assets_volatilities: dict[str, float] = {}
 
         for sig in signals:
             ctx = contexts.get(sig.asset_code)
@@ -117,8 +117,8 @@ class PortfolioAllocator:
 
                 # Apply Risk Parity: Higher volatility (ATR as % of price) -> lower allocation
                 prices = [p.price for p in ctx.price_history]
-                highs = [p.high for p in ctx.price_history]
-                lows = [p.low for p in ctx.price_history]
+                highs = [p.high if p.high is not None else p.price for p in ctx.price_history]
+                lows = [p.low if p.low is not None else p.price for p in ctx.price_history]
 
                 atr_val = TechnicalIndicators.atr(
                     prices, highs, lows, period=self.atr_period

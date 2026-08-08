@@ -4,6 +4,7 @@ from decimal import Decimal
 
 from src.core.models import AssetType, Holding, Trade, TradeAction
 from src.core.ports import StoragePort
+from typing import Optional, Any
 
 
 def _add_business_days(start_dt: datetime, num_days: int) -> str:
@@ -25,7 +26,15 @@ class PortfolioTracker:
     def __init__(self, storage: StoragePort):
         self._storage = storage
 
-    def process_pending_settlements(self, as_of_date: datetime = None) -> list[dict]:
+    @property
+    def cash_balance(self) -> Decimal:
+        return self._storage.get_cash_balance()
+
+    @cash_balance.setter
+    def cash_balance(self, value: Decimal) -> None:
+        self._storage.set_cash_balance(value)
+
+    def process_pending_settlements(self, as_of_date: Optional[datetime] = None) -> list[dict[Any, Any]]:
         """Check and settle all pending settlements whose settlement date is on or before as_of_date."""
         target_date_str = (as_of_date or datetime.now(UTC)).date().isoformat()
 
@@ -48,7 +57,7 @@ class PortfolioTracker:
         quantity: Decimal,
         price: Decimal,
         notes: str = "",
-        timestamp: datetime = None,
+        timestamp: Optional[datetime] = None,
         is_sync: bool = False,
     ) -> Trade:
         """Record a trade and update holdings accordingly.
@@ -135,7 +144,7 @@ class PortfolioTracker:
                         )
                         self._storage.save_pending_settlement(
                             id=str(uuid.uuid4()),
-                            trade_id=trade.id,
+                            trade_id=trade.id or "",
                             asset_code=asset_code,
                             action="SELL",
                             amount=trade_cost,

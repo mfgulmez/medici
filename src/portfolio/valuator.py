@@ -1,3 +1,4 @@
+import typing
 import logging
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -15,16 +16,16 @@ class PortfolioValuator:
     """Calculates real-time portfolio value and performance."""
 
     def __init__(
-        self, tracker: PortfolioTracker, market_data: MarketDataPort, storage=None
+        self, tracker: PortfolioTracker, market_data: MarketDataPort, storage: typing.Any = None
     ):
         self._tracker = tracker
         self._market = market_data
         self._storage = storage
-        self._summary_cache = None
+        self._summary_cache: PortfolioSummary | None = None
         self._summary_cache_ts = 0.0
         self._summary_cache_ttl = 30  # 30 seconds
 
-    def invalidate_cache(self):
+    def invalidate_cache(self) -> None:
         self._summary_cache = None
         self._summary_cache_ts = 0.0
 
@@ -77,7 +78,11 @@ class PortfolioValuator:
                     holding.asset_type in (AssetType.IPO, AssetType.EQUITY)
                     and len(holding.asset_code) > 3
                 ):
-                    current_price = self._market.get_stock_price(holding.asset_code)
+                    stock_method = getattr(self._market, "get_stock_price", None)
+                    if stock_method:
+                        current_price = stock_method(holding.asset_code)
+                    else:
+                        current_price = Decimal("0")
                     if current_price == Decimal("0") and hasattr(
                         self._market, "get_fund_price"
                     ):
@@ -228,7 +233,7 @@ class PortfolioValuator:
             ),  # Simplified for snapshot without historical context
         )
 
-    def get_return_vs_inflation(self, inflation_rate: float = 0.32) -> dict:
+    def get_return_vs_inflation(self, inflation_rate: float = 0.32) -> dict[typing.Any, typing.Any]:
         """Compare portfolio return against inflation.
         Returns: {
             'portfolio_return_pct': float,

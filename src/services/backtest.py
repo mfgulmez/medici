@@ -1,5 +1,6 @@
 import logging
 import os
+import typing
 from datetime import datetime, timedelta
 from decimal import Decimal
 
@@ -24,7 +25,7 @@ from src.signals.rules import StrategyRules
 logger = logging.getLogger(__name__)
 
 
-def _sanitize_json_floats(obj):
+def _sanitize_json_floats(obj: typing.Any) -> typing.Any:
     """Recursively replace NaN, Inf, and -Inf with None for JSON compliance."""
     import math
 
@@ -40,11 +41,11 @@ def _sanitize_json_floats(obj):
 
 
 class BacktestService:
-    def __init__(self, config: AppConfig, market_service):
+    def __init__(self, config: AppConfig, market_service: typing.Any):
         self.config = config
         self.market_service = market_service
 
-    def run_backtest(self, req: BacktestRequest):
+    def run_backtest(self, req: BacktestRequest) -> dict[str, typing.Any]:
         config = self.config
         market_service = self.market_service
         """Run a backtest and generate HTML report with WFE and Monte Carlo."""
@@ -252,7 +253,7 @@ class BacktestService:
                 "real_cagr": result.real_cagr,
             }
 
-            return _sanitize_json_floats(raw_response)
+            return typing.cast(dict[str, typing.Any], _sanitize_json_floats(raw_response))
 
         except HTTPException:
             raise
@@ -260,7 +261,7 @@ class BacktestService:
             logger.error(f"Backtest Failed: {e}")
             raise HTTPException(status_code=500, detail=f"Backtest failed: {str(e)}")
 
-    def run_optimization(self, req: OptimizeRequest):
+    def run_optimization(self, req: OptimizeRequest) -> dict[str, typing.Any]:
         config = self.config
         market_service = self.market_service
         """Run strategy parameter optimization and validate top candidates."""
@@ -318,9 +319,9 @@ class BacktestService:
             optimizer = StrategyOptimizer(engine, config=config)
 
             param_grid = {
-                "rsi_oversold": req.rsi_oversold_range,
-                "dip_buy_atr_multiplier": req.dip_buy_atr_range,
-                "profit_take_atr_multiplier": req.profit_take_atr_range,
+                "rsi_oversold": typing.cast(list[typing.Any], req.rsi_oversold_range),
+                "dip_buy_atr_multiplier": typing.cast(list[typing.Any], req.dip_buy_atr_range),
+                "profit_take_atr_multiplier": typing.cast(list[typing.Any], req.profit_take_atr_range),
             }
 
             res = optimizer.optimize(
