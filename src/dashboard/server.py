@@ -5,6 +5,7 @@ import os
 import secrets
 import time
 from contextlib import asynccontextmanager
+from typing import Any, AsyncGenerator
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -21,7 +22,7 @@ except Exception:
 
 logger = logging.getLogger(__name__)
 
-_SESSION_STORE: dict[str, dict] = {}
+_SESSION_STORE: dict[str, dict[str, Any]] = {}
 _LOGIN_ATTEMPTS: dict[str, list[float]] = {}
 _MAX_LOGIN_ATTEMPTS = 5
 _LOGIN_WINDOW_SECONDS = 300
@@ -29,7 +30,7 @@ _SESSION_MAX_AGE = 30 * 86400
 _INSTANCE_SECRET: bytes | None = None
 
 
-def _get_instance_secret(data_dir='data') -> bytes:
+def _get_instance_secret(data_dir: str = 'data') -> bytes:
     global _INSTANCE_SECRET
     if _INSTANCE_SECRET is not None:
         return _INSTANCE_SECRET
@@ -89,7 +90,7 @@ def _is_rate_limited(client_ip: str) -> bool:
     return len(attempts) >= _MAX_LOGIN_ATTEMPTS
 
 
-def _record_login_attempt(client_ip: str):
+def _record_login_attempt(client_ip: str) -> None:
     if not client_ip:
         return
     now = time.time()
@@ -112,9 +113,9 @@ class LoginRequest(BaseModel):
     password: str
 
 
-def create_app(api_router, market_service=None, startup_callback=None) -> FastAPI:
+def create_app(api_router: Any, market_service: Any = None, startup_callback: Any = None) -> FastAPI:
     @asynccontextmanager
-    async def lifespan(app: FastAPI):
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         if market_service:
             import asyncio
 
@@ -122,7 +123,7 @@ def create_app(api_router, market_service=None, startup_callback=None) -> FastAP
             asyncio.create_task(asyncio.to_thread(market_service.warm_up_cache))
         if startup_callback:
             await startup_callback()
-        yield
+        yield None
 
     app = FastAPI(title="Medici", version="1.0.0", lifespan=lifespan)
 
@@ -142,7 +143,7 @@ def create_app(api_router, market_service=None, startup_callback=None) -> FastAP
     static_dir = os.path.join(os.path.dirname(__file__), "static")
 
     @app.middleware("http")
-    async def auth_middleware(request: Request, call_next):
+    async def auth_middleware(request: Request, call_next: Any) -> Any:
         current_password = os.environ.get("DASHBOARD_PASSWORD", "").strip().strip("'\"")
         path = request.url.path
 
@@ -169,7 +170,7 @@ def create_app(api_router, market_service=None, startup_callback=None) -> FastAP
             return response
 
         # Check session cookie
-        session_token = request.cookies.get("medici_session")
+        session_token = request.cookies.get("medici_session", "")
         if _validate_session(session_token):
             response = await call_next(request)
             for header, value in SECURITY_HEADERS.items():
@@ -189,14 +190,14 @@ def create_app(api_router, market_service=None, startup_callback=None) -> FastAP
         return response
 
     @app.get("/login")
-    async def login_page(request: Request):
+    async def login_page(request: Request) -> Any:
         current_password = os.environ.get("DASHBOARD_PASSWORD", "").strip().strip("'\"")
         if not current_password:
             return RedirectResponse(url="/", status_code=302)
         return FileResponse(os.path.join(static_dir, "login.html"))
 
     @app.post("/login")
-    async def login_action(data: LoginRequest, request: Request):
+    async def login_action(data: LoginRequest, request: Request) -> Any:
         current_password = os.environ.get("DASHBOARD_PASSWORD", "").strip().strip("'\"")
         client_ip = request.client.host if request.client else "unknown"
 
@@ -233,14 +234,14 @@ def create_app(api_router, market_service=None, startup_callback=None) -> FastAP
     app.mount("/static", StaticFiles(directory=static_dir), name="static")
 
     @app.get("/")
-    async def index():
+    async def index() -> Any:
         dist_index = os.path.join(static_dir, "../dashboard-client/dist/index.html")
         if os.path.exists(dist_index):
             return FileResponse(dist_index)
         return FileResponse(os.path.join(static_dir, "index.html"))
 
     @app.get("/backtest")
-    async def backtest_page():
+    async def backtest_page() -> Any:
         dist_index = os.path.join(static_dir, "../dashboard-client/dist/index.html")
         if os.path.exists(dist_index):
             return FileResponse(dist_index)

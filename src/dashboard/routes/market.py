@@ -1,4 +1,5 @@
 import logging
+import typing
 from datetime import UTC
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -13,8 +14,8 @@ router = APIRouter()
 
 @router.get("/market", response_model=MarketResponse)
 async def get_market(
-    market_service=Depends(get_market_service), storage=Depends(get_storage)
-):
+    market_service: typing.Any = Depends(get_market_service), storage: typing.Any = Depends(get_storage)
+) -> typing.Any:
     """Get high-level market indicators."""
     try:
         usd_try = market_service.get_exchange_rate("USD")
@@ -43,7 +44,7 @@ async def get_market(
 
 
 @router.get("/market/all")
-async def get_market_all(market_service=Depends(get_market_service)):
+async def get_market_all(market_service: typing.Any = Depends(get_market_service)) -> typing.Any:
     """Fetch full market overview data."""
     try:
         return market_service.get_full_market_data()
@@ -53,7 +54,7 @@ async def get_market_all(market_service=Depends(get_market_service)):
 
 
 @router.get("/market/fund_detail")
-async def get_fund_detail(code: str, market_service=Depends(get_market_service)):
+async def get_fund_detail(code: str, market_service: typing.Any = Depends(get_market_service)) -> typing.Any:
     try:
         code_upper = code.upper()
         from src.core.taxonomy import TaxonomyRegistry
@@ -95,7 +96,7 @@ async def get_fund_detail(code: str, market_service=Depends(get_market_service))
 
 
 @router.get("/market/bist/{symbol}")
-async def get_bist_stock_data(symbol: str, market_service=Depends(get_market_service)):
+async def get_bist_stock_data(symbol: str, market_service: typing.Any = Depends(get_market_service)) -> typing.Any:
     try:
         price = market_service.get_stock_price(symbol.upper())
         # To get the full details without hasattr, we rely on the implementation or a new service method
@@ -112,8 +113,8 @@ async def get_bist_stock_data(symbol: str, market_service=Depends(get_market_ser
 
 @router.get("/market/historical")
 async def get_historical_price(
-    asset_code: str, date: str, market_service=Depends(get_market_service)
-):
+    asset_code: str, date: str, market_service: typing.Any = Depends(get_market_service)
+) -> typing.Any:
     """Fetch historical price range for a specific asset from the given date to today."""
     try:
         from datetime import date as dt_date
@@ -140,7 +141,7 @@ async def get_historical_price(
 
 
 @router.get("/market/search")
-async def search_market(q: str = "", market_service=Depends(get_market_service)):
+async def search_market(q: str = "", market_service: typing.Any = Depends(get_market_service)) -> typing.Any:
     """Search all available market assets by symbol or name."""
     try:
         query = q.lower().strip()

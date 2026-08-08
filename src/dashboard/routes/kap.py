@@ -1,5 +1,6 @@
 import json
 import logging
+import typing
 import os
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -12,7 +13,7 @@ router = APIRouter()
 
 
 @router.get("/kap/raw")
-async def get_raw_kap_disclosures(code: str):
+async def get_raw_kap_disclosures(code: str) -> typing.Any:
     """Fetch raw KAP disclosures for a specific stock code from the Data Lake."""
     try:
         raw_dir = os.path.join("data", "raw", "kap")
@@ -48,7 +49,7 @@ async def get_raw_kap_disclosures(code: str):
 
 
 @router.get("/kap/raw/codes")
-async def get_raw_kap_codes():
+async def get_raw_kap_codes() -> typing.Any:
     """Fetch all unique stock codes that have raw KAP disclosures in the Data Lake."""
     try:
         raw_dir = os.path.join("data", "raw", "kap")
@@ -78,7 +79,7 @@ async def get_raw_kap_codes():
 
 
 @router.get("/kap/disclosures")
-async def get_kap_disclosures(limit: int = 50, storage=Depends(get_storage)):
+async def get_kap_disclosures(limit: int = 50, storage: typing.Any = Depends(get_storage)) -> typing.Any:
     """Get recently processed KAP disclosures."""
     try:
         if not storage:
@@ -118,14 +119,14 @@ from src.dashboard.deps import (
 
 @router.post("/kap/check")
 async def trigger_kap_check(
-    kap_adapter=Depends(get_kap_adapter),
-    kap_analyzer=Depends(get_kap_analyzer),
-    storage=Depends(get_storage),
-    engine=Depends(get_signal_engine),
-    valuator=Depends(get_portfolio_valuator),
-    market_service=Depends(get_market_service),
-    notification_service=Depends(get_notification_service),
-):
+    kap_adapter: typing.Any = Depends(get_kap_adapter),
+    kap_analyzer: typing.Any = Depends(get_kap_analyzer),
+    storage: typing.Any = Depends(get_storage),
+    engine: typing.Any = Depends(get_signal_engine),
+    valuator: typing.Any = Depends(get_portfolio_valuator),
+    market_service: typing.Any = Depends(get_market_service),
+    notification_service: typing.Any = Depends(get_notification_service),
+) -> typing.Any:
     """Manually trigger KAP disclosure check for portfolio companies and active IPOs."""
     try:
         if not kap_adapter or not kap_analyzer:

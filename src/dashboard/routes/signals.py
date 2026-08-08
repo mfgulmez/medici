@@ -1,4 +1,5 @@
 import logging
+import typing
 
 from fastapi import APIRouter, Depends, HTTPException
 
@@ -15,7 +16,7 @@ router = APIRouter()
 
 
 @router.get("/signals", response_model=list[SignalResponse])
-async def get_signals(signal_service=Depends(get_signal_service)):
+async def get_signals(signal_service: typing.Any = Depends(get_signal_service)) -> typing.Any:
     """Get active trading signals and rebalancing recommendations."""
     try:
         trading_results, rebalance_results = (
@@ -40,8 +41,8 @@ async def get_signals(signal_service=Depends(get_signal_service)):
 
 @router.get("/rebalance")
 async def check_rebalance(
-    valuator=Depends(get_portfolio_valuator), rebalancer=Depends(get_rebalancer)
-):
+    valuator: typing.Any = Depends(get_portfolio_valuator), rebalancer: typing.Any = Depends(get_rebalancer)
+) -> typing.Any:
     """Manually check for drift and generate rebalancing orders."""
     try:
         summary = valuator.get_portfolio_summary()

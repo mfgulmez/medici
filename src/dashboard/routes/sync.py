@@ -1,4 +1,5 @@
 import logging
+import typing
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel
@@ -25,10 +26,10 @@ class PasteSyncRequest(BaseModel):
 
 @router.post("/sync/email")
 def run_email_sync(
-    config=Depends(get_config),
-    storage=Depends(get_storage),
-    tracker=Depends(get_portfolio_tracker),
-):
+    config: typing.Any = Depends(get_config),
+    storage: typing.Any = Depends(get_storage),
+    tracker: typing.Any = Depends(get_portfolio_tracker),
+) -> typing.Any:
     """Manual trigger to pull İşBank email statements and reconcile."""
     try:
         from src.sync.coordinator import SyncCoordinator
@@ -102,10 +103,10 @@ def run_email_sync(
 @router.post("/sync/upload")
 async def upload_sync_file(
     file: UploadFile = File(...),
-    config=Depends(get_config),
-    storage=Depends(get_storage),
-    tracker=Depends(get_portfolio_tracker),
-):
+    config: typing.Any = Depends(get_config),
+    storage: typing.Any = Depends(get_storage),
+    tracker: typing.Any = Depends(get_portfolio_tracker),
+) -> typing.Any:
     """Upload Excel/CSV/PDF statement to sync holdings and cash."""
     try:
         from src.sync.coordinator import SyncCoordinator
@@ -114,7 +115,7 @@ async def upload_sync_file(
             config=config.sync, storage=storage, tracker=tracker
         )
         contents = await file.read()
-        result = coordinator.run_excel_sync(contents, file.filename)
+        result = coordinator.run_excel_sync(contents, file.filename or "unknown")
         return {
             "status": result.status,
             "timestamp": result.timestamp.isoformat(),
@@ -134,10 +135,10 @@ async def upload_sync_file(
 @router.post("/sync/paste")
 async def paste_sync_text(
     req: PasteSyncRequest,
-    config=Depends(get_config),
-    storage=Depends(get_storage),
-    tracker=Depends(get_portfolio_tracker),
-):
+    config: typing.Any = Depends(get_config),
+    storage: typing.Any = Depends(get_storage),
+    tracker: typing.Any = Depends(get_portfolio_tracker),
+) -> typing.Any:
     """Sync holdings and cash balance from copy-pasted text."""
     try:
         from src.sync.coordinator import SyncCoordinator
@@ -164,10 +165,10 @@ async def paste_sync_text(
 
 @router.post("/sync/browser")
 async def trigger_browser_sync(
-    config=Depends(get_config),
-    storage=Depends(get_storage),
-    tracker=Depends(get_portfolio_tracker),
-):
+    config: typing.Any = Depends(get_config),
+    storage: typing.Any = Depends(get_storage),
+    tracker: typing.Any = Depends(get_portfolio_tracker),
+) -> typing.Any:
     """Trigger live Playwright browser sync process."""
     try:
         import asyncio
@@ -195,7 +196,7 @@ async def trigger_browser_sync(
 
 
 @router.get("/sync/status")
-async def get_sync_status(config=Depends(get_config), storage=Depends(get_storage)):
+async def get_sync_status(config: typing.Any = Depends(get_config), storage: typing.Any = Depends(get_storage)) -> typing.Any:
     """Retrieve last sync log and settings."""
     try:
         logs = storage.get_sync_logs(limit=1)
@@ -228,7 +229,7 @@ async def get_sync_status(config=Depends(get_config), storage=Depends(get_storag
 
 
 @router.get("/sync/history")
-async def get_sync_history(storage=Depends(get_storage)):
+async def get_sync_history(storage: typing.Any = Depends(get_storage)) -> typing.Any:
     """Retrieve list of recent sync logs."""
     try:
         logs = storage.get_sync_logs(limit=20)
@@ -250,7 +251,7 @@ async def get_sync_history(storage=Depends(get_storage)):
 
 
 @router.get("/sync/pending")
-async def get_pending_trades(storage=Depends(get_storage)):
+async def get_pending_trades(storage: typing.Any = Depends(get_storage)) -> typing.Any:
     """Retrieve all pending verification trades parsed from statements."""
     try:
         trades = storage.get_pending_trades()
@@ -280,10 +281,10 @@ from src.dashboard.deps import get_portfolio_valuator
 @router.post("/sync/pending/{trade_id}/approve")
 async def approve_pending_trade(
     trade_id: str,
-    storage=Depends(get_storage),
-    tracker=Depends(get_portfolio_tracker),
-    valuator=Depends(get_portfolio_valuator),
-):
+    storage: typing.Any = Depends(get_storage),
+    tracker: typing.Any = Depends(get_portfolio_tracker),
+    valuator: typing.Any = Depends(get_portfolio_valuator),
+) -> typing.Any:
     """Approve a pending trade and log it into trade history."""
     try:
         trades = storage.get_pending_trades()
@@ -324,9 +325,9 @@ async def approve_pending_trade(
 @router.post("/sync/pending/{trade_id}/reject")
 async def reject_pending_trade(
     trade_id: str,
-    storage=Depends(get_storage),
-    valuator=Depends(get_portfolio_valuator),
-):
+    storage: typing.Any = Depends(get_storage),
+    valuator: typing.Any = Depends(get_portfolio_valuator),
+) -> typing.Any:
     """Reject a pending trade."""
     try:
         storage.update_pending_trade_status(trade_id, "rejected")
@@ -339,7 +340,7 @@ async def reject_pending_trade(
 
 
 @router.post("/sync/config")
-async def save_sync_config(req: SyncConfigRequest, config=Depends(get_config)):
+async def save_sync_config(req: SyncConfigRequest, config: typing.Any = Depends(get_config)) -> typing.Any:
     """Save IMAP and sync configuration."""
     try:
         config.sync.imap_host = req.imap_host

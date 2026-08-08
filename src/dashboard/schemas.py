@@ -45,7 +45,7 @@ class TradeRequest(BaseModel):
 
     @field_validator("quantity", "price")
     @classmethod
-    def validate_decimal(cls, v):
+    def validate_decimal(cls, v: str) -> str:
         from decimal import InvalidOperation
 
         try:

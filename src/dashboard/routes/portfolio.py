@@ -1,3 +1,4 @@
+import typing
 import logging
 from decimal import Decimal
 
@@ -13,8 +14,8 @@ router = APIRouter()
 
 @router.get("/portfolio", response_model=PortfolioResponse)
 async def get_portfolio(
-    valuator=Depends(get_portfolio_valuator), storage=Depends(get_storage)
-):
+    valuator: typing.Any = Depends(get_portfolio_valuator), storage: typing.Any = Depends(get_storage)
+) -> typing.Any:
     """Get current portfolio summary."""
     try:
         summary = valuator.get_portfolio_summary()
@@ -57,7 +58,7 @@ async def get_portfolio(
 
 
 @router.get("/performance")
-async def get_performance(days: int = 30, storage=Depends(get_storage)):
+async def get_performance(days: int = 30, storage: typing.Any = Depends(get_storage)) -> typing.Any:
     """Get portfolio performance history for charting."""
     try:
         snapshots = storage.get_portfolio_snapshots()
@@ -79,7 +80,7 @@ async def get_performance(days: int = 30, storage=Depends(get_storage)):
 
 
 @router.get("/balance")
-async def get_balance(storage=Depends(get_storage)):
+async def get_balance(storage: typing.Any = Depends(get_storage)) -> typing.Any:
     try:
         return {"balance": str(storage.get_cash_balance())}
     except Exception as e:
@@ -88,7 +89,7 @@ async def get_balance(storage=Depends(get_storage)):
 
 
 @router.post("/balance")
-async def set_balance(data: dict, storage=Depends(get_storage)):
+async def set_balance(data: dict[typing.Any, typing.Any], storage: typing.Any = Depends(get_storage)) -> typing.Any:
     try:
         new_balance = Decimal(str(data.get("amount", 0)))
         if new_balance < 0:
@@ -110,7 +111,7 @@ from src.dashboard.schemas import TradeRequest
 
 
 @router.post("/trades")
-async def record_trade(trade: TradeRequest, tracker=Depends(get_portfolio_tracker)):
+async def record_trade(trade: TradeRequest, tracker: typing.Any = Depends(get_portfolio_tracker)) -> typing.Any:
     """Log a manual trade."""
     try:
         from datetime import datetime
@@ -150,7 +151,7 @@ async def record_trade(trade: TradeRequest, tracker=Depends(get_portfolio_tracke
 
 
 @router.get("/trades")
-async def get_trades_list(tracker=Depends(get_portfolio_tracker)):
+async def get_trades_list(tracker: typing.Any = Depends(get_portfolio_tracker)) -> typing.Any:
     """Get all historical trades."""
     try:
         trades = tracker.get_trade_history()

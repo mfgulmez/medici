@@ -1,3 +1,4 @@
+import typing
 import logging
 import os
 
@@ -28,7 +29,7 @@ class BacktestRequest(BaseModel):
     inflation_annual_rate: float = 0.50
 
     @model_validator(mode="after")
-    def check_dates(self):
+    def check_dates(self) -> typing.Any:
         from datetime import datetime
 
         try:
@@ -42,7 +43,7 @@ class BacktestRequest(BaseModel):
 
     @field_validator("cash_yield_rate", "inflation_annual_rate", mode="before")
     @classmethod
-    def normalize_rate(cls, v):
+    def normalize_rate(cls, v: typing.Any) -> typing.Any:
         try:
             val = float(v)
             if val > 1.0:
@@ -69,7 +70,7 @@ class OptimizeRequest(BaseModel):
     inflation_annual_rate: float = 0.50
 
     @model_validator(mode="after")
-    def check_dates(self):
+    def check_dates(self) -> typing.Any:
         from datetime import datetime
 
         try:
@@ -83,7 +84,7 @@ class OptimizeRequest(BaseModel):
 
     @field_validator("cash_yield_rate", "inflation_annual_rate", mode="before")
     @classmethod
-    def normalize_rate(cls, v):
+    def normalize_rate(cls, v: typing.Any) -> typing.Any:
         try:
             val = float(v)
             if val > 1.0:
@@ -94,7 +95,7 @@ class OptimizeRequest(BaseModel):
 
 
 @router.get("/backtest/report/{report_name}")
-def get_backtest_report(report_name: str):
+def get_backtest_report(report_name: str) -> typing.Any:
     """Serve backtest HTML report."""
     if ".." in report_name or "/" in report_name or "\\" in report_name:
         raise HTTPException(status_code=400, detail="Invalid report name.")
@@ -117,17 +118,17 @@ def get_backtest_report(report_name: str):
 
 
 @router.post("/backtest/run")
-def run_backtest(req: BacktestRequest, backtest_service=Depends(get_backtest_service)):
+def run_backtest(req: BacktestRequest, backtest_service: typing.Any = Depends(get_backtest_service)) -> typing.Any:
     return backtest_service.run_backtest(req)
 
 
 @router.post("/optimize/run")
-def run_optimize(req: OptimizeRequest, backtest_service=Depends(get_backtest_service)):
+def run_optimize(req: OptimizeRequest, backtest_service: typing.Any = Depends(get_backtest_service)) -> typing.Any:
     return backtest_service.run_optimization(req)
 
 
 @router.get("/backtest/history")
-def list_backtest_history(limit: int = 20):
+def list_backtest_history(limit: int = 20) -> typing.Any:
     """List saved backtest results from JSON store."""
     from src.backtest.result_store import BacktestResultStore, _sanitize_floats
 
@@ -138,7 +139,7 @@ def list_backtest_history(limit: int = 20):
 
 
 @router.get("/backtest/result/{result_id}")
-def get_backtest_result(result_id: str):
+def get_backtest_result(result_id: str) -> typing.Any:
     """Get full details of a saved backtest result."""
     from src.backtest.result_store import BacktestResultStore, _sanitize_floats
 
@@ -152,7 +153,7 @@ def get_backtest_result(result_id: str):
 
 
 @router.get("/backtest/compare")
-def compare_backtest_results(id1: str, id2: str):
+def compare_backtest_results(id1: str, id2: str) -> typing.Any:
     """Compare two saved backtest results and return metric deltas."""
     from src.backtest.result_store import BacktestResultStore, _sanitize_floats
 
@@ -166,18 +167,18 @@ def compare_backtest_results(id1: str, id2: str):
 
 
 class CSVExportRequest(BaseModel):
-    trades: list[dict]
+    trades: list[dict[typing.Any, typing.Any]]
 
 
 @router.post("/backtest/export/csv")
-def export_trades_csv(req: CSVExportRequest):
+def export_trades_csv(req: CSVExportRequest) -> typing.Any:
     """Export trade log as CSV file download."""
     import csv
     import io
 
     from fastapi.responses import StreamingResponse
 
-    def iter_csv():
+    def iter_csv() -> typing.Generator[bytes, None, None]:
         output = io.StringIO()
         writer = csv.writer(output)
         writer.writerow(

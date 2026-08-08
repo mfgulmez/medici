@@ -1,43 +1,44 @@
+from typing import Any
 from fastapi import Request
 
 
-def get_portfolio_valuator(request: Request):
+def get_portfolio_valuator(request: Request) -> Any:
     return request.app.state.portfolio_valuator
 
 
-def get_signal_engine(request: Request):
+def get_signal_engine(request: Request) -> Any:
     return request.app.state.signal_engine
 
 
-def get_storage(request: Request):
+def get_storage(request: Request) -> Any:
     return request.app.state.storage
 
 
-def get_market_service(request: Request):
+def get_market_service(request: Request) -> Any:
     return request.app.state.market_service
 
 
-def get_portfolio_tracker(request: Request):
+def get_portfolio_tracker(request: Request) -> Any:
     return request.app.state.portfolio_tracker
 
 
-def get_rebalancer(request: Request):
+def get_rebalancer(request: Request) -> Any:
     return request.app.state.rebalancer
 
 
-def get_config(request: Request):
+def get_config(request: Request) -> Any:
     return request.app.state.config
 
 
-def get_kap_adapter(request: Request):
+def get_kap_adapter(request: Request) -> Any:
     return getattr(request.app.state, "kap_adapter", None)
 
 
-def get_kap_analyzer(request: Request):
+def get_kap_analyzer(request: Request) -> Any:
     return getattr(request.app.state, "kap_analyzer", None)
 
 
-def get_notification_service(request: Request):
+def get_notification_service(request: Request) -> Any:
     return getattr(request.app.state, "notification_service", None)
 
 
@@ -45,11 +46,11 @@ from fastapi import Depends
 
 
 def get_signal_service(
-    engine=Depends(get_signal_engine),
-    storage=Depends(get_storage),
-    valuator=Depends(get_portfolio_valuator),
-    rebalancer=Depends(get_rebalancer),
-):
+    engine: Any = Depends(get_signal_engine),
+    storage: Any = Depends(get_storage),
+    valuator: Any = Depends(get_portfolio_valuator),
+    rebalancer: Any = Depends(get_rebalancer),
+) -> Any:
     from src.services.signals import SignalApplicationService
 
     return SignalApplicationService(
@@ -58,8 +59,8 @@ def get_signal_service(
 
 
 def get_backtest_service(
-    config=Depends(get_config), market_service=Depends(get_market_service)
-):
+    config: Any = Depends(get_config), market_service: Any = Depends(get_market_service)
+) -> Any:
     from src.services.backtest import BacktestService
 
     return BacktestService(config=config, market_service=market_service)
