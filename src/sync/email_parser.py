@@ -1,5 +1,6 @@
 import email
 import imaplib
+import typing
 import io
 import logging
 import re
@@ -36,7 +37,7 @@ class EmailStatementParser:
         downloads PDF attachments, and marks the emails as read.
         Returns a list of tuples: (filename, pdf_content_bytes).
         """
-        attachments = []
+        attachments: list[tuple[str, bytes]] = []
         if not self.username or not self.password:
             logger.warning("Email parser credentials not configured.")
             return attachments
@@ -90,7 +91,8 @@ class EmailStatementParser:
 
                                 if decoded_filename.lower().endswith((".pdf", ".xml")):
                                     file_data = part.get_payload(decode=True)
-                                    attachments.append((decoded_filename, file_data))
+                                    if isinstance(file_data, bytes):
+                                        attachments.append((decoded_filename, file_data))
 
                 # Mark email as read / seen
                 mail.store(mail_id, "+FLAGS", "\\Seen")
@@ -402,14 +404,14 @@ class EmailStatementParser:
             content = xml_bytes.decode("utf-8", errors="ignore")
             root = ET.fromstring(content)
 
-            def find_val(elem, local_name):
+            def find_val(elem: typing.Any, local_name: str) -> str | None:
                 for child in elem:
                     if child.tag.split("}")[-1] == local_name:
-                        return child.text
+                        return str(child.text) if child.text else None
                 return None
 
-            def find_all_elems(elem, local_name):
-                res = []
+            def find_all_elems(elem: typing.Any, local_name: str) -> list[typing.Any]:
+                res: list[typing.Any] = []
                 for child in elem:
                     if child.tag.split("}")[-1] == local_name:
                         res.append(child)

@@ -3,13 +3,15 @@ import subprocess
 import sys
 import time
 
-from playwright.sync_api import sync_playwright
+from typing import Any, TextIO
+
+from playwright.sync_api import sync_playwright, Page
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
 from src.sync.browser_sync import _find_chrome_path
 
 
-def safe_print(msg):
+def safe_print(msg: Any) -> None:
     try:
         print(msg)
     except Exception:
@@ -19,7 +21,7 @@ def safe_print(msg):
             pass
 
 
-def main():
+def main() -> None:
     chrome_path = _find_chrome_path()
     if not chrome_path:
         safe_print("Chrome not found!")
@@ -158,7 +160,7 @@ def main():
             chrome_proc.terminate()
 
 
-def _dump_all_elements(page, f):
+def _dump_all_elements(page: Page, f: TextIO) -> None:
     for idx, frame in enumerate([page] + list(page.frames)):
         f.write(f"<h3>Frame {idx}: {frame.url}</h3>\n")
         try:

@@ -442,7 +442,7 @@ class TextStatementParser:
             return None
 
         idx = len(tokens) - 1
-        num_tokens = []
+        num_tokens: list[str] = []
         while idx >= 0 and self._is_numeric_or_unit(tokens[idx]):
             t = tokens[idx].strip().upper()
             if t not in (
@@ -751,7 +751,7 @@ class TextStatementParser:
         return holdings, cash_balance
 
     def parse_text_statement(self, raw_text: str) -> ParsedPortfolio:
-        holdings = []
+        holdings: list[ParsedHolding] = []
         cash_balance = Decimal("0")
         statement_date = datetime.now()
 

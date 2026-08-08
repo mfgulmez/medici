@@ -10,6 +10,7 @@ from datetime import datetime
 from decimal import Decimal
 
 from src.sync.models import ParsedPortfolio
+from typing import Optional, Any
 
 logger = logging.getLogger(__name__)
 
@@ -49,12 +50,12 @@ def _find_chrome_path() -> str | None:
     return None
 
 
-def _human_delay(min_s: float = 0.3, max_s: float = 1.0):
+def _human_delay(min_s: float = 0.3, max_s: float = 1.0) -> None:
     """Sleep for a random human-like duration."""
     time.sleep(random.uniform(min_s, max_s))
 
 
-def _human_type(locator, text: str, delay_min: int = 60, delay_max: int = 140):
+def _human_type(locator: Any, text: str, delay_min: int = 60, delay_max: int = 140) -> None:
     """Type text character by character with random human-like delays."""
     for char in text:
         locator.press(char, delay=random.randint(delay_min, delay_max))
@@ -91,7 +92,7 @@ class BrowserStatementScraper:
         self.chrome_profile_dir = chrome_profile_dir or os.path.abspath(
             _DEFAULT_PROFILE_DIR
         )
-        self._chrome_process = None
+        self._chrome_process: Optional[subprocess.Popen[bytes]] = None
         atexit.register(self._cleanup_chrome)
 
     def _parse_turkish_number(self, val_str: str) -> Decimal:
@@ -99,7 +100,7 @@ class BrowserStatementScraper:
 
         return parse_turkish_number(str(val_str))
 
-    def _extract_all_text(self, context) -> str:
+    def _extract_all_text(self, context: Any) -> str:
         """Extracts text from all open pages and nested iframes in browser context."""
         texts = []
         js_extract = """
@@ -170,7 +171,7 @@ class BrowserStatementScraper:
             logger.error(f"Chrome başlatılamadı: {e}")
             return False
 
-    def _cleanup_chrome(self):
+    def _cleanup_chrome(self) -> None:
         """Terminate the Chrome process we launched."""
         if self._chrome_process:
             try:
@@ -183,7 +184,7 @@ class BrowserStatementScraper:
                     pass
             self._chrome_process = None
 
-    def _connect_cdp(self, p, port: int = 9222):
+    def _connect_cdp(self, p: Any, port: int = 9222) -> tuple[Any, Any, Any]:
         """Connect to Chrome via CDP and return (browser, context, page)."""
         browser = p.chromium.connect_over_cdp(f"http://localhost:{port}")
         context = (
@@ -194,7 +195,7 @@ class BrowserStatementScraper:
         page = context.new_page()
         return browser, context, page
 
-    def _launch_stealth(self, p):
+    def _launch_stealth(self, p: Any) -> tuple[Any, Any, Any]:
         """Launch Playwright Chromium with stealth patches and persistent context."""
         os.makedirs(self.chrome_profile_dir, exist_ok=True)
 
@@ -233,7 +234,7 @@ class BrowserStatementScraper:
         page = context.pages[0] if context.pages else context.new_page()
         return None, context, page  # No separate browser object for persistent context
 
-    def _fill_credentials(self, context, update_status) -> bool:
+    def _fill_credentials(self, context: Any, update_status: Callable[[str], None]) -> bool:
         """Find and fill login fields with human-like typing. Returns True if filled."""
         filled = False
         has_captcha = False
@@ -322,7 +323,7 @@ class BrowserStatementScraper:
 
         return filled
 
-    def _wait_for_login(self, context, update_status, max_wait: int = 180) -> bool:
+    def _wait_for_login(self, context: Any, update_status: Callable[[str], None], max_wait: int = 180) -> bool:
         """Wait for successful login detection. Returns True if logged in."""
         start_time = time.time()
 
@@ -358,7 +359,7 @@ class BrowserStatementScraper:
 
         return False
 
-    def _dump_navigation(self, context, output_file):
+    def _dump_navigation(self, context: Any, output_file: Any) -> None:
         """Dump all page URLs, links, and menu items for diagnostics."""
         output_file.write("\n=== PAGE URLs ===\n")
         for idx, pg in enumerate(context.pages):
@@ -407,7 +408,7 @@ class BrowserStatementScraper:
                 except Exception:
                     pass
 
-    def _js_click_by_id(self, target, element_id: str, timeout: float = 3.0) -> bool:
+    def _js_click_by_id(self, target: Any, element_id: str, timeout: float = 3.0) -> bool:
         """Click a DOM element by its ID using JavaScript. Works even if element is not visible.
         Returns True if the element was found and clicked."""
         try:
@@ -421,12 +422,12 @@ class BrowserStatementScraper:
             }""",
                 element_id,
             )
-            return result
+            return bool(result)
         except Exception as e:
             logger.debug(f"JS click by ID '{element_id}' failed: {e}")
             return False
 
-    def _js_click_by_text(self, target, text: str, tag_filter: str = None) -> bool:
+    def _js_click_by_text(self, target: Any, text: str, tag_filter: Optional[str] = None) -> bool:
         """Click a DOM element by its text content using JavaScript.
         Optionally filter by tag name. Works even if element is not visible."""
         try:
@@ -453,12 +454,12 @@ class BrowserStatementScraper:
             }}""",
                 {"text": text, "tagCond": tag_filter or ""},
             )
-            return result
+            return bool(result)
         except Exception as e:
             logger.debug(f"JS click by text '{text}' failed: {e}")
             return False
 
-    def _open_side_menu(self, context) -> bool:
+    def _open_side_menu(self, context: Any) -> bool:
         """Try to open the left side menu panel by clicking the hamburger icon."""
         for pg in context.pages:
             targets = [pg] + list(pg.frames)
@@ -523,7 +524,7 @@ class BrowserStatementScraper:
                     logger.debug(f"Error opening side menu in {target.url}: {e}")
         return False
 
-    def _navigate_to_portfolio(self, context, update_status) -> bool:
+    def _navigate_to_portfolio(self, context: Any, update_status: Callable[[str], None]) -> bool:
         """Navigate to Yatırım > Yatırım Fonu > Fon Portföyüm(Yeni) using exact DOM IDs.
         Returns True if navigation succeeded."""
 
@@ -699,7 +700,7 @@ class BrowserStatementScraper:
             )
             return False
 
-    def _navigate_to_accounts(self, context, update_status) -> bool:
+    def _navigate_to_accounts(self, context: Any, update_status: Callable[[str], None]) -> bool:
         """Navigate to Hesaplarım > Hesap Bilgilerim to get cash balance.
         Returns True if navigation succeeded."""
 
@@ -799,7 +800,7 @@ class BrowserStatementScraper:
             update_status("⚠️ 'Hesap Bilgilerim' bulunamadı.")
             return False
 
-    def _extract_cash_from_page(self, context) -> Decimal:
+    def _extract_cash_from_page(self, context: Any) -> Decimal:
         """Extract Vadesiz TL cash balance from the current page text."""
         import re
 
@@ -849,7 +850,7 @@ class BrowserStatementScraper:
         logger.info(f"[BrowserScraper] Extracted cash balance: {cash_balance} TL")
         return cash_balance
 
-    def _dump_raw_text(self, context, update_status, label: str = ""):
+    def _dump_raw_text(self, context: Any, update_status: Callable[[str], None], label: str = "") -> None:
         """Dump raw text from all pages/frames to a diagnostics file."""
         suffix = f"_{label}" if label else ""
         dump_path = os.path.join(
@@ -898,7 +899,7 @@ class BrowserStatementScraper:
         except Exception as e:
             logger.warning(f"Could not dump raw text: {e}")
 
-    def _expand_investment_account_row(self, context) -> bool:
+    def _expand_investment_account_row(self, context: Any) -> bool:
         """Safely expand ONLY the Yatırım TL / Investment account row on Hesaplarım page.
         Returns True if the row was expanded (expander clicked)."""
         import time
@@ -975,7 +976,7 @@ class BrowserStatementScraper:
                     pass
         return False
 
-    def _click_hesap_detayi(self, context) -> bool:
+    def _click_hesap_detayi(self, context: Any) -> bool:
         """After expanding the investment row, wait for the 'Hesap Detayı' button to appear and click it.
         Returns True if clicked successfully."""
         import time
@@ -1024,7 +1025,7 @@ class BrowserStatementScraper:
         logger.debug("Could not click Hesap Detayı on any frame.")
         return False
 
-    def _extract_investment_detail_from_iframe(self, context) -> str:
+    def _extract_investment_detail_from_iframe(self, context: Any) -> str:
         """Extract text from the 'icerik' iframe's srcdoc content.
         The investment detail page loads into iframe#icerik as srcdoc HTML."""
         for pg in context.pages:
@@ -1073,11 +1074,11 @@ class BrowserStatementScraper:
                         
                         return '';
                     }""")
-                    if text and len(text.strip()) > 50:
+                    if text and len(str(text).strip()) > 50:
                         logger.info(
-                            f"[BrowserScraper] ✅ Extracted investment detail text ({len(text)} chars) from iframe"
+                            f"[BrowserScraper] ✅ Extracted investment detail text ({len(str(text))} chars) from iframe"
                         )
-                        return text
+                        return str(text)
                 except Exception as e:
                     logger.debug(f"Could not extract iframe text: {e}")
 
@@ -1090,14 +1091,14 @@ class BrowserStatementScraper:
                     )
                     if ft and "Mevcut Adet" in ft:
                         logger.info(
-                            f"[BrowserScraper] ✅ Extracted investment detail text ({len(ft)} chars) from playwright frame"
+                            f"[BrowserScraper] ✅ Extracted investment detail text ({len(str(ft))} chars) from playwright frame"
                         )
-                        return ft
+                        return str(ft)
                 except Exception:
                     pass
         return ""
 
-    def _scan_portfolio(self, context, update_status):
+    def _scan_portfolio(self, context: Any, update_status: Callable[[str], None]) -> tuple[list[Any], Decimal]:
         """Scan portfolio and account data:
         1. Read cash balance from Hesaplarım > Hesap Bilgilerim
         2. Expand Yatırım TL row and click 'Hesap Detayı' to open investment detail iframe
@@ -1203,12 +1204,12 @@ class BrowserStatementScraper:
     ) -> ParsedPortfolio:
         from playwright.sync_api import sync_playwright
 
-        def update_status(msg: str):
+        def update_status(msg: str) -> None:
             logger.info(f"[BrowserScraper] {msg}")
             if status_callback:
                 status_callback(msg)
 
-        holdings = []
+        holdings: list[Any] = []
         cash_balance = Decimal("0")
         statement_date = datetime.now()
         browser = None

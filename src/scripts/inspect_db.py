@@ -2,7 +2,8 @@ import pathlib
 import sqlite3
 import sys
 
-sys.stdout.reconfigure(encoding="utf-8")
+if hasattr(sys.stdout, "reconfigure"):
+    getattr(sys.stdout, "reconfigure")(encoding="utf-8")
 
 # Resolve path relative to this script: src/scripts/inspect_db.py -> root -> data/medici.db
 PROJECT_ROOT = pathlib.Path(__file__).resolve().parents[2]

@@ -1,5 +1,6 @@
 import logging
 import uuid
+import typing
 from datetime import datetime
 from decimal import Decimal
 
@@ -8,7 +9,7 @@ from src.persistence.adapters.sqlite_adapter import SQLiteAdapter
 from src.portfolio.tracker import PortfolioTracker
 from src.sync.email_parser import EmailStatementParser
 from src.sync.excel_parser import ExcelStatementParser
-from src.sync.models import ParsedPortfolio, PendingTrade, SyncLog, SyncResult
+from src.sync.models import ParsedPortfolio, PendingTrade, SyncLog, SyncResult, ReconciliationReport
 from src.sync.reconciler import Reconciler
 from src.sync.text_parser import TextStatementParser
 
@@ -95,12 +96,12 @@ class SyncCoordinator:
             local_holdings = self.storage.get_holdings()
             local_cash = Decimal(str(self.storage.get_cash_balance()))
             local_trades = self.storage.get_trades()
-            pending_trades = self.storage.get_pending_trades()
+            pending_trades = self.storage.get_pending_trades() or []
         except Exception as e:
             err_msg = f"Failed fetching local portfolio state: {str(e)}"
             errors.append(err_msg)
             return SyncResult(
-                status="error", timestamp=started_at, report=None, errors=errors
+                status="error", timestamp=started_at, report=ReconciliationReport(), errors=errors
             )
 
         # Get latest parsed portfolio snapshot if any
@@ -225,7 +226,7 @@ class SyncCoordinator:
             status=status, timestamp=completed_at, report=report, errors=errors
         )
 
-    def run_browser_sync(self, status_callback=None) -> SyncResult:
+    def run_browser_sync(self, status_callback: typing.Any = None) -> SyncResult:
         """
         Launches live Playwright browser scraper, waits for 2FA approval, scrapes accounts & portfolio,
         reconciles against DB, and applies changes.
@@ -246,7 +247,7 @@ class SyncCoordinator:
             return SyncResult(
                 status="error",
                 timestamp=started_at,
-                report=None,
+                report=ReconciliationReport(),
                 errors=[
                     "Tarayıcı eşitlemesi başarısız oldu veya portföy verisi okunamadı."
                 ],
@@ -266,7 +267,7 @@ class SyncCoordinator:
             return SyncResult(
                 status="error",
                 timestamp=started_at,
-                report=None,
+                report=ReconciliationReport(),
                 errors=[f"Dosya okunamadı veya geçerli döküm bulunamadı: {filename}"],
             )
 
@@ -282,7 +283,7 @@ class SyncCoordinator:
             return SyncResult(
                 status="error",
                 timestamp=started_at,
-                report=None,
+                report=ReconciliationReport(),
                 errors=[
                     "Yapıştırılan metinde geçerli fon veya nakit bakiyesi bulunamadı."
                 ],
@@ -303,12 +304,12 @@ class SyncCoordinator:
             local_holdings = self.storage.get_holdings()
             local_cash = Decimal(str(self.storage.get_cash_balance()))
             local_trades = self.storage.get_trades()
-            pending_trades = self.storage.get_pending_trades()
+            pending_trades = self.storage.get_pending_trades() or []
         except Exception as e:
             return SyncResult(
                 status="error",
                 timestamp=started_at,
-                report=None,
+                report=ReconciliationReport(),
                 errors=[f"Local DB error: {e}"],
             )
 
@@ -338,7 +339,7 @@ class SyncCoordinator:
         parsed_map = {h.asset_code: h for h in parsed.holdings}
         local_map = {lh.asset_code: lh for lh in local_holdings}
 
-        def handle_trade(asset_code, asset_type, action, quantity, price):
+        def handle_trade(asset_code: str, asset_type: AssetType, action: TradeAction, quantity: Decimal, price: Decimal) -> None:
             nonlocal pending_count
             if self.config.auto_apply_trades:
                 try:

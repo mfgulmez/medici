@@ -1,5 +1,6 @@
 import io
 import logging
+import typing
 import re
 from datetime import datetime
 from decimal import Decimal
@@ -18,7 +19,7 @@ class ExcelStatementParser:
     Extracts holdings list (ticker, quantity, cost, current nav) and cash balance.
     """
 
-    def _parse_turkish_number(self, val) -> Decimal:
+    def _parse_turkish_number(self, val: typing.Any) -> Decimal:
         from src.core.utils import parse_turkish_number
 
         return parse_turkish_number(str(val))

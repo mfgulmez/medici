@@ -21,7 +21,7 @@ except ImportError:
     sys.exit(1)
 
 
-def fetch_yahoo_history(symbol: str, start_ts: int, end_ts: int):
+def fetch_yahoo_history(symbol: str, start_ts: int, end_ts: int) -> dict[str, Decimal]:
     url = f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?period1={start_ts}&period2={end_ts}&interval=1d"
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     try:
@@ -44,7 +44,7 @@ def fetch_yahoo_history(symbol: str, start_ts: int, end_ts: int):
         return {}
 
 
-def main():
+def main() -> None:
     db_path = os.path.join(os.path.dirname(__file__), "data", "medici.db")
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
@@ -66,7 +66,7 @@ def main():
     print(f"Backfilling from {start_date} to {end_date}")
 
     # Extract unique assets and their types
-    assets = {}
+    assets: dict[str, str] = {}
     for t in trades:
         assets[t["asset_code"]] = t["asset_type"]
 
@@ -76,7 +76,7 @@ def main():
         assets[row["asset_code"]] = row["asset_type"]
 
     # 2. Fetch Historical Prices
-    historical_prices = defaultdict(dict)
+    historical_prices: defaultdict[str, dict[str, Decimal]] = defaultdict(dict)
 
     # TEFAS Data
     tefas_funds = [
@@ -123,7 +123,7 @@ def main():
         for code in assets.keys()
         if code not in tefas_funds and code not in ("GLD", "USD", "EUR")
     ]
-    stock_histories = {}
+    stock_histories: dict[str, dict[str, Decimal]] = {}
     for stock in stocks:
         print(f"  - {stock}.IS")
         stock_histories[stock] = fetch_yahoo_history(f"{stock}.IS", start_ts, end_ts)
@@ -135,7 +135,7 @@ def main():
     current_cash = Decimal(str(cash_row["balance"])) if cash_row else Decimal("0")
 
     # Get current holdings
-    current_qty = defaultdict(Decimal)
+    current_qty: dict[str, Decimal] = defaultdict(Decimal)
     for row in current_holdings_rows:
         current_qty[row["asset_code"]] = Decimal(str(row["quantity"]))
 
@@ -152,7 +152,7 @@ def main():
     today_trades = [t for t in trades if t["date"][:10] >= today_str]
 
     running_cash = current_cash
-    running_qty = current_qty.copy()
+    running_qty: dict[str, Decimal] = current_qty.copy()
 
     for t in reversed(today_trades):
         qty = Decimal(str(t["quantity"]))
@@ -168,7 +168,7 @@ def main():
     snapshots_to_save = []
 
     last_known_usd = Decimal("33.0")
-    last_known_prices = {}
+    last_known_prices: dict[str, Decimal] = {}
 
     current_date = end_date
     while current_date >= start_date:
@@ -189,14 +189,13 @@ def main():
 
         # Calculate value
         total_value = running_cash
-        snapshot_holdings = []
-        snapshot_allocation = {}
+        snapshot_holdings: dict[str, Decimal] = {}
+        snapshot_allocation: dict[str, Decimal] = {}
 
         for asset, qty in running_qty.items():
             if qty > Decimal("0"):
-                price = last_known_prices.get(asset)
-                if not price:
-                    price = Decimal("0")
+                price = last_known_prices.get(asset) or Decimal("0")
+                if not price or price == Decimal("0"):
                     for t in trades:
                         if t["asset_code"] == asset:
                             price = Decimal(str(t["price"]))
@@ -206,28 +205,20 @@ def main():
                 total_value += value
 
                 atype = assets.get(asset, "UNKNOWN")
-                snapshot_holdings.append(
-                    {
-                        "asset_code": asset,
-                        "quantity": str(qty),
-                        "current_price": str(price),
-                        "total_value": str(value),
-                        "type": atype,
-                    }
-                )
+                snapshot_holdings[asset] = qty
                 snapshot_allocation[atype] = (
                     snapshot_allocation.get(atype, Decimal("0")) + value
                 )
 
-        alloc_str = {k: str(v) for k, v in snapshot_allocation.items()}
-        alloc_str["CASH"] = str(running_cash)
+        alloc_float = {k: float(v) for k, v in snapshot_allocation.items()}
+        alloc_float["CASH"] = float(running_cash)
 
         d_iso = current_date.isoformat() + "T18:00:00+03:00"
         snap = PortfolioSnapshot(
             timestamp=datetime.fromisoformat(d_iso),
             total_value=total_value,
             holdings=snapshot_holdings,
-            allocation=alloc_str,
+            allocation=alloc_float,
             daily_pnl=Decimal("0"),
         )
         snapshots_to_save.append(snap)

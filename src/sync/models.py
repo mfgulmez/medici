@@ -1,3 +1,4 @@
+import typing
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -64,10 +65,10 @@ class ParsedPortfolio:
 class ReconciliationReport:
     new_holdings: list[ParsedHolding] = field(default_factory=list)
     closed_holdings: list[str] = field(default_factory=list)  # list of asset codes
-    quantity_diffs: list[dict] = field(
+    quantity_diffs: list[dict[typing.Any, typing.Any]] = field(
         default_factory=list
     )  # [{'asset_code': str, 'parsed': Decimal, 'local': Decimal, 'diff': Decimal}]
-    cost_basis_diffs: list[dict] = field(
+    cost_basis_diffs: list[dict[typing.Any, typing.Any]] = field(
         default_factory=list
     )  # [{'asset_code': str, 'parsed': Decimal, 'local': Decimal, 'diff': Decimal}]
     cash_diff: Decimal = Decimal("0")  # parsed_cash - local_cash

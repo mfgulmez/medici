@@ -1,3 +1,4 @@
+import typing
 """
 Diagnostic & Dump Script for İş Bankası İnternet Şubesi / İşCep.
 Captures:
@@ -27,7 +28,7 @@ def parse_turkish_number(val_str: str) -> float:
     return float(core_parse(str(val_str)))
 
 
-def extract_tables_from_target(target) -> list:
+def extract_tables_from_target(target: typing.Any) -> list[typing.Any]:
     """Extract all table contents as structured lists of row dicts from a page or frame."""
     tables_data = []
     try:
@@ -55,7 +56,7 @@ def extract_tables_from_target(target) -> list:
     return tables_data
 
 
-def extract_accounts_from_page(target) -> list:
+def extract_accounts_from_page(target: typing.Any) -> list[typing.Any]:
     """Extract account summary cards/tables from the page context."""
     accounts = []
     try:
@@ -86,7 +87,7 @@ def extract_accounts_from_page(target) -> list:
     return accounts
 
 
-def dump_page_text(context, label, output_file):
+def dump_page_text(context: typing.Any, label: str, output_file: typing.Any) -> None:
     """Dump text from all pages and frames to text file."""
     output_file.write(f"\n{'=' * 80}\n")
     output_file.write(f"=== {label} ===\n")
@@ -114,7 +115,7 @@ def dump_page_text(context, label, output_file):
                 pass
 
 
-def click_menu_item(page, menu_id: str, text_fallback: str = "") -> bool:
+def click_menu_item(page: typing.Any, menu_id: str, text_fallback: str = "") -> bool:
     """Click a menu item by ID or text fallback across top page and all frames."""
     targets = [page] + list(page.frames)
     for target in targets:
@@ -146,7 +147,7 @@ def click_menu_item(page, menu_id: str, text_fallback: str = "") -> bool:
     return False
 
 
-def open_side_menu(page):
+def open_side_menu(page: typing.Any) -> None:
     """Open or force display side menu if present."""
     targets = [page] + list(page.frames)
     for target in targets:
@@ -162,7 +163,7 @@ def open_side_menu(page):
             pass
 
 
-def extract_transactions_from_target(target) -> list:
+def extract_transactions_from_target(target: typing.Any) -> list[typing.Any]:
     """Extract transaction history (Hesap Hareketleri) rows from target frame or page."""
     transactions = []
     try:
@@ -199,7 +200,7 @@ def extract_transactions_from_target(target) -> list:
     return transactions
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(description="İşBank DOM & Account Dump Tool")
     parser.add_argument(
         "--port", type=int, default=9222, help="Chrome CDP port (default: 9222)"

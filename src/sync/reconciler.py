@@ -3,6 +3,8 @@ from decimal import Decimal
 
 from src.core.models import Holding, Trade
 from src.sync.models import ParsedHolding, ParsedTrade, ReconciliationReport
+from typing import Optional
+import typing
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +30,7 @@ class Reconciler:
         local_cash: Decimal,
         parsed_trades: list[ParsedTrade],
         local_trades: list[Trade],
-        pending_trades: list = None,
+        pending_trades: Optional[list[typing.Any]] = None,
     ) -> ReconciliationReport:
         """
         Runs full reconciliation pipeline between bank data and local tracking state.
@@ -83,7 +85,7 @@ class Reconciler:
         unmatched_trades = []
 
         # Deduplicate parsed trades first
-        deduped_parsed_trades = []
+        deduped_parsed_trades: list[ParsedTrade] = []
         for p_trade in parsed_trades:
             dup = False
             for existing in deduped_parsed_trades:

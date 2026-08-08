@@ -17,7 +17,7 @@ with sync_playwright() as p:
     page.goto("https://www.isbank.com.tr/Internet/", wait_until="domcontentloaded")
     time.sleep(3)
 
-    for idx, target in enumerate([page] + page.frames):
+    for idx, target in enumerate([page] + list(page.frames)):
         inputs = target.query_selector_all(
             'input[type="text"], input[type="password"], input:not([type="hidden"])'
         )
