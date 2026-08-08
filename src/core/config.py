@@ -3,6 +3,7 @@ import os
 from dataclasses import asdict, dataclass, field
 from decimal import Decimal
 from enum import Enum
+import typing
 
 from .models import AllocationTarget, AssetType, MarketRegime
 
@@ -260,15 +261,15 @@ class AppConfig:
 
 
 class ConfigEncoder(json.JSONEncoder):
-    def default(self, obj):
+    def default(self, obj: typing.Any) -> typing.Any:
         if isinstance(obj, Decimal):
             return str(obj)
         if isinstance(obj, Enum):
             return obj.value
         return super().default(obj)
 
-    def encode(self, obj):
-        def _convert_enum_keys(o):
+    def encode(self, obj: typing.Any) -> str:
+        def _convert_enum_keys(o: typing.Any) -> typing.Any:
             if isinstance(o, Enum):
                 return o.value
             elif isinstance(o, dict):
@@ -289,7 +290,7 @@ class ConfigEncoder(json.JSONEncoder):
         return super().encode(_convert_enum_keys(obj))
 
 
-def _decode_config(dct):
+def _decode_config(dct: typing.Any) -> typing.Any:
     if "initial_capital" in dct:
         dct["initial_capital"] = Decimal(str(dct["initial_capital"]))
 
@@ -420,7 +421,7 @@ def save_config(config: AppConfig, path: str) -> None:
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
 
     # Pre-process enum keys before passing to json.dump
-    def _convert_keys(obj):
+    def _convert_keys(obj: typing.Any) -> typing.Any:
         if isinstance(obj, dict):
             new_dict = {}
             for k, v in obj.items():

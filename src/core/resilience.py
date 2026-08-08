@@ -6,7 +6,7 @@ import time
 from collections.abc import Callable
 from contextlib import contextmanager
 from datetime import datetime, timedelta
-from typing import Any, Generic, TypeVar
+from typing import Any, Generic, TypeVar, Iterator
 
 _logger = logging.getLogger(__name__)
 
@@ -37,7 +37,7 @@ class CircuitBreaker:
         self.last_failure_time = 0.0
         
     @contextmanager
-    def guard(self):
+    def guard(self) -> Iterator[None]:
         """Context manager to protect a block of code."""
         if self.state == CircuitState.OPEN:
             if time.time() - self.last_failure_time > self.recovery_timeout:
@@ -53,13 +53,13 @@ class CircuitBreaker:
         else:
             self._record_success()
             
-    def _record_failure(self):
+    def _record_failure(self) -> None:
         self.failure_count += 1
         self.last_failure_time = time.time()
         if self.failure_count >= self.failure_threshold:
             self.state = CircuitState.OPEN
             
-    def _record_success(self):
+    def _record_success(self) -> None:
         self.failure_count = 0
         self.state = CircuitState.CLOSED
 
@@ -70,7 +70,7 @@ def retry_with_backoff(
     base_delay: float = 1.0,
     max_delay: float = 10.0,
     exceptions: tuple[type[Exception], ...] = (Exception,)
-):
+) -> Callable[[Callable[..., T]], Callable[..., T]]:
     """Decorator that retries a function with exponential backoff and jitter."""
     def decorator(func: Callable[..., T]) -> Callable[..., T]:
         @functools.wraps(func)

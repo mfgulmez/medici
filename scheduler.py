@@ -1,3 +1,4 @@
+import typing
 """
 Medici — Scheduler
 
@@ -30,7 +31,7 @@ logger = logging.getLogger("scheduler")
 class MediciScheduler:
     """Manages scheduled investment tracking tasks."""
 
-    def __init__(self, components: dict):
+    def __init__(self, components: dict[typing.Any, typing.Any]):
         self._market = components["market_service"]
         self._tracker = components["tracker"]
         self._valuator = components["valuator"]
@@ -47,7 +48,7 @@ class MediciScheduler:
 
         self._regime_detector = CompositeRegimeDetector()
 
-    def fetch_and_cache_prices(self):
+    def fetch_and_cache_prices(self) -> None:
         """Fetch current market data and cache price snapshots."""
         logger.info("Fetching market data...")
         try:
@@ -71,7 +72,7 @@ class MediciScheduler:
         except Exception as e:
             logger.error(f"Failed to fetch market data: {e}")
 
-    def take_portfolio_snapshot(self):
+    def take_portfolio_snapshot(self) -> None:
         """Save a portfolio snapshot for performance tracking."""
         logger.info("Taking portfolio snapshot...")
         try:
@@ -81,7 +82,7 @@ class MediciScheduler:
         except Exception as e:
             logger.error(f"Failed to take portfolio snapshot: {e}")
 
-    def evaluate_signals(self):
+    def evaluate_signals(self) -> None:
         """Run signal evaluation on all holdings."""
         logger.info("Evaluating signals...")
         try:
@@ -251,7 +252,7 @@ class MediciScheduler:
         except Exception as e:
             logger.error(f"Signal evaluation failed: {e}")
 
-    def check_kap_disclosures(self):
+    def check_kap_disclosures(self) -> None:
         """Fetch and evaluate recent KAP disclosures."""
         if not self._config.kap.enabled:
             return
@@ -318,7 +319,7 @@ class MediciScheduler:
         except Exception as e:
             logger.error(f"KAP disclosures check failed: {e}")
 
-    def send_daily_report(self):
+    def send_daily_report(self) -> None:
         """Send daily portfolio summary email."""
         logger.info("Sending daily report...")
         try:
@@ -329,7 +330,7 @@ class MediciScheduler:
         except Exception as e:
             logger.error(f"Failed to send daily report: {e}")
 
-    def send_weekly_report(self):
+    def send_weekly_report(self) -> None:
         """Send weekly performance report."""
         logger.info("Sending weekly report...")
         try:
@@ -340,7 +341,7 @@ class MediciScheduler:
         except Exception as e:
             logger.error(f"Failed to send weekly report: {e}")
 
-    def check_rebalance(self):
+    def check_rebalance(self) -> None:
         """Check if portfolio needs rebalancing and alert if so."""
         logger.info("Checking rebalance...")
         try:
@@ -365,7 +366,7 @@ class MediciScheduler:
         except Exception as e:
             logger.error(f"Rebalance check failed: {e}")
 
-    def run_all(self):
+    def run_all(self) -> None:
         """Run all tasks once (for Task Scheduler single-shot mode)."""
         logger.info("=== Running all scheduled tasks ===")
         self.fetch_and_cache_prices()
@@ -376,7 +377,7 @@ class MediciScheduler:
         logger.info("=== All tasks complete ===")
 
 
-def main():
+def main() -> None:
     """Run the scheduler tasks once."""
     config = load_config(CONFIG_PATH)
     components = build_app(config)

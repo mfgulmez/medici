@@ -10,6 +10,7 @@ import logging
 import os
 import sys
 from contextlib import asynccontextmanager
+from typing import Any, AsyncGenerator, AsyncIterator
 
 from fastapi import FastAPI
 
@@ -56,7 +57,7 @@ logger = logging.getLogger(__name__)
 CONFIG_PATH = os.path.join(os.path.dirname(__file__), "config", "settings.json")
 
 
-def _audit_env_file():
+def _audit_env_file() -> None:
     """Audit .env file permissions."""
     env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
     if os.path.exists(env_path):
@@ -68,7 +69,7 @@ def _audit_env_file():
             logger.error(f"Error checking .env file permissions: {e}")
 
 
-def build_app(config: AppConfig):
+def build_app(config: AppConfig) -> dict[str, Any]:
     """Wire all dependencies and return the running application components."""
     _audit_env_file()
 
@@ -137,10 +138,10 @@ def build_app(config: AppConfig):
 
     shutdown_event = asyncio.Event()
 
-    async def start_background_scheduler():
+    async def start_background_scheduler() -> None:
         from datetime import datetime
 
-        async def _scheduler_loop():
+        async def _scheduler_loop() -> None:
             sched_logger = logging.getLogger("scheduler")
             while not shutdown_event.is_set():
                 now = datetime.now()
@@ -193,9 +194,8 @@ def build_app(config: AppConfig):
         asyncio.create_task(_scheduler_loop())
 
     @asynccontextmanager
-    async def app_lifespan(app: FastAPI):
-        if start_background_scheduler:
-            await start_background_scheduler()
+    async def app_lifespan(app: FastAPI) -> AsyncIterator[None]:
+        await start_background_scheduler()
         yield
         logger.info("Gracefully shutting down background scheduler...")
         shutdown_event.set()
@@ -244,7 +244,7 @@ except Exception as e:
     raise
 
 
-def main():
+def main() -> None:
     """Entry point: run dashboard server."""
     logger.info("Starting Medici...")
     logger.info(f"Dashboard: http://{config.dashboard_host}:{config.dashboard_port}")

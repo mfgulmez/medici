@@ -14,26 +14,29 @@ from src.core.config import load_config
 
 logger = logging.getLogger("arq.worker")
 
+from typing import Any, cast
+
 # Global components initialization for worker
-_components = None
-_scheduler_instance = None
+_components: dict[str, Any] | None = None
+_scheduler_instance: MediciScheduler | None = None
 
 
-def get_scheduler():
+def get_scheduler() -> MediciScheduler:
     global _components, _scheduler_instance
     if _scheduler_instance is None:
         config = load_config(CONFIG_PATH)
-        _components = build_app(config)
+        components = build_app(config)
+        _components = components
         _scheduler_instance = MediciScheduler(_components)
     return _scheduler_instance
 
 
-async def startup(ctx):
+async def startup(ctx: dict[str, Any]) -> None:
     logger.info("Worker starting up...")
     get_scheduler()  # Pre-initialize
 
 
-async def shutdown(ctx):
+async def shutdown(ctx: dict[str, Any]) -> None:
     logger.info("Worker shutting down...")
     global _components
     if _components and "storage" in _components:
@@ -41,31 +44,31 @@ async def shutdown(ctx):
 
 
 # Background Task Wrappers
-async def fetch_and_cache_prices(ctx):
+async def fetch_and_cache_prices(ctx: dict[str, Any]) -> None:
     get_scheduler().fetch_and_cache_prices()
 
 
-async def take_portfolio_snapshot(ctx):
+async def take_portfolio_snapshot(ctx: dict[str, Any]) -> None:
     get_scheduler().take_portfolio_snapshot()
 
 
-async def evaluate_signals(ctx):
+async def evaluate_signals(ctx: dict[str, Any]) -> None:
     get_scheduler().evaluate_signals()
 
 
-async def check_kap_disclosures(ctx):
+async def check_kap_disclosures(ctx: dict[str, Any]) -> None:
     get_scheduler().check_kap_disclosures()
 
 
-async def check_rebalance(ctx):
+async def check_rebalance(ctx: dict[str, Any]) -> None:
     get_scheduler().check_rebalance()
 
 
-async def send_daily_report(ctx):
+async def send_daily_report(ctx: dict[str, Any]) -> None:
     get_scheduler().send_daily_report()
 
 
-async def send_weekly_report(ctx):
+async def send_weekly_report(ctx: dict[str, Any]) -> None:
     get_scheduler().send_weekly_report()
 
 

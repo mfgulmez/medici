@@ -44,7 +44,5 @@ class OrderExecutionSystem:
                     order.status = ExecutionStatus.REJECTED
                     order.execution_notes = f"HIGH RISK: Taban limit down detected ({change * 100:.2f}%). Sell execution blocked."
                     continue
-                elif order.status == ExecutionStatus.PROPOSED:
-                    order.status = ExecutionStatus.APPROVED
 
         return orders

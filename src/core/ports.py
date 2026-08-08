@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Protocol
+import typing
 
 from .models import (
     Holding,
@@ -20,6 +21,10 @@ from .models import (
 class MarketDataPort(Protocol):
     """Port for fetching market data."""
 
+    gold: typing.Any
+    tefas: typing.Any
+    ipo: typing.Any
+
     def get_fund_price(self, fund_code: str, date: date | None = None) -> Decimal: ...
     def get_fund_history(
         self, fund_code: str, start_date: date, end_date: date
@@ -27,7 +32,7 @@ class MarketDataPort(Protocol):
     def get_exchange_rate(self, currency: str) -> Decimal: ...
     def get_gold_price(self) -> Decimal: ...
     def get_policy_rate(self) -> Decimal: ...
-    def get_active_ipos(self) -> list[dict]: ...
+    def get_active_ipos(self) -> list[dict[typing.Any, typing.Any]]: ...
 
 
 class TradeStoragePort(Protocol):
@@ -35,8 +40,8 @@ class TradeStoragePort(Protocol):
 
     def save_trade(self, trade: Trade) -> None: ...
     def get_trades(self) -> list[Trade]: ...
-    def save_pending_trade(self, trade) -> None: ...
-    def get_pending_trades(self) -> list: ...
+    def save_pending_trade(self, trade: typing.Any) -> None: ...
+    def get_pending_trades(self) -> list[typing.Any]: ...
 
 
 class HoldingStoragePort(Protocol):
@@ -100,16 +105,25 @@ class KAPStoragePort(Protocol):
 class SettlementStoragePort(Protocol):
     """Port for persisting pending settlements."""
 
-    def save_pending_settlement(self, settlement) -> None: ...
-    def get_pending_settlements(self) -> list: ...
+    def save_pending_settlement(
+        self,
+        id: str,
+        trade_id: str,
+        asset_code: str,
+        action: str,
+        amount: typing.Any,
+        settlement_date: str,
+    ) -> None: ...
+    def get_pending_settlements(self) -> list[dict[typing.Any, typing.Any]]: ...
     def delete_pending_settlement(self, settlement_id: str) -> None: ...
+    def settle_pending_settlement(self, id: str) -> None: ...
 
 
 class SyncStoragePort(Protocol):
     """Port for persisting sync logs."""
 
-    def save_sync_log(self, log) -> None: ...
-    def get_sync_logs(self, limit: int = 50) -> list: ...
+    def save_sync_log(self, log: typing.Any) -> None: ...
+    def get_sync_logs(self, limit: int = 50) -> list[typing.Any]: ...
 
 
 class StoragePort(
@@ -126,7 +140,7 @@ class StoragePort(
 ):
     """Aggregate port for backwards compatibility."""
 
-    conn: any  # For raw SQL access if needed
+    conn: typing.Any  # For raw SQL access if needed
 
 
 class NotificationPort(Protocol):
