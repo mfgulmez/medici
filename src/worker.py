@@ -73,6 +73,10 @@ class WorkerSettings:
     redis_settings = RedisSettings.from_dsn(
         os.getenv("REDIS_URL", "redis://localhost:6379/0")
     )
+    max_jobs = 10
+    job_timeout = 300
+    max_tries = 3
+    health_check_interval = 30
     on_startup = startup
     on_shutdown = shutdown
     functions = [

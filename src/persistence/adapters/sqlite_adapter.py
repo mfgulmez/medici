@@ -1,6 +1,9 @@
+import functools
 import json
+import logging
 import os
 import sqlite3
+import time
 from datetime import datetime
 from decimal import Decimal
 
@@ -16,6 +19,29 @@ from src.core.models import (
     TradeAction,
 )
 from src.core.ports import StoragePort
+
+
+def sqlite_retry(max_retries: int = 3, base_delay: float = 0.1):
+    """Decorator that retries SQLite write operations on database lock errors."""
+    def decorator(func):
+        @functools.wraps(func)
+        def wrapper(*args, **kwargs):
+            _logger = logging.getLogger(__name__)
+            for attempt in range(max_retries):
+                try:
+                    return func(*args, **kwargs)
+                except sqlite3.OperationalError as e:
+                    if "database is locked" in str(e) and attempt < max_retries - 1:
+                        delay = base_delay * (2 ** attempt)
+                        _logger.warning(
+                            f"SQLite locked on {func.__name__}, retry {attempt + 1}/{max_retries} "
+                            f"after {delay:.1f}s"
+                        )
+                        time.sleep(delay)
+                    else:
+                        raise
+        return wrapper
+    return decorator
 
 
 class SQLiteAdapter(StoragePort):
@@ -35,6 +61,14 @@ class SQLiteAdapter(StoragePort):
         os.makedirs(os.path.dirname(os.path.abspath(db_path)), exist_ok=True)
         self.conn = sqlite3.connect(db_path, check_same_thread=False)
         self.conn.row_factory = sqlite3.Row
+        # SQLite Hardening PRAGMAs
+        self.conn.execute("PRAGMA journal_mode=WAL")
+        self.conn.execute("PRAGMA busy_timeout=5000")
+        self.conn.execute("PRAGMA synchronous=NORMAL")
+        self.conn.execute("PRAGMA wal_autocheckpoint=1000")
+        self.conn.execute("PRAGMA cache_size=-8000")
+        self.conn.execute("PRAGMA foreign_keys=ON")
+        self.conn.execute("PRAGMA temp_store=MEMORY")
         self._run_migrations()
         try:
             os.chmod(db_path, 0o600)
@@ -58,6 +92,7 @@ class SQLiteAdapter(StoragePort):
         """Close the database connection."""
         self.conn.close()
 
+    @sqlite_retry()
     def save_trade(self, trade: Trade) -> None:
         """Save a trade to the database."""
         with self.conn:
@@ -95,6 +130,7 @@ class SQLiteAdapter(StoragePort):
             for row in cur.fetchall()
         ]
 
+    @sqlite_retry()
     def save_holding(self, holding: Holding) -> None:
         """Save or update a holding."""
         with self.conn:
@@ -142,6 +178,7 @@ class SQLiteAdapter(StoragePort):
             )
         return None
 
+    @sqlite_retry()
     def delete_holding(self, asset_code: str) -> None:
         """Delete a holding."""
         with self.conn:
@@ -149,6 +186,7 @@ class SQLiteAdapter(StoragePort):
                 "DELETE FROM holdings WHERE asset_code = ?", (asset_code,)
             )
 
+    @sqlite_retry()
     def save_price_snapshot(self, snapshot: PriceSnapshot) -> None:
         """Save a price snapshot."""
         with self.conn:
@@ -178,6 +216,7 @@ class SQLiteAdapter(StoragePort):
         row = cur.fetchone()
         return Decimal(row["price"]) if row else None
 
+    @sqlite_retry()
     def save_signal(self, signal: Signal) -> None:
         """Save a trading signal."""
         with self.conn:
@@ -266,6 +305,7 @@ class SQLiteAdapter(StoragePort):
             return datetime.fromisoformat(row["created_at"])
         return None
 
+    @sqlite_retry()
     def save_portfolio_snapshot(self, snapshot: PortfolioSnapshot) -> None:
         """Save a portfolio snapshot."""
         with self.conn:
@@ -286,19 +326,22 @@ class SQLiteAdapter(StoragePort):
     def get_portfolio_snapshots(
         self, start: datetime | None = None, end: datetime | None = None
     ) -> list[PortfolioSnapshot]:
-        """Retrieve portfolio snapshots."""
+        """Retrieve portfolio snapshots with safe parameterized date filtering."""
         cur = self.conn.cursor()
-        query = "SELECT * FROM portfolio_snapshots"
-        params = []
-        if start and end:
-            query += " WHERE timestamp BETWEEN ? AND ?"
-            params.extend([start.isoformat(), end.isoformat()])
-        elif start:
-            query += " WHERE timestamp >= ?"
+        conditions = []
+        params: list[str] = []
+
+        if start:
+            conditions.append("timestamp >= ?")
             params.append(start.isoformat())
-        elif end:
-            query += " WHERE timestamp <= ?"
+        if end:
+            conditions.append("timestamp <= ?")
             params.append(end.isoformat())
+
+        query = "SELECT * FROM portfolio_snapshots"
+        if conditions:
+            query += " WHERE " + " AND ".join(conditions)
+        query += " ORDER BY timestamp ASC"
 
         cur.execute(query, params)
         return [
@@ -341,6 +384,7 @@ class SQLiteAdapter(StoragePort):
             return Decimal(row["balance"])
         return Decimal("0")
 
+    @sqlite_retry()
     def set_cash_balance(self, amount: Decimal) -> None:
         """Set the cash balance (upsert)."""
         with self.conn:
@@ -351,6 +395,7 @@ class SQLiteAdapter(StoragePort):
             )
 
     # Sync Subsystem persistence methods
+    @sqlite_retry()
     def save_sync_log(self, log) -> None:
         """Saves a sync log entry to the database."""
         with self.conn:
@@ -390,6 +435,7 @@ class SQLiteAdapter(StoragePort):
             for row in cur.fetchall()
         ]
 
+    @sqlite_retry()
     def save_pending_trade(self, trade) -> None:
         """Saves a pending trade to the database."""
         with self.conn:
@@ -441,6 +487,7 @@ class SQLiteAdapter(StoragePort):
             for row in cur.fetchall()
         ]
 
+    @sqlite_retry()
     def update_pending_trade_status(self, trade_id: str, status: str) -> None:
         """Updates status of a pending trade."""
         with self.conn:
@@ -448,6 +495,7 @@ class SQLiteAdapter(StoragePort):
                 "UPDATE pending_trades SET status = ? WHERE id = ?", (status, trade_id)
             )
 
+    @sqlite_retry()
     def save_kap_disclosure(self, disc: KAPDisclosure) -> None:
         """Save a KAP disclosure to the database."""
         with self.conn:
@@ -525,6 +573,7 @@ class SQLiteAdapter(StoragePort):
         return cur.fetchone() is not None
 
     # Pending Settlements (Valörlü İşlemler) Methods
+    @sqlite_retry()
     def save_pending_settlement(
         self,
         id: str,
@@ -560,6 +609,7 @@ class SQLiteAdapter(StoragePort):
         )
         return [dict(row) for row in cur.fetchall()]
 
+    @sqlite_retry()
     def settle_pending_settlement(self, id: str) -> None:
         """Mark a pending settlement as SETTLED."""
         with self.conn:
