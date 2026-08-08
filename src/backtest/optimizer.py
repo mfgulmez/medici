@@ -111,7 +111,7 @@ class StrategyOptimizer:
 
         new_rules = cast(Any, StrategyRules)(**rule_kwargs)
         new_signal_engine = SignalEngine(
-            rules=new_rules.get_rules(),
+            rules=new_rules,
             cooldown_days=new_rules.cooldown_days,
             storage=cast(Any, getattr(self.base_engine.signal_engine, "_storage", None)),
         )

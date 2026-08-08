@@ -42,17 +42,10 @@ class MockStorage(StoragePort):
         self.holdings = [h for h in self.holdings if h.asset_code != asset_code]
 
     def get_cash_balance(self) -> Decimal:
-        tracker = getattr(self, "tracker", None)
-        if tracker is not None:
-            from typing import cast
-            return cast(Decimal, tracker.cash_balance)
         return self.cash_balance
 
     def set_cash_balance(self, value: Decimal) -> None:
-        if hasattr(self, "tracker"):
-            self.tracker.cash_balance = value
-        else:
-            self.cash_balance = value
+        self.cash_balance = value
 
     def save_signal(self, signal: Any) -> None:
         self.signals.append(signal)
