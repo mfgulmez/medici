@@ -19,6 +19,7 @@ from src.backtest.simulator import (
     MockStorage,
     _classify_asset,
 )
+from src.core.calendar import is_business_day
 from src.core.config import AppConfig
 from src.core.events import EventType, FillEvent, MarketEvent, OrderEvent, SignalEvent
 from src.core.models import AssetType, Holding, MarketRegime, TradeAction
@@ -135,7 +136,7 @@ class BacktestEngine:
         while True:
             if self.events.empty():
                 while (
-                    current_date <= self.config.end_date and current_date.weekday() >= 5
+                    current_date <= self.config.end_date and not is_business_day(current_date)
                 ):
                     current_date += timedelta(days=1)
                 if current_date > self.config.end_date:
@@ -222,6 +223,7 @@ class BacktestEngine:
 
     def _process_market_event(self, event: MarketEvent) -> None:
         current_date = event.date.date() if isinstance(event.date, datetime) else event.date
+        self.data_loader.simulation_end_date = current_date
         self.market.set_date(current_date)
         try:
             self.oems.process_settlements(current_date)
@@ -240,10 +242,10 @@ class BacktestEngine:
                 )
                 if rate_to_use > 1.0:
                     rate_to_use = rate_to_use / 100.0
-                daily_yield = Decimal(str(rate_to_use)) / Decimal("365")
-                interest_earned = self.tracker.cash_balance * (
-                    daily_yield * Decimal(str(days_elapsed))
-                )
+                daily_factor = (Decimal("1.0") + Decimal(str(rate_to_use))) ** (
+                    Decimal(str(days_elapsed)) / Decimal("365")
+                ) - Decimal("1.0")
+                interest_earned = self.tracker.cash_balance * daily_factor
                 self.tracker.cash_balance += interest_earned
             elif getattr(
                 self.config, "allow_margin", False
@@ -340,6 +342,19 @@ class BacktestEngine:
             msg = f"Error processing market event {current_date}: {e}"
             logger.error(msg)
             self.error_log.append(msg)
+
+        # Drain and process all OrderEvents generated today BEFORE taking EOD snapshot
+        while not self.events.empty():
+            try:
+                evt = self.events.get(False)
+                if evt.type == EventType.ORDER:
+                    self._process_order_event(evt)
+                elif evt.type == EventType.SIGNAL:
+                    self._process_signal_event(evt)
+                elif evt.type == EventType.FILL:
+                    self._process_fill_event(evt)
+            except queue.Empty:
+                break
 
         self._take_snapshot(current_date)
 

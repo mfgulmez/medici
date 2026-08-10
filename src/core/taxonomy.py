@@ -13,15 +13,16 @@ class AssetTaxonomy:
     stopaj_rate: Decimal
     market_proxy: str | None = None
     tefas_cutoff_time: time | None = None
+    industry_sector: str = "GENERAL"
 
 
 class TaxonomyRegistry:
     _registry: dict[AssetType, AssetTaxonomy] = {
         AssetType.TEFAS_FUND: AssetTaxonomy(
-            AssetType.TEFAS_FUND, 1, 2, Decimal("0.10"), tefas_cutoff_time=time(13, 30)
+            AssetType.TEFAS_FUND, 1, 2, Decimal("0.10"), tefas_cutoff_time=time(13, 30), industry_sector="FUNDS"
         ),
         AssetType.BES_FUND: AssetTaxonomy(
-            AssetType.BES_FUND, 1, 2, Decimal("0.00"), tefas_cutoff_time=time(13, 30)
+            AssetType.BES_FUND, 1, 2, Decimal("0.00"), tefas_cutoff_time=time(13, 30), industry_sector="PENSION"
         ),
         AssetType.MONEY_MARKET: AssetTaxonomy(
             AssetType.MONEY_MARKET,
@@ -29,6 +30,7 @@ class TaxonomyRegistry:
             0,
             Decimal("0.10"),
             tefas_cutoff_time=time(13, 30),
+            industry_sector="DEFENSIVE",
         ),
         AssetType.FIXED_INCOME: AssetTaxonomy(
             AssetType.FIXED_INCOME,
@@ -36,6 +38,7 @@ class TaxonomyRegistry:
             1,
             Decimal("0.10"),
             tefas_cutoff_time=time(13, 30),
+            industry_sector="DEFENSIVE",
         ),
         AssetType.FOREIGN_EQUITY: AssetTaxonomy(
             AssetType.FOREIGN_EQUITY,
@@ -43,28 +46,29 @@ class TaxonomyRegistry:
             3,
             Decimal("0.10"),
             tefas_cutoff_time=time(13, 30),
+            industry_sector="FOREIGN_EQUITY",
         ),
         AssetType.EQUITY: AssetTaxonomy(
-            AssetType.EQUITY, 1, 2, Decimal("0.00"), market_proxy="XU100"
+            AssetType.EQUITY, 1, 2, Decimal("0.00"), market_proxy="XU100", industry_sector="EQUITY"
         ),
         AssetType.IPO: AssetTaxonomy(
-            AssetType.IPO, 1, 2, Decimal("0.00"), market_proxy="XU100"
+            AssetType.IPO, 1, 2, Decimal("0.00"), market_proxy="XU100", industry_sector="IPO"
         ),
-        AssetType.GOLD: AssetTaxonomy(AssetType.GOLD, 0, 0, Decimal("0.002")),
-        AssetType.CURRENCY: AssetTaxonomy(AssetType.CURRENCY, 0, 0, Decimal("0.002")),
-        AssetType.DEPOSIT: AssetTaxonomy(AssetType.DEPOSIT, 0, 0, Decimal("0.00")),
-        AssetType.CASH: AssetTaxonomy(AssetType.CASH, 0, 0, Decimal("0.00")),
+        AssetType.GOLD: AssetTaxonomy(AssetType.GOLD, 0, 0, Decimal("0.002"), industry_sector="DEFENSIVE"),
+        AssetType.CURRENCY: AssetTaxonomy(AssetType.CURRENCY, 0, 0, Decimal("0.002"), industry_sector="DEFENSIVE"),
+        AssetType.DEPOSIT: AssetTaxonomy(AssetType.DEPOSIT, 0, 0, Decimal("0.00"), industry_sector="DEFENSIVE"),
+        AssetType.CASH: AssetTaxonomy(AssetType.CASH, 0, 0, Decimal("0.00"), industry_sector="DEFENSIVE"),
     }
 
     # Specific asset code overrides (e.g. tax exemptions for specific funds)
     _asset_overrides: dict[str, AssetTaxonomy] = {
         # Turkish Stock-Intensive TEFAS Funds (Hisse Senedi Yoğun Fonlar - 0% Stopaj per Geçici 67. Madde)
-        "TIE": AssetTaxonomy(AssetType.EQUITY, 1, 2, Decimal("0.00"), market_proxy="XU100"),
-        "TTE": AssetTaxonomy(AssetType.EQUITY, 1, 2, Decimal("0.00"), market_proxy="XU100"),
-        "AYA": AssetTaxonomy(AssetType.EQUITY, 1, 2, Decimal("0.00"), market_proxy="XU100"),
-        "YAS": AssetTaxonomy(AssetType.EQUITY, 1, 2, Decimal("0.00"), market_proxy="XU100"),
-        "HKH": AssetTaxonomy(AssetType.EQUITY, 1, 2, Decimal("0.00"), market_proxy="XU100"),
-        "MAC": AssetTaxonomy(AssetType.EQUITY, 1, 2, Decimal("0.00"), market_proxy="XU100"),
+        "TIE": AssetTaxonomy(AssetType.EQUITY, 1, 2, Decimal("0.00"), market_proxy="XU100", tefas_cutoff_time=time(13, 30), industry_sector="EQUITY"),
+        "TTE": AssetTaxonomy(AssetType.EQUITY, 1, 2, Decimal("0.00"), market_proxy="XU100", tefas_cutoff_time=time(13, 30), industry_sector="TECHNOLOGY"),
+        "AYA": AssetTaxonomy(AssetType.EQUITY, 1, 2, Decimal("0.00"), market_proxy="XU100", tefas_cutoff_time=time(13, 30), industry_sector="EQUITY"),
+        "YAS": AssetTaxonomy(AssetType.EQUITY, 1, 2, Decimal("0.00"), market_proxy="XU100", tefas_cutoff_time=time(13, 30), industry_sector="EQUITY"),
+        "HKH": AssetTaxonomy(AssetType.EQUITY, 1, 2, Decimal("0.00"), market_proxy="XU100", tefas_cutoff_time=time(13, 30), industry_sector="EQUITY"),
+        "MAC": AssetTaxonomy(AssetType.EQUITY, 1, 2, Decimal("0.00"), market_proxy="XU100", tefas_cutoff_time=time(13, 30), industry_sector="EQUITY"),
     }
 
     @classmethod

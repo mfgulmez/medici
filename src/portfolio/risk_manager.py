@@ -1,19 +1,215 @@
+import copy
 from collections import defaultdict
 from decimal import Decimal
+from typing import Protocol
 
 from src.core.models import AssetType, MarketRegime, Order, TradeAction
 from src.core.taxonomy import TaxonomyRegistry
 from src.portfolio.models import PortfolioSummary
 
 
+class RiskContext:
+    """Holds runtime portfolio state context for risk rule evaluations."""
+
+    def __init__(
+        self,
+        summary: PortfolioSummary,
+        current_regime: MarketRegime = MarketRegime.NEUTRAL,
+        available_cash: Decimal | None = None,
+    ):
+        self.summary = summary
+        self.current_regime = current_regime
+        self.total_value = (
+            Decimal(str(summary.total_value))
+            if hasattr(summary, "total_value")
+            and isinstance(summary.total_value, (int, float, str, Decimal))
+            and not hasattr(summary.total_value, "_mock_name")
+            else Decimal("0")
+        )
+
+        if available_cash is not None:
+            self.available_cash = Decimal(str(available_cash))
+        elif (
+            hasattr(summary, "cash_balance")
+            and isinstance(summary.cash_balance, (int, float, str, Decimal))
+            and not hasattr(summary.cash_balance, "_mock_name")
+            and Decimal(str(summary.cash_balance)) > Decimal("0")
+        ):
+            self.available_cash = Decimal(str(summary.cash_balance))
+        elif (
+            hasattr(summary, "cash")
+            and isinstance(summary.cash, (int, float, str, Decimal))
+            and not hasattr(summary.cash, "_mock_name")
+            and Decimal(str(summary.cash)) > Decimal("0")
+        ):
+            self.available_cash = Decimal(str(summary.cash))
+        else:
+            self.available_cash = Decimal("Infinity")
+
+        # Simulation tracking state
+        self.current_weights: dict[str, Decimal] = {}
+        if hasattr(summary, "allocation") and summary.allocation and isinstance(summary.allocation, dict):
+            for k, v in summary.allocation.items():
+                self.current_weights[k] = Decimal(str(v))
+
+        # Track sector weights by industry sector string
+        self.sector_weights: dict[str, Decimal] = defaultdict(Decimal)
+        for asset_code, weight in self.current_weights.items():
+            taxonomy = TaxonomyRegistry.get(asset_code)
+            sector_name = taxonomy.industry_sector
+            self.sector_weights[sector_name] += weight
+
+    def update_order_acceptance(self, asset_code: str, order_amount: Decimal) -> None:
+        """Update simulated context state when an order is accepted."""
+        if self.total_value <= Decimal("0"):
+            return
+        order_weight_pct = order_amount / self.total_value
+        current_weight = self.current_weights.get(asset_code, Decimal("0"))
+        self.current_weights[asset_code] = current_weight + order_weight_pct
+
+        taxonomy = TaxonomyRegistry.get(asset_code)
+        sector_name = taxonomy.industry_sector
+        self.sector_weights[sector_name] += order_weight_pct
+        if self.available_cash != Decimal("Infinity"):
+            self.available_cash -= order_amount
+
+
+class IRiskRule(Protocol):
+    """Interface for composable risk rules."""
+
+    def evaluate(self, order: Order, context: RiskContext) -> Order:
+        ...
+
+
+class RegimeScalingRule:
+    """Scales BUY orders down in BEAR market, exempting defensive safe-haven assets."""
+
+    def __init__(
+        self,
+        regime_scale_factors: dict[MarketRegime, Decimal] | None = None,
+        exempt_sectors: set[str] | None = None,
+    ):
+        self.regime_scale_factors = regime_scale_factors or {
+            MarketRegime.BEAR: Decimal("0.50"),
+            MarketRegime.NEUTRAL: Decimal("1.00"),
+            MarketRegime.BULL: Decimal("1.00"),
+        }
+        self.exempt_sectors = exempt_sectors or {"DEFENSIVE", "PENSION"}
+
+    def evaluate(self, order: Order, context: RiskContext) -> Order:
+        if order.action != TradeAction.BUY:
+            return order
+
+        taxonomy = TaxonomyRegistry.get(order.asset_code)
+        if taxonomy.industry_sector in self.exempt_sectors:
+            # Safe-haven assets exempt from BEAR scaling
+            return order
+
+        regime_scale = self.regime_scale_factors.get(
+            context.current_regime, Decimal("1.0")
+        )
+        if regime_scale < Decimal("1.0"):
+            order.amount *= regime_scale
+            if "SCALED by Regime" not in order.reason:
+                order.reason += f" [SCALED by Regime: {regime_scale}]"
+
+        return order
+
+
+class PositionLimitRule:
+    """Enforces max_asset_weight cap on individual asset holdings."""
+
+    def __init__(self, max_asset_weight: float = 0.15):
+        self.max_asset_weight = Decimal(str(max_asset_weight))
+
+    def evaluate(self, order: Order, context: RiskContext) -> Order:
+        if order.action == TradeAction.SELL or context.total_value <= Decimal("0"):
+            return order
+
+        order_weight_pct = order.amount / context.total_value
+        current_weight = context.current_weights.get(order.asset_code, Decimal("0"))
+        projected_weight = current_weight + order_weight_pct
+
+        if projected_weight > self.max_asset_weight:
+            allowed_weight = self.max_asset_weight - current_weight
+            if allowed_weight <= Decimal("0"):
+                order.reason += (
+                    " [REJECTED by RiskManager: max_asset_weight exceeded]"
+                )
+                order.amount = Decimal("0")
+            else:
+                order.reason += f" [DOWNSIZED by RiskManager: from {float(order_weight_pct) * 100:.1f}% to {float(allowed_weight) * 100:.1f}%]"
+                order.amount = context.total_value * allowed_weight
+
+        return order
+
+
+class SectorLimitRule:
+    """Enforces max_sector_weight cap using industry sector classifications."""
+
+    def __init__(self, max_sector_weight: float = 0.30):
+        self.max_sector_weight = Decimal(str(max_sector_weight))
+
+    def evaluate(self, order: Order, context: RiskContext) -> Order:
+        if (
+            order.action == TradeAction.SELL
+            or order.amount <= Decimal("0")
+            or context.total_value <= Decimal("0")
+        ):
+            return order
+
+        taxonomy = TaxonomyRegistry.get(order.asset_code)
+        sector_name = taxonomy.industry_sector
+
+        # Defensive assets exempt from sector cap
+        if sector_name == "DEFENSIVE":
+            return order
+
+        order_weight_pct = order.amount / context.total_value
+        current_sector_weight = context.sector_weights.get(sector_name, Decimal("0"))
+        projected_sector = current_sector_weight + order_weight_pct
+
+        if projected_sector > self.max_sector_weight:
+            sector_allowed = self.max_sector_weight - current_sector_weight
+            if sector_allowed <= Decimal("0"):
+                order.reason += f" [REJECTED by RiskManager: max_sector_weight ({float(self.max_sector_weight) * 100:.0f}%) exceeded for {sector_name}]"
+                order.amount = Decimal("0")
+            else:
+                final_weight = min(order_weight_pct, sector_allowed)
+                if final_weight < order_weight_pct:
+                    order.reason += f" [DOWNSIZED by RiskManager: sector {sector_name} capped at {float(self.max_sector_weight) * 100:.0f}%]"
+                    order.amount = context.total_value * final_weight
+
+        return order
+
+
+class CashCheckRule:
+    """Validates pre-trade available cash, downsizing BUY orders if necessary."""
+
+    def evaluate(self, order: Order, context: RiskContext) -> Order:
+        if order.action != TradeAction.BUY or order.amount <= Decimal("0"):
+            return order
+
+        if context.available_cash != Decimal("Infinity") and context.available_cash < order.amount:
+            if context.available_cash <= Decimal("0"):
+                order.reason += " [REJECTED by RiskManager: Insufficient cash]"
+                order.amount = Decimal("0")
+            else:
+                order.reason += f" [DOWNSIZED by RiskManager: Cash capped from ₺{order.amount:.2f} to ₺{context.available_cash:.2f}]"
+                order.amount = context.available_cash
+
+        return order
+
+
 class RiskManager:
-    """Evaluates proposed orders against portfolio constraints."""
+    """Evaluates proposed orders against portfolio risk constraints using a composable rule pipeline."""
 
     def __init__(
         self,
         max_asset_weight: float = 0.15,
         max_sector_weight: float = 0.30,
         regime_scale_factors: dict[MarketRegime, Decimal] | None = None,
+        rules: list[IRiskRule] | None = None,
     ):
         self.max_asset_weight = max_asset_weight
         self.max_sector_weight = max_sector_weight
@@ -23,91 +219,45 @@ class RiskManager:
             MarketRegime.BULL: Decimal("1.00"),
         }
 
+        self.rules = rules or [
+            RegimeScalingRule(self.regime_scale_factors),
+            PositionLimitRule(self.max_asset_weight),
+            SectorLimitRule(self.max_sector_weight),
+            CashCheckRule(),
+        ]
+
     def filter_orders(
         self,
         proposed_orders: list[Order],
         summary: PortfolioSummary,
         current_regime: MarketRegime = MarketRegime.NEUTRAL,
+        available_cash: Decimal | None = None,
     ) -> list[Order]:
         """Downsize or reject orders that violate risk limits."""
-        filtered_orders = []
-
-        # Current weights simulation
-        current_weights: dict[str, Decimal] = (
-            {k: Decimal(str(v)) for k, v in summary.allocation.items()}
-            if summary.allocation
-            else {}
-        )
-        total_value = summary.total_value
-        max_asset_weight = Decimal(str(self.max_asset_weight))
-        max_sector_weight = Decimal(str(self.max_sector_weight))
-
-        if total_value <= Decimal("0"):
+        tot_val = getattr(summary, "total_value", Decimal("0"))
+        if isinstance(tot_val, (int, float, str, Decimal)) and Decimal(str(tot_val)) <= Decimal("0"):
             return proposed_orders
 
-        # Build current sector weights from existing portfolio
-        sector_weights: dict[AssetType, Decimal] = defaultdict(Decimal)
-        for asset_code, weight in current_weights.items():
-            asset_type = TaxonomyRegistry.classify(asset_code)
-            sector_weights[asset_type] += weight
+        context = RiskContext(
+            summary=summary,
+            current_regime=current_regime,
+            available_cash=available_cash,
+        )
+
+        filtered_orders: list[Order] = []
 
         for order in proposed_orders:
             if order.action == TradeAction.SELL:
-                # Selling reduces risk, so we just allow it
                 filtered_orders.append(order)
                 continue
 
-            # Apply regime scaling for BUY orders
-            regime_scale = self.regime_scale_factors.get(current_regime, Decimal("1.0"))
-            if order.action == TradeAction.BUY and regime_scale < Decimal("1.0"):
-                order.amount *= regime_scale
-                if "SCALED by Regime" not in order.reason:
-                    order.reason += f" [SCALED by Regime: {regime_scale}]"
-
-            # For BUY orders, check against max_asset_weight
-            order_weight_pct = order.amount / total_value
-            current_weight = current_weights.get(order.asset_code, Decimal("0"))
-
-            projected_weight = current_weight + order_weight_pct
-
-            if projected_weight > max_asset_weight:
-                # Downsize the order to fit asset limit
-                allowed_weight = max_asset_weight - current_weight
-                if allowed_weight <= Decimal("0"):
-                    order.reason += (
-                        " [REJECTED by RiskManager: max_asset_weight exceeded]"
-                    )
-                    order.amount = Decimal("0")
-                else:
-                    order.reason += f" [DOWNSIZED by RiskManager: from {float(order_weight_pct) * 100:.1f}% to {float(allowed_weight) * 100:.1f}%]"
-                    order.amount = total_value * allowed_weight
-                    order_weight_pct = allowed_weight
-
-            # Check against max_sector_weight
-            if order.amount > Decimal("0"):
-                asset_type = TaxonomyRegistry.classify(order.asset_code)
-                current_sector = sector_weights.get(asset_type, Decimal("0"))
-                projected_sector = current_sector + order_weight_pct
-
-                if projected_sector > max_sector_weight:
-                    sector_allowed = max_sector_weight - current_sector
-                    if sector_allowed <= Decimal("0"):
-                        order.reason += f" [REJECTED by RiskManager: max_sector_weight ({float(max_sector_weight) * 100:.0f}%) exceeded for {asset_type.name}]"
-                        order.amount = Decimal("0")
-                    else:
-                        # Downsize to fit within sector limit
-                        final_weight = min(order_weight_pct, sector_allowed)
-                        if final_weight < order_weight_pct:
-                            order.reason += f" [DOWNSIZED by RiskManager: sector {asset_type.name} capped at {float(max_sector_weight) * 100:.0f}%]"
-                            order.amount = total_value * final_weight
-                            order_weight_pct = final_weight
+            for rule in self.rules:
+                order = rule.evaluate(order, context)
+                if order.amount <= Decimal("0"):
+                    break
 
             if order.amount > Decimal("0"):
                 filtered_orders.append(order)
-                current_weights[order.asset_code] = current_weight + (
-                    order.amount / total_value
-                )
-                asset_type = TaxonomyRegistry.classify(order.asset_code)
-                sector_weights[asset_type] += order.amount / total_value
+                context.update_order_acceptance(order.asset_code, order.amount)
 
         return filtered_orders

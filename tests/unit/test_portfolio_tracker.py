@@ -181,7 +181,8 @@ def test_record_trade_sell_t0_immediate():
         Decimal("15.00"),
     )
 
-    mock_storage.set_cash_balance.assert_called_once_with(Decimal("2500.00"))
+    # TIV has sell_valor_days == 0 and 10% stopaj on ₺500 gain (₺50 tax) -> net ₺1450 + ₺1000 = ₺2450
+    mock_storage.set_cash_balance.assert_called_once_with(Decimal("2450.00"))
     mock_storage.delete_holding.assert_called_once_with("TIV")
 
 

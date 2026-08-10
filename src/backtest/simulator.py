@@ -256,66 +256,30 @@ def _classify_asset(asset_code: str, asset_type: AssetType | None = None) -> Ass
     return TaxonomyRegistry.classify(asset_code)
 
 
-def _is_tefas_fund(asset_code: str) -> bool:
+def _is_tefas_fund(asset_code: str, asset_type: AssetType | None = None) -> bool:
     """Check if an asset is a TEFAS fund (NAV-based, no slippage/commission)."""
-    return len(asset_code) == 3 and asset_code != "GLD"
+    clean_code = asset_code.split(":")[1] if ":" in asset_code else asset_code
+    actual_type = _classify_asset(clean_code, asset_type)
+    if actual_type in (
+        AssetType.TEFAS_FUND,
+        AssetType.BES_FUND,
+        AssetType.MONEY_MARKET,
+        AssetType.FIXED_INCOME,
+        AssetType.FOREIGN_EQUITY,
+    ):
+        return True
+    return len(clean_code) == 3 and clean_code != "GLD"
 
 
-# Static list of Turkish holidays (YYYY-MM-DD) for valör calculation
-TR_HOLIDAYS = {
-    "2023-01-01",
-    "2023-04-21",
-    "2023-04-22",
-    "2023-04-23",
-    "2023-05-01",
-    "2023-05-19",
-    "2023-06-28",
-    "2023-06-29",
-    "2023-06-30",
-    "2023-07-01",
-    "2023-07-15",
-    "2023-08-30",
-    "2023-10-29",
-    "2024-01-01",
-    "2024-04-10",
-    "2024-04-11",
-    "2024-04-12",
-    "2024-04-23",
-    "2024-05-01",
-    "2024-05-19",
-    "2024-06-16",
-    "2024-06-17",
-    "2024-06-18",
-    "2024-06-19",
-    "2024-07-15",
-    "2024-08-30",
-    "2024-10-29",
-    "2025-01-01",
-    "2025-03-30",
-    "2025-03-31",
-    "2025-04-01",
-    "2025-04-23",
-    "2025-05-01",
-    "2025-05-19",
-    "2025-06-06",
-    "2025-06-07",
-    "2025-06-08",
-    "2025-06-09",
-    "2025-07-15",
-    "2025-08-30",
-    "2025-10-29",
-}
+from src.core.calendar import TR_HOLIDAYS, add_business_days as _calendar_add_business_days
 
 
 def _add_business_days(start_date: date, days: int) -> date:
     """Add N business days to a date, skipping weekends and TR holidays."""
-    current = start_date
-    added = 0
-    while added < days:
-        current += timedelta(days=1)
-        if current.weekday() < 5 and current.strftime("%Y-%m-%d") not in TR_HOLIDAYS:
-            added += 1
-    return current
+    res = _calendar_add_business_days(start_date, days)
+    if isinstance(res, datetime):
+        return res.date()
+    return res
 
 
 class MockOEMS:
@@ -368,7 +332,9 @@ class MockOEMS:
                 continue
 
             trigger = False
-            if order["order_type"] == "LIMIT":
+            if order["order_type"] == "MARKET":
+                trigger = True
+            elif order["order_type"] == "LIMIT":
                 if (
                     order["action"] == TradeAction.BUY
                     and base_price <= order["limit_price"]
@@ -437,7 +403,20 @@ class MockOEMS:
 
         base_price = self.market.get_latest_price(asset_code)
         actual_asset_type = _classify_asset(asset_code, asset_type)
-        is_tefas = _is_tefas_fund(asset_code)
+        is_tefas = _is_tefas_fund(asset_code, actual_asset_type)
+
+        # Taban limit down check for SELL orders (-9.90%)
+        if action == TradeAction.SELL and not is_tefas:
+            prev_price = self.market.data_loader.get_price(
+                asset_code, self.market.current_date - timedelta(days=1)
+            )
+            if prev_price and prev_price > Decimal("0"):
+                change = float((base_price - prev_price) / prev_price)
+                if change <= -0.099:
+                    logger.warning(
+                        f"[BACKTEST] SELL execution blocked for {asset_code}: Taban limit down ({change * 100:.2f}%)"
+                    )
+                    return None
 
         # --- Slippage ---
         # TEFAS funds: NAV-based execution, no slippage
@@ -546,10 +525,25 @@ class MockOEMS:
                     f"[BACKTEST] BUY {quantity} {asset_code} @ {exec_price} (comm={commission})"
                 )
             else:
-                logger.warning(
-                    f"[BACKTEST] Insufficient cash for {asset_code}. "
-                    f"Needed {total_cost}, have {self.tracker.cash_balance}"
-                )
+                if self.pending_settlements and order_type == "MARKET":
+                    self.pending_orders.append(
+                        {
+                            "asset_code": asset_code,
+                            "asset_type": actual_asset_type,
+                            "action": action,
+                            "quantity": quantity,
+                            "order_type": "MARKET",
+                            "status": "AWAITING_CASH",
+                        }
+                    )
+                    logger.debug(
+                        f"[BACKTEST] Queued BUY {quantity} {asset_code} order awaiting settlement cash."
+                    )
+                else:
+                    logger.warning(
+                        f"[BACKTEST] Insufficient cash for {asset_code}. "
+                        f"Needed {total_cost}, have {self.tracker.cash_balance}"
+                    )
         else:
             # SELL
             existing = None

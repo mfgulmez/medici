@@ -44,6 +44,8 @@ class MediciScheduler:
         self._config = components["config"]
         self._kap_adapter = components.get("kap_adapter")
         self._kap_analyzer = components.get("kap_analyzer")
+        from src.portfolio.risk_manager import RiskManager
+        self._risk_manager = components.get("risk_manager") or RiskManager()
 
         from src.signals.regime_detector import CompositeRegimeDetector
 
@@ -343,25 +345,43 @@ class MediciScheduler:
             logger.error(f"Failed to send weekly report: {e}")
 
     def check_rebalance(self) -> None:
-        """Check if portfolio needs rebalancing and alert if so."""
+        """Check if portfolio needs rebalancing and alert if so, enforcing RiskManager filters."""
         logger.info("Checking rebalance...")
         try:
             summary = self._valuator.get_portfolio_summary()
             if self._rebalancer.needs_rebalance(summary):
-                orders = self._rebalancer.generate_rebalance_orders(summary)
-                if orders:
-                    order_text = "\n".join(
-                        f"  {o.action.value} {o.amount} TL of {o.asset_code} "
-                        f"(current: {o.current_weight:.1%} → target: {o.target_weight:.1%})"
-                        for o in orders
+                rebalance_orders = self._rebalancer.generate_rebalance_orders(summary)
+                if rebalance_orders:
+                    from src.core.models import MarketRegime, Order
+                    raw_orders = [
+                        Order(
+                            asset_code=o.asset_code,
+                            action=o.action,
+                            amount=o.amount,
+                            reason=o.reason,
+                        )
+                        for o in rebalance_orders
+                    ]
+                    current_regime = getattr(
+                        self._config.portfolio, "active_regime", MarketRegime.NEUTRAL
                     )
-                    self._notification._notifier.send_alert(
-                        "Rebalance Needed",
-                        f"Your portfolio has drifted beyond the 7% threshold.\n\n"
-                        f"Suggested orders:\n{order_text}\n\n"
-                        f"Execute these trades via İşCep.",
+                    filtered_orders = self._risk_manager.filter_orders(
+                        raw_orders, summary, current_regime=current_regime
                     )
-                    logger.info(f"Rebalance alert sent with {len(orders)} order(s).")
+                    valid_orders = [o for o in filtered_orders if o.amount > Decimal("0")]
+                    if valid_orders:
+                        order_text = "\n".join(
+                            f"  {o.action.value} {o.amount:.2f} TL of {o.asset_code} "
+                            f"({o.reason})"
+                            for o in valid_orders
+                        )
+                        self._notification._notifier.send_alert(
+                            "Rebalance Needed",
+                            f"Your portfolio has drifted beyond threshold.\n\n"
+                            f"Risk-evaluated suggested orders:\n{order_text}\n\n"
+                            f"Execute these trades via İşCep.",
+                        )
+                        logger.info(f"Rebalance alert sent with {len(valid_orders)} order(s).")
             else:
                 logger.info("Portfolio within bounds, no rebalance needed.")
         except Exception as e:

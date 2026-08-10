@@ -14,14 +14,14 @@ class HoldingsReader(Protocol):
         ...
 
 
+from src.core.calendar import add_business_days as calendar_add_business_days
+
+
 def _add_business_days(start_dt: datetime, num_days: int) -> str:
-    cur = start_dt.date()
-    added = 0
-    while added < num_days:
-        cur += timedelta(days=1)
-        if cur.weekday() < 5:  # Monday to Friday
-            added += 1
-    return cur.isoformat()
+    res = calendar_add_business_days(start_dt, num_days)
+    if isinstance(res, datetime):
+        return res.date().isoformat()
+    return res.isoformat()
 
 
 from src.core.taxonomy import TaxonomyRegistry
@@ -69,7 +69,7 @@ class PortfolioTracker:
     ) -> Trade:
         """Record a trade and update holdings accordingly.
         For BUY: increases holding quantity, updates cost basis (weighted average).
-        For SELL: decreases holding quantity, cost basis stays per-unit.
+        For SELL: decreases holding quantity, cost basis stays per-unit. Applies Stopaj withholding tax.
         Valörlü İşlemler: If sell_valor_days > 0, cash proceeds are directed to pending_settlements.
         If is_sync is True, cash balance checks and cash/settlement modifications are skipped.
         """
@@ -142,9 +142,19 @@ class PortfolioTracker:
                     )
 
                 if not is_sync:
-                    sell_valor_days = TaxonomyRegistry.get_taxonomy(
+                    taxonomy = TaxonomyRegistry.get_taxonomy(
                         asset_type, asset_code
-                    ).valor_sell_days
+                    )
+                    sell_valor_days = taxonomy.valor_sell_days
+
+                    # --- Stopaj (Withholding Tax) Calculation ---
+                    capital_gain = (price - holding.cost_basis) * quantity
+                    stopaj_amount = Decimal("0")
+                    if capital_gain > Decimal("0") and taxonomy.stopaj_rate > Decimal("0"):
+                        stopaj_amount = capital_gain * taxonomy.stopaj_rate
+
+                    net_proceeds = trade_cost - stopaj_amount
+
                     if sell_valor_days > 0:
                         settlement_date = _add_business_days(
                             trade_time, sell_valor_days
@@ -154,13 +164,13 @@ class PortfolioTracker:
                             trade_id=trade.id or "",
                             asset_code=asset_code,
                             action="SELL",
-                            amount=trade_cost,
+                            amount=net_proceeds,
                             settlement_date=settlement_date,
                         )
                     else:
                         # T+0 Immediate cash settlement
                         cash = self._storage.get_cash_balance()
-                        self._storage.set_cash_balance(cash + trade_cost)
+                        self._storage.set_cash_balance(cash + net_proceeds)
 
                 holding.quantity -= quantity
                 holding.purchase_date = trade_time
