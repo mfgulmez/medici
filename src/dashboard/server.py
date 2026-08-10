@@ -128,6 +128,10 @@ def create_app(api_router: Any, market_service: Any = None, startup_callback: An
 
     app = FastAPI(title="Medici", version="1.0.0", lifespan=lifespan)
 
+    @app.get("/health")
+    async def health_check() -> dict[str, str]:
+        return {"status": "ok"}
+
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[

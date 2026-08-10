@@ -236,17 +236,34 @@ def build_app(config: AppConfig) -> dict[str, Any]:
 
 
 # --- Global App Instance for ASGI Servers ---
-try:
-    config = load_config(CONFIG_PATH)
-    components = build_app(config)
-    app = components["app"]
-except Exception as e:
-    logger.error(f"Failed to initialize global app: {e}")
-    raise
+# Only eagerly initialize when loaded as the ASGI entry module (e.g. by
+# uvicorn "main:app") or run directly.  The arq worker imports build_app
+# and CONFIG_PATH but initialises lazily in get_scheduler(), so we must
+# not open the DB here when the worker is the entry point.
+app: FastAPI | None = None
+config: AppConfig | None = None
+
+def _init_app() -> None:
+    global app, config
+    if app is not None:
+        return
+    try:
+        config = load_config(CONFIG_PATH)
+        components = build_app(config)
+        app = components["app"]
+    except Exception as e:
+        logger.error(f"Failed to initialize global app: {e}")
+        raise
+
+# Eagerly init unless we are being imported by the arq worker
+if not os.environ.get("ARQ_WORKER"):
+    _init_app()
 
 
 def main() -> None:
     """Entry point: run dashboard server."""
+    _init_app()
+    assert config is not None
     logger.info("Starting Medici...")
     logger.info(f"Dashboard: http://{config.dashboard_host}:{config.dashboard_port}")
     logger.info("Press Ctrl+C to stop.")

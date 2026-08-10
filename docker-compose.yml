@@ -22,6 +22,7 @@ services:
       - ./config:/app/config
     depends_on:
       - redis
+    user: root
     restart: unless-stopped
 
   worker:
@@ -36,8 +37,10 @@ services:
       - .env
     environment:
       - REDIS_URL=redis://redis:6379/0
+      - ARQ_WORKER=1
     depends_on:
       - redis
+    user: root
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "import redis; redis.Redis.from_url('redis://redis:6379/0').ping()"]
