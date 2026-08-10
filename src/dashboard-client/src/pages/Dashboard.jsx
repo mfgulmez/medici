@@ -92,7 +92,7 @@ export default function Dashboard() {
           setMarketSearch={setMarketSearch}
           onItemClick={(tab, item) => {
             if (tab === 'funds') openModal('fund', item.code);
-            else if (tab === 'ipos') openModal('ipo', item);
+            else if (tab === 'ipos') openModal('ipo', item._raw || item);
             else if (tab === 'bist') openModal('stock', item.code);
           }}
         />

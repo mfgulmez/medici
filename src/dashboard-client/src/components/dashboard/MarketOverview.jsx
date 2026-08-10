@@ -40,12 +40,16 @@ export function MarketOverview({
   } else if (activeMarketTab === 'funds') {
     items = Object.entries(market?.funds || {}).map(([c, v]) => ({ code: c, name: v.name, price: v.price }));
   } else if (activeMarketTab === 'ipos') {
-    items = (market?.ipos || []).map(ipo => ({ 
-      code: ipo.asset_code, 
-      name: ipo.company_name || ipo.company, 
-      price: ipo.price || market?.bist?.[ipo.asset_code]?.price, 
-      status: ipo.status 
-    }));
+    items = (market?.ipos || []).map(ipo => {
+      const bistPrice = market?.bist?.[ipo.asset_code]?.price;
+      return {
+        code: ipo.asset_code, 
+        name: ipo.company_name || ipo.company, 
+        price: ipo.price || bistPrice, 
+        status: ipo.status,
+        _raw: { ...ipo, bist_price: bistPrice }
+      };
+    });
   } else if (activeMarketTab === 'bist') {
     items = Object.entries(market?.bist || {}).map(([c, v]) => ({ code: c, name: v.name, price: v.price }));
   }
