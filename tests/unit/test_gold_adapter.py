@@ -1,6 +1,9 @@
 from decimal import Decimal
 from unittest.mock import MagicMock, patch
 
+import pytest
+
+from src.core.exceptions import DataFetchError
 from src.market.adapters.gold_adapter import GoldAdapter
 
 
@@ -10,22 +13,31 @@ def test_get_gold_price_success():
 
     adapter = GoldAdapter(mock_tcmb)
 
-    mock_response = MagicMock()
-    mock_response.read.return_value = (
-        b'{"chart": {"result": [{"meta": {"regularMarketPrice": 2000.0}}]}}'
-    )
+    mock_resp = MagicMock()
+    mock_resp.json.return_value = {
+        "chart": {"result": [{"meta": {"regularMarketPrice": 2000.0}}]}
+    }
+    mock_resp.status_code = 200
 
-    with patch("urllib.request.urlopen", return_value=mock_response):
+    mock_client = MagicMock()
+    mock_client.get.return_value = mock_resp
+    mock_client.__enter__.return_value = mock_client
+
+    with patch("httpx.Client", return_value=mock_client):
         price = adapter.get_gold_price()
         assert abs(price - Decimal("2250.55")) <= Decimal("0.01")
 
 
-def test_get_gold_price_fallback():
+def test_get_gold_price_raises_data_fetch_error():
     mock_tcmb = MagicMock()
     mock_tcmb.get_exchange_rate.return_value = Decimal("35.00")
 
     adapter = GoldAdapter(mock_tcmb)
 
-    with patch("urllib.request.urlopen", side_effect=Exception("Network error")):
-        price = adapter.get_gold_price()
-        assert price > Decimal("0")
+    mock_client = MagicMock()
+    mock_client.get.side_effect = Exception("Network error")
+    mock_client.__enter__.return_value = mock_client
+
+    with patch("httpx.Client", return_value=mock_client):
+        with pytest.raises(DataFetchError):
+            adapter.get_gold_price()

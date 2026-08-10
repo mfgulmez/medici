@@ -21,21 +21,57 @@ if typing.TYPE_CHECKING:
     from src.sync.models import PendingTrade, SyncLog
 
 
-class MarketDataPort(Protocol):
-    """Port for fetching market data."""
-
-    gold: typing.Any
-    tefas: typing.Any
-    ipo: typing.Any
+class FundDataPort(Protocol):
+    """Port for mutual fund data."""
 
     def get_fund_price(self, fund_code: str, date: date | None = None) -> Decimal: ...
     def get_fund_history(
         self, fund_code: str, start_date: date, end_date: date
     ) -> list[PricePoint]: ...
+
+
+class FXDataPort(Protocol):
+    """Port for exchange rates and macroeconomic policy rates."""
+
     def get_exchange_rate(self, currency: str) -> Decimal: ...
-    def get_gold_price(self) -> Decimal: ...
     def get_policy_rate(self) -> Decimal: ...
+
+
+class GoldDataPort(Protocol):
+    """Port for gold price data."""
+
+    def get_gold_price(self) -> Decimal: ...
+
+
+class EquityDataPort(Protocol):
+    """Port for BIST stock data."""
+
+    def get_stock_price(self, symbol: str) -> Decimal: ...
+
+
+class IPODataPort(Protocol):
+    """Port for IPO data."""
+
     def get_active_ipos(self) -> list[dict[typing.Any, typing.Any]]: ...
+    def get_ipo_price(self, asset_code: str) -> Decimal: ...
+
+
+class MarketDataPort(
+    FundDataPort,
+    FXDataPort,
+    GoldDataPort,
+    EquityDataPort,
+    IPODataPort,
+    Protocol,
+):
+    """Aggregate port for fetching all market data."""
+
+    gold: typing.Any
+    tefas: typing.Any
+    ipo: typing.Any
+    bist: typing.Any
+    tcmb: typing.Any
+
 
 
 class TradeStoragePort(Protocol):

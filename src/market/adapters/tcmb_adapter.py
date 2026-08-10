@@ -89,72 +89,73 @@ class TCMBAdapter:
         return Decimal("37.00")
 
     def get_exchange_rate_history(self, currency: str, start_date: typing.Any, end_date: typing.Any) -> list[typing.Any]:
-        """Fetch historical exchange rate using yfinance."""
-        import logging
-        from datetime import date
-
-        import pandas as pd
-        import yfinance as yf
-
+        """Fetch historical exchange rate using direct Yahoo v8 chart API."""
+        from datetime import datetime, date as dt_date
         from src.core.models import PricePoint
 
-        start_str = (
-            start_date.strftime("%Y-%m-%d")
-            if isinstance(start_date, date)
-            else start_date
+        start_dt = (
+            start_date
+            if isinstance(start_date, dt_date)
+            else dt_date.fromisoformat(str(start_date)[:10])
+        )
+        end_dt = (
+            end_date
+            if isinstance(end_date, dt_date)
+            else dt_date.fromisoformat(str(end_date)[:10])
         )
 
-        if isinstance(end_date, date):
-            import datetime
-
-            end_date_yf = end_date + datetime.timedelta(days=1)
-            end_str = end_date_yf.strftime("%Y-%m-%d")
-        else:
-            end_str = end_date
-
         yf_symbol = f"{currency}TRY=X"
+        ts_start = int(datetime(start_dt.year, start_dt.month, start_dt.day).timestamp())
+        ts_end = int(datetime(end_dt.year, end_dt.month, end_dt.day).timestamp()) + 86400
+
+        url = f"https://query1.finance.yahoo.com/v8/finance/chart/{yf_symbol}?period1={ts_start}&period2={ts_end}&interval=1d"
 
         try:
-            df = yf.download(yf_symbol, start=start_str, end=end_str, progress=False)
-            if df.empty:
+            resp = self.client.get(url, timeout=10.0)
+            if resp.status_code != 200:
+                return []
+            data = resp.json()
+            result_list = data.get("chart", {}).get("result")
+            if not result_list:
                 return []
 
+            res = result_list[0]
+            timestamps = res.get("timestamp", [])
+            indicators = res.get("indicators", {})
+            quote = indicators.get("quote", [{}])[0]
+            adjclose_list = indicators.get("adjclose", [{}])[0].get("adjclose", [])
+            closes = quote.get("close", [])
+            highs = quote.get("high", [])
+            lows = quote.get("low", [])
+
             points = []
-            for index, row in df.iterrows():
-                adj_close = None
-                if "Adj Close" in df.columns:
-                    adj_close = row["Adj Close"]
-                elif "Close" in df.columns:
-                    adj_close = row["Close"]
+            for i, ts in enumerate(timestamps):
+                p_val = None
+                if i < len(adjclose_list) and adjclose_list[i] is not None:
+                    p_val = adjclose_list[i]
+                elif i < len(closes) and closes[i] is not None:
+                    p_val = closes[i]
 
-                high = row["High"] if "High" in df.columns else adj_close
-                low = row["Low"] if "Low" in df.columns else adj_close
-
-                if hasattr(adj_close, "iloc"):
-                    adj_close = typing.cast(typing.Any, adj_close).iloc[0]
-                    high = typing.cast(typing.Any, high).iloc[0] if hasattr(high, "iloc") else high
-                    low = typing.cast(typing.Any, low).iloc[0] if hasattr(low, "iloc") else low
-
-                if adj_close is None or pd.isna(adj_close):
+                if p_val is None or p_val <= 0:
                     continue
 
-                dt = index.date() if hasattr(index, "date") else index
-                
-                high_val = float(high) if high is not None else float(adj_close)
-                low_val = float(low) if low is not None else float(adj_close)
+                dt = datetime.fromtimestamp(ts).date()
+                high_val = highs[i] if (i < len(highs) and highs[i] is not None) else p_val
+                low_val = lows[i] if (i < len(lows) and lows[i] is not None) else p_val
 
-                price = Decimal(str(float(adj_close))).quantize(Decimal("0.0001"))
+                price = Decimal(str(float(p_val))).quantize(Decimal("0.0001"))
                 points.append(
                     PricePoint(
                         date=dt,
                         price=price,
-                        high=Decimal(str(high_val)).quantize(Decimal("0.0001")),
-                        low=Decimal(str(low_val)).quantize(Decimal("0.0001")),
+                        high=Decimal(str(float(high_val))).quantize(Decimal("0.0001")),
+                        low=Decimal(str(float(low_val))).quantize(Decimal("0.0001")),
                     )
                 )
             return points
         except Exception as e:
-            logging.getLogger(__name__).error(
+            if isinstance(e, DataFetchError):
+                raise
+            raise DataFetchError(
                 f"[TCMBAdapter] Failed to fetch historical FX for {yf_symbol}: {e}"
-            )
-            return []
+            ) from e

@@ -63,6 +63,16 @@ class BISTAdapter:
         except Exception as e:
             logger.error(f"[BISTAdapter] Bulk refresh failed: {e}")
 
+    def get_stock_details(self, symbol: str) -> dict[str, typing.Any]:
+        """Fetch full details for a BIST stock from cached data."""
+        if not symbol:
+            return {}
+        sym = symbol.strip().upper().replace(".IS", "")
+        self._refresh_bulk_data()
+        if hasattr(self, "_bulk_details_cache"):
+            return self._bulk_details_cache.get(sym, {})
+        return {}
+
     def get_stock_price(self, symbol: str) -> Decimal:
         """Fetch current trading price for a BIST stock or IPO asset."""
         import time
@@ -110,9 +120,8 @@ class BISTAdapter:
         return Decimal("0")
 
     def get_stock_history(self, symbol: str, start_date: date | str, end_date: date | str) -> list[typing.Any]:
-        """Fetch historical adjusted prices for a BIST stock using yfinance."""
-        import yfinance as yf
-
+        """Fetch historical adjusted prices for a BIST stock using direct Yahoo v8 chart API."""
+        from datetime import datetime, date as dt_date
         from src.core.models import PricePoint
 
         sym = symbol.strip().upper().replace(".IS", "")
@@ -121,59 +130,61 @@ class BISTAdapter:
 
         yf_symbol = f"{sym}.IS"
 
-        start_str = (
-            start_date.strftime("%Y-%m-%d")
-            if isinstance(start_date, date)
-            else start_date
+        start_dt = (
+            start_date
+            if isinstance(start_date, dt_date)
+            else dt_date.fromisoformat(str(start_date)[:10])
+        )
+        end_dt = (
+            end_date
+            if isinstance(end_date, dt_date)
+            else dt_date.fromisoformat(str(end_date)[:10])
         )
 
-        # yfinance end date is exclusive, so we add 1 day to fetch up to end_date
-        if isinstance(end_date, date):
-            import datetime
+        ts_start = int(datetime(start_dt.year, start_dt.month, start_dt.day).timestamp())
+        ts_end = int(datetime(end_dt.year, end_dt.month, end_dt.day).timestamp()) + 86400
 
-            end_date_yf = end_date + datetime.timedelta(days=1)
-            end_str = end_date_yf.strftime("%Y-%m-%d")
-        else:
-            end_str = end_date
+        url = f"https://query1.finance.yahoo.com/v8/finance/chart/{yf_symbol}?period1={ts_start}&period2={ts_end}&interval=1d"
 
         try:
-            df = yf.download(yf_symbol, start=start_str, end=end_str, progress=False)
-            if df.empty:
+            resp = self.client.get(url, timeout=10.0)
+            if resp.status_code != 200:
+                return []
+            data = resp.json()
+            result_list = data.get("chart", {}).get("result")
+            if not result_list:
                 return []
 
+            res = result_list[0]
+            timestamps = res.get("timestamp", [])
+            indicators = res.get("indicators", {})
+            quote = indicators.get("quote", [{}])[0]
+            adjclose_list = indicators.get("adjclose", [{}])[0].get("adjclose", [])
+            closes = quote.get("close", [])
+            highs = quote.get("high", [])
+            lows = quote.get("low", [])
+
             points = []
-            for index, row in df.iterrows():
-                adj_close = None
-                if "Adj Close" in df.columns:
-                    adj_close = row["Adj Close"]
-                elif "Close" in df.columns:
-                    adj_close = row["Close"]
+            for i, ts in enumerate(timestamps):
+                p_val = None
+                if i < len(adjclose_list) and adjclose_list[i] is not None:
+                    p_val = adjclose_list[i]
+                elif i < len(closes) and closes[i] is not None:
+                    p_val = closes[i]
 
-                high = row["High"] if "High" in df.columns else adj_close
-                low = row["Low"] if "Low" in df.columns else adj_close
-
-                # Handle multi-level columns in recent yfinance versions
-                if hasattr(adj_close, "iloc"):
-                    adj_close = typing.cast(typing.Any, adj_close).iloc[0]
-                    high = typing.cast(typing.Any, high).iloc[0] if hasattr(high, "iloc") else high
-                    low = typing.cast(typing.Any, low).iloc[0] if hasattr(low, "iloc") else low
-
-                if adj_close is None or pd.isna(adj_close):
+                if p_val is None or p_val <= 0:
                     continue
 
-                dt = index.date() if hasattr(index, "date") else index
-
-                high_val = float(high) if high is not None else float(adj_close)
-                low_val = float(low) if low is not None else float(adj_close)
+                dt = datetime.fromtimestamp(ts).date()
+                high_val = highs[i] if (i < len(highs) and highs[i] is not None) else p_val
+                low_val = lows[i] if (i < len(lows) and lows[i] is not None) else p_val
 
                 points.append(
                     PricePoint(
                         date=dt,
-                        price=Decimal(str(float(adj_close))).quantize(
-                            Decimal("0.0001")
-                        ),
-                        high=Decimal(str(high_val)).quantize(Decimal("0.0001")),
-                        low=Decimal(str(low_val)).quantize(Decimal("0.0001")),
+                        price=Decimal(str(float(p_val))).quantize(Decimal("0.0001")),
+                        high=Decimal(str(float(high_val))).quantize(Decimal("0.0001")),
+                        low=Decimal(str(float(low_val))).quantize(Decimal("0.0001")),
                     )
                 )
             return points

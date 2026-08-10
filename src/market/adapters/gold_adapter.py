@@ -16,98 +16,90 @@ class GoldAdapter:
         try:
             usd_try = self.tcmb_adapter.get_exchange_rate("USD")
 
-            # Fetch live ounce price from Yahoo Finance
-            import json
-            import urllib.request
+            import httpx
 
-            req = urllib.request.Request(
-                "https://query1.finance.yahoo.com/v8/finance/chart/GC=F",
-                headers={"User-Agent": "Mozilla/5.0"},
-            )
-            try:
-                res = urllib.request.urlopen(req, timeout=5)
-                data = json.loads(res.read())
+            url = "https://query1.finance.yahoo.com/v8/finance/chart/GC=F"
+            with httpx.Client(timeout=10.0, headers={"User-Agent": "Mozilla/5.0"}) as client:
+                resp = client.get(url)
+                resp.raise_for_status()
+                data = resp.json()
                 ons_usd = Decimal(
                     str(data["chart"]["result"][0]["meta"]["regularMarketPrice"])
                 )
-            except Exception:
-                # Fallback to an approximate current value if network fails
-                ons_usd = Decimal("4077.00")
 
             # 1 troy ounce = 31.1035 grams
             gram_gold_tl = (ons_usd / Decimal("31.1035")) * usd_try
-
-            # Add a typical bank spread (e.g., 5%) to better match IsCep selling price
-            # Or just return raw spot price. We return raw spot price so it matches market baseline.
             return gram_gold_tl.quantize(Decimal("0.01"))
         except Exception as e:
+            if isinstance(e, DataFetchError):
+                raise
             raise DataFetchError(f"Failed to calculate gold price: {e}") from e
 
     def get_gold_history(self, start_date: typing.Any, end_date: typing.Any) -> list[typing.Any]:
-        """Fetch historical Gram Gold price in TRY using yfinance."""
+        """Fetch historical Gram Gold price in TRY using direct Yahoo v8 chart API."""
         import logging
-        from datetime import date
-
-        import pandas as pd
-        import yfinance as yf
-
+        from datetime import datetime, date as dt_date
+        import httpx
         from src.core.models import PricePoint
 
-        start_str = (
-            start_date.strftime("%Y-%m-%d")
-            if isinstance(start_date, date)
-            else start_date
+        start_dt = (
+            start_date
+            if isinstance(start_date, dt_date)
+            else dt_date.fromisoformat(str(start_date)[:10])
+        )
+        end_dt = (
+            end_date
+            if isinstance(end_date, dt_date)
+            else dt_date.fromisoformat(str(end_date)[:10])
         )
 
-        if isinstance(end_date, date):
-            import datetime
+        ts_start = int(datetime(start_dt.year, start_dt.month, start_dt.day).timestamp())
+        ts_end = int(datetime(end_dt.year, end_dt.month, end_dt.day).timestamp()) + 86400
 
-            end_date_yf = end_date + datetime.timedelta(days=1)
-            end_str = end_date_yf.strftime("%Y-%m-%d")
-        else:
-            end_str = end_date
+        headers = {"User-Agent": "Mozilla/5.0"}
+
+        def _fetch_series(symbol: str) -> dict[dt_date, float]:
+            url = f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?period1={ts_start}&period2={ts_end}&interval=1d"
+            with httpx.Client(timeout=10.0, headers=headers) as client:
+                resp = client.get(url)
+                if resp.status_code != 200:
+                    return {}
+                data = resp.json()
+                res_list = data.get("chart", {}).get("result")
+                if not res_list:
+                    return {}
+                res = res_list[0]
+                timestamps = res.get("timestamp", [])
+                adjclose_list = res.get("indicators", {}).get("adjclose", [{}])[0].get("adjclose", [])
+                closes = res.get("indicators", {}).get("quote", [{}])[0].get("close", [])
+
+                series = {}
+                for i, ts in enumerate(timestamps):
+                    p_val = None
+                    if i < len(adjclose_list) and adjclose_list[i] is not None:
+                        p_val = adjclose_list[i]
+                    elif i < len(closes) and closes[i] is not None:
+                        p_val = closes[i]
+                    if p_val and p_val > 0:
+                        d = datetime.fromtimestamp(ts).date()
+                        series[d] = float(p_val)
+                return series
 
         try:
-            # GC=F is Gold Futures in USD/Ounce, TRY=X is USD/TRY
-            df_gold = yf.download("GC=F", start=start_str, end=end_str, progress=False)
-            df_usdtry = yf.download(
-                "TRY=X", start=start_str, end=end_str, progress=False
-            )
+            gold_map = _fetch_series("GC=F")
+            usd_map = _fetch_series("USDTRY=X") or _fetch_series("TRY=X")
 
-            if df_gold.empty or df_usdtry.empty:
+            if not gold_map or not usd_map:
                 return []
 
-            col_gold = "Adj Close" if "Adj Close" in df_gold.columns else "Close"
-            col_usd = "Adj Close" if "Adj Close" in df_usdtry.columns else "Close"
-
-            series_gold = df_gold[col_gold]
-            series_usd = df_usdtry[col_usd]
-
-            if hasattr(series_gold, "iloc") and isinstance(series_gold, pd.DataFrame):
-                series_gold = series_gold.iloc[:, 0]
-            if hasattr(series_usd, "iloc") and isinstance(series_usd, pd.DataFrame):
-                series_usd = series_usd.iloc[:, 0]
-
-            df_merged = pd.concat(
-                [series_gold, series_usd], axis=1, keys=["gold", "usdtry"]
-            )
-            df_merged = df_merged.ffill().dropna()
-
+            common_dates = sorted(set(gold_map.keys()).intersection(usd_map.keys()))
             points = []
-            for index, row in df_merged.iterrows():
-                ons_usd = row["gold"]
-                usd_try = row["usdtry"]
-
-                # 1 troy ounce = 31.1035 grams
-                gram_gold_tl = (
-                    Decimal(str(float(ons_usd))) / Decimal("31.1035")
-                ) * Decimal(str(float(usd_try)))
-
-                dt = index.date() if hasattr(index, "date") else index
-
+            for d in common_dates:
+                ons_usd = gold_map[d]
+                usd_try = usd_map[d]
+                gram_gold_tl = (Decimal(str(ons_usd)) / Decimal("31.1035")) * Decimal(str(usd_try))
                 price = gram_gold_tl.quantize(Decimal("0.0001"))
-
-                points.append(PricePoint(date=dt, price=price, high=price, low=price))
+                points.append(PricePoint(date=d, price=price, high=price, low=price))
 
             return points
         except Exception as e:

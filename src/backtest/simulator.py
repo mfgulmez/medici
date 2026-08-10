@@ -172,6 +172,11 @@ class MockMarketService(MarketDataService, MarketDataPort):
     def __init__(self, data_loader: HistoricalDataLoader):
         self.data_loader = data_loader
         self.current_date: date = date.today()
+        self.tefas = None
+        self.tcmb = None
+        self.gold = None
+        self.ipo = None
+        self.bist = None
 
     def set_date(self, new_date: date) -> None:
         self.current_date = new_date
@@ -193,6 +198,18 @@ class MockMarketService(MarketDataService, MarketDataPort):
 
     def get_exchange_rate(self, currency: str) -> Decimal:
         return self.get_latest_price(currency)
+
+    def get_policy_rate(self) -> Decimal:
+        return Decimal("37.00")
+
+    def get_active_ipos(self) -> list[dict[typing.Any, typing.Any]]:
+        return []
+
+    def get_ipo_price(self, asset_code: str) -> Decimal:
+        return self.get_latest_price(asset_code)
+
+    def get_stock_details(self, symbol: str) -> dict[typing.Any, typing.Any]:
+        return {}
 
     def get_price_history(self, asset_code: str, limit: int = 30) -> list[PricePoint]:
         history: list[PricePoint] = []

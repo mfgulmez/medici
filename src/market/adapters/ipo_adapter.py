@@ -1,5 +1,6 @@
 import logging
 import typing
+from decimal import Decimal
 
 import httpx
 
@@ -151,12 +152,12 @@ class IPOAdapter:
             logger.error(f"Failed to fetch IPOs via HTTPX: {e}")
             return []
 
-    def get_ipo_price(self, asset_code: str) -> float:
+    def get_ipo_price(self, asset_code: str) -> Decimal:
         """
         Fetches the specific price of an IPO by searching for its detail page.
         """
         if BeautifulSoup is None:
-            return 0.0
+            return Decimal("0")
 
         try:
             # First, find the detail page URL from the main list
@@ -174,7 +175,7 @@ class IPOAdapter:
                         break
 
             if not detail_url:
-                return 0.0
+                return Decimal("0")
 
             # Fetch the detail page
             detail_html = self._fetch_page(detail_url)
@@ -185,19 +186,37 @@ class IPOAdapter:
                 tds = tr.find_all("td")
                 if len(tds) >= 2:
                     if "Halka Arz Fiyatı" in tds[0].text:
-                        # e.g., "15,50 TL" -> "15.50"
                         price_text = (
                             tds[1].text.replace("TL", "").replace("₺", "").strip()
                         )
-                        # Extract the first valid number. Sometimes it says "15,50 TL / 16,00 TL"
                         import re
 
                         match = re.search(r"([0-9]+,[0-9]+|[0-9]+\.[0-9]+)", price_text)
                         if match:
                             num_str = match.group(1).replace(",", ".")
-                            return float(num_str)
+                            return Decimal(num_str)
 
-            return 0.0
+            return Decimal("0")
         except Exception as e:
             logger.error(f"Failed to fetch IPO price for {asset_code}: {e}")
-            return 0.0
+            return Decimal("0")
+
+    def get_ipo_history(
+        self, asset_code: str, start_date: typing.Any, end_date: typing.Any
+    ) -> list[typing.Any]:
+        """Fetch historical IPO pricing points (static issue price during offering)."""
+        from datetime import date, timedelta
+        from src.core.models import PricePoint
+
+        price = self.get_ipo_price(asset_code)
+        if price <= 0:
+            return []
+
+        cur = start_date if isinstance(start_date, date) else date.fromisoformat(str(start_date))
+        end = end_date if isinstance(end_date, date) else date.fromisoformat(str(end_date))
+
+        history = []
+        while cur <= end:
+            history.append(PricePoint(date=cur, price=price, high=price, low=price))
+            cur += timedelta(days=1)
+        return history

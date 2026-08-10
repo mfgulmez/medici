@@ -1,34 +1,11 @@
 import logging
+import time
 import typing
 from datetime import date
 from decimal import Decimal
 
-import requests
-import requests.api
-
 from src.core.exceptions import DataFetchError
 from src.core.models import PricePoint
-
-old_session_request = requests.Session.request
-
-
-def new_session_request(self: requests.Session, method: str, url: str, **kwargs: typing.Any) -> requests.Response:
-    kwargs.setdefault("timeout", 5.0)
-    return old_session_request(self, method, url, **kwargs)
-
-
-setattr(requests.Session, "request", new_session_request)
-
-old_api_request = requests.api.request
-
-
-def new_api_request(method: str, url: str, **kwargs: typing.Any) -> requests.Response:
-    kwargs.setdefault("timeout", 5.0)
-    return old_api_request(method, url, **kwargs)
-
-
-setattr(requests.api, "request", new_api_request)
-setattr(requests, "request", new_api_request)
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +13,7 @@ try:
     from pytefas import Crawler
 except ImportError:
     Crawler = None
+
 
 
 class TEFASAdapter:
@@ -125,11 +103,7 @@ class TEFASAdapter:
                 kinds_to_try = [known_kind] if known_kind else ["YAT", "BYF", "EMK"]
 
                 for k in kinds_to_try:
-                    import time
-
-                    original_sleep = time.sleep
                     try:
-                        time.sleep = lambda x: original_sleep(0.1)
                         data = c.fetch(
                             start=start_str, end=end_str, fund_code=fund_code, kind=k
                         )
@@ -137,14 +111,10 @@ class TEFASAdapter:
                             known_kind = k
                             break
                     except Exception as fetch_err:
-                        import logging
-
-                        logging.getLogger(__name__).warning(
+                        logger.warning(
                             f"TEFAS fetch error for {fund_code} ({k}): {fetch_err}"
                         )
                         data = None
-                    finally:
-                        time.sleep = original_sleep
 
                 if data is not None and not data.empty:
                     all_data = pd.concat([all_data, data])

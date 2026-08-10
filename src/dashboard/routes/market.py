@@ -99,11 +99,11 @@ async def get_fund_detail(code: str, market_service: typing.Any = Depends(get_ma
 async def get_bist_stock_data(symbol: str, market_service: typing.Any = Depends(get_market_service)) -> typing.Any:
     try:
         price = market_service.get_stock_price(symbol.upper())
-        # To get the full details without hasattr, we rely on the implementation or a new service method
         details = {}
-        if hasattr(market_service.bist, "_bulk_details_cache"):
-            # Temporary duck-typing for backward compatibility until bist adapter is fully refactored
-            details = market_service.bist._bulk_details_cache.get(symbol.upper(), {})
+        if hasattr(market_service, "get_stock_details"):
+            details = market_service.get_stock_details(symbol.upper())
+        elif hasattr(market_service, "bist") and hasattr(market_service.bist, "get_stock_details"):
+            details = market_service.bist.get_stock_details(symbol.upper())
 
         return {"symbol": symbol.upper(), "price": str(price), "details": details}
     except Exception as e:

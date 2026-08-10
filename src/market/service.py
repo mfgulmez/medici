@@ -1,6 +1,13 @@
 import typing
 from decimal import Decimal
 
+from src.core.ports import (
+    EquityDataPort,
+    FXDataPort,
+    FundDataPort,
+    GoldDataPort,
+    IPODataPort,
+)
 from src.market.adapters.bist_adapter import BISTAdapter
 from src.market.adapters.gold_adapter import GoldAdapter
 from src.market.adapters.ipo_adapter import IPOAdapter
@@ -18,12 +25,12 @@ class MarketDataService:
 
     def __init__(
         self,
-        tefas: TEFASAdapter,
-        tcmb: TCMBAdapter,
-        gold: GoldAdapter,
+        tefas: FundDataPort | typing.Any,
+        tcmb: FXDataPort | typing.Any,
+        gold: GoldDataPort | typing.Any,
         cache: MarketCache,
-        ipo: IPOAdapter | None = None,
-        bist: BISTAdapter | None = None,
+        ipo: IPODataPort | typing.Any | None = None,
+        bist: EquityDataPort | typing.Any | None = None,
         tracked_funds: list[str] | None = None,
     ):
         self.tefas = tefas
@@ -33,6 +40,12 @@ class MarketDataService:
         self.ipo = ipo
         self.bist = bist or BISTAdapter()
         self.tracked_funds = tracked_funds or []
+
+    def get_stock_details(self, symbol: str) -> dict[str, typing.Any]:
+        """Get full details for a BIST stock."""
+        if self.bist and hasattr(self.bist, "get_stock_details"):
+            return typing.cast(dict[str, typing.Any], self.bist.get_stock_details(symbol))
+        return {}
 
     def get_all_prices(self) -> dict[str, Decimal]:
         """Get current prices for all tracked assets."""

@@ -55,7 +55,7 @@ class MarketQueryService:
             except Exception:
                 pass
 
-        # Check BIST via Yahoo Finance API
+        # Check BIST via adapter
         if asset_code not in (
             "GLD",
             "GOLD",
@@ -67,38 +67,18 @@ class MarketQueryService:
             "EUR",
             "TRY",
         ):
-            try:
-                import httpx
-
-                dt_start = datetime(
-                    target_date.year, target_date.month, target_date.day
-                )
-                ts_start = int(dt_start.timestamp())
-                ts_end = ts_start + 86400 * 5  # fetch 5 days ahead
-
-                url = f"https://query1.finance.yahoo.com/v8/finance/chart/{asset_code}.IS?period1={ts_start}&period2={ts_end}&interval=1d"
-                with httpx.Client(headers={"User-Agent": "Mozilla/5.0"}) as client:
-                    resp = client.get(url, timeout=5.0)
-                    if resp.status_code == 200:
-                        data = resp.json()
-                        result = data.get("chart", {}).get("result")
-                        if result:
-                            adjclose = (
-                                result[0]
-                                .get("indicators", {})
-                                .get("adjclose", [{}])[0]
-                                .get("adjclose")
-                            )
-                            if (
-                                adjclose
-                                and len(adjclose) > 0
-                                and adjclose[0] is not None
-                            ):
-                                return str(round(adjclose[0], 2))
-            except Exception as e:
-                logger.warning(
-                    f"Failed to fetch BIST history via Yahoo for {asset_code}: {e}"
-                )
+            bist_adapter = getattr(self.market_port, "bist", None)
+            if bist_adapter and hasattr(bist_adapter, "get_stock_history"):
+                try:
+                    points = bist_adapter.get_stock_history(
+                        asset_code, target_date, target_date
+                    )
+                    if points:
+                        return str(points[0].price)
+                except Exception as e:
+                    logger.warning(
+                        f"Failed to fetch BIST history via adapter for {asset_code}: {e}"
+                    )
 
         return "0"
 
@@ -157,7 +137,7 @@ class MarketQueryService:
             logger.warning(f"Failed to fetch TEFAS history range for {asset_code}: {e}")
 
 
-        # Check BIST via Yahoo Finance API
+        # Check BIST via adapter
         if asset_code not in (
             "GLD",
             "GOLD",
@@ -169,59 +149,29 @@ class MarketQueryService:
             "EUR",
             "TRY",
         ):
-            date_ranges_to_try = [(real_start, real_end, shift_years)]
-            if shift_years > 0:
-                date_ranges_to_try.append((start_date, end_date, 0))
+            bist_adapter = getattr(self.market_port, "bist", None)
+            if bist_adapter and hasattr(bist_adapter, "get_stock_history"):
+                date_ranges_to_try = [(real_start, real_end, shift_years)]
+                if shift_years > 0:
+                    date_ranges_to_try.append((start_date, end_date, 0))
 
-            for cur_start, cur_end, cur_shift in date_ranges_to_try:
-                try:
-                    import httpx
-
-                    ts_start = int(
-                        datetime(
-                            cur_start.year, cur_start.month, cur_start.day
-                        ).timestamp()
-                    )
-                    ts_end = (
-                        int(
-                            datetime(
-                                cur_end.year, cur_end.month, cur_end.day
-                            ).timestamp()
+                for cur_start, cur_end, cur_shift in date_ranges_to_try:
+                    try:
+                        points = bist_adapter.get_stock_history(
+                            asset_code, cur_start, cur_end
                         )
-                        + 86400
-                    )
-
-                    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{asset_code}.IS?period1={ts_start}&period2={ts_end}&interval=1d"
-                    with httpx.Client(headers={"User-Agent": "Mozilla/5.0"}) as client:
-                        resp = client.get(url, timeout=5.0)
-                        if resp.status_code == 200:
-                            data = resp.json()
-                            result = data.get("chart", {}).get("result")
-                            if result:
-                                timestamps = result[0].get("timestamp", [])
-                                adjclose = (
-                                    result[0]
-                                    .get("indicators", {})
-                                    .get("adjclose", [{}])[0]
-                                    .get("adjclose", [])
+                        if points:
+                            for p in points:
+                                sim_dt = p.date + timedelta(days=365 * cur_shift)
+                                history_points.append(
+                                    {"date": sim_dt.isoformat(), "price": str(p.price)}
                                 )
-
-                                for i, ts in enumerate(timestamps):
-                                    if i < len(adjclose) and adjclose[i] is not None:
-                                        dt = datetime.fromtimestamp(ts).date()
-                                        sim_dt = dt + timedelta(days=365 * cur_shift)
-                                        history_points.append(
-                                            {
-                                                "date": sim_dt.isoformat(),
-                                                "price": str(round(adjclose[i], 2)),
-                                            }
-                                        )
-                                if history_points:
-                                    return history_points
-                except Exception as e:
-                    logger.warning(
-                        f"Failed to fetch BIST history range via Yahoo for {asset_code}: {e}"
-                    )
+                            if history_points:
+                                return history_points
+                    except Exception as e:
+                        logger.warning(
+                            f"Failed to fetch BIST history range via adapter for {asset_code}: {e}"
+                        )
 
 
         # Fallback: if no history found from Yahoo (e.g., recent or active IPOs)

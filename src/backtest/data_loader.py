@@ -1,6 +1,7 @@
 import logging
 import os
 import sqlite3
+import typing
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
@@ -32,6 +33,7 @@ class HistoricalDataLoader:
         tcmb: TCMBAdapter,
         cache_dir: str = "data/cache",
         bist: BISTAdapter | None = None,
+        ipo: typing.Any = None,
         max_forward_fill_days: int = 5,
     ) -> None:
         self.tefas = tefas
@@ -39,6 +41,7 @@ class HistoricalDataLoader:
         self.tcmb = tcmb
         self.cache_dir = cache_dir
         self.bist = bist
+        self.ipo = ipo
         self.max_forward_fill_days = max_forward_fill_days
 
         os.makedirs(self.cache_dir, exist_ok=True)
@@ -174,15 +177,19 @@ class HistoricalDataLoader:
                             code, start_date, end_date
                         )
                     elif asset_type == AssetType.EQUITY or asset_type == AssetType.IPO:
+                        fetched_points = []
                         if self.bist:
                             fetched_points = self.bist.get_stock_history(
                                 code, start_date, end_date
                             )
-                        else:
-                            logger.warning(
-                                f"No BIST adapter provided to fetch history for {code}"
+                        if not fetched_points and self.ipo and hasattr(self.ipo, "get_ipo_history"):
+                            fetched_points = self.ipo.get_ipo_history(
+                                code, start_date, end_date
                             )
-                            fetched_points = []
+                        if not fetched_points and not self.bist:
+                            logger.warning(
+                                f"No BIST/IPO adapter provided to fetch history for {code}"
+                            )
                     elif asset_type == AssetType.GOLD:
                         fetched_points = self.gold.get_gold_history(
                             start_date, end_date
