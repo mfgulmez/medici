@@ -4,12 +4,29 @@ from typing import Any
 from pydantic import BaseModel, Field, field_validator
 
 
+class HoldingItemResponse(BaseModel):
+    asset_code: str
+    asset_type: str
+    quantity: str
+    cost_basis: str
+    current_price: str
+    current_value: str
+    pnl: str
+    pnl_pct: float
+    weight: float
+    net_pnl: str = "0"
+    net_pnl_pct: float = 0.0
+    buy_valor_days: int = 0
+    sell_valor_days: int = 0
+    stopaj_rate: float = 0.0
+
+
 class PortfolioResponse(BaseModel):
     total_value: str
     total_cost: str
     total_return: str
     total_return_pct: float
-    holdings: list[dict[str, Any]]
+    holdings: list[HoldingItemResponse | dict[str, Any]]
     allocation: dict[str, float]
     cash_balance: str = "0"
     pending_cash: str = "0"

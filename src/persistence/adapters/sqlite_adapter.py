@@ -184,7 +184,7 @@ class SQLiteAdapter(StoragePort):
                 asset_type=AssetType(row["asset_type"]),
                 quantity=Decimal(row["quantity"]),
                 cost_basis=Decimal(row["cost_basis"]),
-                purchase_date=datetime.fromisoformat(row["purchase_date"]),
+                purchase_date=datetime.fromisoformat(row["purchase_date"]).date(),
             )
             for row in cur.fetchall()
         ]
@@ -200,7 +200,7 @@ class SQLiteAdapter(StoragePort):
                 asset_type=AssetType(row["asset_type"]),
                 quantity=Decimal(row["quantity"]),
                 cost_basis=Decimal(row["cost_basis"]),
-                purchase_date=datetime.fromisoformat(row["purchase_date"]),
+                purchase_date=datetime.fromisoformat(row["purchase_date"]).date(),
             )
         return None
 
@@ -395,16 +395,38 @@ class SQLiteAdapter(StoragePort):
         query += " ORDER BY timestamp ASC"
 
         cur.execute(query, params)
-        return [
-            PortfolioSnapshot(
-                timestamp=datetime.fromisoformat(row["timestamp"]),
-                total_value=Decimal(row["total_value"]),
-                holdings=json.loads(row["holdings_json"]),
-                allocation=json.loads(row["allocation_json"]),
-                daily_pnl=Decimal(row["daily_pnl"]),
+        snapshots = []
+        for row in cur.fetchall():
+            raw_holdings = json.loads(row["holdings_json"]) if row["holdings_json"] else {}
+            if isinstance(raw_holdings, dict):
+                parsed_holdings = {k: Decimal(str(v)) for k, v in raw_holdings.items()}
+            elif isinstance(raw_holdings, list):
+                parsed_holdings = {}
+                for item in raw_holdings:
+                    if isinstance(item, dict) and "asset_code" in item:
+                        qty = item.get("quantity") or item.get("current_value") or "0"
+                        parsed_holdings[item["asset_code"]] = Decimal(str(qty))
+                    elif isinstance(item, (list, tuple)) and len(item) == 2:
+                        parsed_holdings[str(item[0])] = Decimal(str(item[1]))
+            else:
+                parsed_holdings = {}
+
+            raw_alloc = json.loads(row["allocation_json"]) if row["allocation_json"] else {}
+            if isinstance(raw_alloc, dict):
+                parsed_alloc = {str(k): float(v) for k, v in raw_alloc.items()}
+            else:
+                parsed_alloc = {}
+
+            snapshots.append(
+                PortfolioSnapshot(
+                    timestamp=datetime.fromisoformat(row["timestamp"]),
+                    total_value=Decimal(row["total_value"]),
+                    holdings=parsed_holdings,
+                    allocation=parsed_alloc,
+                    daily_pnl=Decimal(row["daily_pnl"]),
+                )
             )
-            for row in cur.fetchall()
-        ]
+        return snapshots
 
     def get_price_history(
         self, asset_code: str, start: date, end: date
@@ -658,7 +680,13 @@ class SQLiteAdapter(StoragePort):
         cur.execute(
             "SELECT * FROM pending_settlements WHERE status = 'PENDING' ORDER BY settlement_date ASC"
         )
-        return [dict(row) for row in cur.fetchall()]
+        res = []
+        for row in cur.fetchall():
+            d = dict(row)
+            if d.get("amount") is not None:
+                d["amount"] = Decimal(str(d["amount"]))
+            res.append(d)
+        return res
 
     @sqlite_retry()
     def settle_pending_settlement(self, id: str) -> None:
