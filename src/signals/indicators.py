@@ -174,43 +174,60 @@ class TechnicalIndicators:
         return current_ema
 
     @staticmethod
+    def _ema_series(prices: list[Decimal], period: int) -> list[Decimal]:
+        if len(prices) < period or period <= 0:
+            return []
+        sma = sum(prices[:period]) / Decimal(period)
+        multiplier = Decimal(2) / Decimal(period + 1)
+        one_minus_mult = Decimal(1) - multiplier
+        series = [sma]
+        curr_ema = sma
+        for price in prices[period:]:
+            curr_ema = (price * multiplier) + (curr_ema * one_minus_mult)
+            series.append(curr_ema)
+        return series
+
+    @staticmethod
     def macd(
         prices: list[Decimal], fast: int = 12, slow: int = 26, signal: int = 9
     ) -> dict[str, Any] | None:
         if len(prices) < slow + signal or slow <= 0 or signal <= 0 or fast <= 0:
             return None
 
-        macd_lines = []
-        for i in range(slow, len(prices) + 1):
-            sub_prices = prices[:i]
-            fast_ema = TechnicalIndicators.ema(sub_prices, fast)
-            slow_ema = TechnicalIndicators.ema(sub_prices, slow)
-            if fast_ema is None or slow_ema is None:
-                continue
-            macd_lines.append(fast_ema - slow_ema)
+        fast_series = TechnicalIndicators._ema_series(prices, fast)
+        slow_series = TechnicalIndicators._ema_series(prices, slow)
+
+        if not fast_series or not slow_series:
+            return None
+
+        offset = slow - fast
+        if len(fast_series) < offset + len(slow_series):
+            return None
+
+        macd_lines = [
+            fast_series[i + offset] - slow_series[i]
+            for i in range(len(slow_series))
+        ]
 
         if len(macd_lines) < signal:
             return None
 
-        macd_line = macd_lines[-1]
-
-        signal_line = TechnicalIndicators.ema(macd_lines, signal)
-        if signal_line is None:
+        signal_series = TechnicalIndicators._ema_series(macd_lines, signal)
+        if not signal_series:
             return None
 
+        macd_line = macd_lines[-1]
+        signal_line = signal_series[-1]
         histogram = macd_line - signal_line
 
         crossover = "NONE"
-        if len(macd_lines) >= 2:
+        if len(signal_series) >= 2 and len(macd_lines) >= 2:
             prev_macd = macd_lines[-2]
-            prev_macd_lines = macd_lines[:-1]
-            prev_signal_line = TechnicalIndicators.ema(prev_macd_lines, signal)
-
-            if prev_signal_line is not None:
-                if prev_macd <= prev_signal_line and macd_line > signal_line:
-                    crossover = "BULLISH"
-                elif prev_macd >= prev_signal_line and macd_line < signal_line:
-                    crossover = "BEARISH"
+            prev_signal_line = signal_series[-2]
+            if prev_macd <= prev_signal_line and macd_line > signal_line:
+                crossover = "BULLISH"
+            elif prev_macd >= prev_signal_line and macd_line < signal_line:
+                crossover = "BEARISH"
 
         return {
             "macd": float(macd_line),
@@ -218,6 +235,7 @@ class TechnicalIndicators:
             "histogram": float(histogram),
             "crossover": crossover,
         }
+
 
     @staticmethod
     def bollinger_bands(

@@ -10,4 +10,6 @@ class IRule(Protocol):
     Any class implementing this protocol must provide an evaluate method.
     """
 
+    suppress_on_high_volatility: bool = False
+
     def evaluate(self, ctx: SignalContext) -> Signal | None: ...

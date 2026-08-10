@@ -21,6 +21,8 @@ from src.signals.rules.stop_loss_rule import (
 
 
 class DipBuyRule(IRule):
+    suppress_on_high_volatility = True
+
     def __init__(self, atr_multiplier: float = 2.0, atr_period: int = 14):
         self.atr_multiplier = atr_multiplier
         self.atr_period = atr_period
@@ -109,7 +111,7 @@ class ProfitTakeRule(IRule):
 
 
 class RSIRule(IRule):
-    def __init__(self, period: int = 14, oversold: int = 25, overbought: int = 75):
+    def __init__(self, period: int = 14, oversold: int = 30, overbought: int = 70):
         self.period = period
         self.oversold = oversold
         self.overbought = overbought
@@ -162,7 +164,7 @@ class SMACrossoverRule(IRule):
                 asset_code=ctx.asset_code,
                 action=TradeAction.BUY,
                 confidence=60,
-                message="Golden cross detected.",
+                message=f"SMA ({self.short_period}/{self.long_period}) Golden cross detected.",
                 created_at=datetime.now(UTC),
                 is_active=True,
                 id=str(uuid.uuid4()),
@@ -173,7 +175,7 @@ class SMACrossoverRule(IRule):
                 asset_code=ctx.asset_code,
                 action=TradeAction.SELL,
                 confidence=60,
-                message="Death cross detected.",
+                message=f"SMA ({self.short_period}/{self.long_period}) Death cross detected.",
                 created_at=datetime.now(UTC),
                 is_active=True,
                 id=str(uuid.uuid4()),
@@ -343,8 +345,8 @@ class StrategyRules:
             "profit_take_atr_multiplier", kwargs.get("profit_take_threshold", 3.0)
         ) or 3.0)
         self.profit_take_ratio = kwargs.get("profit_take_ratio", 0.25)
-        self.rsi_oversold = kwargs.get("rsi_oversold", 25)
-        self.rsi_overbought = kwargs.get("rsi_overbought", 75)
+        self.rsi_oversold = kwargs.get("rsi_oversold", 30)
+        self.rsi_overbought = kwargs.get("rsi_overbought", 70)
         self.sma_short = kwargs.get("sma_short", 20)
         self.sma_long = kwargs.get("sma_long", 50)
         self.rsi_period = kwargs.get("rsi_period", 14)

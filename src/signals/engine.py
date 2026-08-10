@@ -77,8 +77,7 @@ class SignalEngine:
             # Generate potential signals
             candidates = []
             for rule in self._rules:
-                # DipBuyRule requires special handling for high_vol
-                if isinstance(rule, DipBuyRule) and has_active_high_vol:
+                if getattr(rule, "suppress_on_high_volatility", False) and has_active_high_vol:
                     continue
                 sig = rule.evaluate(ctx)
                 if sig is not None:
@@ -102,6 +101,7 @@ class SignalEngine:
                 weights = {
                     SignalType.HIGH_VOLATILITY: 2.0,
                     SignalType.STOP_LOSS: 2.0,
+                    SignalType.TIME_EXIT: 1.5,
                     SignalType.DIP_BUY: 1.5,
                     SignalType.PROFIT_TAKE: 1.5,
                     SignalType.RSI: 1.0,
@@ -113,6 +113,7 @@ class SignalEngine:
                     SignalType.KAP_ALERT: 1.2,
                     SignalType.CEILING_BREAK: 1.5,
                 }
+
 
                 for group in (buy_signals, sell_signals):
                     if not group:

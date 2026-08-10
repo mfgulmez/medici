@@ -55,6 +55,7 @@ class SignalType(str, Enum):
     MACD_CROSSOVER = "MACD_CROSSOVER"
     BOLLINGER_BAND = "BOLLINGER_BAND"
     STOP_LOSS = "STOP_LOSS"
+    TIME_EXIT = "TIME_EXIT"
 
 
 class MarketRegime(str, Enum):

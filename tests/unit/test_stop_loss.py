@@ -147,9 +147,11 @@ def test_portfolio_drawdown_rule_not_triggered():
 
 
 def test_time_based_stop_rule_triggered():
-    old_date = datetime.now(UTC).date() - timedelta(days=70)
+    old_date = date(2026, 1, 1)
+    current_date = date(2026, 3, 15)  # 73 days later
     history = [
         PricePoint(date=old_date, price=Decimal("10.00")),
+        PricePoint(date=current_date, price=Decimal("9.50")),
     ]
     ctx = SignalContext(
         asset_code="TIE",
@@ -163,14 +165,16 @@ def test_time_based_stop_rule_triggered():
     sig = rule.evaluate(ctx)
 
     assert sig is not None
-    assert sig.signal_type == SignalType.PROFIT_TAKE
+    assert sig.signal_type == SignalType.TIME_EXIT
     assert sig.action == TradeAction.SELL
 
 
 def test_time_based_stop_rule_not_triggered_young():
-    recent_date = datetime.now(UTC).date() - timedelta(days=30)
+    old_date = date(2026, 1, 1)
+    current_date = date(2026, 1, 30)  # 29 days later
     history = [
-        PricePoint(date=recent_date, price=Decimal("10.00")),
+        PricePoint(date=old_date, price=Decimal("10.00")),
+        PricePoint(date=current_date, price=Decimal("9.50")),
     ]
     ctx = SignalContext(
         asset_code="TIE",
@@ -184,3 +188,4 @@ def test_time_based_stop_rule_not_triggered_young():
     sig = rule.evaluate(ctx)
 
     assert sig is None
+

@@ -1,5 +1,6 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
+
 
 from src.core.models import AssetType, Signal, SignalType, TradeAction
 from src.signals.indicators import TechnicalIndicators
@@ -78,8 +79,10 @@ class TimeBasedStopRule(IRule):
             return None
 
         first_price = ctx.price_history[0]
-        # Current date from the context (using datetime.now if we must, or last price date, but prompt says "calculate holding period from first price in history")
-        holding_period = (datetime.now(UTC).date() - first_price.date).days
+        current_dt = ctx.price_history[-1].date
+        current_date = current_dt if isinstance(current_dt, date) else current_dt.date()
+        first_date = first_price.date if isinstance(first_price.date, date) else first_price.date.date()
+        holding_period = (current_date - first_date).days
 
         current_return = float((ctx.current_price - ctx.cost_basis) / ctx.cost_basis)
 
@@ -88,7 +91,7 @@ class TimeBasedStopRule(IRule):
             and current_return < self.min_return_pct
         ):
             return Signal(
-                signal_type=SignalType.PROFIT_TAKE,
+                signal_type=SignalType.TIME_EXIT,
                 asset_code=ctx.asset_code,
                 action=TradeAction.SELL,
                 confidence=65,
@@ -97,3 +100,4 @@ class TimeBasedStopRule(IRule):
             )
 
         return None
+
