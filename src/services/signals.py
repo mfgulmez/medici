@@ -72,6 +72,11 @@ class SignalApplicationService:
         from src.core.models import AssetType
         from src.core.taxonomy import TaxonomyRegistry
         for s in signals:
+            reasons = []
+            if s.message.startswith("Confluence: "):
+                raw = s.message[len("Confluence: "):]
+                reasons = [part.strip() for part in raw.split(" | ") if part.strip()]
+
             item: dict[str, Any] = {
                 "id": s.id,
                 "signal_type": s.signal_type.value,
@@ -81,7 +86,7 @@ class SignalApplicationService:
                 "message": s.message,
                 "created_at": s.created_at.isoformat(),
                 "is_active": s.is_active,
-                "details": {"reasons": [s.message]},
+                "details": {"reasons": reasons},
             }
 
             tax = TaxonomyRegistry.get(s.asset_code)

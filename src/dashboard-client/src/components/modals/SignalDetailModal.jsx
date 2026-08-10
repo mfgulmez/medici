@@ -64,7 +64,7 @@ export function SignalDetailModal({ isOpen, onClose, signalData, onTrade }) {
           <div className="p-4 bg-black/20 rounded-lg border border-white/5 text-[13px] text-[var(--color-text-main)] leading-relaxed">
             {signalData.message || signalData.signal_type}
             
-            {details.reasons && details.reasons.length > 0 && (
+            {details.reasons && details.reasons.length > 0 && (details.reasons.length > 1 || details.reasons[0] !== signalData.message) && (
               <div className="mt-3 pt-3 border-t border-white/10">
                 <span className="block text-[10px] text-[var(--color-text-muted)] uppercase tracking-widest font-semibold mb-2">Tetiklenme Nedenleri</span>
                 <ul className="space-y-1">
