@@ -4,6 +4,7 @@
 !.env.example
 
 # Databases & Local Storage
+data/
 data/*.db
 data/*.sqlite
 data/*.sqlite3
