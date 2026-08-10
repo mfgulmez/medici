@@ -120,6 +120,26 @@ class MarketQueryService:
 
         history_points = []
 
+        # Check Database price_snapshots table first
+        storage = getattr(self.market_port, "storage", None)
+        if storage and hasattr(storage, "get_price_history"):
+            try:
+                snapshots = storage.get_price_history(asset_code, start_date, end_date)
+                if snapshots:
+                    for s in snapshots:
+                        history_points.append(
+                            {
+                                "date": s.timestamp.date().isoformat(),
+                                "price": str(s.price),
+                            }
+                        )
+                    if history_points:
+                        return history_points
+            except Exception as e:
+                logger.warning(
+                    f"Failed to fetch database price history for {asset_code}: {e}"
+                )
+
         # Check TEFAS first
         try:
             if len(asset_code) == 3:
@@ -136,6 +156,7 @@ class MarketQueryService:
         except Exception as e:
             logger.warning(f"Failed to fetch TEFAS history range for {asset_code}: {e}")
 
+
         # Check BIST via Yahoo Finance API
         if asset_code not in (
             "GLD",
@@ -148,52 +169,93 @@ class MarketQueryService:
             "EUR",
             "TRY",
         ):
-            try:
-                import httpx
+            date_ranges_to_try = [(real_start, real_end, shift_years)]
+            if shift_years > 0:
+                date_ranges_to_try.append((start_date, end_date, 0))
 
-                ts_start = int(
-                    datetime(
-                        real_start.year, real_start.month, real_start.day
-                    ).timestamp()
-                )
-                ts_end = (
-                    int(
+            for cur_start, cur_end, cur_shift in date_ranges_to_try:
+                try:
+                    import httpx
+
+                    ts_start = int(
                         datetime(
-                            real_end.year, real_end.month, real_end.day
+                            cur_start.year, cur_start.month, cur_start.day
                         ).timestamp()
                     )
-                    + 86400
-                )
+                    ts_end = (
+                        int(
+                            datetime(
+                                cur_end.year, cur_end.month, cur_end.day
+                            ).timestamp()
+                        )
+                        + 86400
+                    )
 
-                url = f"https://query1.finance.yahoo.com/v8/finance/chart/{asset_code}.IS?period1={ts_start}&period2={ts_end}&interval=1d"
-                with httpx.Client(headers={"User-Agent": "Mozilla/5.0"}) as client:
-                    resp = client.get(url, timeout=5.0)
-                    if resp.status_code == 200:
-                        data = resp.json()
-                        result = data.get("chart", {}).get("result")
-                        if result:
-                            timestamps = result[0].get("timestamp", [])
-                            adjclose = (
-                                result[0]
-                                .get("indicators", {})
-                                .get("adjclose", [{}])[0]
-                                .get("adjclose", [])
-                            )
+                    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{asset_code}.IS?period1={ts_start}&period2={ts_end}&interval=1d"
+                    with httpx.Client(headers={"User-Agent": "Mozilla/5.0"}) as client:
+                        resp = client.get(url, timeout=5.0)
+                        if resp.status_code == 200:
+                            data = resp.json()
+                            result = data.get("chart", {}).get("result")
+                            if result:
+                                timestamps = result[0].get("timestamp", [])
+                                adjclose = (
+                                    result[0]
+                                    .get("indicators", {})
+                                    .get("adjclose", [{}])[0]
+                                    .get("adjclose", [])
+                                )
 
-                            for i, ts in enumerate(timestamps):
-                                if i < len(adjclose) and adjclose[i] is not None:
-                                    dt = datetime.fromtimestamp(ts).date()
-                                    sim_dt = dt + timedelta(days=365 * shift_years)
-                                    history_points.append(
-                                        {
-                                            "date": sim_dt.isoformat(),
-                                            "price": str(round(adjclose[i], 2)),
-                                        }
-                                    )
-                            return history_points
-            except Exception as e:
-                logger.warning(
-                    f"Failed to fetch BIST history range via Yahoo for {asset_code}: {e}"
-                )
+                                for i, ts in enumerate(timestamps):
+                                    if i < len(adjclose) and adjclose[i] is not None:
+                                        dt = datetime.fromtimestamp(ts).date()
+                                        sim_dt = dt + timedelta(days=365 * cur_shift)
+                                        history_points.append(
+                                            {
+                                                "date": sim_dt.isoformat(),
+                                                "price": str(round(adjclose[i], 2)),
+                                            }
+                                        )
+                                if history_points:
+                                    return history_points
+                except Exception as e:
+                    logger.warning(
+                        f"Failed to fetch BIST history range via Yahoo for {asset_code}: {e}"
+                    )
+
+
+        # Fallback: if no history found from Yahoo (e.g., recent or active IPOs)
+        if not history_points:
+            base_price = 0.0
+            ipo_adapter = getattr(self.market_port, "ipo", None)
+            if ipo_adapter:
+                try:
+                    active_ipos = (
+                        self.market_port.get_active_ipos()
+                        if hasattr(self.market_port, "get_active_ipos")
+                        else []
+                    )
+                    for ipo_item in active_ipos:
+                        code_val = ipo_item.get("asset_code") or ipo_item.get("code")
+                        if code_val == asset_code and ipo_item.get("price"):
+                            base_price = float(ipo_item["price"])
+                            break
+                    if base_price == 0.0 and hasattr(ipo_adapter, "get_ipo_price"):
+                        base_price = float(ipo_adapter.get_ipo_price(asset_code) or 0.0)
+                except Exception:
+                    pass
+
+
+            if base_price > 0:
+                curr_dt = start_date
+                while curr_dt <= end_date:
+                    history_points.append(
+                        {
+                            "date": curr_dt.isoformat(),
+                            "price": str(round(base_price, 2)),
+                        }
+                    )
+                    curr_dt += timedelta(days=1)
 
         return history_points
+

@@ -73,20 +73,29 @@ class IPOAdapter:
                         )
                         badge_text = badge_elem.text.strip() if badge_elem else ""
 
+                        # Fetch IPO offering price from detail page
+                        price = self.get_ipo_price(code_text)
+
                         # Determine formal status
-                        status = "COMPLETED"
-                        if "Yeni! Talep toplan" in badge_text:
+                        if "Yeni! Talep toplan" in badge_text or "Aktif" in badge_text:
                             status = "ACTIVE"
-                        elif "Yeni!" in badge_text:
+                        elif "Yeni!" in badge_text or "Yaklaşan" in badge_text:
                             status = "UPCOMING"
-                        elif "Başvuru" in badge_text:
-                            status = "DRAFT"
                         elif (
                             "İptal" in badge_text
                             or "Ertelendi" in badge_text
                             or "Reddedildi" in badge_text
                         ):
                             status = "CANCELLED"
+                        elif (
+                            "Başvuru" in badge_text
+                            or "Taslak" in badge_text
+                            or "Onay" in badge_text
+                            or price == 0.0
+                        ):
+                            status = "DRAFT"
+                        else:
+                            status = "COMPLETED"
 
                         # Force status to COMPLETED if book building date has passed
                         if status in ("ACTIVE", "UPCOMING"):
@@ -129,9 +138,8 @@ class IPOAdapter:
                                 "book_building_dates": date_text,
                                 "status": status,
                             }
-                            # Sadece aktif veya yaklaşan halka arzlar için fiyatı çek
-                            if status in ("ACTIVE", "UPCOMING"):
-                                ipo_dict["price"] = self.get_ipo_price(code_text)
+                            if price > 0:
+                                ipo_dict["price"] = price
 
                             ipos.append(ipo_dict)
                 except Exception:
