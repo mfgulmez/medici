@@ -22,6 +22,7 @@ class MockStorage(StoragePort):
     def __init__(self) -> None:
         self.holdings: list[Any] = []
         self.signals: list[Any] = []
+        self.pending_trades: list[Any] = []
         self.cash_balance: Decimal = Decimal("0")
 
     def get_holdings(self) -> list[Any]:
@@ -31,15 +32,23 @@ class MockStorage(StoragePort):
         for h in self.holdings:
             if h.asset_code == holding.asset_code:
                 h.quantity = holding.quantity
-                if hasattr(holding, "average_cost"):
-                    h.average_cost = holding.average_cost
                 if hasattr(holding, "cost_basis"):
                     h.cost_basis = holding.cost_basis
+                if hasattr(holding, "asset_type"):
+                    h.asset_type = holding.asset_type
+                if hasattr(holding, "purchase_date"):
+                    h.purchase_date = holding.purchase_date
                 return
         self.holdings.append(holding)
 
     def delete_holding(self, asset_code: str) -> None:
         self.holdings = [h for h in self.holdings if h.asset_code != asset_code]
+
+    def get_holding(self, asset_code: str) -> Any | None:
+        for h in self.holdings:
+            if h.asset_code == asset_code:
+                return h
+        return None
 
     def get_cash_balance(self) -> Decimal:
         return self.cash_balance
@@ -64,27 +73,27 @@ class MockStorage(StoragePort):
         from typing import cast
         return cast(datetime, max_date)
 
-    @property
-    def conn(self) -> Any:
-        return None
-
-    def get_holding(self, asset_code: str) -> Any | None:
-        return None
-
     def get_pending_cash(self) -> Decimal:
         return Decimal("0")
 
     def save_trade(self, trade: Any) -> None:
         pass
 
-    def get_trades(self) -> list[Any]:
+    def get_trades(self, limit: int | None = None) -> list[Any]:
         return []
 
     def save_pending_trade(self, trade: Any) -> None:
-        pass
+        self.pending_trades.append(trade)
 
     def get_pending_trades(self) -> list[Any]:
-        return []
+        return [
+            t for t in self.pending_trades if getattr(t, "status", "pending") == "pending"
+        ]
+
+    def update_pending_trade_status(self, trade_id: str, status: str) -> None:
+        for t in self.pending_trades:
+            if getattr(t, "id", None) == trade_id:
+                t.status = status
 
     def save_price_snapshot(self, snapshot: Any) -> None:
         pass
@@ -95,17 +104,28 @@ class MockStorage(StoragePort):
     def get_latest_price(self, asset_code: str) -> Decimal | None:
         return None
 
+    def get_latest_prices(self, asset_codes: list[str]) -> dict[str, Decimal]:
+        return {}
+
     def get_signals(self, active_only: bool = True) -> list[Any]:
+        if active_only:
+            return [s for s in self.signals if getattr(s, "is_active", True)]
         return self.signals
 
     def get_signal(self, signal_id: str) -> Any | None:
+        for s in self.signals:
+            if getattr(s, "id", None) == signal_id:
+                return s
         return None
 
     def delete_signal(self, signal_id: str) -> None:
-        pass
+        self.signals = [s for s in self.signals if getattr(s, "id", None) != signal_id]
 
     def deactivate_signals_for_asset(self, asset_code: str) -> None:
-        pass
+        for s in self.signals:
+            if getattr(s, "asset_code", None) == asset_code:
+                if hasattr(s, "is_active"):
+                    s.is_active = False
 
     def save_portfolio_snapshot(self, snapshot: Any) -> None:
         pass

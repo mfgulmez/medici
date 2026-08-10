@@ -207,3 +207,68 @@ def test_kap_disclosure(adapter):
     discs = adapter.get_kap_disclosures()
     assert len(discs) == 1
     assert adapter.get_last_disclosure_index() == 123
+
+
+def test_get_pending_cash_decimal_precision(adapter):
+    adapter.save_pending_settlement(
+        id="s1",
+        trade_id="t1",
+        asset_code="TIE",
+        action="SELL",
+        amount=Decimal("123456789.123456789123"),
+        settlement_date="2026-01-02",
+    )
+    adapter.save_pending_settlement(
+        id="s2",
+        trade_id="t2",
+        asset_code="TIE",
+        action="SELL",
+        amount=Decimal("0.876543210877"),
+        settlement_date="2026-01-03",
+    )
+    pending_cash = adapter.get_pending_cash()
+    assert pending_cash == Decimal("123456790.000000000000")
+
+
+def test_batch_get_latest_prices(adapter):
+    adapter.save_price_snapshot(
+        PriceSnapshot(asset_code="TIE", price=Decimal("10.00"), timestamp=datetime(2026, 1, 1))
+    )
+    adapter.save_price_snapshot(
+        PriceSnapshot(asset_code="TIE", price=Decimal("15.00"), timestamp=datetime(2026, 1, 2))
+    )
+    adapter.save_price_snapshot(
+        PriceSnapshot(asset_code="MAC", price=Decimal("20.00"), timestamp=datetime(2026, 1, 1))
+    )
+
+    prices = adapter.get_latest_prices(["TIE", "MAC", "NON_EXISTENT"])
+    assert prices == {"TIE": Decimal("15.00"), "MAC": Decimal("20.00")}
+
+
+def test_schema_migrations_tracking(adapter):
+    cur = adapter.conn.cursor()
+    cur.execute("SELECT filename FROM schema_migrations ORDER BY filename ASC")
+    rows = [r[0] for r in cur.fetchall()]
+    assert "001_initial.sql" in rows
+    assert "002_kap_disclosures.sql" in rows
+    assert "003_pending_settlements.sql" in rows
+
+
+def test_mock_storage_substitutability():
+    from src.backtest.simulator import MockStorage
+
+    mock = MockStorage()
+    holding = Holding(
+        asset_code="TIE",
+        asset_type=AssetType.EQUITY,
+        quantity=Decimal("100"),
+        cost_basis=Decimal("10.00"),
+        purchase_date=datetime(2026, 1, 1),
+    )
+    mock.save_holding(holding)
+    retrieved = mock.get_holding("TIE")
+    assert retrieved is not None
+    assert retrieved.quantity == Decimal("100")
+
+    mock.update_pending_trade_status("pt1", "completed")
+

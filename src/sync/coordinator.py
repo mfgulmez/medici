@@ -5,7 +5,7 @@ from datetime import datetime
 from decimal import Decimal
 
 from src.core.config import SyncConfig
-from src.persistence.adapters.sqlite_adapter import SQLiteAdapter
+from src.core.ports import StoragePort
 from src.portfolio.tracker import PortfolioTracker
 from src.sync.email_parser import EmailStatementParser
 from src.sync.excel_parser import ExcelStatementParser
@@ -28,7 +28,7 @@ class SyncCoordinator:
     """
 
     def __init__(
-        self, config: SyncConfig, storage: SQLiteAdapter, tracker: PortfolioTracker
+        self, config: SyncConfig, storage: StoragePort, tracker: PortfolioTracker
     ):
         self.config = config
         self.storage = storage

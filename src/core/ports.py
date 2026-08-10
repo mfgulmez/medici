@@ -39,9 +39,10 @@ class TradeStoragePort(Protocol):
     """Port for persisting trades."""
 
     def save_trade(self, trade: Trade) -> None: ...
-    def get_trades(self) -> list[Trade]: ...
+    def get_trades(self, limit: int | None = None) -> list[Trade]: ...
     def save_pending_trade(self, trade: typing.Any) -> None: ...
     def get_pending_trades(self) -> list[typing.Any]: ...
+    def update_pending_trade_status(self, trade_id: str, status: str) -> None: ...
 
 
 class HoldingStoragePort(Protocol):
@@ -61,6 +62,7 @@ class PriceStoragePort(Protocol):
         self, asset_code: str, start: date, end: date
     ) -> list[PriceSnapshot]: ...
     def get_latest_price(self, asset_code: str) -> Decimal | None: ...
+    def get_latest_prices(self, asset_codes: list[str]) -> dict[str, Decimal]: ...
 
 
 class SignalStoragePort(Protocol):
@@ -111,7 +113,7 @@ class SettlementStoragePort(Protocol):
         trade_id: str,
         asset_code: str,
         action: str,
-        amount: typing.Any,
+        amount: Decimal,
         settlement_date: str,
     ) -> None: ...
     def get_pending_settlements(self) -> list[dict[typing.Any, typing.Any]]: ...
@@ -139,8 +141,6 @@ class StoragePort(
     Protocol,
 ):
     """Aggregate port for backwards compatibility."""
-
-    conn: typing.Any  # For raw SQL access if needed
 
 
 class NotificationPort(Protocol):

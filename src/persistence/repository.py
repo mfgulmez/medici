@@ -38,8 +38,7 @@ class Repository:
         Returns:
             List[Trade]: The most recent trades up to the specified limit.
         """
-        trades = self.storage.get_trades()
-        # Sort trades by date descending
+        trades = self.storage.get_trades(limit=limit)
         sorted_trades = sorted(trades, key=lambda x: x.date, reverse=True)
         return sorted_trades[:limit]
 
@@ -53,6 +52,14 @@ class Repository:
         Returns:
             Dict[str, Decimal]: A dictionary mapping asset codes to their latest prices.
         """
+        batch_func = getattr(self.storage, "get_latest_prices", None)
+        if batch_func and callable(batch_func):
+            try:
+                res = batch_func(asset_codes)
+                if isinstance(res, dict) and res:
+                    return res
+            except Exception:
+                pass
         prices = {}
         for code in asset_codes:
             price = self.storage.get_latest_price(code)
@@ -67,9 +74,7 @@ class Repository:
         Returns:
             List[Signal]: List of active trading signals.
         """
-        signals = self.storage.get_signals()
-        # Filter for active signals. If is_active is missing from the domain model,
-        # assume all returned signals are active or use a hasattr check.
+        signals = self.storage.get_signals(active_only=True)
         return [s for s in signals if getattr(s, "is_active", True)]
 
     def get_portfolio_value_history(self, days: int = 30) -> list[PortfolioSnapshot]:
@@ -82,10 +87,8 @@ class Repository:
         Returns:
             List[PortfolioSnapshot]: List of portfolio snapshots within the given timeframe.
         """
-        snapshots = self.storage.get_portfolio_snapshots()
         cutoff_date = datetime.now() - timedelta(days=days)
-
-        # Filter snapshots within the recent days and sort them chronologically
+        snapshots = self.storage.get_portfolio_snapshots(start=cutoff_date.date())
         recent_snapshots = [
             s for s in snapshots if s.timestamp.replace(tzinfo=None) >= cutoff_date
         ]

@@ -77,17 +77,39 @@ class SQLiteAdapter(StoragePort):
             pass
 
     def _run_migrations(self) -> None:
-        """Run the schema migrations in order."""
+        """Run the schema migrations in order with tracking."""
+        with self.conn:
+            self.conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS schema_migrations (
+                    filename TEXT PRIMARY KEY,
+                    applied_at TEXT NOT NULL
+                )
+                """
+            )
+        applied = {
+            row[0]
+            for row in self.conn.execute(
+                "SELECT filename FROM schema_migrations"
+            ).fetchall()
+        }
+
         migrations_dir = os.path.join(os.path.dirname(__file__), "..", "migrations")
         sql_files = sorted(
             [f for f in os.listdir(migrations_dir) if f.endswith(".sql")]
         )
         for sql_file in sql_files:
+            if sql_file in applied:
+                continue
             migration_path = os.path.join(migrations_dir, sql_file)
             with open(migration_path, encoding="utf-8") as f:
                 script = f.read()
             with self.conn:
                 self.conn.executescript(script)
+                self.conn.execute(
+                    "INSERT INTO schema_migrations (filename, applied_at) VALUES (?, ?)",
+                    (sql_file, datetime.now().isoformat()),
+                )
 
     def close(self) -> None:
         """Close the database connection."""
@@ -114,10 +136,13 @@ class SQLiteAdapter(StoragePort):
                 ),
             )
 
-    def get_trades(self) -> list[Trade]:
-        """Retrieve all trades from the database."""
+    def get_trades(self, limit: int | None = None) -> list[Trade]:
+        """Retrieve trades from the database, sorted by date descending."""
         cur = self.conn.cursor()
-        cur.execute("SELECT * FROM trades")
+        query = "SELECT * FROM trades ORDER BY date DESC"
+        if limit is not None:
+            query += f" LIMIT {int(limit)}"
+        cur.execute(query)
         return [
             Trade(
                 id=row["id"],
@@ -217,6 +242,24 @@ class SQLiteAdapter(StoragePort):
         row = cur.fetchone()
         return Decimal(row["price"]) if row else None
 
+    def get_latest_prices(self, asset_codes: list[str]) -> dict[str, Decimal]:
+        """Get the latest recorded prices for multiple assets efficiently."""
+        if not asset_codes:
+            return {}
+        placeholders = ",".join("?" for _ in asset_codes)
+        query = f"""
+            SELECT asset_code, price FROM price_snapshots
+            WHERE (asset_code, timestamp) IN (
+                SELECT asset_code, MAX(timestamp)
+                FROM price_snapshots
+                WHERE asset_code IN ({placeholders})
+                GROUP BY asset_code
+            )
+        """
+        cur = self.conn.cursor()
+        cur.execute(query, asset_codes)
+        return {row["asset_code"]: Decimal(row["price"]) for row in cur.fetchall()}
+
     @sqlite_retry()
     def save_signal(self, signal: Signal) -> None:
         """Save a trading signal."""
@@ -284,6 +327,7 @@ class SQLiteAdapter(StoragePort):
             )
         return None
 
+    @sqlite_retry()
     def deactivate_signals_for_asset(self, asset_code: str) -> None:
         """Deactivate all active signals for an asset once a trade is executed."""
         with self.conn:
@@ -631,12 +675,12 @@ class SQLiteAdapter(StoragePort):
             self.conn.execute("DELETE FROM pending_settlements WHERE id = ?", (id,))
 
     def get_pending_cash(self) -> Decimal:
-        """Get total pending cash balance from active settlements."""
+        """Get total pending cash balance from active settlements with exact Decimal precision."""
         cur = self.conn.cursor()
         cur.execute(
-            "SELECT SUM(CAST(amount AS REAL)) as total FROM pending_settlements WHERE status = 'PENDING'"
+            "SELECT amount FROM pending_settlements WHERE status = 'PENDING'"
         )
-        row = cur.fetchone()
-        if row and row["total"] is not None:
-            return Decimal(str(row["total"]))
-        return Decimal("0")
+        return sum(
+            (Decimal(row["amount"]) for row in cur.fetchall() if row["amount"]),
+            Decimal("0"),
+        )
