@@ -618,6 +618,13 @@ class MockOEMS:
                     f"stopaj={stopaj_amount}, net={net_proceeds}"
                 )
                 self.executed_trades.append(trade)
+                net_pnl = capital_gain - comm - stopaj_amount
+                cost_basis_total = existing.cost_basis * sell_qty
+                pnl_pct = (
+                    (net_pnl / cost_basis_total) * Decimal("100")
+                    if cost_basis_total > Decimal("0")
+                    else Decimal("0")
+                )
                 self.trade_records.append(
                     TradeRecord(
                         asset_code=asset_code,
@@ -633,7 +640,8 @@ class MockOEMS:
                         net_proceeds=net_proceeds,
                         trade_date=self.market.current_date.strftime("%Y-%m-%d"),
                         settlement_date=settlement_date.strftime("%Y-%m-%d"),
-                        pnl=capital_gain - comm - stopaj_amount,
+                        pnl=net_pnl,
+                        pnl_pct=pnl_pct,
                     )
                 )
 

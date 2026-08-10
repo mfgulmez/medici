@@ -89,6 +89,9 @@ class BacktestConfig(BaseModel):
     # Inflation rate for Real Return calculations (e.g. 0.50 = 50% annual inflation)
     inflation_annual_rate: float = Field(default_factory=get_default_inflation_rate)
 
+    # Rolling calculation window in trading days (~3 months = 63)
+    rolling_window: int = 63
+
     @field_validator(
         "risk_free_rate",
         "cash_yield_annual_rate",
@@ -120,6 +123,7 @@ class TradeRecord(BaseModel):
     trade_date: str
     settlement_date: str | None = None
     pnl: Decimal | None = None
+    pnl_pct: Decimal | None = None
 
 
 class DailySnapshot(BaseModel):

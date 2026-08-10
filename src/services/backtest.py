@@ -210,6 +210,9 @@ class BacktestService:
                             "stopaj": float(t.stopaj),
                             "net_proceeds": float(t.net_proceeds),
                             "pnl": float(t.pnl) if t.pnl is not None else None,
+                            "pnl_pct": float(t.pnl_pct)
+                            if hasattr(t, "pnl_pct") and t.pnl_pct is not None
+                            else None,
                         }
                     )
 

@@ -30,6 +30,20 @@ export function TradeLogTable({ trades }) {
             {currentTrades.map((t, idx) => {
               const isBuy = t.action?.toUpperCase() === 'BUY';
               const pnl = t.pnl;
+              const pnlPct = t.pnl_pct;
+              let pnlDisplay = '-';
+              if (pnl !== null && pnl !== undefined) {
+                const pnlVal = parseFloat(pnl);
+                const pnlStr = (pnlVal > 0 ? '+' : '') + '₺' + pnlVal.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                if (pnlPct !== null && pnlPct !== undefined) {
+                  const pctVal = parseFloat(pnlPct);
+                  const pctStr = (pctVal > 0 ? '+' : '') + pctVal.toFixed(2) + '%';
+                  pnlDisplay = `${pnlStr} (${pctStr})`;
+                } else {
+                  pnlDisplay = pnlStr;
+                }
+              }
+
               return (
                 <tr key={idx} className="border-b border-white/5 hover:bg-white/5">
                   <td className="px-4 py-2 text-gray-300">{t.trade_date}</td>
@@ -39,7 +53,7 @@ export function TradeLogTable({ trades }) {
                   <td className="px-4 py-2 text-right">{(parseFloat(t.execution_price || t.price || 0)).toFixed(2)}</td>
                   <td className="px-4 py-2 text-right text-gray-400">{(parseFloat(t.commission || 0)).toFixed(2)}</td>
                   <td className={`px-4 py-2 text-right font-bold ${pnl > 0 ? 'text-green-500' : pnl < 0 ? 'text-red-500' : 'text-gray-400'}`}>
-                    {pnl !== null && pnl !== undefined ? (pnl * 100).toFixed(2) + '%' : '-'}
+                    {pnlDisplay}
                   </td>
                 </tr>
               );

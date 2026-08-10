@@ -31,6 +31,9 @@ def _compute_monthly_returns(
         monthly_vals[yr][mo].append(val)
 
     res: dict[int, dict[int, float | None]] = {}
+    prev_month_end = None
+    prev_year_end = None
+
     for yr in sorted(monthly_vals.keys()):
         res[yr] = {}
         yr_start_val = None
@@ -38,20 +41,23 @@ def _compute_monthly_returns(
         for mo in range(1, 13):
             if mo in monthly_vals[yr] and len(monthly_vals[yr][mo]) > 0:
                 vals = monthly_vals[yr][mo]
-                start_v = vals[0]
                 end_v = vals[-1]
+                start_v = prev_month_end if prev_month_end is not None else vals[0]
                 if yr_start_val is None:
                     yr_start_val = start_v
                 yr_end_val = end_v
                 ret_pct = ((end_v - start_v) / start_v) * 100.0 if start_v > 0 else 0.0
                 res[yr][mo] = ret_pct
+                prev_month_end = end_v
             else:
                 res[yr][mo] = None
 
-        if yr_start_val and yr_end_val and yr_start_val > 0:
-            res[yr][13] = ((yr_end_val - yr_start_val) / yr_start_val) * 100.0
+        ytd_start = prev_year_end if prev_year_end is not None else yr_start_val
+        if ytd_start and yr_end_val and ytd_start > 0:
+            res[yr][13] = ((yr_end_val - ytd_start) / ytd_start) * 100.0
         else:
             res[yr][13] = 0.0
+        prev_year_end = yr_end_val
 
     return res
 
@@ -67,18 +73,10 @@ def _build_kpi_cards_html(res: BacktestResult) -> str:
         return f"{v:.{decimals}f}{suffix}"
 
     # Calculate CAGR
-    cagr_str = "N/A"
-    if res.daily_snapshots and len(res.daily_snapshots) > 1:
-        start_d = datetime.strptime(res.daily_snapshots[0].date, "%Y-%m-%d")
-        end_d = datetime.strptime(res.daily_snapshots[-1].date, "%Y-%m-%d")
-        years = (end_d - start_d).days / 365.25
-        if years > 0 and float(res.daily_snapshots[0].total_value) > 0:
-            cagr = (
-                (float(res.final_value) / float(res.daily_snapshots[0].total_value))
-                ** (1.0 / years)
-                - 1.0
-            ) * 100.0
-            cagr_str = f"{cagr:.2f}%"
+    cagr_val = res.cagr * 100.0 if res.cagr is not None else None
+    cagr_str = fmt_num(cagr_val, "%")
+
+    real_cagr_val = res.real_cagr * 100.0 if res.real_cagr is not None else None
 
     cards = [
         {
@@ -87,6 +85,16 @@ def _build_kpi_cards_html(res: BacktestResult) -> str:
             "color": "#10b981" if res.total_return_pct >= 0 else "#ef4444",
         },
         {"title": "Annualized (CAGR)", "val": cagr_str, "color": "#3b82f6"},
+        {
+            "title": "Real Return (Infl. Adj.)",
+            "val": fmt_num(res.real_total_return_pct, "%"),
+            "color": "#10b981" if (res.real_total_return_pct or 0) >= 0 else "#ef4444",
+        },
+        {
+            "title": "Real CAGR",
+            "val": fmt_num(real_cagr_val, "%"),
+            "color": "#3b82f6",
+        },
         {
             "title": "Sharpe Ratio",
             "val": fmt_num(res.sharpe_ratio),
@@ -115,8 +123,8 @@ def _build_kpi_cards_html(res: BacktestResult) -> str:
         },
         {
             "title": "Win Rate",
-            "val": fmt_num(res.win_rate, "%"),
-            "color": "#10b981" if (res.win_rate or 0) >= 50 else "#f97316",
+            "val": fmt_num(res.win_rate * 100.0 if res.win_rate is not None else None, "%"),
+            "color": "#10b981" if (res.win_rate or 0) >= 0.50 else "#f97316",
         },
         {
             "title": "Profit Factor",
@@ -125,7 +133,7 @@ def _build_kpi_cards_html(res: BacktestResult) -> str:
         },
         {
             "title": "Alpha (vs Proxy)",
-            "val": fmt_num(res.alpha),
+            "val": fmt_num(res.alpha * 100.0 if res.alpha is not None else None, "%"),
             "color": "#10b981" if (res.alpha or 0) > 0 else "#ef4444",
         },
         {"title": "Beta", "val": fmt_num(res.beta), "color": "#3b82f6"},
@@ -136,17 +144,17 @@ def _build_kpi_cards_html(res: BacktestResult) -> str:
         },
         {
             "title": "Tracking Error",
-            "val": fmt_num(res.tracking_error, "%"),
+            "val": fmt_num(res.tracking_error * 100.0 if res.tracking_error is not None else None, "%"),
             "color": "#64748b",
         },
         {
             "title": "Value at Risk (95%)",
-            "val": fmt_num(res.var_95, "%"),
+            "val": fmt_num(res.var_95 * 100.0 if res.var_95 is not None else None, "%"),
             "color": "#ef4444",
         },
         {
             "title": "Conditional VaR (95%)",
-            "val": fmt_num(res.cvar_95, "%"),
+            "val": fmt_num(res.cvar_95 * 100.0 if res.cvar_95 is not None else None, "%"),
             "color": "#ef4444",
         },
         {
@@ -256,8 +264,16 @@ def _build_trade_log_table_html(trades: list[TradeRecord]) -> str:
         pnl_style = ""
         if t.pnl is not None:
             pnl_val = float(t.pnl)
-            pnl_str = f"₺{pnl_val:+,.2f}"
+            pnl_pct_val = (
+                float(t.pnl_pct)
+                if hasattr(t, "pnl_pct") and t.pnl_pct is not None
+                else None
+            )
             pnl_style = "color: #10b981;" if pnl_val >= 0 else "color: #ef4444;"
+            if pnl_pct_val is not None:
+                pnl_str = f"₺{pnl_val:+,.2f} ({pnl_pct_val:+.2f}%)"
+            else:
+                pnl_str = f"₺{pnl_val:+,.2f}"
 
         html += f"""
             <tr>
@@ -467,11 +483,11 @@ def generate_html_report(
             <tr>
                 <td><strong>{bm_code}</strong></td>
                 <td>{ret_val:+.2f}%</td>
-                <td style="{alpha_style}">{alpha_v:+.4f}</td>
+                <td style="{alpha_style}">{alpha_v * 100.0:+.2f}%</td>
                 <td>{beta_v:.2f}</td>
                 <td>{r2_v:.2f}</td>
                 <td>{ir_v:+.2f}</td>
-                <td>{te_v:.2f}%</td>
+                <td>{te_v * 100.0:.2f}%</td>
             </tr>
         """
     bm_table_html += "</tbody></table>"

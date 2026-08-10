@@ -508,12 +508,9 @@ class BacktestEngine:
                 # Calmar
                 if max_dd > 0:
                     years = len(dr_array) / 252.0
-                    ann_return = (
-                        (1 + total_return_pct / 100.0) ** (1 / years) - 1
-                        if years > 0
-                        else 0
+                    calmar = PerformanceMetrics.calmar_ratio(
+                        total_return_pct / 100.0, max_dd, years
                     )
-                    calmar = PerformanceMetrics.calmar_ratio(ann_return, max_dd, years)
 
                 # Risk metrics
                 var_95 = PerformanceMetrics.value_at_risk(dr_array, confidence=0.95)
@@ -595,8 +592,9 @@ class BacktestEngine:
 
         if len(dr_array) > 2:
             try:
+                window_sz = getattr(self.config, "rolling_window", 63)
                 rolling_sharpe_list = PerformanceMetrics.rolling_sharpe(
-                    dr_array, rf_annual
+                    dr_array, rf_annual, window=window_sz
                 ).tolist()
                 rolling_dd_list = PerformanceMetrics.rolling_drawdown(
                     equity_curve
@@ -615,7 +613,7 @@ class BacktestEngine:
                     bm_rets = self._get_benchmark_returns(primary_bm)
                     if bm_rets is not None and len(bm_rets) == len(dr_array):
                         rolling_beta_list = PerformanceMetrics.rolling_beta(
-                            dr_array, bm_rets
+                            dr_array, bm_rets, window=window_sz
                         ).tolist()
 
                 return_dist = PerformanceMetrics.return_distribution(dr_array)
@@ -670,15 +668,29 @@ class BacktestEngine:
         )
 
     def _compute_trade_pnls(self) -> list[float]:
-        """Extract P&L from executed trades using FIFO matching."""
+        """Extract net monetary P&L (in TRY) from executed trade records."""
+        trade_records = getattr(self.oems, "trade_records", [])
+        pnls = [
+            float(t.pnl)
+            for t in trade_records
+            if hasattr(t, "pnl") and t.pnl is not None and getattr(t, "action", "") == "SELL"
+        ]
+        if pnls:
+            return pnls
+
+        # Fallback to FIFO lot tracking if trade_records lack PnL
         from collections import deque
         from typing import Any
 
-        # Dictionary of queues holding (quantity, price)
         tax_lots: dict[str, deque[dict[str, Any]]] = {}
-        pnls = []
+        for asset_code, qty in self.config.initial_holdings.items():
+            price = self.market.get_latest_price(asset_code)
+            if price <= Decimal("0"):
+                price = Decimal("1.0")
+            tax_lots[asset_code] = deque([{"qty": qty, "price": price}])
 
-        for trade in self.oems.executed_trades:
+        pnls = []
+        for trade in getattr(self.oems, "executed_trades", []):
             code = trade.asset_code
             if trade.action == TradeAction.BUY:
                 if code not in tax_lots:
@@ -695,26 +707,19 @@ class BacktestEngine:
                 while sell_qty > Decimal("0") and tax_lots[code]:
                     lot = tax_lots[code][0]
                     if lot["qty"] <= sell_qty:
-                        # Consume whole lot
                         total_cost += lot["qty"] * lot["price"]
                         total_sold += lot["qty"]
                         sell_qty -= lot["qty"]
                         tax_lots[code].popleft()
                     else:
-                        # Consume partial lot
                         total_cost += sell_qty * lot["price"]
                         total_sold += sell_qty
                         lot["qty"] -= sell_qty
                         sell_qty = Decimal("0")
 
                 if total_sold > Decimal("0"):
-                    avg_cost = total_cost / total_sold
-                    pnl = (
-                        float((trade.price - avg_cost) / avg_cost)
-                        if avg_cost > 0
-                        else 0.0
-                    )
-                    pnls.append(pnl)
+                    monetary_pnl = float((trade.price * total_sold) - total_cost)
+                    pnls.append(monetary_pnl)
 
         return pnls
 

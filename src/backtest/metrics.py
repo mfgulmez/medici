@@ -49,11 +49,8 @@ class PerformanceMetrics:
         daily_rfr = PerformanceMetrics._to_daily_rate(risk_free_rate, periods)
         excess_returns = clean_returns - daily_rfr
 
-        downside_returns = excess_returns[excess_returns < 0]
-        if downside_returns.size == 0:
-            return 0.0
-
-        downside_std = np.sqrt(np.mean(downside_returns**2))
+        downside = np.minimum(0.0, excess_returns)
+        downside_std = np.sqrt(np.mean(downside**2))
         if downside_std < 1e-8:
             return 0.0
 
@@ -82,6 +79,7 @@ class PerformanceMetrics:
                 "trough_idx": 0,
                 "recovery_idx": None,
                 "duration_days": None,
+                "recovery_days": None,
             }
 
         clean_curve = np.where(np.isnan(equity_curve), 0, equity_curve)
@@ -92,6 +90,7 @@ class PerformanceMetrics:
                 "trough_idx": 0,
                 "recovery_idx": None,
                 "duration_days": None,
+                "recovery_days": None,
             }
 
         peaks = np.maximum.accumulate(clean_curve)
@@ -108,16 +107,19 @@ class PerformanceMetrics:
                 "trough_idx": 0,
                 "recovery_idx": None,
                 "duration_days": 0,
+                "recovery_days": 0,
             }
 
         peak_idx = np.argmax(clean_curve[: trough_idx + 1])
 
         recovery_idx = None
         duration_days = None
+        recovery_days = None
         for i in range(trough_idx + 1, len(clean_curve)):
             if clean_curve[i] >= clean_curve[peak_idx]:
                 recovery_idx = i
                 duration_days = i - peak_idx
+                recovery_days = i - trough_idx
                 break
 
         if recovery_idx is None:
@@ -129,14 +131,18 @@ class PerformanceMetrics:
             "trough_idx": int(trough_idx),
             "recovery_idx": int(recovery_idx) if recovery_idx is not None else None,
             "duration_days": int(duration_days) if duration_days is not None else None,
+            "recovery_days": int(recovery_days) if recovery_days is not None else None,
         }
 
     @staticmethod
     def alpha_beta(
-        returns: np.ndarray, benchmark_returns: np.ndarray, risk_free_rate: float
+        returns: np.ndarray,
+        benchmark_returns: np.ndarray,
+        risk_free_rate: float,
+        periods: int = 252,
     ) -> dict[typing.Any, typing.Any]:
         """
-        Calculate Alpha and Beta using CAPM regression.
+        Calculate Alpha (Annualized) and Beta using CAPM regression.
         """
         if (
             returns.size < 2
@@ -152,7 +158,7 @@ class PerformanceMetrics:
         if clean_ret.size < 2:
             return {"alpha": 0.0, "beta": 0.0, "r_squared": 0.0}
 
-        daily_rfr = PerformanceMetrics._to_daily_rate(risk_free_rate)
+        daily_rfr = PerformanceMetrics._to_daily_rate(risk_free_rate, periods)
         y = clean_ret - daily_rfr
         x = clean_bench - daily_rfr
 
@@ -161,13 +167,14 @@ class PerformanceMetrics:
             return {"alpha": 0.0, "beta": 0.0, "r_squared": 0.0}
 
         beta = cov_matrix[0, 1] / cov_matrix[0, 0]
-        alpha = np.mean(y) - beta * np.mean(x)
+        daily_alpha = np.mean(y) - beta * np.mean(x)
+        annual_alpha = daily_alpha * periods
 
         correlation = np.corrcoef(x, y)[0, 1]
         r_squared = correlation**2 if not np.isnan(correlation) else 0.0
 
         return {
-            "alpha": float(alpha),
+            "alpha": float(annual_alpha),
             "beta": float(beta),
             "r_squared": float(r_squared),
         }
