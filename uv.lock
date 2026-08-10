@@ -1300,6 +1300,7 @@ dependencies = [
     { name = "httpx" },
     { name = "isyatirimhisse" },
     { name = "jinja2" },
+    { name = "jsonschema" },
     { name = "openpyxl" },
     { name = "pandas" },
     { name = "pdfplumber" },
@@ -1318,7 +1319,6 @@ dependencies = [
 
 [package.optional-dependencies]
 dev = [
-    { name = "jsonschema" },
     { name = "locust" },
     { name = "mypy" },
     { name = "pytest" },
@@ -1338,7 +1338,7 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.27.0" },
     { name = "isyatirimhisse", specifier = ">=4.0.0" },
     { name = "jinja2", specifier = ">=3.1.0" },
-    { name = "jsonschema", marker = "extra == 'dev'", specifier = ">=4.21.0" },
+    { name = "jsonschema", specifier = ">=4.21.0" },
     { name = "locust", marker = "extra == 'dev'", specifier = ">=2.29.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.10.0" },
     { name = "openpyxl", specifier = ">=3.1.0" },
