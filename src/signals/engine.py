@@ -17,11 +17,32 @@ from src.signals.rules import DipBuyRule, check_ipo_alert, check_kap_alert
 logger = logging.getLogger(__name__)
 
 
+DEFAULT_CONFLUENCE_WEIGHTS: dict[SignalType, float] = {
+    SignalType.HIGH_VOLATILITY: 2.0,
+    SignalType.STOP_LOSS: 2.0,
+    SignalType.TIME_EXIT: 1.5,
+    SignalType.DIP_BUY: 1.5,
+    SignalType.PROFIT_TAKE: 1.5,
+    SignalType.RSI: 1.0,
+    SignalType.SMA_CROSSOVER: 1.0,
+    SignalType.MACD_CROSSOVER: 1.0,
+    SignalType.BOLLINGER_BAND: 1.0,
+    SignalType.RATE_CUT: 0.8,
+    SignalType.IPO_ALERT: 0.8,
+    SignalType.KAP_ALERT: 1.2,
+    SignalType.CEILING_BREAK: 1.5,
+}
+
+
 class SignalEngine:
     """Orchestrates signal generation from all rule sources."""
 
     def __init__(
-        self, rules: list[IRule], storage: StoragePort, cooldown_days: int = 5
+        self,
+        rules: list[IRule],
+        storage: StoragePort,
+        cooldown_days: int = 5,
+        confluence_weights: dict[SignalType, float] | None = None,
     ):
         # Support receiving either a StrategyRules factory or a pre-built list of IRule instances
         from src.signals.rules import StrategyRules
@@ -34,8 +55,18 @@ class SignalEngine:
             self._rules = rules
         self._storage = storage
         self.cooldown_days = cooldown_days
+        self.confluence_weights = (
+            confluence_weights if confluence_weights is not None else DEFAULT_CONFLUENCE_WEIGHTS
+        )
 
     def _is_in_cooldown(self, sig: Signal, ctx: SignalContext) -> bool:
+        # Emergency signals (STOP_LOSS, HIGH_VOLATILITY) are exempt from cooldown
+        if getattr(sig, "is_emergency", False) or sig.signal_type in (
+            SignalType.STOP_LOSS,
+            SignalType.HIGH_VOLATILITY,
+        ):
+            return False
+
         if self.cooldown_days <= 0:
             return False
 
@@ -58,7 +89,9 @@ class SignalEngine:
         days_diff = (current_date - last_date).days
         return 0 <= days_diff < self.cooldown_days
 
-    def evaluate(self, contexts: list[SignalContext]) -> list[Signal]:
+    def evaluate(
+        self, contexts: list[SignalContext], market_regime: MarketRegime | None = None
+    ) -> list[Signal]:
         """Run all rules against all asset contexts."""
         new_signals = []
         active_signals = self.get_active_signals()
@@ -74,10 +107,29 @@ class SignalEngine:
                 for s in active_signals
             )
 
-            # Generate potential signals
+            # Two-pass rule evaluation: Pass 1 evaluates emergency / circuit breaker rules first
+            same_bar_high_vol = False
             candidates = []
+
             for rule in self._rules:
-                if getattr(rule, "suppress_on_high_volatility", False) and has_active_high_vol:
+                if getattr(rule, "is_emergency", False) or getattr(
+                    rule, "__class__", None
+                ).__name__ == "VolatilityRule":
+                    sig = rule.evaluate(ctx)
+                    if sig is not None:
+                        candidates.append(sig)
+                        if sig.signal_type == SignalType.HIGH_VOLATILITY:
+                            same_bar_high_vol = True
+
+            effective_high_vol = has_active_high_vol or same_bar_high_vol
+
+            # Pass 2: Evaluate remaining standard entry rules
+            for rule in self._rules:
+                if getattr(rule, "is_emergency", False) or getattr(
+                    rule, "__class__", None
+                ).__name__ == "VolatilityRule":
+                    continue
+                if getattr(rule, "suppress_on_high_volatility", False) and effective_high_vol:
                     continue
                 sig = rule.evaluate(ctx)
                 if sig is not None:
@@ -98,22 +150,12 @@ class SignalEngine:
                     s for s in valid_candidates if s.action == TradeAction.SELL
                 ]
 
-                weights = {
-                    SignalType.HIGH_VOLATILITY: 2.0,
-                    SignalType.STOP_LOSS: 2.0,
-                    SignalType.TIME_EXIT: 1.5,
-                    SignalType.DIP_BUY: 1.5,
-                    SignalType.PROFIT_TAKE: 1.5,
-                    SignalType.RSI: 1.0,
-                    SignalType.SMA_CROSSOVER: 1.0,
-                    SignalType.MACD_CROSSOVER: 1.0,
-                    SignalType.BOLLINGER_BAND: 1.0,
-                    SignalType.RATE_CUT: 0.8,
-                    SignalType.IPO_ALERT: 0.8,
-                    SignalType.KAP_ALERT: 1.2,
-                    SignalType.CEILING_BREAK: 1.5,
-                }
-
+                # If emergency SELL exists (StopLoss/Volatility), suppress conflicting BUY
+                if sell_signals and any(
+                    s.signal_type in (SignalType.STOP_LOSS, SignalType.HIGH_VOLATILITY)
+                    for s in sell_signals
+                ):
+                    buy_signals = []
 
                 for group in (buy_signals, sell_signals):
                     if not group:
@@ -121,29 +163,25 @@ class SignalEngine:
 
                     group.sort(
                         key=lambda s: (
-                            s.signal_type == SignalType.HIGH_VOLATILITY,
+                            s.signal_type in (SignalType.HIGH_VOLATILITY, SignalType.STOP_LOSS),
                             s.confidence,
                         ),
                         reverse=True,
                     )
                     best_sig = group[0]
 
-                    total_weight = 0.0
-                    weighted_confidence_sum = 0.0
+                    # Confluence calculation: Base confidence + weighted boost for confirming signals
+                    base_confidence = float(best_sig.confidence)
+                    boost = 0.0
                     messages = []
 
                     for s in group:
-                        w = weights.get(s.signal_type, 1.0)
-                        total_weight += w
-                        weighted_confidence_sum += s.confidence * w
+                        w = self.confluence_weights.get(s.signal_type, 1.0)
                         messages.append(f"[{s.signal_type.name}] {s.message}")
+                        if s is not best_sig:
+                            boost += w * 5.0
 
-                    confluence_confidence = (
-                        weighted_confidence_sum / total_weight
-                        if total_weight > 0
-                        else 0
-                    )
-                    final_confidence = min(100, int(confluence_confidence))
+                    final_confidence = min(100, int(base_confidence + boost))
 
                     import uuid
                     from datetime import datetime

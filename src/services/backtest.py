@@ -297,10 +297,10 @@ class BacktestService:
             allocator = PortfolioAllocator()
 
             bt_rules = StrategyRules(
-                dip_buy_atr_multiplier=2.0,
-                profit_take_atr_multiplier=3.0,
-                rsi_oversold=25,
-                rsi_overbought=75,
+                dip_buy_atr_multiplier=config.signals.dip_buy_atr_multiplier if config else 2.0,
+                profit_take_atr_multiplier=config.signals.profit_take_atr_multiplier if config else 3.0,
+                rsi_oversold=config.signals.rsi_oversold if config else 30,
+                rsi_overbought=config.signals.rsi_overbought if config else 70,
             )
             bt_signal_engine = SignalEngine(
                 rules=bt_rules.get_rules(),

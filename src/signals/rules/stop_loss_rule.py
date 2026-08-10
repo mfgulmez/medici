@@ -9,6 +9,9 @@ from src.signals.protocols import IRule
 
 
 class TrailingStopLossRule(IRule):
+    is_emergency = True
+    priority = 100
+
     def __init__(
         self, atr_multiplier: float = 2.0, atr_period: int = 14, fixed_pct: float = 0.08
     ):
@@ -49,6 +52,9 @@ class TrailingStopLossRule(IRule):
 
 
 class PortfolioDrawdownRule(IRule):
+    is_emergency = True
+    priority = 90
+
     def __init__(self, max_drawdown_pct: float = 0.15):
         self.max_drawdown_pct = max_drawdown_pct
 

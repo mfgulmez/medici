@@ -38,7 +38,13 @@ def main():
     gold = GoldAdapter(tcmb)
     isbank = ISBankFetcher()
 
-    rules = StrategyRules()
+    rules = StrategyRules(
+        dip_buy_atr_multiplier=config.signals.dip_buy_atr_multiplier,
+        profit_take_atr_multiplier=config.signals.profit_take_atr_multiplier,
+        profit_take_ratio=config.signals.profit_take_ratio,
+        rsi_oversold=config.signals.rsi_oversold,
+        rsi_overbought=config.signals.rsi_overbought,
+    )
     signal_engine = SignalEngine(
         rules=rules.get_rules(),
         cooldown_days=rules.cooldown_days,

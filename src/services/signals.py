@@ -42,11 +42,7 @@ class SignalApplicationService:
         grouped_signals: dict[tuple[str, str], list[Any]] = {}
         for s in signals:
             if s.action == TradeAction.SELL and s.asset_code not in holdings_map:
-                try:
-                    if s.id is not None:
-                        self.storage.delete_signal(s.id)
-                except Exception:
-                    pass
+                # Skip active SELL signals for assets not currently held in portfolio
                 continue
             key = (s.asset_code, s.action.value)
             if key not in grouped_signals:
@@ -56,13 +52,7 @@ class SignalApplicationService:
         deduped = []
         for key, group in grouped_signals.items():
             best_sig = sorted(group, key=lambda x: x.confidence, reverse=True)[0]
-            for s in group:
-                if s.id != best_sig.id:
-                    try:
-                        if s.id is not None:
-                            self.storage.delete_signal(s.id)
-                    except Exception:
-                        pass
+            # Pure in-memory deduplication (no DB deletion during GET retrieval)
             deduped.append(best_sig)
 
         signals = sorted(deduped, key=lambda x: x.created_at, reverse=True)
@@ -140,15 +130,24 @@ class SignalApplicationService:
             trading_results.append(item)
 
         # 1.5. Post-process: adjust trading signal confidence based on asset-class allocation state
-        class_targets = self.rebalancer._get_class_targets()
-        eff_alloc = self.rebalancer.get_effective_allocation(summary)
-        type_map = self.rebalancer._build_type_map(eff_alloc, summary)
-        class_actual = self.rebalancer._group_by_class(eff_alloc, type_map)
+        raw_targets = (
+            self.rebalancer.get_class_targets()
+            if hasattr(self.rebalancer, "get_class_targets")
+            else {}
+        )
+        raw_actual = (
+            self.rebalancer.get_class_allocation(summary)
+            if hasattr(self.rebalancer, "get_class_allocation")
+            else {}
+        )
+
+        class_targets = raw_targets if isinstance(raw_targets, dict) else {}
+        class_actual = raw_actual if isinstance(raw_actual, dict) else {}
 
         for item in trading_results:
             asset_type = TaxonomyRegistry.classify(item["asset_code"])
             ct = class_targets.get(asset_type, {})
-            actual_weight = class_actual.get(asset_type, {}).get("total", 0.0)
+            actual_weight = class_actual.get(asset_type, 0.0)
             class_max = ct.get("max_weight", 1.0)
             class_min = ct.get("min_weight", 0.0)
 
@@ -161,6 +160,11 @@ class SignalApplicationService:
                 item["confidence"] = min(100, item["confidence"] + 20)
                 item["message"] += (
                     f" 🟢 {asset_type.value} underweight ({actual_weight:.1%} < {class_min:.1%})"
+                )
+            elif item["action"] == "SELL" and actual_weight > class_max:
+                item["confidence"] = min(100, item["confidence"] + 20)
+                item["message"] += (
+                    f" 🟢 {asset_type.value} overweight rebalance boost ({actual_weight:.1%} > {class_max:.1%})"
                 )
             elif item["action"] == "SELL" and actual_weight < class_min:
                 item["confidence"] = max(10, item["confidence"] - 30)

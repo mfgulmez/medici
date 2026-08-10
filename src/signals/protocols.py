@@ -11,5 +11,8 @@ class IRule(Protocol):
     """
 
     suppress_on_high_volatility: bool = False
+    is_emergency: bool = False
+    priority: int = 0
 
     def evaluate(self, ctx: SignalContext) -> Signal | None: ...
+

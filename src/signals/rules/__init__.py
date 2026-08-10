@@ -205,6 +205,9 @@ class RateCutRule(IRule):
 
 
 class VolatilityRule(IRule):
+    is_emergency = True
+    priority = 100
+
     def __init__(self, threshold: float = 0.25):
         self.threshold = threshold
 

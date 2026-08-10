@@ -46,8 +46,8 @@ def test_confluence_buy_signals(mock_storage):
     assert len(signals) == 1
     sig = signals[0]
     assert sig.action == TradeAction.BUY
-    # Weights for RSI(1.0) and MACD(1.0). Average confidence: (60*1 + 70*1)/2 = 65
-    assert sig.confidence == 65
+    # Base confidence: MACD_CROSSOVER (70) + boost from RSI (weight 1.0 * 5) = 75
+    assert sig.confidence == 75
     assert "Confluence: " in sig.message
     assert "[RSI]" in sig.message
     assert "[MACD_CROSSOVER]" in sig.message
@@ -82,8 +82,8 @@ def test_confluence_sell_signals(mock_storage):
     assert len(signals) == 1
     sig = signals[0]
     assert sig.action == TradeAction.SELL
-    # Weights: RSI(1.0), PROFIT_TAKE(1.5). (80*1.0 + 50*1.5) / 2.5 = (80 + 75) / 2.5 = 155 / 2.5 = 62
-    assert sig.confidence == 62
+    # Base confidence: RSI (80) + boost from PROFIT_TAKE (weight 1.5 * 5) = 87
+    assert sig.confidence == 87
     assert sig.signal_type == SignalType.RSI  # since it had highest confidence in group
 
 
