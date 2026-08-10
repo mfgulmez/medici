@@ -58,7 +58,13 @@ class TaxonomyRegistry:
 
     # Specific asset code overrides (e.g. tax exemptions for specific funds)
     _asset_overrides: dict[str, AssetTaxonomy] = {
-        # E.g. specific stock intensive funds with 0% tax
+        # Turkish Stock-Intensive TEFAS Funds (Hisse Senedi Yoğun Fonlar - 0% Stopaj per Geçici 67. Madde)
+        "TIE": AssetTaxonomy(AssetType.EQUITY, 1, 2, Decimal("0.00"), market_proxy="XU100"),
+        "TTE": AssetTaxonomy(AssetType.EQUITY, 1, 2, Decimal("0.00"), market_proxy="XU100"),
+        "AYA": AssetTaxonomy(AssetType.EQUITY, 1, 2, Decimal("0.00"), market_proxy="XU100"),
+        "YAS": AssetTaxonomy(AssetType.EQUITY, 1, 2, Decimal("0.00"), market_proxy="XU100"),
+        "HKH": AssetTaxonomy(AssetType.EQUITY, 1, 2, Decimal("0.00"), market_proxy="XU100"),
+        "MAC": AssetTaxonomy(AssetType.EQUITY, 1, 2, Decimal("0.00"), market_proxy="XU100"),
     }
 
     @classmethod

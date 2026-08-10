@@ -23,6 +23,7 @@ class MockStorage(StoragePort):
         self.holdings: list[Any] = []
         self.signals: list[Any] = []
         self.pending_trades: list[Any] = []
+        self.pending_settlements: list[dict[str, Any]] = []
         self.cash_balance: Decimal = Decimal("0")
 
     def get_holdings(self) -> list[Any]:
@@ -74,7 +75,14 @@ class MockStorage(StoragePort):
         return cast(datetime, max_date)
 
     def get_pending_cash(self) -> Decimal:
-        return Decimal("0")
+        total = Decimal("0")
+        for ps in self.pending_settlements:
+            amount = ps.get("amount", Decimal("0"))
+            if isinstance(amount, (int, float, str)):
+                total += Decimal(str(amount))
+            elif isinstance(amount, Decimal):
+                total += amount
+        return total
 
     def save_trade(self, trade: Any) -> None:
         pass
@@ -146,16 +154,23 @@ class MockStorage(StoragePort):
         return False
 
     def save_pending_settlement(self, id: str, trade_id: str, asset_code: str, action: str, amount: Any, settlement_date: str) -> None:
-        pass
+        self.pending_settlements.append({
+            "id": id,
+            "trade_id": trade_id,
+            "asset_code": asset_code,
+            "action": action,
+            "amount": amount,
+            "settlement_date": settlement_date,
+        })
 
     def get_pending_settlements(self) -> list[Any]:
-        return []
+        return self.pending_settlements
 
     def delete_pending_settlement(self, settlement_id: str) -> None:
-        pass
+        self.pending_settlements = [ps for ps in self.pending_settlements if ps["id"] != settlement_id]
 
     def settle_pending_settlement(self, id: str) -> None:
-        pass
+        self.delete_pending_settlement(id)
 
     def save_sync_log(self, log: Any) -> None:
         pass

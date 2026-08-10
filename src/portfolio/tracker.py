@@ -1,10 +1,17 @@
 import uuid
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from typing import Any
+from typing import Any, Protocol
 
 from src.core.models import AssetType, Holding, Trade, TradeAction
 from src.core.ports import StoragePort
+
+
+class HoldingsReader(Protocol):
+    """Read-only interface for retrieving portfolio holdings."""
+
+    def get_holdings(self) -> list[Holding]:
+        ...
 
 
 def _add_business_days(start_dt: datetime, num_days: int) -> str:

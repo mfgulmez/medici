@@ -7,7 +7,7 @@ from src.core.models import AssetType, PortfolioSnapshot
 from src.core.ports import MarketDataPort
 from src.core.taxonomy import TaxonomyRegistry
 from src.portfolio.models import HoldingSummary, PortfolioSummary
-from src.portfolio.tracker import PortfolioTracker
+from src.portfolio.tracker import HoldingsReader
 
 logger = logging.getLogger(__name__)
 
@@ -16,7 +16,7 @@ class PortfolioValuator:
     """Calculates real-time portfolio value and performance."""
 
     def __init__(
-        self, tracker: PortfolioTracker, market_data: MarketDataPort, storage: typing.Any = None
+        self, tracker: HoldingsReader, market_data: MarketDataPort, storage: typing.Any = None
     ):
         self._tracker = tracker
         self._market = market_data

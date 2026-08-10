@@ -23,6 +23,7 @@ class PortfolioAllocator:
         use_kelly: bool = False,
         use_inverse_vol_weighting: bool = False,
         correlation_threshold: float = 0.7,
+        baseline_volatility: float = 0.02,
     ):
         self.base_allocation_pct = base_allocation_pct
         self.min_allocation_pct = min_allocation_pct
@@ -31,6 +32,7 @@ class PortfolioAllocator:
         self.use_kelly = use_kelly
         self.use_inverse_vol_weighting = use_inverse_vol_weighting
         self.correlation_threshold = correlation_threshold
+        self.baseline_volatility = baseline_volatility
 
     def _kelly_fraction(self, signal: Signal, ctx_prices: list[PricePoint]) -> float:
         """Calculate Kelly fraction from recent 30-day price history."""
@@ -65,6 +67,9 @@ class PortfolioAllocator:
         f_star = (win_rate * avg_win_ratio - (1.0 - win_rate)) / avg_win_ratio
         half_kelly = f_star / 2.0
 
+        if half_kelly <= 0:
+            return 0.0
+
         return max(0.01, min(0.10, half_kelly))
 
     def allocate(
@@ -80,13 +85,13 @@ class PortfolioAllocator:
         if total_value <= Decimal("0"):
             return orders
 
-        # Pre-compute portfolio covariance if needed
+        # Pre-compute portfolio covariance including active signals and existing portfolio holdings
         correlations = {}
         if self.correlation_threshold < 1.0 or self.use_inverse_vol_weighting:
             histories = {
                 code: [p.price for p in ctx.price_history]
                 for code, ctx in contexts.items()
-                if ctx.price_history
+                if ctx and ctx.price_history
             }
             cov_data = rolling_covariance(histories, window=60)
             if cov_data:
@@ -115,6 +120,9 @@ class PortfolioAllocator:
                     confidence_ratio = float(sig.confidence) / 100.0
                     target_budget_pct = self.base_allocation_pct * confidence_ratio
 
+                if target_budget_pct <= 0.0:
+                    continue
+
                 # Apply Risk Parity: Higher volatility (ATR as % of price) -> lower allocation
                 prices = [p.price for p in ctx.price_history]
                 highs = [p.high if p.high is not None else p.price for p in ctx.price_history]
@@ -127,13 +135,11 @@ class PortfolioAllocator:
 
                 if atr_val and current_price > 0:
                     volatility_pct = atr_val / current_price
-                    # Baseline volatility target (e.g., 2%)
-                    baseline_volatility = 0.02
                     if volatility_pct > 0:
-                        risk_multiplier = baseline_volatility / volatility_pct
+                        risk_multiplier = self.baseline_volatility / volatility_pct
                         target_budget_pct *= risk_multiplier
 
-                # Apply correlation penalty
+                # Apply correlation penalty against existing holdings
                 penalty = correlation_penalty(
                     sig.asset_code,
                     existing_codes,
