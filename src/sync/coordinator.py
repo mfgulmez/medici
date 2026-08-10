@@ -102,7 +102,10 @@ class SyncCoordinator:
             local_holdings = self.storage.get_holdings()
             local_cash = Decimal(str(self.storage.get_cash_balance()))
             local_trades = self.storage.get_trades()
-            pending_trades = self.storage.get_pending_trades() or []
+            try:
+                pending_trades = self.storage.get_pending_trades(include_rejected=True) or []
+            except TypeError:
+                pending_trades = self.storage.get_pending_trades() or []
         except Exception as e:
             err_msg = f"Failed fetching local portfolio state: {str(e)}"
             errors.append(err_msg)
@@ -310,7 +313,10 @@ class SyncCoordinator:
             local_holdings = self.storage.get_holdings()
             local_cash = Decimal(str(self.storage.get_cash_balance()))
             local_trades = self.storage.get_trades()
-            pending_trades = self.storage.get_pending_trades() or []
+            try:
+                pending_trades = self.storage.get_pending_trades(include_rejected=True) or []
+            except TypeError:
+                pending_trades = self.storage.get_pending_trades() or []
         except Exception as e:
             return SyncResult(
                 status="error",
@@ -329,8 +335,8 @@ class SyncCoordinator:
             pending_trades=pending_trades,
         )
 
-        # Apply holdings / cash updates if needed
-        if parsed.cash_balance > 0 and abs(report.cash_diff) > Decimal("0.01"):
+        # Apply holdings / cash updates if allowed by configuration
+        if self.config.auto_apply_trades and parsed.cash_balance > 0 and abs(report.cash_diff) > Decimal("0.01"):
             try:
                 self.storage.set_cash_balance(parsed.cash_balance)
                 summary_parts.append(
@@ -347,20 +353,31 @@ class SyncCoordinator:
 
         def handle_trade(asset_code: str, asset_type: AssetType, action: TradeAction, quantity: Decimal, price: Decimal) -> None:
             nonlocal pending_count
+            now = datetime.now()
             if self.config.auto_apply_trades:
-                try:
-                    self.tracker.record_trade(
-                        asset_code=asset_code,
-                        asset_type=asset_type,
-                        action=action,
-                        quantity=quantity,
-                        price=price,
-                        notes=f"Auto-sync from {source}",
-                        timestamp=datetime.now(),
-                        is_sync=True,
-                    )
-                except Exception as e:
-                    errors.append(f"Auto-apply trade failed for {asset_code}: {e}")
+                # Check for duplicates in local_trades within 24 hours
+                dup_local = False
+                for lt in local_trades:
+                    if lt.asset_code == asset_code and lt.action == action:
+                        if abs(lt.quantity - quantity) <= Decimal("0.0001"):
+                            lt_date = lt.date.replace(tzinfo=None) if lt.date else now
+                            if abs((now - lt_date).total_seconds()) < 86400:
+                                dup_local = True
+                                break
+                if not dup_local:
+                    try:
+                        self.tracker.record_trade(
+                            asset_code=asset_code,
+                            asset_type=asset_type,
+                            action=action,
+                            quantity=quantity,
+                            price=price,
+                            notes=f"Auto-sync from {source}",
+                            timestamp=now,
+                            is_sync=True,
+                        )
+                    except Exception as e:
+                        errors.append(f"Auto-apply trade failed for {asset_code}: {e}")
             else:
                 dup = False
                 for pt in pending_trades:
@@ -377,10 +394,10 @@ class SyncCoordinator:
                         action=action,
                         quantity=quantity,
                         price=price,
-                        date=datetime.now(),
+                        date=now,
                         source=source,
                         status="pending",
-                        created_at=datetime.now(),
+                        created_at=now,
                     )
                     try:
                         self.storage.save_pending_trade(pending)

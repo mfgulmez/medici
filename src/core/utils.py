@@ -27,10 +27,10 @@ def parse_turkish_number(val_str: str) -> Decimal:
         # e.g. 1234,56
         val_str = val_str.replace(",", ".")
     else:
-        # e.g. 1.234.567 or 1.234 (no commas)
-        # If it exactly matches the thousand separator pattern (1-3 digits followed by groups of .ddd)
-        if re.match(r"^\d{1,3}(?:\.\d{3})+$", val_str):
+        # e.g. 1.234.567 (multiple dots without commas -> thousand separators)
+        if val_str.count(".") > 1:
             val_str = val_str.replace(".", "")
+        # Single dot without comma (e.g. 1.234 or 1234.56) is kept as standard decimal point
         # else it might be a standard decimal like 1.23, keep the dot
 
     # Remove any remaining non-numeric chars except dot and minus

@@ -534,14 +534,16 @@ class SQLiteAdapter(StoragePort):
                 ),
             )
 
-    def get_pending_trades(self) -> list[typing.Any]:
-        """Retrieves all pending trades."""
+    def get_pending_trades(self, include_rejected: bool = False) -> list[typing.Any]:
+        """Retrieves pending trades (optionally including rejected trades for deduplication)."""
         from src.sync.models import PendingTrade
 
         cur = self.conn.cursor()
-        cur.execute(
-            "SELECT * FROM pending_trades WHERE status = 'pending' ORDER BY date DESC"
-        )
+        if include_rejected:
+            query = "SELECT * FROM pending_trades WHERE status IN ('pending', 'rejected') ORDER BY date DESC"
+        else:
+            query = "SELECT * FROM pending_trades WHERE status = 'pending' ORDER BY date DESC"
+        cur.execute(query)
         return [
             PendingTrade(
                 id=row["id"],

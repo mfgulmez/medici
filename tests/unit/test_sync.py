@@ -508,3 +508,114 @@ def test_reconcile_and_apply_records_trades_when_auto_apply_true():
     assert storage.save_pending_trade.call_count == 0
     # tracker.sync_holding will be called because auto_apply_trades=True
     assert tracker.sync_holding.call_count == 1
+
+
+def test_parse_turkish_number_single_dot_decimal():
+    from src.core.utils import parse_turkish_number
+
+    # Single dot without comma should be preserved as decimal (e.g. TEFAS price 1.234 or 1.234567)
+    assert parse_turkish_number("1.234") == Decimal("1.234")
+    assert parse_turkish_number("1.234567") == Decimal("1.234567")
+    # Multiple dots without comma should be treated as thousand separators
+    assert parse_turkish_number("1.234.567") == Decimal("1234567")
+    # Dot and comma format (1.234,56)
+    assert parse_turkish_number("1.234,56") == Decimal("1234.56")
+
+
+def test_reconcile_and_apply_auto_apply_deduplication():
+    from unittest.mock import MagicMock
+    from src.core.config import SyncConfig
+    from src.core.models import AssetType, Trade, TradeAction
+    from src.sync.coordinator import SyncCoordinator
+    from src.sync.models import ParsedHolding
+
+    config = SyncConfig(auto_apply_trades=True)
+    storage = MagicMock()
+    storage.get_holdings.return_value = []
+    storage.get_cash_balance.return_value = Decimal("0")
+    # Simulate a trade already recorded in local_trades today
+    storage.get_trades.return_value = [
+        Trade(
+            id="t1",
+            asset_code="AFA",
+            asset_type=AssetType.FOREIGN_EQUITY,
+            action=TradeAction.BUY,
+            quantity=Decimal("10"),
+            price=Decimal("100"),
+            date=datetime.now(),
+        )
+    ]
+    storage.get_pending_trades.return_value = []
+
+    tracker = MagicMock()
+    coordinator = SyncCoordinator(config=config, storage=storage, tracker=tracker)
+
+    parsed_portfolio = ParsedPortfolio(
+        holdings=[
+            ParsedHolding(
+                asset_code="AFA",
+                asset_type=AssetType.FOREIGN_EQUITY,
+                quantity=Decimal("10"),
+                cost_basis=Decimal("100"),
+                current_nav=Decimal("105"),
+            ),
+        ],
+        cash_balance=Decimal("0"),
+        statement_date=datetime.now(),
+    )
+
+    coordinator._reconcile_and_apply(parsed_portfolio, "excel", datetime.now())
+
+    # Trade should be skipped as duplicate
+    assert tracker.record_trade.call_count == 0
+
+
+def test_rejected_pending_trades_not_recreated():
+    from unittest.mock import MagicMock
+    from src.core.config import SyncConfig
+    from src.core.models import AssetType, TradeAction
+    from src.sync.coordinator import SyncCoordinator
+    from src.sync.models import ParsedHolding, PendingTrade
+
+    config = SyncConfig(auto_apply_trades=False)
+    storage = MagicMock()
+    storage.get_holdings.return_value = []
+    storage.get_cash_balance.return_value = Decimal("0")
+    storage.get_trades.return_value = []
+    # Simulate a rejected pending trade
+    rejected_pt = PendingTrade(
+        id="pt1",
+        asset_code="AFA",
+        asset_type=AssetType.FOREIGN_EQUITY,
+        action=TradeAction.BUY,
+        quantity=Decimal("10"),
+        price=Decimal("100"),
+        date=datetime.now(),
+        source="excel",
+        status="rejected",
+    )
+    storage.get_pending_trades.return_value = [rejected_pt]
+
+    tracker = MagicMock()
+    coordinator = SyncCoordinator(config=config, storage=storage, tracker=tracker)
+
+    parsed_portfolio = ParsedPortfolio(
+        holdings=[
+            ParsedHolding(
+                asset_code="AFA",
+                asset_type=AssetType.FOREIGN_EQUITY,
+                quantity=Decimal("10"),
+                cost_basis=Decimal("100"),
+                current_nav=Decimal("105"),
+            ),
+        ],
+        cash_balance=Decimal("0"),
+        statement_date=datetime.now(),
+    )
+
+    result = coordinator._reconcile_and_apply(parsed_portfolio, "excel", datetime.now())
+
+    # Rejected pending trade should prevent re-creating pending trade
+    assert result.pending_trades_created == 0
+    assert storage.save_pending_trade.call_count == 0
+

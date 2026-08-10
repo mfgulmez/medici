@@ -1,11 +1,21 @@
 import logging
 import typing
+from datetime import datetime
 from decimal import Decimal
 
 from src.core.models import Holding, Trade
 from src.sync.models import ParsedHolding, ParsedTrade, ReconciliationReport
 
 logger = logging.getLogger(__name__)
+
+
+def _to_naive_utc(dt: datetime) -> datetime:
+    if dt is None:
+        return datetime.min
+    if dt.tzinfo is not None:
+        from datetime import timezone
+        dt = dt.astimezone(timezone.utc)
+    return dt.replace(tzinfo=None)
 
 
 class Reconciler:
@@ -98,8 +108,8 @@ class Reconciler:
                         qty_diff <= self.qty_tolerance
                         and price_diff <= self.cost_tolerance
                     ):
-                        p_date = p_trade.date.replace(tzinfo=None)
-                        e_date = existing.date.replace(tzinfo=None)
+                        p_date = _to_naive_utc(p_trade.date)
+                        e_date = _to_naive_utc(existing.date)
                         time_diff = abs((p_date - e_date).total_seconds())
                         if time_diff < 86400:  # 24 hours
                             dup = True
@@ -122,8 +132,8 @@ class Reconciler:
                 price_diff = abs(p_trade.price - l_trade.price)
                 if qty_diff > self.qty_tolerance or price_diff > self.cost_tolerance:
                     continue
-                p_date = p_trade.date.replace(tzinfo=None)
-                l_date = l_trade.date.replace(tzinfo=None)
+                p_date = _to_naive_utc(p_trade.date)
+                l_date = _to_naive_utc(l_trade.date)
                 time_diff = abs((p_date - l_date).total_seconds())
                 if time_diff < 86400:  # 24 hours
                     matched = True
@@ -143,8 +153,8 @@ class Reconciler:
                 price_diff = abs(p_trade.price - pen_trade.price)
                 if qty_diff > self.qty_tolerance or price_diff > self.cost_tolerance:
                     continue
-                p_date = p_trade.date.replace(tzinfo=None)
-                pen_date = pen_trade.date.replace(tzinfo=None)
+                p_date = _to_naive_utc(p_trade.date)
+                pen_date = _to_naive_utc(pen_trade.date)
                 time_diff = abs((p_date - pen_date).total_seconds())
                 if time_diff < 86400:  # 24 hours
                     matched = True

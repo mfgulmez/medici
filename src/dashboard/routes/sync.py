@@ -108,6 +108,12 @@ async def upload_sync_file(
     tracker: typing.Any = Depends(get_portfolio_tracker),
 ) -> typing.Any:
     """Upload Excel/CSV/PDF statement to sync holdings and cash."""
+    filename = file.filename or "unknown"
+    if not filename.lower().endswith((".xlsx", ".xls", ".csv", ".pdf", ".xml")):
+        raise HTTPException(
+            status_code=400,
+            detail="Geçersiz dosya formatı. Yalnızca .xlsx, .xls, .csv, .pdf veya .xml desteklenir.",
+        )
     try:
         from src.sync.coordinator import SyncCoordinator
 
@@ -115,7 +121,12 @@ async def upload_sync_file(
             config=config.sync, storage=storage, tracker=tracker
         )
         contents = await file.read()
-        result = coordinator.run_excel_sync(contents, file.filename or "unknown")
+        if len(contents) > 10 * 1024 * 1024:  # 10 MB limit
+            raise HTTPException(
+                status_code=413, detail="Dosya boyutu çok büyük (Max: 10MB)."
+            )
+
+        result = coordinator.run_excel_sync(contents, filename)
         return {
             "status": result.status,
             "timestamp": result.timestamp.isoformat(),
@@ -125,6 +136,8 @@ async def upload_sync_file(
             "errors": result.errors,
             "pending_trades_created": result.pending_trades_created,
         }
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Upload Sync Error: {e}")
         raise HTTPException(

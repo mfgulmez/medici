@@ -1282,7 +1282,10 @@ class BrowserStatementScraper:
                 logger.error(f"Browser scraping error: {e}", exc_info=True)
                 update_status(f"❌ Tarayıcı otomasyon hatası: {e}")
             finally:
-                # Clean up
+                # Clear credentials from memory post-scraping
+                self.password = ""
+                self.customer_id = ""
+                # Clean up browser sessions
                 try:
                     if used_cdp:
                         if browser:
