@@ -2,6 +2,7 @@ import typing
 from decimal import Decimal
 
 from src.core.exceptions import DataFetchError
+from src.core.resilience import CircuitBreaker
 from src.market.adapters.tcmb_adapter import TCMBAdapter
 
 
@@ -10,6 +11,7 @@ class GoldAdapter:
 
     def __init__(self, tcmb_adapter: TCMBAdapter):
         self.tcmb_adapter = tcmb_adapter
+        self.circuit_breaker = CircuitBreaker(failure_threshold=5, recovery_timeout=60.0)
 
     def get_gold_price(self) -> Decimal:
         """Get current gram gold price in TRY."""
@@ -19,13 +21,14 @@ class GoldAdapter:
             import httpx
 
             url = "https://query1.finance.yahoo.com/v8/finance/chart/GC=F"
-            with httpx.Client(timeout=10.0, headers={"User-Agent": "Mozilla/5.0"}) as client:
-                resp = client.get(url)
-                resp.raise_for_status()
-                data = resp.json()
-                ons_usd = Decimal(
-                    str(data["chart"]["result"][0]["meta"]["regularMarketPrice"])
-                )
+            with self.circuit_breaker.guard():
+                with httpx.Client(timeout=10.0, headers={"User-Agent": "Mozilla/5.0"}) as client:
+                    resp = client.get(url)
+                    resp.raise_for_status()
+                    data = resp.json()
+                    ons_usd = Decimal(
+                        str(data["chart"]["result"][0]["meta"]["regularMarketPrice"])
+                    )
 
             # 1 troy ounce = 31.1035 grams
             gram_gold_tl = (ons_usd / Decimal("31.1035")) * usd_try

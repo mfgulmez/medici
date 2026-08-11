@@ -9,6 +9,9 @@ try:
 except ImportError:
     BeautifulSoup: typing.Any = None  # type: ignore
 
+from src.core.exceptions import DataFetchError
+from src.core.resilience import CircuitBreaker
+
 logger = logging.getLogger(__name__)
 
 
@@ -24,6 +27,7 @@ class IPOAdapter:
                 "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
             },
         )
+        self.circuit_breaker = CircuitBreaker(failure_threshold=5, recovery_timeout=60.0)
         self._page_cache: dict[str, tuple[str, float]] = {}
         self._page_cache_ttl = 600  # 10 minutes
 
@@ -36,10 +40,11 @@ class IPOAdapter:
             text, ts = self._page_cache[url]
             if (now - ts) < self._page_cache_ttl:
                 return str(text)
-        response = self.client.get(url)
-        response.raise_for_status()
-        self._page_cache[url] = (response.text, now)
-        return response.text
+        with self.circuit_breaker.guard():
+            response = self.client.get(url)
+            response.raise_for_status()
+            self._page_cache[url] = (response.text, now)
+            return response.text
 
     def get_active_ipos(self) -> list[dict[typing.Any, typing.Any]]:
         """

@@ -6,6 +6,9 @@ from decimal import Decimal
 import httpx
 import pandas as pd
 
+from src.core.exceptions import DataFetchError
+from src.core.resilience import CircuitBreaker
+
 logger = logging.getLogger(__name__)
 
 
@@ -26,6 +29,7 @@ class BISTAdapter:
                 "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
             },
         )
+        self.circuit_breaker = CircuitBreaker(failure_threshold=5, recovery_timeout=60.0)
         self._price_cache: dict[str, tuple[Decimal, float]] = {}
         self._cache_ttl = 60  # 1 minute cache
         self._bulk_last_fetch: float = 0.0
@@ -42,24 +46,25 @@ class BISTAdapter:
 
         try:
             url = "https://www.isyatirim.com.tr/_layouts/15/IsYatirim.Website/Common/Data.aspx/TumHisseSenetleri"
-            resp = self.client.get(url, timeout=10.0)
-            if resp.status_code == 200:
-                data = resp.json()
-                count = 0
-                if not hasattr(self, "_bulk_details_cache"):
-                    self._bulk_details_cache: dict[str, dict[str, typing.Any]] = {}
-                for item in data:
-                    sym = item.get("symbol")
-                    if sym:
-                        price = item.get("last") or item.get("dayClose")
-                        if price and float(price) > 0:
-                            self._price_cache[sym] = (Decimal(str(price)), now)
-                            self._bulk_details_cache[sym] = item
-                            count += 1
-                self._bulk_last_fetch = now
-                logger.info(
-                    f"[BISTAdapter] Bulk refreshed {count} BIST stocks from IsYatirim JSON."
-                )
+            with self.circuit_breaker.guard():
+                resp = self.client.get(url, timeout=10.0)
+                if resp.status_code == 200:
+                    data = resp.json()
+                    count = 0
+                    if not hasattr(self, "_bulk_details_cache"):
+                        self._bulk_details_cache: dict[str, dict[str, typing.Any]] = {}
+                    for item in data:
+                        sym = item.get("symbol")
+                        if sym:
+                            price = item.get("last") or item.get("dayClose")
+                            if price and float(price) > 0:
+                                self._price_cache[sym] = (Decimal(str(price)), now)
+                                self._bulk_details_cache[sym] = item
+                                count += 1
+                    self._bulk_last_fetch = now
+                    logger.info(
+                        f"[BISTAdapter] Bulk refreshed {count} BIST stocks from IsYatirim JSON."
+                    )
         except Exception as e:
             logger.error(f"[BISTAdapter] Bulk refresh failed: {e}")
 

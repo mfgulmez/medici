@@ -125,7 +125,10 @@ class MediciScheduler:
                         ),
                         end_date=date.today(),
                     )
-                except Exception:
+                except Exception as e_hist:
+                    logger.warning(
+                        f"Failed to fetch history for {holding.asset_code}: {e_hist}"
+                    )
                     history = []
 
                 policy_rate = self._market.get_policy_rate()

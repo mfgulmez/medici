@@ -32,6 +32,7 @@ class MarketDataService:
         ipo: IPODataPort | typing.Any | None = None,
         bist: EquityDataPort | typing.Any | None = None,
         tracked_funds: list[str] | None = None,
+        storage: typing.Any | None = None,
     ):
         self.tefas = tefas
         self.tcmb = tcmb
@@ -40,6 +41,7 @@ class MarketDataService:
         self.ipo = ipo
         self.bist = bist or BISTAdapter()
         self.tracked_funds = tracked_funds or []
+        self.storage = storage
 
     def get_stock_details(self, symbol: str) -> dict[str, typing.Any]:
         """Get full details for a BIST stock."""
@@ -53,8 +55,15 @@ class MarketDataService:
         for code in self.tracked_funds:
             prices[code] = self.get_fund_price(code)
 
-        prices["USD"] = self.get_exchange_rate("USD")
-        prices["GOLD"] = self.get_gold_price()
+        try:
+            prices["USD"] = self.get_exchange_rate("USD")
+        except Exception:
+            prices["USD"] = Decimal("0")
+
+        try:
+            prices["GOLD"] = self.get_gold_price()
+        except Exception:
+            prices["GOLD"] = Decimal("0")
 
         return prices
 
@@ -90,6 +99,15 @@ class MarketDataService:
                     val = Decimal(str(ipo_price))
                     self.cache.set(cache_key, val)
                     return val
+            except Exception:
+                pass
+
+        # Fallback to persistent storage if available
+        if self.storage and hasattr(self.storage, "get_latest_price"):
+            try:
+                stored_price = self.storage.get_latest_price(fund_code)
+                if stored_price and stored_price > 0:
+                    return stored_price
             except Exception:
                 pass
 

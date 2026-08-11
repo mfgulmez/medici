@@ -3,6 +3,8 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
+from src.persistence.adapters.sqlite_adapter import sqlite_retry
+
 _logger = logging.getLogger(__name__)
 
 class StorageQuotaManager:
@@ -43,6 +45,7 @@ class StorageQuotaManager:
             except Exception as e:
                 _logger.error(f"Failed to delete report {report}: {e}")
                 
+    @sqlite_retry()
     def enforce_snapshot_retention(self, conn: sqlite3.Connection) -> None:
         """Prunes old price snapshots keeping only the most recent per asset."""
         try:
@@ -69,6 +72,7 @@ class StorageQuotaManager:
         except Exception as e:
             _logger.error(f"Failed to enforce snapshot retention: {e}")
 
+    @sqlite_retry()
     def vacuum_database(self, conn: sqlite3.Connection) -> None:
         """Runs incremental vacuum to reclaim freelist pages."""
         try:

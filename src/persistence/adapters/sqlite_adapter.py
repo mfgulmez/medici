@@ -77,6 +77,7 @@ class SQLiteAdapter(StoragePort):
         except OSError:
             pass
 
+    @sqlite_retry()
     def _run_migrations(self) -> None:
         """Run the schema migrations in order with tracking in atomic transactions."""
         with self.conn:
@@ -114,6 +115,7 @@ class SQLiteAdapter(StoragePort):
                     (sql_file, datetime.now().isoformat()),
                 )
 
+    @sqlite_retry()
     def run_maintenance(self) -> None:
         """Performs storage quota enforcement and incremental vacuuming."""
         from src.core.storage_quota import StorageQuotaManager

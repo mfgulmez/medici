@@ -6,6 +6,7 @@ from decimal import Decimal
 
 from src.core.exceptions import DataFetchError
 from src.core.models import PricePoint
+from src.core.resilience import CircuitBreaker
 
 logger = logging.getLogger(__name__)
 
@@ -15,13 +16,13 @@ except ImportError:
     Crawler = None
 
 
-
 class TEFASAdapter:
     """Fetches mutual fund NAV data from TEFAS."""
 
     def __init__(self) -> None:
         if Crawler is None:
             logger.warning("pytefas is not installed. TEFASAdapter will fail on fetch.")
+        self.circuit_breaker = CircuitBreaker(failure_threshold=5, recovery_timeout=60.0)
 
     def get_fund_price(
         self, fund_code: str, target_date: date | None = None
@@ -40,29 +41,27 @@ class TEFASAdapter:
         end_str = target.strftime("%Y-%m-%d")
 
         try:
-            c = Crawler()
-            data = c.fetch(
-                start=start_str, end=end_str, fund_code=fund_code, kind="YAT"
-            )
-            if data is None or data.empty:
+            with self.circuit_breaker.guard():
+                c = Crawler()
                 data = c.fetch(
-                    start=start_str, end=end_str, fund_code=fund_code, kind="BYF"
+                    start=start_str, end=end_str, fund_code=fund_code, kind="YAT"
                 )
-            if data is None or data.empty:
-                data = c.fetch(
-                    start=start_str, end=end_str, fund_code=fund_code, kind="EMK"
-                )
+                if data is None or data.empty:
+                    data = c.fetch(
+                        start=start_str, end=end_str, fund_code=fund_code, kind="BYF"
+                    )
+                if data is None or data.empty:
+                    data = c.fetch(
+                        start=start_str, end=end_str, fund_code=fund_code, kind="EMK"
+                    )
 
-            if data is None or data.empty:
-                raise DataFetchError(
-                    f"No data found for fund {fund_code} between {start_str} and {end_str}"
-                )
+                if data is None or data.empty:
+                    raise DataFetchError(
+                        f"No data found for fund {fund_code} between {start_str} and {end_str}"
+                    )
 
-            # Since fetch sorts chronologically by date (or we can just take the last element)
-            # Actually pytefas fetch returns sorted by date, fund_code.
-            # We want the most recent price.
-            price = data.iloc[-1]["price"]
-            return Decimal(str(price))
+                price = data.iloc[-1]["price"]
+                return Decimal(str(price))
         except Exception as e:
             if isinstance(e, DataFetchError):
                 raise

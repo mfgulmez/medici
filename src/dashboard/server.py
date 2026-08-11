@@ -14,6 +14,8 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from src.core.exceptions import MediciError
+
 try:
     from dotenv import find_dotenv, load_dotenv
 
@@ -164,6 +166,36 @@ def create_app(api_router: Any, market_service: Any = None, startup_callback: An
         yield None
 
     app = FastAPI(title="Medici", version="1.0.0", lifespan=lifespan)
+
+    @app.exception_handler(MediciError)
+    async def medici_exception_handler(request: Request, exc: MediciError) -> JSONResponse:
+        response = JSONResponse(
+            status_code=exc.status_code,
+            content={
+                "error": exc.__class__.__name__,
+                "code": exc.code,
+                "message": exc.message,
+                "details": exc.details,
+            },
+        )
+        for header, value in SECURITY_HEADERS.items():
+            response.headers[header] = value
+        return response
+
+    @app.exception_handler(Exception)
+    async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+        logger.error(f"Unhandled server exception on {request.url.path}: {exc}", exc_info=True)
+        response = JSONResponse(
+            status_code=500,
+            content={
+                "error": "InternalServerError",
+                "code": "INTERNAL_SERVER_ERROR",
+                "message": "An internal server error occurred.",
+            },
+        )
+        for header, value in SECURITY_HEADERS.items():
+            response.headers[header] = value
+        return response
 
     @app.get("/health")
     async def health_check() -> dict[str, str]:

@@ -10,6 +10,7 @@ from src.market.adapters.bist_adapter import BISTAdapter
 from src.market.adapters.gold_adapter import GoldAdapter
 from src.market.adapters.tcmb_adapter import TCMBAdapter
 from src.market.adapters.tefas_adapter import TEFASAdapter
+from src.persistence.adapters.sqlite_adapter import sqlite_retry
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +67,7 @@ class HistoricalDataLoader:
         if value:
             logger.debug(f"Look-ahead bias guard set: simulation_end_date={value}")
 
+    @sqlite_retry()
     def _init_db(self) -> None:
         """Initialize SQLite cache table."""
         with sqlite3.connect(self.db_path) as conn:
@@ -103,6 +105,7 @@ class HistoricalDataLoader:
                 )
         return points
 
+    @sqlite_retry()
     def _save_prices_to_cache(self, asset_code: str, price_points: list[PricePoint]) -> None:
         """Save new price points into SQLite cache."""
         if not price_points:

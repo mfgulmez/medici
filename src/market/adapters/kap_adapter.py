@@ -7,6 +7,9 @@ from typing import Any
 
 import httpx
 
+from src.core.exceptions import DataFetchError
+from src.core.resilience import CircuitBreaker
+
 try:
     from bs4 import BeautifulSoup
     has_bs4 = True
@@ -33,6 +36,7 @@ class KAPAdapter:
                 "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
             },
         )
+        self.circuit_breaker = CircuitBreaker(failure_threshold=5, recovery_timeout=60.0)
 
     def fetch_recent_disclosures(
         self, query_date: date | None = None

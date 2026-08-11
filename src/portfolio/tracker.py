@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Protocol
 
+from src.core.exceptions import InsufficientFundsError, InvalidTradeError
 from src.core.models import AssetType, Holding, Trade, TradeAction
 from src.core.ports import StoragePort
 
@@ -101,7 +102,7 @@ class PortfolioTracker:
                 # Check sufficient cash balance
                 cash = self._storage.get_cash_balance()
                 if cash < trade_cost:
-                    raise ValueError(
+                    raise InsufficientFundsError(
                         f"Yetersiz bakiye: ₺{trade_cost:.2f} gerekli, mevcut bakiye: ₺{cash:.2f}"
                     )
 
@@ -137,7 +138,7 @@ class PortfolioTracker:
                 if holding.quantity < quantity and (
                     holding.quantity - quantity
                 ) < Decimal("-0.0001"):
-                    raise ValueError(
+                    raise InvalidTradeError(
                         f"Insufficient quantity to sell {quantity} of {asset_code}. Current holding: {holding.quantity}"
                     )
 

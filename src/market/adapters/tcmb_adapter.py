@@ -5,6 +5,7 @@ from decimal import Decimal
 import httpx
 
 from src.core.exceptions import DataFetchError
+from src.core.resilience import CircuitBreaker
 
 
 class TCMBAdapter:
@@ -14,6 +15,7 @@ class TCMBAdapter:
 
     def __init__(self) -> None:
         self.client = httpx.Client(timeout=10.0)
+        self.circuit_breaker = CircuitBreaker(failure_threshold=5, recovery_timeout=60.0)
         self._xml_cache: ET.Element | None = None
         self._xml_cache_ts = 0.0
         self._xml_cache_ttl = 21600  # 6 hours safety net
@@ -29,12 +31,13 @@ class TCMBAdapter:
         ):
             return self._xml_cache
 
-        response = self.client.get(self.TCMB_FX_URL)
-        response.raise_for_status()
-        root = ET.fromstring(response.text)
-        self._xml_cache = root
-        self._xml_cache_ts = now
-        return root
+        with self.circuit_breaker.guard():
+            response = self.client.get(self.TCMB_FX_URL)
+            response.raise_for_status()
+            root = ET.fromstring(response.text)
+            self._xml_cache = root
+            self._xml_cache_ts = now
+            return root
 
     def get_exchange_rate(self, currency: str = "USD") -> Decimal:
         """Get current exchange rate for currency against TRY."""

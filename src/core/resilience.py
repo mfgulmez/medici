@@ -8,6 +8,8 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta
 from typing import Any, Generic, TypeVar
 
+from src.core.exceptions import MediciError
+
 _logger = logging.getLogger(__name__)
 
 class CircuitState(enum.Enum):
@@ -15,9 +17,16 @@ class CircuitState(enum.Enum):
     OPEN = "OPEN"
     HALF_OPEN = "HALF_OPEN"
 
-class CircuitBreakerOpenError(Exception):
+class CircuitBreakerOpenError(MediciError):
     """Exception raised when a circuit breaker is open."""
-    pass
+
+    def __init__(self, message: str = "Circuit breaker is OPEN"):
+        super().__init__(
+            message=message,
+            code="CIRCUIT_BREAKER_OPEN",
+            status_code=503,
+        )
+
 
 class CircuitBreaker:
     """A circuit breaker to protect against cascading failures."""
