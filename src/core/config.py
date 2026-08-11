@@ -380,7 +380,14 @@ def load_config(path: str) -> AppConfig:
                 dashboard_host=data.get("dashboard_host", "127.0.0.1"),
                 dashboard_port=data.get("dashboard_port", 8000),
             )
-        except Exception:
+        except Exception as e:
+            import logging
+            logging.getLogger(__name__).error(
+                "Failed to parse configuration file %s: %s. Reverting to default configuration.",
+                path,
+                e,
+                exc_info=True,
+            )
             config = AppConfig()
 
     if os.environ.get("SMTP_PASSWORD"):
@@ -404,6 +411,8 @@ def load_config(path: str) -> AppConfig:
         "GEMINI_API_KEY": config.kap.gemini_api_key,
         "SMTP_PASSWORD": config.notifications.smtp_password,
         "IMAP_PASSWORD": config.sync.imap_password,
+        "ISBANK_CUSTOMER_ID": config.sync.isbank_customer_id,
+        "ISBANK_PASSWORD": config.sync.isbank_password,
     }
     _missing = [k for k, v in _secret_checks.items() if not v]
     if _missing:

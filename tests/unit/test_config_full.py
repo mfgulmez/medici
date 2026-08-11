@@ -122,8 +122,10 @@ def test_load_config_invalid_json(tmp_path):
     with open(cfg_file, "w") as f:
         f.write("{ invalid json [")
 
-    cfg = load_config(cfg_file)
-    assert cfg.portfolio.initial_capital == Decimal("3200")
+    with patch("logging.Logger.error") as mock_log_error:
+        cfg = load_config(cfg_file)
+        assert cfg.portfolio.initial_capital == Decimal("3200")
+        mock_log_error.assert_called_once()
 
 
 def test_load_config_env_vars(tmp_path):
@@ -145,3 +147,19 @@ def test_load_config_env_vars(tmp_path):
         assert cfg.sync.isbank_customer_id == "12345678"
         assert cfg.sync.isbank_password == "secret_isbank"
         assert cfg.kap.gemini_api_key == "secret_gemini"
+
+
+def test_load_config_missing_secrets_warning(tmp_path):
+    cfg_file = str(tmp_path / "empty_secrets.json")
+    cfg = AppConfig()
+    save_config(cfg, cfg_file)
+
+    with patch("dotenv.load_dotenv"), patch.dict(os.environ, {}, clear=True), patch("logging.Logger.warning") as mock_warn:
+        loaded_cfg = load_config(cfg_file)
+        assert loaded_cfg is not None
+        mock_warn.assert_called_once()
+        warning_msg = mock_warn.call_args[0][1]
+        assert "ISBANK_CUSTOMER_ID" in warning_msg
+        assert "ISBANK_PASSWORD" in warning_msg
+
+

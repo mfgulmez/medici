@@ -188,7 +188,7 @@
     "sync": {
         "imap_host": "imap.gmail.com",
         "imap_port": 993,
-        "imap_username": "theconquerorkings@gmail.com",
+        "imap_username": "",
         "imap_password": "",
         "isbank_customer_id": "",
         "isbank_password": "",
