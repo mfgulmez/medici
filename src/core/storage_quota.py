@@ -3,7 +3,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
-from src.persistence.adapters.sqlite_adapter import sqlite_retry
+from src.core.resilience import sqlite_retry
 
 _logger = logging.getLogger(__name__)
 

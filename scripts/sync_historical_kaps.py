@@ -13,10 +13,10 @@ import time
 import uuid
 from datetime import datetime
 
+from main import build_app
 from src.core.config import load_config
 from src.core.models import KAPDisclosure
 from src.market.adapters.kap_adapter import KAPAdapter
-from src.persistence.adapters.sqlite_adapter import SQLiteAdapter
 from src.signals.kap_analyzer import KAPAnalyzer
 
 logging.basicConfig(
@@ -31,12 +31,13 @@ def run() -> None:
     logger.info("Geçmiş KAP analizi başlatılıyor...")
     config_path = os.path.join("config", "settings.json")
     config = load_config(config_path)
-
-    storage = SQLiteAdapter("data/medici.db")
-    adapter = KAPAdapter()
-    analyzer = KAPAnalyzer(
+    components = build_app(config)
+    storage = components["storage"]
+    adapter = components.get("kap_adapter") or KAPAdapter()
+    analyzer = components.get("kap_analyzer") or KAPAnalyzer(
         api_key=config.kap.gemini_api_key, model="gemini-flash-latest"
     )
+
 
     # 1. Get existing indices from database
     existing = storage.get_kap_disclosures(limit=5000)

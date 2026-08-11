@@ -20,29 +20,7 @@ from src.core.models import (
     TradeAction,
 )
 from src.core.ports import StoragePort
-
-
-def sqlite_retry(max_retries: int = 3, base_delay: float = 0.1) -> typing.Callable[[typing.Any], typing.Any]:
-    """Decorator that retries SQLite write operations on database lock errors."""
-    def decorator(func: typing.Callable[..., typing.Any]) -> typing.Callable[..., typing.Any]:
-        @functools.wraps(func)
-        def wrapper(*args: typing.Any, **kwargs: typing.Any) -> typing.Any:
-            _logger = logging.getLogger(__name__)
-            for attempt in range(max_retries):
-                try:
-                    return func(*args, **kwargs)
-                except sqlite3.OperationalError as e:
-                    if "database is locked" in str(e) and attempt < max_retries - 1:
-                        delay = base_delay * (2 ** attempt)
-                        _logger.warning(
-                            f"SQLite locked on {func.__name__}, retry {attempt + 1}/{max_retries} "
-                            f"after {delay:.1f}s"
-                        )
-                        time.sleep(delay)
-                    else:
-                        raise
-        return wrapper
-    return decorator
+from src.core.resilience import sqlite_retry
 
 
 class SQLiteAdapter(StoragePort):

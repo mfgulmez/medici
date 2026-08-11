@@ -117,3 +117,29 @@ class StaleCacheEntry(Generic[T]):
     def is_stale(self) -> bool:
         """Check if the cache entry has expired."""
         return datetime.now() > self.created_at + timedelta(seconds=self.ttl_seconds)
+
+
+def sqlite_retry(max_retries: int = 3, base_delay: float = 0.1) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+    """Decorator that retries SQLite write operations on database lock errors."""
+    import sqlite3
+
+    def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
+        @functools.wraps(func)
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
+            for attempt in range(max_retries):
+                try:
+                    return func(*args, **kwargs)
+                except sqlite3.OperationalError as e:
+                    if "database is locked" in str(e) and attempt < max_retries - 1:
+                        delay = base_delay * (2 ** attempt)
+                        func_name = getattr(func, "__name__", str(func))
+                        _logger.warning(
+                            f"SQLite locked on {func_name}, retry {attempt + 1}/{max_retries} "
+                            f"after {delay:.1f}s"
+                        )
+                        time.sleep(delay)
+                    else:
+                        raise
+        return wrapper
+    return decorator
+

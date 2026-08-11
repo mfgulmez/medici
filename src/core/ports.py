@@ -17,8 +17,6 @@ from .models import (
     Trade,
 )
 
-if typing.TYPE_CHECKING:
-    from src.sync.models import PendingTrade, SyncLog
 
 
 class FundDataPort(Protocol):
@@ -79,8 +77,8 @@ class TradeStoragePort(Protocol):
 
     def save_trade(self, trade: Trade) -> None: ...
     def get_trades(self, limit: int | None = None) -> list[Trade]: ...
-    def save_pending_trade(self, trade: PendingTrade | typing.Any) -> None: ...
-    def get_pending_trades(self) -> list[PendingTrade | typing.Any]: ...
+    def save_pending_trade(self, trade: typing.Any) -> None: ...
+    def get_pending_trades(self) -> list[typing.Any]: ...
     def update_pending_trade_status(self, trade_id: str, status: str) -> None: ...
 
 
@@ -163,8 +161,8 @@ class SettlementStoragePort(Protocol):
 class SyncStoragePort(Protocol):
     """Port for persisting sync logs."""
 
-    def save_sync_log(self, log: SyncLog | typing.Any) -> None: ...
-    def get_sync_logs(self, limit: int = 50) -> list[SyncLog | typing.Any]: ...
+    def save_sync_log(self, log: typing.Any) -> None: ...
+    def get_sync_logs(self, limit: int = 50) -> list[typing.Any]: ...
 
 
 class StoragePort(
@@ -193,3 +191,16 @@ class TradeExecutionPort(Protocol):
     """Port for executing trades (future use)."""
 
     def execute_order(self, order: Order) -> OrderResult: ...
+
+
+class StatementScraperPort(Protocol):
+    """Port for bank statement scraping."""
+
+    def scrape_statements(self, days: int = 30) -> typing.Any: ...
+
+
+class KAPFetcherPort(Protocol):
+    """Port for KAP disclosure fetching."""
+
+    def fetch_disclosures(self, limit: int = 50) -> list[KAPDisclosure]: ...
+

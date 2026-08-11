@@ -178,7 +178,21 @@ class MarketDataService:
         self.cache.set(cache_key, ipos, ttl=21600)
         return ipos
 
+    def get_ipo_price(self, asset_code: str) -> Decimal:
+        """Get current/offering price for an IPO asset."""
+        if not self.ipo or not hasattr(self.ipo, "get_ipo_price"):
+            return Decimal("0")
+        cache_key = f"ipo_price_{asset_code}"
+        cached = self.cache.get(cache_key)
+        if cached is not None:
+            return typing.cast(Decimal, cached)
+        price = self.ipo.get_ipo_price(asset_code)
+        if price > 0:
+            self.cache.set(cache_key, price, ttl=3600)
+        return price
+
     def warm_up_cache(self) -> None:
+
         """Pre-populate cache with all critical data on application startup."""
         import logging
         from concurrent.futures import ThreadPoolExecutor, as_completed
