@@ -6,20 +6,27 @@ on:
   pull_request:
     branches: [ main, master, develop ]
 
+permissions:
+  contents: read
+
 jobs:
   lint-and-typecheck:
     name: Code Hygiene & Type Checks
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout Repository
+        uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@39cd14951840394ea96ee49ab4b92c0f6b1f65f3 # v5.1.0
         with:
           python-version: "3.11"
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@v3
+      - name: Install uv & Restore Cache
+        uses: astral-sh/setup-uv@0a3fe978395898414a2ed3f46f3630f9a26322b7 # v3.0.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
 
       - name: Install Dependencies
         run: uv sync --all-extras
@@ -35,15 +42,19 @@ jobs:
     runs-on: ubuntu-latest
     needs: lint-and-typecheck
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout Repository
+        uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@39cd14951840394ea96ee49ab4b92c0f6b1f65f3 # v5.1.0
         with:
           python-version: "3.11"
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@v3
+      - name: Install uv & Restore Cache
+        uses: astral-sh/setup-uv@0a3fe978395898414a2ed3f46f3630f9a26322b7 # v3.0.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
 
       - name: Install Dependencies
         run: uv sync --all-extras
@@ -52,7 +63,9 @@ jobs:
         run: uv run pytest --cov=src --cov-report=xml --cov-fail-under=70
 
       - name: Upload Coverage Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.3.3
         with:
           name: coverage-report
           path: coverage.xml
+          retention-days: 30
+

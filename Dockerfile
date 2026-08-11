@@ -1,11 +1,11 @@
 # Build Stage
-# Pinning to a specific SHA for immutability (example SHA for python:3.11.9-slim-bookworm)
-FROM python:3.11.9-slim-bookworm AS builder
+# Pinning to explicit SHA256 digest for immutability (python:3.11.9-slim-bookworm)
+FROM python:3.11.9-slim-bookworm@sha256:8894101e4a77918f773ef13f2780e9275eb1f29b47e5b2bb519e4854583ec66e AS builder
 
 WORKDIR /app
 
 # Install uv for fast package installation (Pinned version)
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.3.0 /uv /bin/uv
 
 # Copy project configuration
 COPY pyproject.toml uv.lock ./
@@ -19,7 +19,8 @@ COPY main.py /app/main.py
 COPY scheduler.py /app/scheduler.py
 
 # Production Stage
-FROM python:3.11.9-slim-bookworm
+FROM python:3.11.9-slim-bookworm@sha256:8894101e4a77918f773ef13f2780e9275eb1f29b47e5b2bb519e4854583ec66e
+
 
 # Apply OS security patches and upgrade vulnerable system Python tools
 RUN apt-get update && apt-get upgrade -y \
