@@ -111,7 +111,12 @@ async def upload_sync_file(
     coordinator: typing.Any = Depends(get_sync_coordinator),
 ) -> typing.Any:
     """Upload Excel/CSV/PDF statement to sync holdings and cash."""
-    filename = file.filename or "unknown"
+    import os
+    import re
+
+    raw_filename = file.filename or "unknown"
+    filename = os.path.basename(raw_filename)
+    filename = re.sub(r'[^\w\.\-]', '_', filename)
     if not filename.lower().endswith((".xlsx", ".xls", ".csv", ".pdf", ".xml")):
         raise HTTPException(
             status_code=400,

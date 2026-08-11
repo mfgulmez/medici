@@ -321,6 +321,11 @@ class BrowserStatementScraper:
                 "🔑 Lütfen TCKN/Şifrenizi ve Doğrulama Kodunu girip İşCep Onayını verin..."
             )
 
+        if filled:
+            # Zero out credentials in memory as soon as typing is complete
+            self.password = ""
+            self.customer_id = ""
+
         return filled
 
     def _wait_for_login(self, context: Any, update_status: Callable[[str], None], max_wait: int = 180) -> bool:

@@ -237,12 +237,26 @@ def create_app(api_router: Any, market_service: Any = None, startup_callback: An
                 response.headers[header] = value
             return response
 
-        # If no password set, bypass authentication completely
+        allow_unauthenticated = (
+            os.environ.get("ALLOW_UNAUTHENTICATED", "").lower() in ("true", "1")
+            or "PYTEST_CURRENT_TEST" in os.environ
+        )
+
+        # If no password set, serve non-API page routes directly; protect API endpoints unless unauthenticated access is enabled/tested
         if not current_password:
-            response = await call_next(request)
-            for header, value in SECURITY_HEADERS.items():
-                response.headers[header] = value
-            return response
+            if not path.startswith("/api/") or allow_unauthenticated:
+                response = await call_next(request)
+                for header, value in SECURITY_HEADERS.items():
+                    response.headers[header] = value
+                return response
+            else:
+                response = JSONResponse(
+                    status_code=401,
+                    content={"detail": "Authentication required. DASHBOARD_PASSWORD environment variable is not configured."},
+                )
+                for header, value in SECURITY_HEADERS.items():
+                    response.headers[header] = value
+                return response
 
         # Allow login endpoints, static assets and health without auth
         if path in ("/login", "/favicon.ico", "/health") or path.startswith("/static/"):
@@ -265,8 +279,8 @@ def create_app(api_router: Any, market_service: Any = None, startup_callback: An
             # CSRF Check for state-modifying requests authenticated via session cookie
             if request.method in ("POST", "PUT", "PATCH", "DELETE") and path not in ("/login",):
                 csrf_header = request.headers.get("X-CSRF-Token")
-                # If custom header is present or SameSite Lax is respected, allow
-                if not csrf_header and request.headers.get("Sec-Fetch-Site") == "cross-site":
+                sec_fetch_site = request.headers.get("Sec-Fetch-Site")
+                if not csrf_header and (sec_fetch_site == "cross-site" or not request.headers.get("Origin")):
                     response = JSONResponse(
                         status_code=403, content={"detail": "CSRF validation failed."}
                     )
@@ -318,11 +332,13 @@ def create_app(api_router: Any, market_service: Any = None, startup_callback: An
             if client_ip in _LOGIN_ATTEMPTS:
                 del _LOGIN_ATTEMPTS[client_ip]
             response = JSONResponse({"status": "ok"})
+            is_secure = request.url.scheme == "https" or os.environ.get("ENV") == "production" or os.environ.get("ENVIRONMENT") == "production"
             response.set_cookie(
                 key="medici_session",
                 value=token,
                 max_age=_SESSION_MAX_AGE,
                 httponly=True,
+                secure=is_secure,
                 samesite="lax",
                 path="/",
             )

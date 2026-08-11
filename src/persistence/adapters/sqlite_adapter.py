@@ -131,10 +131,12 @@ class SQLiteAdapter(StoragePort):
     def get_trades(self, limit: int | None = None) -> list[Trade]:
         """Retrieve trades from the database, sorted by date descending."""
         cur = self.conn.cursor()
-        query = "SELECT * FROM trades ORDER BY date DESC"
         if limit is not None:
-            query += f" LIMIT {int(limit)}"
-        cur.execute(query)
+            query = "SELECT * FROM trades ORDER BY date DESC LIMIT ?"
+            cur.execute(query, (int(limit),))
+        else:
+            query = "SELECT * FROM trades ORDER BY date DESC"
+            cur.execute(query)
         return [
             Trade(
                 id=row["id"],
