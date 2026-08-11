@@ -68,6 +68,7 @@ class SQLiteAdapter(StoragePort):
         self.conn.execute("PRAGMA synchronous=NORMAL")
         self.conn.execute("PRAGMA wal_autocheckpoint=1000")
         self.conn.execute("PRAGMA cache_size=-8000")
+        self.conn.execute("PRAGMA auto_vacuum=INCREMENTAL")
         self.conn.execute("PRAGMA foreign_keys=ON")
         self.conn.execute("PRAGMA temp_store=MEMORY")
         self._run_migrations()
@@ -77,7 +78,7 @@ class SQLiteAdapter(StoragePort):
             pass
 
     def _run_migrations(self) -> None:
-        """Run the schema migrations in order with tracking."""
+        """Run the schema migrations in order with tracking in atomic transactions."""
         with self.conn:
             self.conn.execute(
                 """
@@ -104,16 +105,27 @@ class SQLiteAdapter(StoragePort):
             migration_path = os.path.join(migrations_dir, sql_file)
             with open(migration_path, encoding="utf-8") as f:
                 script = f.read()
+            statements = [stmt.strip() for stmt in script.split(";") if stmt.strip()]
             with self.conn:
-                self.conn.executescript(script)
+                for stmt in statements:
+                    self.conn.execute(stmt)
                 self.conn.execute(
                     "INSERT INTO schema_migrations (filename, applied_at) VALUES (?, ?)",
                     (sql_file, datetime.now().isoformat()),
                 )
 
+    def run_maintenance(self) -> None:
+        """Performs storage quota enforcement and incremental vacuuming."""
+        from src.core.storage_quota import StorageQuotaManager
+
+        quota_manager = StorageQuotaManager()
+        quota_manager.enforce_snapshot_retention(self.conn)
+        quota_manager.vacuum_database(self.conn)
+
     def close(self) -> None:
         """Close the database connection."""
         self.conn.close()
+
 
     @sqlite_retry()
     def save_trade(self, trade: Trade) -> None:

@@ -262,6 +262,20 @@ def test_schema_migrations_tracking(adapter):
     assert "001_initial.sql" in rows
     assert "002_kap_disclosures.sql" in rows
     assert "003_pending_settlements.sql" in rows
+    assert "004_indexes_and_fk_constraints.sql" in rows
+
+    # Verify created indexes exist
+    cur.execute("SELECT name FROM sqlite_master WHERE type='index'")
+    indices = {r[0] for r in cur.fetchall()}
+    assert "idx_signals_asset_action" in indices
+    assert "idx_pending_trades_status_date" in indices
+    assert "idx_sync_log_started_at" in indices
+    assert "idx_pending_settlements_status_date" in indices
+
+
+def test_run_maintenance(adapter):
+    """Test that adapter.run_maintenance executes snapshot retention and incremental vacuum without error."""
+    adapter.run_maintenance()
 
 
 def test_mock_storage_substitutability():
@@ -281,4 +295,5 @@ def test_mock_storage_substitutability():
     assert retrieved.quantity == Decimal("100")
 
     mock.update_pending_trade_status("pt1", "completed")
+
 

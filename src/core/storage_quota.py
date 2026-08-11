@@ -68,6 +68,15 @@ class StorageQuotaManager:
                 _logger.info(f"Enforced snapshot retention limit: {self.max_snapshots_per_asset}")
         except Exception as e:
             _logger.error(f"Failed to enforce snapshot retention: {e}")
+
+    def vacuum_database(self, conn: sqlite3.Connection) -> None:
+        """Runs incremental vacuum to reclaim freelist pages."""
+        try:
+            conn.execute("PRAGMA incremental_vacuum;")
+            _logger.info("Executed incremental vacuum on database.")
+        except Exception as e:
+            _logger.error(f"Failed to execute incremental vacuum: {e}")
+
             
     def rotate_logs(self, log_path: str) -> None:
         """Rotates logs exceeding the size limit."""
