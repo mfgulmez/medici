@@ -20,11 +20,21 @@ from src.sync.models import PendingTrade, SyncLog
 
 
 @pytest.fixture
-def adapter(tmp_path):
-    db_path = os.path.join(tmp_path, "test_medici.db")
-    adapter = SQLiteAdapter(db_path)
-    yield adapter
-    adapter.close()
+def adapter(db_adapter):
+    """Alias for centralized db_adapter fixture from conftest."""
+    return db_adapter
+
+
+def test_sqlite_adapter_implements_storage_port(db_adapter):
+    """Verify that SQLiteAdapter fulfills all method contracts declared on StoragePort."""
+    from src.core.ports import StoragePort
+
+    for attr in dir(StoragePort):
+        if not attr.startswith("_"):
+            assert hasattr(
+                db_adapter, attr
+            ), f"SQLiteAdapter missing StoragePort method: {attr}"
+
 
 
 def test_trade_persistence(adapter):

@@ -6,14 +6,13 @@ import src.worker as worker_module
 
 
 @pytest.mark.asyncio
-async def test_get_scheduler_and_startup():
+async def test_get_scheduler_and_startup(monkeypatch):
     with patch("src.worker.load_config") as mock_load_config, \
          patch("src.worker.build_app") as mock_build_app, \
          patch("src.worker.MediciScheduler") as mock_scheduler_cls:
 
-        # Reset globals
-        worker_module._components = None
-        worker_module._scheduler_instance = None
+        monkeypatch.setattr(worker_module, "_components", None)
+        monkeypatch.setattr(worker_module, "_scheduler_instance", None)
 
         mock_config = MagicMock()
         mock_load_config.return_value = mock_config
@@ -34,9 +33,9 @@ async def test_get_scheduler_and_startup():
 
 
 @pytest.mark.asyncio
-async def test_background_task_wrappers():
+async def test_background_task_wrappers(monkeypatch):
     mock_sched = MagicMock()
-    worker_module._scheduler_instance = mock_sched
+    monkeypatch.setattr(worker_module, "_scheduler_instance", mock_sched)
     ctx = {"scheduler": mock_sched}
 
     await worker_module.fetch_and_cache_prices(ctx)
@@ -62,11 +61,11 @@ async def test_background_task_wrappers():
 
 
 @pytest.mark.asyncio
-async def test_worker_shutdown():
+async def test_worker_shutdown(monkeypatch):
     mock_storage = MagicMock()
     mock_kap = MagicMock()
     mock_components = {"storage": mock_storage, "kap_adapter": mock_kap}
-    worker_module._components = mock_components
+    monkeypatch.setattr(worker_module, "_components", mock_components)
 
     ctx = {"components": mock_components}
     await worker_module.shutdown(ctx)

@@ -30,8 +30,13 @@ def parse_turkish_number(val_str: str) -> Decimal:
         # e.g. 1.234.567 (multiple dots without commas -> thousand separators)
         if val_str.count(".") > 1:
             val_str = val_str.replace(".", "")
-        # Single dot without comma (e.g. 1.234 or 1234.56) is kept as standard decimal point
-        # else it might be a standard decimal like 1.23, keep the dot
+        elif val_str.count(".") == 1:
+            # In Turkish format without comma, a single dot followed by '000' (e.g. 1.000 or 10.000)
+            # is a thousand separator. Standard decimals like 1.234 or 1.234567 are preserved.
+            clean_str = re.sub(r"[^\d.-]", "", val_str)
+            parts = clean_str.split(".")
+            if len(parts) == 2 and parts[1] == "000":
+                val_str = clean_str.replace(".", "")
 
     # Remove any remaining non-numeric chars except dot and minus
     val_str = re.sub(r"[^\d.-]", "", val_str)

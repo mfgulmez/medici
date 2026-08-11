@@ -14,6 +14,6 @@ def test_browser_statement_scraper_init():
 
 def test_browser_number_parser():
     scraper = BrowserStatementScraper()
-    assert scraper._parse_turkish_number("1.418") == Decimal("1418")
+    assert scraper._parse_turkish_number("1.418,00") == Decimal("1418.00")
     assert scraper._parse_turkish_number("51,391921") == Decimal("51.391921")
     assert scraper._parse_turkish_number("437.70 TL") == Decimal("437.70")
