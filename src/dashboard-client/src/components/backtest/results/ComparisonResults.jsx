@@ -39,18 +39,28 @@ export function ComparisonResults({ compareResult }) {
     
     if (compareResult.daily_snapshots_a?.length > 0) {
         // Prepare and deduplicate data
-        const dataA = compareResult.daily_snapshots_a.map(d => ({time: d.date, value: d.total_value}));
+        const dataA = compareResult.daily_snapshots_a.map(d => ({time: d.date, value: parseFloat(d.total_value)})).sort((a, b) => new Date(a.time) - new Date(b.time));
         const uniqueA = [];
         let lastTimeA = null;
-        for (const d of dataA) { if (d.time !== lastTimeA) { uniqueA.push(d); lastTimeA = d.time; } }
+        for (const d of dataA) {
+          if (d.time !== lastTimeA && !isNaN(d.value)) {
+            uniqueA.push(d);
+            lastTimeA = d.time;
+          }
+        }
         seriesA.setData(uniqueA);
     }
     
     if (compareResult.daily_snapshots_b?.length > 0) {
-        const dataB = compareResult.daily_snapshots_b.map(d => ({time: d.date, value: d.total_value}));
+        const dataB = compareResult.daily_snapshots_b.map(d => ({time: d.date, value: parseFloat(d.total_value)})).sort((a, b) => new Date(a.time) - new Date(b.time));
         const uniqueB = [];
         let lastTimeB = null;
-        for (const d of dataB) { if (d.time !== lastTimeB) { uniqueB.push(d); lastTimeB = d.time; } }
+        for (const d of dataB) {
+          if (d.time !== lastTimeB && !isNaN(d.value)) {
+            uniqueB.push(d);
+            lastTimeB = d.time;
+          }
+        }
         seriesB.setData(uniqueB);
     }
     

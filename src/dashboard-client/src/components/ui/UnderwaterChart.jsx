@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useMemo } from 'react';
+import React, { useEffect, useRef, useMemo, useState } from 'react';
 import { createChart, AreaSeries } from 'lightweight-charts';
 import { getThemeColor } from '../../lib/utils';
 
@@ -6,6 +6,7 @@ export function UnderwaterChart({ data = [], height = 250 }) {
   const chartContainerRef = useRef(null);
   const chartRef = useRef(null);
   const seriesRef = useRef(null);
+  const [error, setError] = useState(null);
 
   // Compute drawdown series from portfolio performance history
   const drawdownData = useMemo(() => {

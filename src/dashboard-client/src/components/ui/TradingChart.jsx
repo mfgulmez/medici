@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import { createChart, AreaSeries, createSeriesMarkers } from 'lightweight-charts';
+import { getThemeColor } from '../../lib/utils';
 
 export function TradingChart({ data = [], trades = [], height = 400 }) {
   const chartContainerRef = useRef();
