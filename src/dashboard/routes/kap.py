@@ -6,49 +6,51 @@ import typing
 from fastapi import APIRouter, Depends, HTTPException
 
 from src.dashboard.deps import get_kap_adapter, get_kap_analyzer, get_storage
+from src.dashboard.schemas import KapDisclosureResponse
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
 
+def _read_raw_kap_disclosures(code: str) -> list[dict[str, typing.Any]]:
+    raw_dir = os.path.join("data", "raw", "kap")
+    if not os.path.exists(raw_dir):
+        return []
+
+    results = []
+    for filename in sorted(os.listdir(raw_dir), reverse=True):
+        if not filename.endswith(".json"):
+            continue
+        filepath = os.path.join(raw_dir, filename)
+        try:
+            with open(filepath, encoding="utf-8") as f:
+                data = json.load(f)
+                for item in data:
+                    raw_codes = item.get("stockCodes")
+                    if raw_codes is None:
+                        raw_codes = ""
+                    stock_codes = [c.strip().upper() for c in raw_codes.split(",") if c.strip()]
+                    if code.upper() in stock_codes:
+                        results.append(item)
+        except Exception:
+            pass
+
+    results.sort(key=lambda x: int(x.get("disclosureIndex", 0)), reverse=True)
+    return results
+
+
 @router.get("/kap/raw")
 async def get_raw_kap_disclosures(code: str) -> typing.Any:
     """Fetch raw KAP disclosures for a specific stock code from the Data Lake."""
     try:
-        raw_dir = os.path.join("data", "raw", "kap")
-        if not os.path.exists(raw_dir):
-            return []
-
-        results = []
-        for filename in sorted(os.listdir(raw_dir), reverse=True):
-            if not filename.endswith(".json"):
-                continue
-            filepath = os.path.join(raw_dir, filename)
-            try:
-                with open(filepath, encoding="utf-8") as f:
-                    data = json.load(f)
-                    for item in data:
-                        raw_codes = item.get("stockCodes")
-                        if raw_codes is None:
-                            raw_codes = ""
-                        stock_codes = raw_codes.split(",")
-                        stock_codes = [
-                            c.strip().upper() for c in stock_codes if c.strip()
-                        ]
-                        if code.upper() in stock_codes:
-                            results.append(item)
-            except Exception:
-                pass
-
-        results.sort(key=lambda x: int(x.get("disclosureIndex", 0)), reverse=True)
-        return results
+        return _read_raw_kap_disclosures(code)
     except Exception as e:
         logger.error(f"API Error in raw KAP fetch: {e}")
         raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
 
 
-@router.get("/kap/raw/codes")
+@router.get("/kap/raw/codes", response_model=list[str])
 async def get_raw_kap_codes() -> typing.Any:
     """Fetch all unique stock codes that have raw KAP disclosures in the Data Lake."""
     try:
@@ -78,7 +80,7 @@ async def get_raw_kap_codes() -> typing.Any:
         return []
 
 
-@router.get("/kap/disclosures")
+@router.get("/kap/disclosures", response_model=list[KapDisclosureResponse])
 async def get_kap_disclosures(limit: int = 50, storage: typing.Any = Depends(get_storage)) -> typing.Any:
     """Get recently processed KAP disclosures."""
     try:
@@ -107,6 +109,7 @@ async def get_kap_disclosures(limit: int = 50, storage: typing.Any = Depends(get
     except Exception as e:
         logger.error(f"API Error: {e}")
         raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
+
 
 
 from src.dashboard.deps import (

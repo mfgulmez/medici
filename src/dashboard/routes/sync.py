@@ -4,7 +4,19 @@ import typing
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel
 
-from src.dashboard.deps import get_config, get_portfolio_tracker, get_storage
+from src.dashboard.deps import (
+    get_config,
+    get_portfolio_tracker,
+    get_portfolio_valuator,
+    get_storage,
+    get_sync_coordinator,
+)
+from src.dashboard.schemas import (
+    PendingTradeResponse,
+    SyncLogResponse,
+    SyncStatusConfigResponse,
+    SyncStatusResponse,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -26,17 +38,10 @@ class PasteSyncRequest(BaseModel):
 
 @router.post("/sync/email")
 def run_email_sync(
-    config: typing.Any = Depends(get_config),
-    storage: typing.Any = Depends(get_storage),
-    tracker: typing.Any = Depends(get_portfolio_tracker),
+    coordinator: typing.Any = Depends(get_sync_coordinator),
 ) -> typing.Any:
     """Manual trigger to pull İşBank email statements and reconcile."""
     try:
-        from src.sync.coordinator import SyncCoordinator
-
-        coordinator = SyncCoordinator(
-            config=config.sync, storage=storage, tracker=tracker
-        )
         result = coordinator.run_email_sync()
 
         report_dict = None
@@ -103,9 +108,7 @@ def run_email_sync(
 @router.post("/sync/upload")
 async def upload_sync_file(
     file: UploadFile = File(...),
-    config: typing.Any = Depends(get_config),
-    storage: typing.Any = Depends(get_storage),
-    tracker: typing.Any = Depends(get_portfolio_tracker),
+    coordinator: typing.Any = Depends(get_sync_coordinator),
 ) -> typing.Any:
     """Upload Excel/CSV/PDF statement to sync holdings and cash."""
     filename = file.filename or "unknown"
@@ -115,11 +118,6 @@ async def upload_sync_file(
             detail="Geçersiz dosya formatı. Yalnızca .xlsx, .xls, .csv, .pdf veya .xml desteklenir.",
         )
     try:
-        from src.sync.coordinator import SyncCoordinator
-
-        coordinator = SyncCoordinator(
-            config=config.sync, storage=storage, tracker=tracker
-        )
         contents = await file.read()
         if len(contents) > 10 * 1024 * 1024:  # 10 MB limit
             raise HTTPException(
@@ -148,17 +146,10 @@ async def upload_sync_file(
 @router.post("/sync/paste")
 async def paste_sync_text(
     req: PasteSyncRequest,
-    config: typing.Any = Depends(get_config),
-    storage: typing.Any = Depends(get_storage),
-    tracker: typing.Any = Depends(get_portfolio_tracker),
+    coordinator: typing.Any = Depends(get_sync_coordinator),
 ) -> typing.Any:
     """Sync holdings and cash balance from copy-pasted text."""
     try:
-        from src.sync.coordinator import SyncCoordinator
-
-        coordinator = SyncCoordinator(
-            config=config.sync, storage=storage, tracker=tracker
-        )
         result = coordinator.run_text_sync(req.raw_text)
         return {
             "status": result.status,
@@ -178,19 +169,12 @@ async def paste_sync_text(
 
 @router.post("/sync/browser")
 async def trigger_browser_sync(
-    config: typing.Any = Depends(get_config),
-    storage: typing.Any = Depends(get_storage),
-    tracker: typing.Any = Depends(get_portfolio_tracker),
+    coordinator: typing.Any = Depends(get_sync_coordinator),
 ) -> typing.Any:
     """Trigger live Playwright browser sync process."""
     try:
         import asyncio
 
-        from src.sync.coordinator import SyncCoordinator
-
-        coordinator = SyncCoordinator(
-            config=config.sync, storage=storage, tracker=tracker
-        )
         result = await asyncio.to_thread(coordinator.run_browser_sync)
         return {
             "status": result.status,
@@ -208,7 +192,7 @@ async def trigger_browser_sync(
         )
 
 
-@router.get("/sync/status")
+@router.get("/sync/status", response_model=SyncStatusResponse)
 async def get_sync_status(config: typing.Any = Depends(get_config), storage: typing.Any = Depends(get_storage)) -> typing.Any:
     """Retrieve last sync log and settings."""
     try:
@@ -241,11 +225,35 @@ async def get_sync_status(config: typing.Any = Depends(get_config), storage: typ
         raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
 
 
-@router.get("/sync/history")
-async def get_sync_history(storage: typing.Any = Depends(get_storage)) -> typing.Any:
-    """Retrieve list of recent sync logs."""
+@router.get("/sync/config", response_model=SyncStatusConfigResponse)
+async def get_sync_config(config: typing.Any = Depends(get_config)) -> typing.Any:
+    """Retrieve current sync and IMAP configuration."""
     try:
-        logs = storage.get_sync_logs(limit=20)
+        return {
+            "imap_host": config.sync.imap_host,
+            "imap_port": config.sync.imap_port,
+            "imap_username": config.sync.imap_username,
+            "imap_password": "••••••••" if config.sync.imap_password else "",
+            "auto_apply_trades": config.sync.auto_apply_trades,
+            "email_sync_interval_minutes": config.sync.email_sync_interval_minutes,
+        }
+    except Exception as e:
+        logger.error(f"API Error: {e}")
+        raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
+
+
+@router.get("/sync/history", response_model=list[SyncLogResponse])
+async def get_sync_history(
+    page: int = 1,
+    limit: int = 20,
+    storage: typing.Any = Depends(get_storage),
+) -> typing.Any:
+    """Retrieve list of recent sync logs with pagination."""
+    try:
+        logs = storage.get_sync_logs(limit=page * limit)
+        start = (page - 1) * limit
+        end = start + limit
+        paginated_logs = logs[start:end]
         return [
             {
                 "id": log_item.id,
@@ -256,18 +264,25 @@ async def get_sync_history(storage: typing.Any = Depends(get_storage)) -> typing
                 "summary": log_item.summary,
                 "error_detail": log_item.error_detail,
             }
-            for log_item in logs
+            for log_item in paginated_logs
         ]
     except Exception as e:
         logger.error(f"API Error: {e}")
         raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
 
 
-@router.get("/sync/pending")
-async def get_pending_trades(storage: typing.Any = Depends(get_storage)) -> typing.Any:
-    """Retrieve all pending verification trades parsed from statements."""
+@router.get("/sync/pending", response_model=list[PendingTradeResponse])
+async def get_pending_trades(
+    page: int = 1,
+    limit: int = 50,
+    storage: typing.Any = Depends(get_storage),
+) -> typing.Any:
+    """Retrieve pending verification trades parsed from statements with pagination."""
     try:
         trades = storage.get_pending_trades()
+        start = (page - 1) * limit
+        end = start + limit
+        paginated_trades = trades[start:end]
         return [
             {
                 "id": t.id,
@@ -281,14 +296,11 @@ async def get_pending_trades(storage: typing.Any = Depends(get_storage)) -> typi
                 "status": t.status,
                 "created_at": t.created_at.isoformat() if t.created_at else None,
             }
-            for t in trades
+            for t in paginated_trades
         ]
     except Exception as e:
         logger.error(f"API Error: {e}")
         raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
-
-
-from src.dashboard.deps import get_portfolio_valuator
 
 
 @router.post("/sync/pending/{trade_id}/approve")
@@ -353,6 +365,7 @@ async def reject_pending_trade(
 
 
 @router.post("/sync/config")
+@router.put("/sync/config")
 async def save_sync_config(req: SyncConfigRequest, config: typing.Any = Depends(get_config)) -> typing.Any:
     """Save IMAP and sync configuration."""
     try:
@@ -371,3 +384,4 @@ async def save_sync_config(req: SyncConfigRequest, config: typing.Any = Depends(
     except Exception as e:
         logger.error(f"Bad Request: {e}")
         raise HTTPException(status_code=400, detail="Geçersiz istek.")
+

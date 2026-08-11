@@ -176,8 +176,11 @@ def client_for_contracts():
     mock_storage.get_cash_balance.return_value = Decimal("5000.50")
     mock_signal_engine.get_active_signals.return_value = []
     mock_storage.get_pending_settlements.return_value = []
-    mock_storage.get_trades.return_value = []
+    mock_trade_obj = MagicMock()
+    mock_trade_obj.id = "trade-123"
+    mock_tracker.record_trade.return_value = mock_trade_obj
     mock_rebalancer.generate_rebalance_orders.return_value = []
+
     mock_rebalancer._get_class_targets.return_value = {}
     mock_rebalancer.get_effective_allocation.return_value = {}
     mock_rebalancer._build_type_map.return_value = {}
@@ -318,3 +321,47 @@ def test_sync_status_contract(client_for_contracts):
     assert res.status_code == 200
     data = res.json()
     jsonschema.validate(instance=data, schema=SYNC_STATUS_SCHEMA)
+
+
+def test_sync_config_contract(client_for_contracts):
+    res = client_for_contracts.get("/api/sync/config")
+    assert res.status_code == 200
+    data = res.json()
+    assert "imap_host" in data
+    assert "imap_port" in data
+
+
+def test_balance_contract(client_for_contracts):
+    res = client_for_contracts.get("/api/balance")
+    assert res.status_code == 200
+    data = res.json()
+    assert "balance" in data
+
+
+def test_trades_list_contract(client_for_contracts):
+    res = client_for_contracts.get("/api/trades")
+    assert res.status_code == 200
+    assert isinstance(res.json(), list)
+
+
+def test_record_trade_contract(client_for_contracts):
+    res = client_for_contracts.post(
+        "/api/trades",
+        json={
+            "asset_code": "THYAO",
+            "asset_type": "EQUITY",
+            "action": "BUY",
+            "quantity": "10",
+            "price": "280.0",
+        },
+    )
+    assert res.status_code == 201
+    data = res.json()
+    assert data.get("status") == "success"
+
+
+def test_kap_disclosures_contract(client_for_contracts):
+    res = client_for_contracts.get("/api/kap/disclosures")
+    assert res.status_code == 200
+    assert isinstance(res.json(), list)
+

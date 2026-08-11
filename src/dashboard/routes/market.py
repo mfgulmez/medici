@@ -4,8 +4,16 @@ from datetime import UTC
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from src.dashboard.deps import get_market_service, get_storage
-from src.dashboard.schemas import MarketResponse
+from src.dashboard.deps import (
+    get_market_query_service,
+    get_market_service,
+    get_storage,
+)
+from src.dashboard.schemas import (
+    FundDetailResponse,
+    MarketResponse,
+    MarketSearchItemResponse,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -53,8 +61,9 @@ async def get_market_all(market_service: typing.Any = Depends(get_market_service
         raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
 
 
-@router.get("/market/fund_detail")
+@router.get("/market/fund_detail", response_model=FundDetailResponse)
 async def get_fund_detail(code: str, market_service: typing.Any = Depends(get_market_service)) -> typing.Any:
+    """Fetch fund or stock detail specifications by ticker code."""
     try:
         code_upper = code.upper()
         from src.core.taxonomy import TaxonomyRegistry
@@ -89,7 +98,9 @@ async def get_fund_detail(code: str, market_service: typing.Any = Depends(get_ma
                 "stopaj_rate": float(taxonomy.stopaj_rate),
             }
 
-        return {"status": "error", "message": "Fon veya Şirket bulunamadı"}
+        raise HTTPException(status_code=404, detail="Fon veya Şirket bulunamadı")
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"API Error: {e}")
         raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
@@ -97,6 +108,7 @@ async def get_fund_detail(code: str, market_service: typing.Any = Depends(get_ma
 
 @router.get("/market/bist/{symbol}")
 async def get_bist_stock_data(symbol: str, market_service: typing.Any = Depends(get_market_service)) -> typing.Any:
+    """Get BIST stock details by symbol."""
     try:
         price = market_service.get_stock_price(symbol.upper())
         details = {}
@@ -113,18 +125,15 @@ async def get_bist_stock_data(symbol: str, market_service: typing.Any = Depends(
 
 @router.get("/market/historical")
 async def get_historical_price(
-    asset_code: str, date: str, market_service: typing.Any = Depends(get_market_service)
+    asset_code: str, date: str, query_service: typing.Any = Depends(get_market_query_service)
 ) -> typing.Any:
     """Fetch historical price range for a specific asset from the given date to today."""
     try:
         from datetime import date as dt_date
         from datetime import datetime
 
-        from src.services.market import MarketQueryService
-
         start_date = datetime.strptime(date, "%Y-%m-%d").date()
         end_date = dt_date.today()
-        query_service = MarketQueryService(market_service)
         history = query_service.get_historical_price_range(
             asset_code, start_date, end_date
         )
@@ -140,7 +149,7 @@ async def get_historical_price(
         raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
 
 
-@router.get("/market/search")
+@router.get("/market/search", response_model=list[MarketSearchItemResponse])
 async def search_market(q: str = "", market_service: typing.Any = Depends(get_market_service)) -> typing.Any:
     """Search all available market assets by symbol or name."""
     try:
@@ -187,3 +196,4 @@ async def search_market(q: str = "", market_service: typing.Any = Depends(get_ma
     except Exception as e:
         logger.error(f"API Error in search: {e}")
         raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
+

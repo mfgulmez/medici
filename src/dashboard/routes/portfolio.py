@@ -5,7 +5,15 @@ from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException
 
 from src.dashboard.deps import get_portfolio_valuator, get_storage
-from src.dashboard.schemas import PortfolioResponse
+from src.dashboard.schemas import (
+    BalanceResponse,
+    BalanceSetRequest,
+    BalanceSetResponse,
+    PerformanceSnapshotResponse,
+    PortfolioResponse,
+    TradeItemResponse,
+    TradeResponse,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -57,7 +65,7 @@ async def get_portfolio(
         raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
 
 
-@router.get("/performance")
+@router.get("/performance", response_model=list[PerformanceSnapshotResponse])
 async def get_performance(days: int = 30, storage: typing.Any = Depends(get_storage)) -> typing.Any:
     """Get portfolio performance history for charting."""
     try:
@@ -79,8 +87,9 @@ async def get_performance(days: int = 30, storage: typing.Any = Depends(get_stor
         raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
 
 
-@router.get("/balance")
+@router.get("/balance", response_model=BalanceResponse)
 async def get_balance(storage: typing.Any = Depends(get_storage)) -> typing.Any:
+    """Get current portfolio cash balance."""
     try:
         return {"balance": str(storage.get_cash_balance())}
     except Exception as e:
@@ -88,10 +97,12 @@ async def get_balance(storage: typing.Any = Depends(get_storage)) -> typing.Any:
         raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
 
 
-@router.post("/balance")
-async def set_balance(data: dict[typing.Any, typing.Any], storage: typing.Any = Depends(get_storage)) -> typing.Any:
+@router.post("/balance", response_model=BalanceSetResponse)
+@router.put("/balance", response_model=BalanceSetResponse)
+async def set_balance(data: BalanceSetRequest, storage: typing.Any = Depends(get_storage)) -> typing.Any:
+    """Set portfolio cash balance."""
     try:
-        new_balance = Decimal(str(data.get("amount", 0)))
+        new_balance = Decimal(str(data.amount))
         if new_balance < 0:
             raise ValueError("Bakiye negatif olamaz.")
         storage.set_cash_balance(new_balance)
@@ -110,7 +121,7 @@ from src.dashboard.deps import get_portfolio_tracker
 from src.dashboard.schemas import TradeRequest
 
 
-@router.post("/trades")
+@router.post("/trades", status_code=201, response_model=TradeResponse)
 async def record_trade(trade: TradeRequest, tracker: typing.Any = Depends(get_portfolio_tracker)) -> typing.Any:
     """Log a manual trade."""
     try:
@@ -150,11 +161,18 @@ async def record_trade(trade: TradeRequest, tracker: typing.Any = Depends(get_po
         raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
 
 
-@router.get("/trades")
-async def get_trades_list(tracker: typing.Any = Depends(get_portfolio_tracker)) -> typing.Any:
-    """Get all historical trades."""
+@router.get("/trades", response_model=list[TradeItemResponse])
+async def get_trades_list(
+    page: int = 1,
+    limit: int = 50,
+    tracker: typing.Any = Depends(get_portfolio_tracker),
+) -> typing.Any:
+    """Get historical trades with pagination."""
     try:
         trades = tracker.get_trade_history()
+        start = (page - 1) * limit
+        end = start + limit
+        paginated_trades = trades[start:end]
         return [
             {
                 "id": getattr(t, "id", None) or getattr(t, "trade_id", None),
@@ -172,8 +190,9 @@ async def get_trades_list(tracker: typing.Any = Depends(get_portfolio_tracker)) 
                 ),
                 "notes": getattr(t, "notes", ""),
             }
-            for t in trades
+            for t in paginated_trades
         ]
     except Exception as e:
         logger.error(f"API Error: {e}")
         raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
+

@@ -65,3 +65,30 @@ def get_backtest_service(
     from src.services.backtest import BacktestService
 
     return BacktestService(config=config, market_service=market_service)
+
+
+def get_sync_coordinator(
+    config: Any = Depends(get_config),
+    storage: Any = Depends(get_storage),
+    tracker: Any = Depends(get_portfolio_tracker),
+) -> Any:
+    from src.sync.coordinator import SyncCoordinator
+
+    sync_cfg = getattr(config, "sync", config)
+    return SyncCoordinator(config=sync_cfg, storage=storage, tracker=tracker)
+
+
+def get_backtest_store() -> Any:
+    from src.backtest.result_store import BacktestResultStore
+
+    return BacktestResultStore()
+
+
+def get_market_query_service(
+    market_service: Any = Depends(get_market_service),
+) -> Any:
+    from src.services.market import MarketQueryService
+
+    return MarketQueryService(market_service)
+
+

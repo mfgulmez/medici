@@ -1,16 +1,33 @@
 import React, { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
+import api from '../../services/api';
 
 export function BalanceModal({ isOpen, onClose }) {
+  const queryClient = useQueryClient();
   const [action, setAction] = useState('DEPOSIT');
+  const [amount, setAmount] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    // TODO: Connect to backend API
-    console.log('Balance updated');
-    onClose();
+    if (!amount) return;
+    setIsSubmitting(true);
+    try {
+      const val = parseFloat(amount);
+      const targetAmount = action === 'WITHDRAW' ? -val : val;
+      await api.post('/balance', { amount: targetAmount });
+      queryClient.invalidateQueries({ queryKey: ['portfolio'] });
+      setAmount('');
+      onClose();
+    } catch (err) {
+      console.error('Balance submit error:', err);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
+
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Nakit Bakiye İşlemi">
@@ -35,12 +52,16 @@ export function BalanceModal({ isOpen, onClose }) {
         <div>
           <label className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">Tutar (TRY)</label>
           <input 
-            type="text" 
+            type="number" 
             inputMode="decimal"
+            step="0.01"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
             required
             className="w-full bg-[rgba(0,0,0,0.25)] border border-[rgba(255,255,255,0.06)] rounded-lg px-3 py-2 text-white focus:outline-none focus:border-[var(--color-accent-blue)]"
           />
         </div>
+
 
         <div>
           <label className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">Tarih</label>

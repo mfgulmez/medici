@@ -1,14 +1,18 @@
 import React, { useState, useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
+import api from '../../services/api';
 
 export function TradeModal({ isOpen, onClose, initialData = null }) {
+  const queryClient = useQueryClient();
   const [tradeMode, setTradeMode] = useState('AMOUNT');
   const [assetCode, setAssetCode] = useState('');
   const [action, setAction] = useState('BUY');
   const [price, setPrice] = useState('');
   const [amount, setAmount] = useState('');
   const [quantity, setQuantity] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Sinyallerden veya tablolardan gelen hazır veriyi form alanlarına doldur
   useEffect(() => {
@@ -44,12 +48,31 @@ export function TradeModal({ isOpen, onClose, initialData = null }) {
     }
   }, [isOpen, initialData]);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    // TODO: Connect to backend API
-    console.log('Trade submitted:', { assetCode, action, price, tradeMode, amount, quantity });
-    onClose();
+    if (!assetCode) return;
+    setIsSubmitting(true);
+    try {
+      const calculatedQty = tradeMode === 'QUANTITY' ? quantity : (amount && price ? (parseFloat(amount) / parseFloat(price)).toString() : (amount || '1'));
+      const calculatedPrice = price || '1.0';
+      await api.post('/trades', {
+        asset_code: assetCode.toUpperCase(),
+        asset_type: 'EQUITY',
+        action: action,
+        quantity: calculatedQty || '1',
+        price: calculatedPrice || '1.0',
+        notes: `Manual web trade (${tradeMode})`
+      });
+      queryClient.invalidateQueries({ queryKey: ['portfolio'] });
+      queryClient.invalidateQueries({ queryKey: ['trades'] });
+      onClose();
+    } catch (err) {
+      console.error('Trade submit error:', err);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
+
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Hızlı İşlem (Emir İletimi)">

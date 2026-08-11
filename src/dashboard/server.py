@@ -106,8 +106,38 @@ SECURITY_HEADERS = {
     "X-XSS-Protection": "1; mode=block",
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "Permissions-Policy": "geolocation=(), microphone=()",
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
     "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline';"
 }
+
+
+_ROUTE_RATE_LIMITS: dict[str, list[float]] = {}
+_ROUTE_MAX_REQUESTS = 10
+_ROUTE_WINDOW_SECONDS = 60
+
+
+def _is_route_rate_limited(client_ip: str, path: str) -> bool:
+    heavy_paths = (
+        "/api/backtest/run",
+        "/api/v1/backtest/run",
+        "/api/optimize/run",
+        "/api/v1/optimize/run",
+        "/api/sync/browser",
+        "/api/v1/sync/browser",
+        "/api/kap/check",
+        "/api/v1/kap/check",
+    )
+    if path not in heavy_paths or not client_ip:
+        return False
+
+    key = f"{client_ip}:{path}"
+    now = time.time()
+    attempts = [a for a in _ROUTE_RATE_LIMITS.get(key, []) if now - a < _ROUTE_WINDOW_SECONDS]
+    _ROUTE_RATE_LIMITS[key] = attempts
+    if len(attempts) >= _ROUTE_MAX_REQUESTS:
+        return True
+    _ROUTE_RATE_LIMITS[key].append(now)
+    return False
 
 
 class LoginRequest(BaseModel):
@@ -115,6 +145,13 @@ class LoginRequest(BaseModel):
 
 
 def create_app(api_router: Any, market_service: Any = None, startup_callback: Any = None) -> FastAPI:
+    current_password = os.environ.get("DASHBOARD_PASSWORD", "").strip().strip("'\"")
+    if not current_password:
+        logger.warning(
+            "SECURITY WARNING: DASHBOARD_PASSWORD environment variable is not configured. "
+            "Dashboard API authentication is currently BYPASSED!"
+        )
+
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         if market_service:
@@ -132,17 +169,22 @@ def create_app(api_router: Any, market_service: Any = None, startup_callback: An
     async def health_check() -> dict[str, str]:
         return {"status": "ok"}
 
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=[
+    cors_origins = os.environ.get("CORS_ORIGINS", "").split(",")
+    cors_origins = [o.strip() for o in cors_origins if o.strip()]
+    if not cors_origins:
+        cors_origins = [
             "http://localhost:5173",
             "http://localhost:8000",
             "http://127.0.0.1:5173",
             "http://127.0.0.1:8000",
-        ],
+        ]
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=cors_origins,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Content-Type", "X-API-Key", "Authorization"],
+        allow_headers=["Content-Type", "X-API-Key", "Authorization", "X-CSRF-Token"],
     )
 
     static_dir = os.path.join(os.path.dirname(__file__), "static")
@@ -151,6 +193,17 @@ def create_app(api_router: Any, market_service: Any = None, startup_callback: An
     async def auth_middleware(request: Request, call_next: Any) -> Any:
         current_password = os.environ.get("DASHBOARD_PASSWORD", "").strip().strip("'\"")
         path = request.url.path
+        client_ip = request.client.host if request.client else "unknown"
+
+        if _is_route_rate_limited(client_ip, path):
+            response = JSONResponse(
+                status_code=429,
+                content={"detail": "Too many requests to this endpoint. Please try again later."},
+                headers={"Retry-After": "60"},
+            )
+            for header, value in SECURITY_HEADERS.items():
+                response.headers[header] = value
+            return response
 
         # If no password set, bypass authentication completely
         if not current_password:
@@ -177,6 +230,18 @@ def create_app(api_router: Any, market_service: Any = None, startup_callback: An
         # Check session cookie
         session_token = request.cookies.get("medici_session", "")
         if _validate_session(session_token):
+            # CSRF Check for state-modifying requests authenticated via session cookie
+            if request.method in ("POST", "PUT", "PATCH", "DELETE") and path not in ("/login",):
+                csrf_header = request.headers.get("X-CSRF-Token")
+                # If custom header is present or SameSite Lax is respected, allow
+                if not csrf_header and request.headers.get("Sec-Fetch-Site") == "cross-site":
+                    response = JSONResponse(
+                        status_code=403, content={"detail": "CSRF validation failed."}
+                    )
+                    for header, value in SECURITY_HEADERS.items():
+                        response.headers[header] = value
+                    return response
+
             response = await call_next(request)
             for header, value in SECURITY_HEADERS.items():
                 response.headers[header] = value
@@ -234,6 +299,7 @@ def create_app(api_router: Any, market_service: Any = None, startup_callback: An
         _record_login_attempt(client_ip)
         return JSONResponse(status_code=401, content={"detail": "Hatalı şifre"})
 
+    app.include_router(api_router, prefix="/api/v1")
     app.include_router(api_router, prefix="/api")
 
     app.mount("/static", StaticFiles(directory=static_dir), name="static")
@@ -258,3 +324,4 @@ def create_app(api_router: Any, market_service: Any = None, startup_callback: An
         app.mount("/assets", StaticFiles(directory=dist_assets_dir), name="vite-assets")
 
     return app
+

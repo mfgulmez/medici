@@ -72,3 +72,117 @@ class TradeRequest(BaseModel):
             return v
         except InvalidOperation:
             raise ValueError("Geçerli bir sayı giriniz")
+
+
+class BalanceResponse(BaseModel):
+    balance: str
+
+
+class BalanceSetRequest(BaseModel):
+    amount: float | str
+
+
+class BalanceSetResponse(BaseModel):
+    status: str
+    balance: str
+
+
+class TradeResponse(BaseModel):
+    status: str
+    trade_id: str
+
+
+class TradeItemResponse(BaseModel):
+    id: str | None = None
+    asset_code: str
+    asset_type: str
+    action: str
+    quantity: str
+    price: str
+    timestamp: str | None = None
+    notes: str = ""
+
+
+class PerformanceSnapshotResponse(BaseModel):
+    timestamp: str
+    total_value: str
+    daily_pnl: str
+
+
+class RebalanceOrderResponse(BaseModel):
+    asset_code: str
+    action: str
+    amount: str
+    current_weight: float
+    target_weight: float
+    reason: str
+
+
+class FundDetailResponse(BaseModel):
+    fund_code: str
+    title: str
+    price: str
+    buy_valor_days: int
+    sell_valor_days: int
+    stopaj_rate: float
+
+
+class MarketSearchItemResponse(BaseModel):
+    value: str
+    label: str
+    type: str
+
+
+class SyncStatusConfigResponse(BaseModel):
+    imap_host: str
+    imap_port: int
+    imap_username: str
+    imap_password: str
+    auto_apply_trades: bool
+    email_sync_interval_minutes: int
+
+
+class SyncLogResponse(BaseModel):
+    id: str | int | None = None
+    source: str
+    status: str
+    started_at: str
+    completed_at: str | None = None
+    summary: str
+    error_detail: str | None = None
+
+
+class SyncStatusResponse(BaseModel):
+    last_run: SyncLogResponse | None = None
+    config: SyncStatusConfigResponse
+
+
+class PendingTradeResponse(BaseModel):
+    id: str
+    asset_code: str
+    asset_type: str
+    action: str
+    quantity: str
+    price: str
+    date: str
+    source: str
+    status: str
+    created_at: str | None = None
+
+
+class KapDisclosureResponse(BaseModel):
+    id: str
+    disclosure_index: int
+    stock_code: str
+    company_name: str
+    subject: str
+    summary: str
+    publish_date: str
+    disclosure_class: str
+    event_type: str
+    sentiment: str
+    impact_score: float
+    summary_tr: str
+    urgency: str
+    is_processed: bool
+

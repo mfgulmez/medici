@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, field_validator, model_validator
 
-from src.dashboard.deps import get_backtest_service
+from src.dashboard.deps import get_backtest_service, get_backtest_store
 
 logger = logging.getLogger(__name__)
 
@@ -128,22 +128,26 @@ def run_optimize(req: OptimizeRequest, backtest_service: typing.Any = Depends(ge
 
 
 @router.get("/backtest/history")
-def list_backtest_history(limit: int = 20) -> typing.Any:
+def list_backtest_history(
+    limit: int = 20,
+    store: typing.Any = Depends(get_backtest_store),
+) -> typing.Any:
     """List saved backtest results from JSON store."""
-    from src.backtest.result_store import BacktestResultStore, _sanitize_floats
+    from src.backtest.result_store import _sanitize_floats
 
-    store = BacktestResultStore()
     return _sanitize_floats(
         {"status": "success", "results": store.list_results(limit=limit)}
     )
 
 
 @router.get("/backtest/result/{result_id}")
-def get_backtest_result(result_id: str) -> typing.Any:
+def get_backtest_result(
+    result_id: str,
+    store: typing.Any = Depends(get_backtest_store),
+) -> typing.Any:
     """Get full details of a saved backtest result."""
-    from src.backtest.result_store import BacktestResultStore, _sanitize_floats
+    from src.backtest.result_store import _sanitize_floats
 
-    store = BacktestResultStore()
     result = store.load(result_id)
     if not result:
         raise HTTPException(status_code=404, detail="Backtest sonucu bulunamadı.")
@@ -153,11 +157,14 @@ def get_backtest_result(result_id: str) -> typing.Any:
 
 
 @router.get("/backtest/compare")
-def compare_backtest_results(id1: str, id2: str) -> typing.Any:
+def compare_backtest_results(
+    id1: str,
+    id2: str,
+    store: typing.Any = Depends(get_backtest_store),
+) -> typing.Any:
     """Compare two saved backtest results and return metric deltas."""
-    from src.backtest.result_store import BacktestResultStore, _sanitize_floats
+    from src.backtest.result_store import _sanitize_floats
 
-    store = BacktestResultStore()
     comparison = store.compare(id1, id2)
     if not comparison:
         raise HTTPException(

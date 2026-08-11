@@ -37,7 +37,12 @@ def full_api_client():
     # Config setup
     mock_config.sync = MagicMock()
     mock_config.sync.imap_host = "imap.test.com"
+    mock_config.sync.imap_port = 993
+    mock_config.sync.imap_username = "testuser@test.com"
     mock_config.sync.imap_password = "secretpassword"
+    mock_config.sync.auto_apply_trades = False
+    mock_config.sync.email_sync_interval_minutes = 15
+
 
     mock_config.kap = MagicMock()
     mock_config.kap.watched_tickers = ["THYAO", "TIE"]

@@ -56,4 +56,5 @@ def test_trades(full_api_client):
     }
     mocks["tracker"].record_trade.return_value = MagicMock(id="tr1")
     res_tr = client.post("/api/trades", json=trade_payload)
-    assert res_tr.status_code == 200
+    assert res_tr.status_code == 201
+
