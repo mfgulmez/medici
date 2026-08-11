@@ -3,9 +3,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import api from '../../services/api';
+import { usePortfolio } from '../../hooks/useDashboardData';
 
 export function BalanceModal({ isOpen, onClose }) {
   const queryClient = useQueryClient();
+  const { data: portfolio } = usePortfolio();
   const [action, setAction] = useState('DEPOSIT');
   const [amount, setAmount] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -16,8 +18,9 @@ export function BalanceModal({ isOpen, onClose }) {
     setIsSubmitting(true);
     try {
       const val = parseFloat(amount);
-      const targetAmount = action === 'WITHDRAW' ? -val : val;
-      await api.post('/balance', { amount: targetAmount });
+      const currentCash = parseFloat(portfolio?.cash_balance || 0);
+      const targetBalance = action === 'WITHDRAW' ? Math.max(0, currentCash - val) : currentCash + val;
+      await api.post('/balance', { amount: targetBalance });
       queryClient.invalidateQueries({ queryKey: ['portfolio'] });
       setAmount('');
       onClose();
@@ -72,8 +75,8 @@ export function BalanceModal({ isOpen, onClose }) {
           />
         </div>
 
-        <Button type="submit" variant="primary" className="w-full mt-4">
-          İşlemi Kaydet
+        <Button type="submit" variant="primary" className="w-full mt-4" disabled={isSubmitting}>
+          {isSubmitting ? 'Kaydediliyor...' : 'İşlemi Kaydet'}
         </Button>
       </form>
     </Modal>

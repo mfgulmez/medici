@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
+import { Skeleton } from '../ui/Skeleton';
 import api from '../../services/api';
 import { useMarketHistorical } from '../../hooks/useDashboardData';
 import { Line } from 'react-chartjs-2';
+import { getThemeColor } from '../../lib/utils';
 
 export function BistDetailModal({ isOpen, onClose, stockCode, onTrade }) {
   const [data, setData] = useState(null);
@@ -29,7 +31,10 @@ export function BistDetailModal({ isOpen, onClose, stockCode, onTrade }) {
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Hisse Detayı">
       {loading ? (
-        <div className="py-8 text-center text-[var(--color-text-muted)] animate-pulse">Veriler yükleniyor...</div>
+        <div className="py-4 space-y-3" aria-busy="true">
+          <Skeleton variant="card" height="80px" />
+          <Skeleton variant="card" height="180px" />
+        </div>
       ) : data ? (
         <div className="space-y-4">
           <div className="bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.05)] rounded p-4">
@@ -54,12 +59,15 @@ export function BistDetailModal({ isOpen, onClose, stockCode, onTrade }) {
                <div className="h-48">
                  <Line 
                     data={{
-                      labels: historyData.data.map(d => new Date(d.date).toLocaleDateString('tr-TR')),
+                      labels: historyData.data.map(d => {
+                        const dt = new Date(d.date);
+                        return dt.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
+                      }),
                       datasets: [{
                         label: 'Kapanış',
                         data: historyData.data.map(d => parseFloat(d.price)),
-                        borderColor: '#3B82F6',
-                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        borderColor: getThemeColor('--color-primary', '#3B82F6'),
+                        backgroundColor: 'color-mix(in srgb, var(--color-primary) 10%, transparent)',
                         fill: true,
                         tension: 0.4,
                         borderWidth: 2,
@@ -70,11 +78,47 @@ export function BistDetailModal({ isOpen, onClose, stockCode, onTrade }) {
                     options={{
                       responsive: true,
                       maintainAspectRatio: false,
-                      plugins: { legend: { display: false }, tooltip: { mode: 'index', intersect: false } },
+                      plugins: { 
+                        legend: { display: false }, 
+                        tooltip: { 
+                          mode: 'index', 
+                          intersect: false,
+                          callbacks: {
+                            title: (tooltipItems) => {
+                              if (!tooltipItems.length) return '';
+                              const rawDate = historyData.data[tooltipItems[0].dataIndex]?.date;
+                              if (!rawDate) return '';
+                              return new Date(rawDate).toLocaleDateString('tr-TR', {
+                                day: 'numeric',
+                                month: 'long',
+                                year: 'numeric'
+                              });
+                            },
+                            label: (context) => `Fiyat: ₺${parseFloat(context.raw).toFixed(2)}`
+                          }
+                        } 
+                      },
                       interaction: { mode: 'nearest', axis: 'x', intersect: false },
                       scales: {
-                        y: { ticks: { color: '#94A3B8' }, grid: { color: 'rgba(255,255,255,0.05)' } },
-                        x: { ticks: { display: false }, grid: { display: false } }
+                        y: { 
+                          ticks: { 
+                            color: getThemeColor('--color-text-muted', '#8896AB'), 
+                            font: { size: 10 },
+                            callback: (val) => `₺${val}` 
+                          }, 
+                          grid: { color: getThemeColor('--color-chart-grid', 'rgba(255,255,255,0.05)') } 
+                        },
+                        x: { 
+                          ticks: { 
+                            display: true, 
+                            color: getThemeColor('--color-text-muted', '#8896AB'), 
+                            font: { size: 10 },
+                            maxTicksLimit: 6,
+                            maxRotation: 0,
+                            autoSkip: true,
+                          }, 
+                          grid: { color: getThemeColor('--color-chart-grid', 'rgba(255,255,255,0.03)') } 
+                        }
                       }
                     }}
                   />

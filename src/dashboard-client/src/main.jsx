@@ -24,7 +24,12 @@ createRoot(document.getElementById('root')).render(
   <StrictMode>
     <PersistQueryClientProvider 
       client={queryClient}
-      persistOptions={{ persister }}
+      persistOptions={{ 
+        persister,
+        dehydrateOptions: {
+          shouldDehydrateQuery: (query) => query.queryKey[0] === 'backtest-history',
+        }
+      }}
     >
       <BrowserRouter>
         <App />

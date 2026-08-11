@@ -26,7 +26,12 @@ export function KapDisclosures({ kapDisclosures, isKapLoading, onKapClick }) {
             aria-label={`View KAP disclosure for ${kap.stock_code}`}
             className="p-3 bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.03)] rounded flex flex-col cursor-pointer hover:bg-[rgba(255,255,255,0.05)] transition-all duration-200 group hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]" 
             onClick={() => onKapClick(kap)}
-            onKeyDown={(e) => e.key === 'Enter' && onKapClick(kap)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onKapClick(kap);
+              }
+            }}
           >
             <div className="flex justify-between items-start mb-2">
               <div className="font-bold text-[var(--color-text-main)] group-hover:text-[var(--color-primary)] transition-colors tracking-tight">{kap.stock_code}</div>

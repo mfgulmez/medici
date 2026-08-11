@@ -51,20 +51,37 @@ export function KapDetailModal({ isOpen, onClose, kapData, onTrade }) {
                   <div className="w-5 h-5 border-2 border-[var(--color-primary)] border-t-transparent rounded-full animate-spin"></div>
                 </div>
               ) : rawData ? (
-                <div className="max-h-[40vh] overflow-y-auto bg-black/40 p-3 rounded">
-                  {rawData.raw_html ? (
+                <div className="max-h-[40vh] overflow-y-auto bg-black/40 p-3 rounded space-y-3">
+                  {Array.isArray(rawData) ? (
+                    rawData.length > 0 ? (
+                      rawData.map((item, idx) => (
+                        <div key={idx} className="border-b border-white/10 pb-3 last:border-b-0 last:pb-0">
+                          <div className="flex justify-between items-center text-[10px] text-[var(--color-text-secondary)] mb-1">
+                            <span className="font-bold text-white">#{item.disclosureIndex || idx + 1} {item.disclosureType || ''}</span>
+                            <span>{item.publishDate || item.publish_date || ''}</span>
+                          </div>
+                          <div className="text-xs font-semibold text-white mb-1">{item.title || item.subject || ''}</div>
+                          {item.summary && <p className="text-[11px] text-[var(--color-text-muted)] whitespace-pre-wrap">{item.summary}</p>}
+                          {item.raw_html && <div className="prose prose-invert prose-sm text-xs text-[var(--color-text-muted)] mt-1" dangerouslySetInnerHTML={{ __html: item.raw_html }} />}
+                          {item.content && <pre className="whitespace-pre-wrap text-[11px] text-[var(--color-text-muted)] font-mono mt-1">{item.content}</pre>}
+                          {item.attachments && item.attachments.length > 0 && (
+                            <div className="mt-2 flex flex-wrap gap-2">
+                              {item.attachments.map((att, i) => (
+                                <a key={i} href={att.url} target="_blank" rel="noreferrer" className="text-[10px] bg-white/10 px-2 py-1 rounded text-white hover:bg-white/20">📎 {att.name || `Ek ${i+1}`}</a>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))
+                    ) : (
+                      <p className="text-[11px] text-gray-500 italic">Bu hisse için ham bildirim kaydı bulunamadı.</p>
+                    )
+                  ) : rawData.raw_html ? (
                     <div className="prose prose-invert prose-sm max-w-none text-[var(--color-text-muted)] text-xs" dangerouslySetInnerHTML={{ __html: rawData.raw_html }} />
                   ) : rawData.content ? (
                     <pre className="whitespace-pre-wrap text-[11px] text-[var(--color-text-muted)] font-mono">{rawData.content}</pre>
                   ) : (
                     <p className="text-[11px] text-gray-500 italic">Sadece eklentiden ibaret veya metin içeriği yok.</p>
-                  )}
-                  {rawData.attachments && rawData.attachments.length > 0 && (
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {rawData.attachments.map((att, i) => (
-                        <a key={i} href={att.url} target="_blank" rel="noreferrer" className="text-[10px] bg-white/10 px-2 py-1 rounded text-white hover:bg-white/20">📎 {att.name || `Ek ${i+1}`}</a>
-                      ))}
-                    </div>
                   )}
                 </div>
               ) : (

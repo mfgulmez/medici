@@ -3,92 +3,8 @@ import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { useMarketHistorical } from '../../hooks/useDashboardData';
 import { Line } from 'react-chartjs-2';
-
-// rgba values aligned to index.css:
-// --color-success:  #10B981 → rgb(16,185,129)
-// --color-primary:  #3B82F6 → rgb(59,130,246)
-// --color-warning:  #F59E0B → rgb(245,158,11)
-// --color-danger:   #EF4444 → rgb(239,68,68)
-// --color-text-muted: #8896AB
-const STATUS_CONFIG = {
-  ACTIVE: {
-    label: 'Aktif',
-    color: 'var(--color-success)',
-    chartColor: '#10B981',
-    chartBg: 'rgba(16, 185, 129, 0.1)',
-    badgeBg: 'rgba(16,185,129,0.15)',
-    badgeBorder: 'rgba(16,185,129,0.3)',
-    accentGradient: 'linear-gradient(135deg, rgba(16,185,129,0.12) 0%, rgba(16,185,129,0.03) 100%)',
-    glowShadow: '0 0 24px rgba(16,185,129,0.08)',
-    icon: (
-      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" /><polyline points="16 7 22 7 22 13" />
-      </svg>
-    ),
-  },
-  UPCOMING: {
-    label: 'Yaklaşan',
-    color: 'var(--color-primary)',
-    chartColor: '#3B82F6',
-    chartBg: 'rgba(59, 130, 246, 0.1)',
-    badgeBg: 'rgba(59,130,246,0.15)',
-    badgeBorder: 'rgba(59,130,246,0.3)',
-    accentGradient: 'linear-gradient(135deg, rgba(59,130,246,0.12) 0%, rgba(59,130,246,0.03) 100%)',
-    glowShadow: '0 0 24px rgba(59,130,246,0.08)',
-    icon: (
-      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" />
-      </svg>
-    ),
-  },
-  DRAFT: {
-    label: 'Taslak',
-    color: 'var(--color-warning)',
-    chartColor: '#F59E0B',
-    chartBg: 'rgba(245, 158, 11, 0.1)',
-    badgeBg: 'rgba(245,158,11,0.15)',
-    badgeBorder: 'rgba(245,158,11,0.3)',
-    accentGradient: 'linear-gradient(135deg, rgba(245,158,11,0.10) 0%, rgba(245,158,11,0.02) 100%)',
-    glowShadow: '0 0 24px rgba(245,158,11,0.06)',
-    icon: (
-      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" />
-      </svg>
-    ),
-  },
-  CANCELLED: {
-    label: 'İptal',
-    color: 'var(--color-danger)',
-    chartColor: '#EF4444',
-    chartBg: 'rgba(239, 68, 68, 0.1)',
-    badgeBg: 'rgba(239,68,68,0.15)',
-    badgeBorder: 'rgba(239,68,68,0.3)',
-    accentGradient: 'linear-gradient(135deg, rgba(239,68,68,0.10) 0%, rgba(239,68,68,0.02) 100%)',
-    glowShadow: '0 0 24px rgba(239,68,68,0.06)',
-    icon: (
-      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <circle cx="12" cy="12" r="10" /><line x1="15" y1="9" x2="9" y2="15" /><line x1="9" y1="9" x2="15" y2="15" />
-      </svg>
-    ),
-  },
-  COMPLETED: {
-    label: 'Tamamlandı',
-    color: 'var(--color-text-muted)',
-    chartColor: '#8896AB',
-    chartBg: 'rgba(136, 150, 171, 0.1)',
-    badgeBg: 'rgba(255,255,255,0.06)',
-    badgeBorder: 'rgba(255,255,255,0.1)',
-    accentGradient: 'linear-gradient(135deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.01) 100%)',
-    glowShadow: 'none',
-    icon: (
-      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" />
-      </svg>
-    ),
-  },
-};
-
-const DEFAULT_CONFIG = STATUS_CONFIG.COMPLETED;
+import { STATUS_CONFIG, DEFAULT_CONFIG } from '../../constants/ipoStatus';
+import { getThemeColor } from '../../lib/utils';
 
 function InfoCell({ label, value, valueColor, mono }) {
   return (
@@ -117,7 +33,7 @@ export function IpoDetailModal({ isOpen, onClose, ipoData, onTrade }) {
   oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1);
   const dateVal = oneMonthAgo.toISOString().split('T')[0];
 
-  const isChartable = status === 'ACTIVE' || status === 'COMPLETED';
+  const isChartable = status === 'LISTED' || status === 'COMPLETED';
   const { data: historyData, isLoading: isHistoryLoading } = useMarketHistorical(
     isOpen && isChartable ? assetCode : null,
     dateVal
@@ -225,7 +141,7 @@ export function IpoDetailModal({ isOpen, onClose, ipoData, onTrade }) {
           </div>
         </div>
 
-        {/* 30-Day Trend Chart Section (Shown for ACTIVE and COMPLETED IPOs) */}
+        {/* 30-Day Trend Chart Section (Shown for LISTED and COMPLETED IPOs) */}
         {isChartable && (
           <div className="bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.05)] rounded-xl p-4 min-h-[200px]">
             <h4 className="text-sm font-semibold text-[var(--color-text-secondary)] mb-2">
@@ -255,8 +171,8 @@ export function IpoDetailModal({ isOpen, onClose, ipoData, onTrade }) {
                           {
                             label: 'Fiyat',
                             data: rawPoints.map(d => parseFloat(d.price)),
-                            borderColor: cfg.chartColor || '#3B82F6',
-                            backgroundColor: cfg.chartBg || 'rgba(59, 130, 246, 0.1)',
+                            borderColor: getThemeColor(cfg.chartVar, '#3B82F6'),
+                            backgroundColor: cfg.chartBgVar || 'rgba(59, 130, 246, 0.1)',
                             fill: true,
                             tension: 0.4,
                             borderWidth: 2,
@@ -292,22 +208,22 @@ export function IpoDetailModal({ isOpen, onClose, ipoData, onTrade }) {
                         scales: {
                           y: {
                             ticks: {
-                              color: '#8896AB',
+                              color: getThemeColor('--color-text-muted', '#8896AB'),
                               font: { size: 10 },
                               callback: (val) => `₺${val}`
                             },
-                            grid: { color: 'rgba(255,255,255,0.05)' }
+                            grid: { color: getThemeColor('--color-chart-grid', 'rgba(255,255,255,0.05)') }
                           },
                           x: {
                             ticks: {
                               display: true,
-                              color: '#8896AB',
+                              color: getThemeColor('--color-text-muted', '#8896AB'),
                               font: { size: 10 },
                               maxTicksLimit: 6,
                               maxRotation: 0,
                               autoSkip: true,
                             },
-                            grid: { color: 'rgba(255,255,255,0.03)' }
+                            grid: { color: getThemeColor('--color-chart-grid', 'rgba(255,255,255,0.03)') }
                           },
                         },
                       }}

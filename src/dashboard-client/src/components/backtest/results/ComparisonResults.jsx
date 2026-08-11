@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Card } from '../../ui/Card';
 import { createChart, AreaSeries } from 'lightweight-charts';
+import { getThemeColor } from '../../../lib/utils';
 
 export function ComparisonResults({ compareResult }) {
   const chartContainerRef = useRef(null);
@@ -8,11 +9,10 @@ export function ComparisonResults({ compareResult }) {
   useEffect(() => {
     if (!compareResult || !chartContainerRef.current) return;
     
-    const rootStyle = getComputedStyle(document.documentElement);
-    const textColor = rootStyle.getPropertyValue('--color-chart-text') || '#CBD5E1';
-    const gridColor = 'rgba(255, 255, 255, 0.05)';
-    const colorA = rootStyle.getPropertyValue('--color-primary') || '#3B82F6';
-    const colorB = rootStyle.getPropertyValue('--color-accent-purple') || '#8B5CF6';
+    const textColor = getThemeColor('--color-chart-text', '#CBD5E1');
+    const gridColor = getThemeColor('--color-chart-grid', 'rgba(255, 255, 255, 0.05)');
+    const colorA = getThemeColor('--color-primary', '#3B82F6');
+    const colorB = getThemeColor('--color-accent-purple', '#9333ea');
 
     const chart = createChart(chartContainerRef.current, {
         layout: { background: { type: 'solid', color: 'transparent' }, textColor: textColor },

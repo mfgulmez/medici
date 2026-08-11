@@ -33,10 +33,8 @@ export function TradingChart({ data = [], trades = [], height = 400 }) {
     if (!trades || trades.length === 0) return [];
     const sortedTrades = [...trades].sort((a, b) => new Date(a.trade_date) - new Date(b.trade_date));
     
-    // We get actual hex values for fallback to avoid CSS var issues in canvas if needed
-    const rootStyle = getComputedStyle(document.documentElement);
-    const successColor = rootStyle.getPropertyValue('--color-success') || '#22C55E';
-    const dangerColor = rootStyle.getPropertyValue('--color-danger') || '#EF4444';
+    const successColor = getThemeColor('--color-success', '#22C55E');
+    const dangerColor = getThemeColor('--color-danger', '#EF4444');
 
     return sortedTrades.map(t => {
       const isBuy = t.action.toUpperCase() === 'BUY';
@@ -55,10 +53,9 @@ export function TradingChart({ data = [], trades = [], height = 400 }) {
 
     let chart = null;
     try {
-      const rootStyle = getComputedStyle(document.documentElement);
-      const textColor = rootStyle.getPropertyValue('--color-chart-text') || '#CBD5E1';
-      const gridColor = 'rgba(255, 255, 255, 0.05)';
-      const primaryColor = rootStyle.getPropertyValue('--color-primary') || '#3B82F6';
+      const textColor = getThemeColor('--color-chart-text', '#CBD5E1');
+      const gridColor = getThemeColor('--color-chart-grid', 'rgba(255, 255, 255, 0.05)');
+      const primaryColor = getThemeColor('--color-primary', '#3B82F6');
 
       chart = createChart(chartContainerRef.current, {
         layout: {

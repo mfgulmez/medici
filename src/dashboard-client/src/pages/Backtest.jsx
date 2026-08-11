@@ -92,7 +92,7 @@ export default function Backtest() {
     });
   };
 
-  const applyOptParams = (params) => {
+  const applyOptParams = (_params) => {
     toast.info('Optimized params selected. In a full implementation, this updates the backtest configuration form.');
     setMode('backtest');
   };

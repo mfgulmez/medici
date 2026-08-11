@@ -95,10 +95,12 @@ class IPOAdapter:
                             or price == 0.0
                         ):
                             status = "DRAFT"
+                        elif "Dağıtım" in badge_text or "Sonuç" in badge_text:
+                            status = "PROCESSING"
                         else:
-                            status = "COMPLETED"
+                            status = "LISTED"
 
-                        # Force status to COMPLETED if book building date has passed
+                        # Force status to LISTED if book building date has passed
                         if status in ("ACTIVE", "UPCOMING"):
                             import re
                             from datetime import datetime
@@ -129,7 +131,7 @@ class IPOAdapter:
                                         year, months_map[month_str], day
                                     ).date()
                                     if end_date < datetime.now().date():
-                                        status = "COMPLETED"
+                                        status = "LISTED"
 
                         # Only include if there is an actual ticker (skips empty blocks)
                         if code_text:

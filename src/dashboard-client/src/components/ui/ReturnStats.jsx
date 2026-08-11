@@ -1,5 +1,4 @@
 import React from 'react';
-import { Card, CardValue } from './Card';
 
 export function ReturnStats({ data }) {
   if (!data) return <div className="text-gray-400 text-sm">Veri bulunamadı.</div>;

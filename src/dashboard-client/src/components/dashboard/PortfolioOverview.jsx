@@ -3,6 +3,7 @@ import { Line, Doughnut } from 'react-chartjs-2';
 import { Card, CardValue } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Skeleton } from '../ui/Skeleton';
+import { getThemeColor } from '../../lib/utils';
 
 export function PortfolioOverview({ portfolio, performance, isPortfolioLoading, isPerfLoading, onActionClick }) {
   const takasHolding = portfolio?.holdings?.find(h => h.asset_code === 'TAKAS');
@@ -107,7 +108,13 @@ export function PortfolioOverview({ portfolio, performance, isPortfolioLoading, 
                     labels: Object.keys(portfolio.allocation),
                     datasets: [{
                       data: Object.values(portfolio.allocation),
-                      backgroundColor: ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#9333ea'],
+                      backgroundColor: [
+                        getThemeColor('--color-primary', '#3B82F6'),
+                        getThemeColor('--color-success', '#10B981'),
+                        getThemeColor('--color-warning', '#F59E0B'),
+                        getThemeColor('--color-danger', '#EF4444'),
+                        getThemeColor('--color-accent-purple', '#9333ea')
+                      ],
                       borderWidth: 0,
                       hoverOffset: 4
                     }]

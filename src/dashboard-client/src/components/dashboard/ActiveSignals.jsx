@@ -49,7 +49,12 @@ export function ActiveSignals({ signals, isSignalsLoading, onSignalClick }) {
         aria-label={`${sig.action} signal for ${sig.asset_code || sig.asset}`}
         className={`p-4 bg-[rgba(255,255,255,0.02)] border border-white/5 rounded-lg flex flex-col justify-between transition-all duration-300 cursor-pointer group relative overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] ${hoverBorderClass}`} 
         onClick={() => onSignalClick(sig)}
-        onKeyDown={(e) => e.key === 'Enter' && onSignalClick(sig)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onSignalClick(sig);
+          }
+        }}
       >
         <div className={`absolute left-0 top-0 bottom-0 w-1 opacity-50 transition-opacity duration-300 group-hover:opacity-100 ${isBuy ? 'bg-[var(--color-success)]' : 'bg-[var(--color-danger)]'}`}></div>
         

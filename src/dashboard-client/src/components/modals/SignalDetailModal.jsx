@@ -6,22 +6,12 @@ export function SignalDetailModal({ isOpen, onClose, signalData, onTrade }) {
   if (!signalData) return null;
 
   const isBuy = signalData.action === 'BUY';
-  const colorVar = isBuy ? 'var(--color-success)' : 'var(--color-danger)';
   const bgClass = isBuy ? 'bg-[var(--color-success)]' : 'bg-[var(--color-danger)]';
   const textClass = isBuy ? 'text-[var(--color-success)]' : 'text-[var(--color-danger)]';
   const borderClass = isBuy ? 'border-[var(--color-success)]/20' : 'border-[var(--color-danger)]/20';
   const glowClass = isBuy ? 'shadow-[0_0_20px_rgba(8,153,129,0.15)]' : 'shadow-[0_0_20px_rgba(242,54,69,0.15)]';
 
   const details = signalData.details || {};
-  const renderMetric = (label, value) => {
-    if (value === undefined || value === null) return null;
-    return (
-      <div className="bg-white/5 border border-white/5 rounded p-2.5 flex flex-col justify-center items-start">
-        <span className="text-[10px] text-[var(--color-text-muted)] uppercase tracking-widest font-semibold mb-1">{label}</span>
-        <span className="text-sm font-mono font-medium text-[var(--color-text-main)]">{value}</span>
-      </div>
-    );
-  };
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Sinyal Detayı & Analiz">

@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useMemo, useDeferredValue } from 'react';
 import { Card } from '../ui/Card';
 import { Search } from 'lucide-react';
 import { Skeleton } from '../ui/Skeleton';
+import { STATUS_CONFIG, DEFAULT_CONFIG } from '../../constants/ipoStatus';
 
 export function MarketOverview({ 
   market, 
@@ -13,6 +14,37 @@ export function MarketOverview({
   setMarketSearch,
   onItemClick 
 }) {
+  const deferredSearch = useDeferredValue(marketSearch);
+
+  const filtered = useMemo(() => {
+    let items = [];
+    const search = (deferredSearch || '').toLowerCase();
+    
+    if (activeMarketTab === 'currencies') {
+      items = Object.entries(market?.currencies || {}).map(([c, r]) => ({ code: c, name: c, price: r, isCurrency: true }));
+      if (market?.gold) {
+        items.unshift({ code: 'GOLD', name: 'Gram Altın', price: market.gold, isCurrency: true });
+      }
+    } else if (activeMarketTab === 'funds') {
+      items = Object.entries(market?.funds || {}).map(([c, v]) => ({ code: c, name: v.name, price: v.price }));
+    } else if (activeMarketTab === 'ipos') {
+      items = (market?.ipos || []).map(ipo => {
+        const bistPrice = market?.bist?.[ipo.asset_code]?.price;
+        return {
+          code: ipo.asset_code, 
+          name: ipo.company_name || ipo.company, 
+          price: ipo.price || bistPrice, 
+          status: ipo.status,
+          _raw: { ...ipo, bist_price: bistPrice }
+        };
+      });
+    } else if (activeMarketTab === 'bist') {
+      items = Object.entries(market?.bist || {}).map(([c, v]) => ({ code: c, name: v.name, price: v.price }));
+    }
+
+    return items.filter(it => it.code?.toLowerCase().includes(search) || it.name?.toLowerCase().includes(search));
+  }, [market, activeMarketTab, deferredSearch]);
+
   if (isMarketLoading) {
     return (
       <Card title="Market Overview" className="md:col-span-3 min-h-[300px]">
@@ -27,34 +59,6 @@ export function MarketOverview({
       </Card>
     );
   }
-
-  let items = [];
-  const deferredSearch = React.useDeferredValue(marketSearch);
-  const search = deferredSearch.toLowerCase();
-  
-  if (activeMarketTab === 'currencies') {
-    items = Object.entries(market?.currencies || {}).map(([c, r]) => ({ code: c, name: c, price: r, isCurrency: true }));
-    if (market?.gold) {
-      items.unshift({ code: 'GOLD', name: 'Gram Altın', price: market.gold, isCurrency: true });
-    }
-  } else if (activeMarketTab === 'funds') {
-    items = Object.entries(market?.funds || {}).map(([c, v]) => ({ code: c, name: v.name, price: v.price }));
-  } else if (activeMarketTab === 'ipos') {
-    items = (market?.ipos || []).map(ipo => {
-      const bistPrice = market?.bist?.[ipo.asset_code]?.price;
-      return {
-        code: ipo.asset_code, 
-        name: ipo.company_name || ipo.company, 
-        price: ipo.price || bistPrice, 
-        status: ipo.status,
-        _raw: { ...ipo, bist_price: bistPrice }
-      };
-    });
-  } else if (activeMarketTab === 'bist') {
-    items = Object.entries(market?.bist || {}).map(([c, v]) => ({ code: c, name: v.name, price: v.price }));
-  }
-  
-  const filtered = items.filter(it => it.code?.toLowerCase().includes(search) || it.name?.toLowerCase().includes(search));
 
   const tabs = [
     { id: 'currencies', label: 'Currencies' },
@@ -109,18 +113,19 @@ export function MarketOverview({
             badge = <span className="text-[10px] px-1.5 py-0.5 rounded-sm font-bold bg-[var(--color-primary)]/10 text-[var(--color-primary)] shrink-0 ml-2 border border-[var(--color-primary)]/20">T+{item.buyVal || 1}/T+{item.sellVal || 2}</span>;
           } else if (activeMarketTab === 'ipos' && item.status) {
             const statusStr = item.status.toUpperCase();
-            let colorClass = 'bg-white/5 text-[var(--color-text-muted)] border-white/10';
-            
-            if (statusStr.includes('ACTIVE') || statusStr.includes('TALEP') || statusStr.includes('İŞLEM') || statusStr.includes('COMPLETED')) {
-              colorClass = 'bg-[var(--color-success)]/10 text-[var(--color-success)] border-[var(--color-success)]/20 shadow-[0_0_8px_rgba(8,153,129,0.15)]';
-            } else if (statusStr.includes('UPCOMING') || statusStr.includes('ONAY')) {
-              colorClass = 'bg-[var(--color-primary)]/10 text-[var(--color-primary)] border-[var(--color-primary)]/20';
-            } else if (statusStr.includes('TASLAK') || statusStr.includes('DRAFT')) {
-              colorClass = 'bg-[var(--color-warning)]/10 text-[var(--color-warning)] border-[var(--color-warning)]/20';
-            } else if (statusStr.includes('CANCELLED') || statusStr.includes('İPTAL')) {
-              colorClass = 'bg-[var(--color-danger)]/10 text-[var(--color-danger)] border-[var(--color-danger)]/20';
-            }
-            badge = <span className={`text-[10px] px-1.5 py-0.5 rounded-sm font-bold shrink-0 ml-2 border ${colorClass}`}>{item.status}</span>;
+            const cfg = STATUS_CONFIG[statusStr] || DEFAULT_CONFIG;
+            badge = (
+              <span 
+                className="text-[10px] px-1.5 py-0.5 rounded-sm font-bold shrink-0 ml-2 border"
+                style={{
+                  color: cfg.color,
+                  backgroundColor: cfg.badgeBg,
+                  borderColor: cfg.badgeBorder,
+                }}
+              >
+                {cfg.label}
+              </span>
+            );
           } else if (activeMarketTab === 'bist') {
             const hasKap = kapDisclosures?.some(d => d.stock_code === item.code);
             if (hasKap) {
@@ -138,7 +143,12 @@ export function MarketOverview({
               aria-label={`View details for ${item.code}`}
               className="flex justify-between items-center px-3 py-2.5 bg-transparent hover:bg-white/[0.04] border-b border-white/5 transition-colors cursor-pointer group focus-visible:outline-none focus-visible:bg-white/10" 
               onClick={() => onItemClick(activeMarketTab, item)}
-              onKeyDown={(e) => e.key === 'Enter' && onItemClick(activeMarketTab, item)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onItemClick(activeMarketTab, item);
+                }
+              }}
             >
               <div className="flex flex-col min-w-0 flex-1">
                 <div className="flex items-center">

@@ -186,7 +186,7 @@ export function BacktestForm({ mode, onSubmit, isLoading }) {
                   }),
                   menu: (base) => ({
                     ...base,
-                    backgroundColor: '#1f2937',
+                    backgroundColor: 'var(--color-bg-color)',
                     color: 'var(--color-text-main)'
                   }),
                   option: (base, state) => ({

@@ -9,17 +9,18 @@ export function Heatmap({ data }) {
   const months = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara", "YTD"];
 
   const getColorStyle = (val, isYtd) => {
-    if (val === null || val === undefined) return { backgroundColor: '#1e293b', color: '#64748b' };
+    if (val === null || val === undefined) return { backgroundColor: 'rgba(255,255,255,0.02)', color: 'var(--color-text-muted)' };
     if (isYtd) {
-      if (val >= 0) return { backgroundColor: 'rgba(45, 212, 191, 0.25)', color: '#14b8a6', fontWeight: 'bold' };
-      return { backgroundColor: 'rgba(251, 146, 60, 0.25)', color: '#f97316', fontWeight: 'bold' };
+      if (val >= 0) return { backgroundColor: 'color-mix(in srgb, var(--color-success) 20%, transparent)', color: 'var(--color-success)', fontWeight: 'bold' };
+      return { backgroundColor: 'color-mix(in srgb, var(--color-danger) 20%, transparent)', color: 'var(--color-danger)', fontWeight: 'bold' };
     }
     
     const intensity = Math.min(1.0, Math.abs(val) / 15.0);
+    const alphaPercent = Math.round((0.1 + 0.5 * intensity) * 100);
     if (val >= 0) {
-      return { backgroundColor: `rgba(45, 212, 191, ${0.1 + 0.5 * intensity})`, color: '#99f6e4' };
+      return { backgroundColor: `color-mix(in srgb, var(--color-success) ${alphaPercent}%, transparent)`, color: 'var(--color-text-main)' };
     } else {
-      return { backgroundColor: `rgba(251, 146, 60, ${0.1 + 0.5 * intensity})`, color: '#fed7aa' };
+      return { backgroundColor: `color-mix(in srgb, var(--color-danger) ${alphaPercent}%, transparent)`, color: 'var(--color-text-main)' };
     }
   };
 

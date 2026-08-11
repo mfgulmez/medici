@@ -46,7 +46,12 @@ export function HoldingsTable({ portfolio, isPortfolioLoading, onAssetClick }) {
                     tabIndex={0}
                     className="border-b border-white/5 hover:bg-white/5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:bg-white/10" 
                     onClick={() => onAssetClick(h.asset_code, isBistOrIpo)}
-                    onKeyDown={(e) => e.key === 'Enter' && onAssetClick(h.asset_code, isBistOrIpo)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onAssetClick(h.asset_code, isBistOrIpo);
+                      }
+                    }}
                   >
                     <td className="py-3 px-4 font-bold text-[var(--color-text-main)]">
                       {h.asset_code}

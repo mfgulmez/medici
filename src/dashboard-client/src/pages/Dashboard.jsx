@@ -113,6 +113,7 @@ export default function Dashboard() {
       </div>
 
       <BalanceModal isOpen={activeModal === 'balance'} onClose={closeModal} />
+      <SyncModal isOpen={activeModal === 'sync'} onClose={closeModal} />
       <TradeModal isOpen={activeModal === 'trade'} onClose={closeModal} initialData={activeModal === 'trade' ? modalData : null} />
 
       {/* Detail Modals */}

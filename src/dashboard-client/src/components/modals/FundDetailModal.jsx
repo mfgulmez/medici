@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
+import { Skeleton } from '../ui/Skeleton';
 import api from '../../services/api';
 import { useMarketHistorical } from '../../hooks/useDashboardData';
 import { Line } from 'react-chartjs-2';
+import { getThemeColor } from '../../lib/utils';
 
 export function FundDetailModal({ isOpen, onClose, fundCode, onTrade }) {
   const [data, setData] = useState(null);
@@ -29,7 +31,10 @@ export function FundDetailModal({ isOpen, onClose, fundCode, onTrade }) {
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Fon Detayı">
       {loading ? (
-        <div className="py-8 text-center text-[var(--color-text-muted)] animate-pulse">Veriler yükleniyor...</div>
+        <div className="py-4 space-y-3" aria-busy="true">
+          <Skeleton variant="card" height="80px" />
+          <Skeleton variant="card" height="180px" />
+        </div>
       ) : data ? (
         <div className="space-y-4">
           <div className="bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.05)] rounded p-4">
@@ -64,31 +69,69 @@ export function FundDetailModal({ isOpen, onClose, fundCode, onTrade }) {
                </div>
             ) : historyData && historyData.data && historyData.data.length > 0 ? (
                <div className="h-48">
-                 <Line 
-                    data={{
-                      labels: historyData.data.map(d => new Date(d.date).toLocaleDateString('tr-TR')),
-                      datasets: [{
-                        label: 'NAV',
-                        data: historyData.data.map(d => parseFloat(d.price)),
-                        borderColor: '#10B981', // Green for funds
-                        backgroundColor: 'rgba(16, 185, 129, 0.1)',
-                        fill: true,
-                        tension: 0.4,
-                        borderWidth: 2,
-                        pointRadius: 0,
-                        pointHoverRadius: 4,
-                      }]
-                    }}
-                    options={{
-                      responsive: true,
-                      maintainAspectRatio: false,
-                      plugins: { legend: { display: false }, tooltip: { mode: 'index', intersect: false } },
-                      interaction: { mode: 'nearest', axis: 'x', intersect: false },
-                      scales: {
-                        y: { ticks: { color: '#94A3B8' }, grid: { color: 'rgba(255,255,255,0.05)' } },
-                        x: { ticks: { display: false }, grid: { display: false } }
-                      }
-                    }}
+                 <Line data={{
+                       labels: historyData.data.map(d => {
+                         const dt = new Date(d.date);
+                         return dt.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
+                       }),
+                       datasets: [{
+                         label: 'NAV',
+                         data: historyData.data.map(d => parseFloat(d.price)),
+                         borderColor: getThemeColor('--color-success', '#10B981'),
+                         backgroundColor: 'color-mix(in srgb, var(--color-success) 10%, transparent)',
+                         fill: true,
+                         tension: 0.4,
+                         borderWidth: 2,
+                         pointRadius: 0,
+                         pointHoverRadius: 4,
+                       }]
+                     }}
+                     options={{
+                       responsive: true,
+                       maintainAspectRatio: false,
+                       plugins: { 
+                         legend: { display: false }, 
+                         tooltip: { 
+                           mode: 'index', 
+                           intersect: false,
+                           callbacks: {
+                             title: (tooltipItems) => {
+                               if (!tooltipItems.length) return '';
+                               const rawDate = historyData.data[tooltipItems[0].dataIndex]?.date;
+                               if (!rawDate) return '';
+                               return new Date(rawDate).toLocaleDateString('tr-TR', {
+                                 day: 'numeric',
+                                 month: 'long',
+                                 year: 'numeric'
+                               });
+                             },
+                             label: (context) => `Fiyat: ₺${parseFloat(context.raw).toFixed(4)}`
+                           }
+                         } 
+                       },
+                       interaction: { mode: 'nearest', axis: 'x', intersect: false },
+                       scales: {
+                         y: { 
+                           ticks: { 
+                             color: getThemeColor('--color-text-muted', '#8896AB'), 
+                             font: { size: 10 },
+                             callback: (val) => `₺${val}` 
+                           }, 
+                           grid: { color: getThemeColor('--color-chart-grid', 'rgba(255,255,255,0.05)') } 
+                         },
+                         x: { 
+                           ticks: { 
+                             display: true, 
+                             color: getThemeColor('--color-text-muted', '#8896AB'), 
+                             font: { size: 10 },
+                             maxTicksLimit: 6,
+                             maxRotation: 0,
+                             autoSkip: true,
+                           }, 
+                           grid: { color: getThemeColor('--color-chart-grid', 'rgba(255,255,255,0.03)') } 
+                         }
+                       }
+                     }}
                   />
                </div>
             ) : (

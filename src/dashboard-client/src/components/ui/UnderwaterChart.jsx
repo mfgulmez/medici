@@ -1,31 +1,36 @@
-import React, { useEffect, useRef, useState, useMemo } from 'react';
+import React, { useEffect, useRef, useMemo } from 'react';
 import { createChart, AreaSeries } from 'lightweight-charts';
+import { getThemeColor } from '../../lib/utils';
 
-export function UnderwaterChart({ data = [], height = 150 }) {
-  const chartContainerRef = useRef();
+export function UnderwaterChart({ data = [], height = 250 }) {
+  const chartContainerRef = useRef(null);
   const chartRef = useRef(null);
   const seriesRef = useRef(null);
-  const [error, setError] = useState(null);
 
-  // Calculate Drawdown Data with useMemo
-  const uniqueData = useMemo(() => {
+  // Compute drawdown series from portfolio performance history
+  const drawdownData = useMemo(() => {
     if (!data || data.length === 0) return [];
-    let peak = 0;
-    const chartData = data.map(d => ({
-      time: d.date, 
-      value: parseFloat(d.total_value)
-    })).sort((a, b) => new Date(a.time) - new Date(b.time));
 
+    let peak = -Infinity;
     const result = [];
-    let lastTime = null;
-    for (const d of chartData) {
-      if (d.time !== lastTime && !isNaN(d.value)) {
-        if (d.value > peak) {
-          peak = d.value;
-        }
-        const drawdown = peak > 0 ? ((d.value - peak) / peak) * 100 : 0;
-        result.push({ time: d.time, value: drawdown });
-        lastTime = d.time;
+
+    for (const point of data) {
+      const val = parseFloat(point.total_value || point.value || 0);
+      if (val > peak) peak = val;
+
+      const dd = peak > 0 ? ((val - peak) / peak) * 100 : 0;
+      const rawDate = point.date || point.timestamp;
+      if (!rawDate) continue;
+
+      let dateStr = '';
+      if (typeof rawDate === 'string') {
+        dateStr = rawDate.split('T')[0];
+      } else if (rawDate instanceof Date) {
+        dateStr = rawDate.toISOString().split('T')[0];
+      }
+
+      if (dateStr) {
+        result.push({ time: dateStr, value: parseFloat(dd.toFixed(2)) });
       }
     }
     return result;
@@ -36,10 +41,9 @@ export function UnderwaterChart({ data = [], height = 150 }) {
 
     let chart = null;
     try {
-      const rootStyle = getComputedStyle(document.documentElement);
-      const textColor = rootStyle.getPropertyValue('--color-chart-text') || '#94A3B8';
-      const gridColor = 'rgba(255, 255, 255, 0.05)';
-      const dangerColor = rootStyle.getPropertyValue('--color-danger') || '#EF4444';
+      const textColor = getThemeColor('--color-chart-text', '#CBD5E1');
+      const gridColor = getThemeColor('--color-chart-grid', 'rgba(255, 255, 255, 0.05)');
+      const dangerColor = getThemeColor('--color-danger', '#EF4444');
 
       chart = createChart(chartContainerRef.current, {
         layout: {
@@ -102,10 +106,10 @@ export function UnderwaterChart({ data = [], height = 150 }) {
 
   // Update Data
   useEffect(() => {
-    if (seriesRef.current && uniqueData.length > 0) {
-      seriesRef.current.setData(uniqueData);
+    if (seriesRef.current && drawdownData.length > 0) {
+      seriesRef.current.setData(drawdownData);
     }
-  }, [uniqueData]);
+  }, [drawdownData]);
 
   if (error) {
     return <div className="text-red-500 bg-red-100 p-4 rounded-md">Underwater Chart Error: {error}</div>;
