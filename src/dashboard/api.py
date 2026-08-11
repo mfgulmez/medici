@@ -1,5 +1,6 @@
 from fastapi import APIRouter
 
+from src.dashboard.routes.auth import router as auth_router
 from src.dashboard.routes.backtest import router as backtest_router
 from src.dashboard.routes.kap import router as kap_router
 from src.dashboard.routes.market import router as market_router
@@ -9,6 +10,7 @@ from src.dashboard.routes.sync import router as sync_router
 
 router = APIRouter()
 
+router.include_router(auth_router, tags=["Auth"])
 router.include_router(portfolio_router, tags=["Portfolio"])
 router.include_router(signals_router, tags=["Signals"])
 router.include_router(market_router, tags=["Market"])

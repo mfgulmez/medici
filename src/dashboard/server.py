@@ -290,32 +290,27 @@ def create_app(api_router: Any, market_service: Any = None, startup_callback: An
             or "PYTEST_CURRENT_TEST" in os.environ
         )
 
-        # If no password set, serve non-API page routes directly; protect API endpoints unless unauthenticated access is enabled/tested
-        if not current_password:
-            if not path.startswith("/api/") or allow_unauthenticated:
-                response = await call_next(request)
-                for header, value in SECURITY_HEADERS.items():
-                    response.headers[header] = value
-                return response
-            else:
-                response = JSONResponse(
-                    status_code=401,
-                    content={"detail": "Authentication required. DASHBOARD_PASSWORD environment variable is not configured."},
-                )
-                for header, value in SECURITY_HEADERS.items():
-                    response.headers[header] = value
-                return response
+        auth_routes = (
+            "/login",
+            "/register",
+            "/api/login",
+            "/api/v1/login",
+            "/api/auth/login",
+            "/api/v1/auth/login",
+            "/api/auth/register",
+            "/api/v1/auth/register",
+            "/api/auth/logout",
+            "/api/v1/auth/logout",
+            "/api/auth/me",
+            "/api/v1/auth/me",
+            "/favicon.ico",
+            "/health",
+            "/health/liveness",
+            "/health/readiness",
+        )
 
-        # Allow login endpoints, static assets and health without auth
-        if path in ("/login", "/favicon.ico", "/health") or path.startswith("/static/"):
-            response = await call_next(request)
-            for header, value in SECURITY_HEADERS.items():
-                response.headers[header] = value
-            return response
-
-        # Check API Key
-        api_key_header = request.headers.get("X-API-Key")
-        if api_key_header and _verify_password(api_key_header, current_password):
+        # Allow login, register, health, and static assets without auth
+        if path in auth_routes or path.startswith("/static/") or path.startswith("/assets/"):
             response = await call_next(request)
             for header, value in SECURITY_HEADERS.items():
                 response.headers[header] = value
@@ -323,9 +318,14 @@ def create_app(api_router: Any, market_service: Any = None, startup_callback: An
 
         # Check session cookie
         session_token = request.cookies.get("medici_session", "")
-        if _validate_session(session_token):
-            # CSRF Check for state-modifying requests authenticated via session cookie
-            if request.method in ("POST", "PUT", "PATCH", "DELETE") and path not in ("/login",):
+        has_valid_session = _validate_session(session_token)
+
+        # Check API Key
+        api_key_header = request.headers.get("X-API-Key")
+        has_valid_api_key = bool(api_key_header and current_password and _verify_password(api_key_header, current_password))
+
+        if has_valid_session or has_valid_api_key or allow_unauthenticated:
+            if has_valid_session and request.method in ("POST", "PUT", "PATCH", "DELETE") and path not in auth_routes:
                 csrf_header = request.headers.get("X-CSRF-Token")
                 sec_fetch_site = request.headers.get("Sec-Fetch-Site")
                 if not csrf_header and (sec_fetch_site == "cross-site" or not request.headers.get("Origin")):
@@ -341,7 +341,23 @@ def create_app(api_router: Any, market_service: Any = None, startup_callback: An
                 response.headers[header] = value
             return response
 
-        # Unauthorized access
+        # If no password configured and no session established
+        if not current_password:
+            if not path.startswith("/api/"):
+                response = await call_next(request)
+                for header, value in SECURITY_HEADERS.items():
+                    response.headers[header] = value
+                return response
+            else:
+                response = JSONResponse(
+                    status_code=401,
+                    content={"detail": "Authentication required. DASHBOARD_PASSWORD environment variable is not configured."},
+                )
+                for header, value in SECURITY_HEADERS.items():
+                    response.headers[header] = value
+                return response
+
+        # Unauthorized access for protected routes
         if path.startswith("/api/"):
             response = JSONResponse(status_code=401, content={"detail": "Unauthorized"})
             for header, value in SECURITY_HEADERS.items():

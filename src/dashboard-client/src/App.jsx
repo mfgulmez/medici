@@ -6,6 +6,8 @@ import { ErrorBoundary } from './components/ui/ErrorBoundary';
 
 const Dashboard = React.lazy(() => import('./pages/Dashboard'));
 const Backtest = React.lazy(() => import('./pages/Backtest'));
+const Login = React.lazy(() => import('./pages/Login'));
+const Register = React.lazy(() => import('./pages/Register'));
 const NotFound = React.lazy(() => import('./pages/NotFound'));
 
 const LoadingFallback = () => (
@@ -25,6 +27,8 @@ function App() {
             <Routes>
               <Route path="/" element={<Dashboard />} />
               <Route path="/backtest" element={<Backtest />} />
+              <Route path="/login" element={<Login />} />
+              <Route path="/register" element={<Register />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>
