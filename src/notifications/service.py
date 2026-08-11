@@ -1,7 +1,5 @@
-import os
+import logging
 from datetime import datetime
-
-from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from src.core.models import (
     KAPDisclosure,
@@ -10,52 +8,57 @@ from src.core.models import (
     TradeAction,
 )
 from src.core.ports import NotificationPort
+from src.notifications.renderer import TemplateRenderer
 
 
 class NotificationService:
-    """Orchestrates notification delivery."""
+    """Orchestrates notification delivery using template rendering and notification ports."""
 
-    def __init__(self, notifier: NotificationPort, templates_dir: str | None = None):
+    def __init__(
+        self,
+        notifier: NotificationPort,
+        templates_dir: str | None = None,
+        renderer: TemplateRenderer | None = None,
+    ):
         self._notifier = notifier
-        template_path = templates_dir or os.path.join(
-            os.path.dirname(__file__), "templates"
-        )
-        self._jinja = Environment(
-            loader=FileSystemLoader(template_path),
-            autoescape=select_autoescape(["html"]),
-        )
+        self._renderer = renderer or TemplateRenderer(templates_dir=templates_dir)
+        self._logger = logging.getLogger(__name__)
+
+    def send_system_alert(self, subject: str, message: str) -> None:
+        """Send a plain text system alert."""
+        self._notifier.send_alert(subject, message)
 
     def send_signal_alert(self, signal: Signal) -> None:
         """Send immediate email alert for a trading signal."""
-        template = self._jinja.get_template("signal_alert.html")
-        html = template.render(signal=signal, now=datetime.now())
-        action_emoji = "🟢 BUY" if signal.action == TradeAction.BUY else "🔴 SELL"
-        self._notifier.send_report(f"{action_emoji} Signal: {signal.asset_code}", html)
+        html = self._renderer.render_template("signal_alert.html", signal=signal)
+        action_emoji = "🟢 AL" if signal.action == TradeAction.BUY else "🔴 SAT"
+        self._notifier.send_report(f"{action_emoji} Sinyal: {signal.asset_code}", html)
 
     def send_daily_report(
         self, snapshot: PortfolioSnapshot, signals: list[Signal]
     ) -> None:
         """Send daily portfolio summary email."""
-        template = self._jinja.get_template("daily_report.html")
-        html = template.render(snapshot=snapshot, signals=signals, now=datetime.now())
+        html = self._renderer.render_template(
+            "daily_report.html", snapshot=snapshot, signals=signals
+        )
         self._notifier.send_report(
-            f"Daily Report - {datetime.now().strftime('%d/%m/%Y')}", html
+            f"Günlük Rapor - {datetime.now().strftime('%d/%m/%Y')}", html
         )
 
     def send_weekly_report(
         self, snapshots: list[PortfolioSnapshot], signals: list[Signal]
     ) -> None:
         """Send weekly performance summary."""
-        template = self._jinja.get_template("weekly_report.html")
-        html = template.render(snapshots=snapshots, signals=signals, now=datetime.now())
+        html = self._renderer.render_template(
+            "weekly_report.html", snapshots=snapshots, signals=signals
+        )
         self._notifier.send_report(
-            f"Weekly Report - {datetime.now().strftime('%d/%m/%Y')}", html
+            f"Haftalık Rapor - {datetime.now().strftime('%d/%m/%Y')}", html
         )
 
     def send_kap_alert(self, disc: KAPDisclosure) -> None:
         """Send immediate email alert for a KAP disclosure."""
-        template = self._jinja.get_template("kap_alert.html")
-        html = template.render(disc=disc, now=datetime.now())
+        html = self._renderer.render_template("kap_alert.html", disc=disc)
         sentiment_emoji = "🟢" if disc.sentiment == "BULLISH" else "🔴"
         self._notifier.send_report(
             f"{sentiment_emoji} KAP Sinyali ({disc.stock_code}): {disc.subject[:50]}...",

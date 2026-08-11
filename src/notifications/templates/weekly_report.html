@@ -1,28 +1,40 @@
-<div style="background-color: #1a1a2e; color: #ffffff; font-family: Arial, sans-serif; padding: 20px;">
-    <h2 style="margin-top: 0; border-bottom: 2px solid #e94560; padding-bottom: 10px;">Weekly Portfolio Report</h2>
-    {% set start_val = snapshots[0].total_value %}
-    {% set end_val = snapshots[-1].total_value %}
-    {% set diff = end_val - start_val %}
-    {% set perc = (diff / start_val * 100) if start_val > 0 else 0 %}
-    <p><strong>Starting Value:</strong> {{ start_val }}</p>
-    <p><strong>Ending Value:</strong> {{ end_val }}</p>
-    <p>
-        <strong>Weekly Return:</strong> 
-        <span style="color: {% if diff > 0 %}#4caf50{% elif diff < 0 %}#f44336{% else %}#ffffff{% endif %};">
-            {{ diff }} ({{ "%.2f"|format(perc) }}%)
+{% extends "base_email.html" %}
+
+{% block title %}Haftalık Portföy Raporu{% endblock %}
+
+{% block content %}
+<h2 style="margin-top: 0; border-bottom: 2px solid #e94560; padding-bottom: 10px; color: #ffffff; font-size: 18px;">
+    Haftalık Performans Raporu
+</h2>
+
+{% set start_val = snapshots[0].total_value if snapshots and snapshots|length > 0 else 0 %}
+{% set end_val = snapshots[-1].total_value if snapshots and snapshots|length > 0 else 0 %}
+{% set diff = end_val - start_val %}
+{% set perc = (diff / start_val * 100) if start_val > 0 else 0 %}
+
+<div style="background-color: #16213e; padding: 15px; border-radius: 6px; margin-bottom: 20px;">
+    <p style="margin: 6px 0;"><strong>Hafta Başı Portföy Değeri:</strong> {{ start_val if start_val is string else "%.2f"|format(start_val) }} TL</p>
+    <p style="margin: 6px 0;"><strong>Hafta Sonu Portföy Değeri:</strong> {{ end_val if end_val is string else "%.2f"|format(end_val) }} TL</p>
+    <p style="margin: 6px 0;">
+        <strong>Haftalık Getiri:</strong> 
+        <span style="color: {% if diff > 0 %}#4caf50{% elif diff < 0 %}#f44336{% else %}#ffffff{% endif %}; font-weight: bold;">
+            {{ diff if diff is string else "%.2f"|format(diff) }} TL (%{{ "%.2f"|format(perc) }})
         </span>
     </p>
-    
-    {% if signals %}
-    <h3 style="color: #e94560;">Signals Generated During Week</h3>
-    <ul>
-        {% for signal in signals %}
-        <li>{{ signal.asset_code }} - {{ signal.action.name }} ({{ signal.signal_type.name }})</li>
-        {% endfor %}
-    </ul>
-    {% endif %}
-    
-    <div style="background-color: #16213e; padding: 10px; margin-top: 20px; border-radius: 5px;">
-        <p style="margin: 0; font-size: 12px; color: #a0a0a0;">Generated at: {{ now.strftime('%Y-%m-%d %H:%M:%S') }}</p>
-    </div>
 </div>
+
+{% if signals %}
+<h3 style="color: #e94560; font-size: 15px; margin-top: 20px;">Hafta İçinde Üretilen Sinyaller</h3>
+<ul style="padding-left: 20px; margin: 10px 0;">
+    {% for signal in signals %}
+    <li style="margin-bottom: 8px; color: #ffffff;">
+        <strong>{{ signal.asset_code }}</strong> — 
+        {% if signal.action.name == 'BUY' %}<span style="color: #4caf50;">AL</span>{% else %}<span style="color: #f44336;">SAT</span>{% endif %} 
+        ({{ signal.signal_type.name }})
+    </li>
+    {% endfor %}
+</ul>
+{% else %}
+<p style="color: #a0a0a0; font-style: italic;">Hafta boyunca herhangi bir sinyal üretilmemiştir.</p>
+{% endif %}
+{% endblock %}

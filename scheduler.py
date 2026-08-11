@@ -245,7 +245,7 @@ class MediciScheduler:
 
                 save_config(self._config, CONFIG_PATH)
 
-                self._notification._notifier.send_alert(
+                self._notification.send_system_alert(
                     "Market Regime Shift Detected",
                     f"The market regime has automatically shifted from {current_regime.value} to {new_regime.value} "
                     f"based on active technical and macro signals.\n\n"
@@ -375,7 +375,7 @@ class MediciScheduler:
                             f"({o.reason})"
                             for o in valid_orders
                         )
-                        self._notification._notifier.send_alert(
+                        self._notification.send_system_alert(
                             "Rebalance Needed",
                             f"Your portfolio has drifted beyond threshold.\n\n"
                             f"Risk-evaluated suggested orders:\n{order_text}\n\n"

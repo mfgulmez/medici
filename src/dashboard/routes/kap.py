@@ -175,7 +175,10 @@ async def trigger_kap_check(
 
         if notification_service:
             for disc in new_signals:
-                notification_service.send_kap_alert(disc)
+                try:
+                    notification_service.send_kap_alert(disc)
+                except Exception as ne:
+                    logger.error(f"KAP alert notification error for disclosure {disc.disclosure_index}: {ne}")
 
         return {
             "status": "success",

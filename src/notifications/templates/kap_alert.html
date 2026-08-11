@@ -1,39 +1,46 @@
-<div style="background-color: #1a1a2e; color: #ffffff; font-family: Arial, sans-serif; padding: 25px; border-radius: 8px; max-width: 600px; margin: 0 auto; box-shadow: 0 4px 10px rgba(0,0,0,0.3);">
-    <h2 style="margin-top: 0; border-bottom: 2px solid #e94560; padding-bottom: 15px; font-size: 20px;">
-        {% if disc.sentiment == 'BULLISH' %}🟢 KAP AL SİNYALİ{% else %}🔴 KAP SAT SİNYALİ{% endif %}: {{ disc.stock_code }}
-    </h2>
-    <div style="margin-bottom: 20px;">
-        <p style="font-size: 16px; margin: 5px 0;"><strong>Şirket:</strong> {{ disc.company_name }}</p>
-        <p style="font-size: 14px; color: #a0a0a0; margin: 5px 0;"><strong>Konu:</strong> {{ disc.subject }}</p>
-        <p style="font-size: 14px; color: #a0a0a0; margin: 5px 0;"><strong>Kategori:</strong> {{ disc.disclosure_class }} ({{ disc.event_type }})</p>
-    </div>
+{% extends "base_email.html" %}
 
-    <div style="background-color: #16213e; padding: 15px; border-radius: 6px; margin-bottom: 20px; border-left: 4px solid {% if disc.sentiment == 'BULLISH' %}#4caf50{% else %}#f44336{% endif %};">
-        <h3 style="margin-top: 0; font-size: 16px; color: #e94560;">Yapay Zeka Analiz Özeti</h3>
-        <p style="line-height: 1.6; margin: 10px 0;">{{ disc.summary_tr }}</p>
-        
-        <table style="width: 100%; margin-top: 15px; border-top: 1px solid #2e3b5e; padding-top: 10px;">
-            <tr>
-                <td style="font-size: 13px; color: #a0a0a0;">Duygu Analizi:</td>
-                <td style="font-weight: bold; color: {% if disc.sentiment == 'BULLISH' %}#4caf50{% else %}#f44336{% endif %};">{{ disc.sentiment }}</td>
-            </tr>
-            <tr>
-                <td style="font-size: 13px; color: #a0a0a0;">Etki Skoru (0-1):</td>
-                <td style="font-weight: bold;">{{ "%.2f"|format(disc.impact_score) }}</td>
-            </tr>
-            <tr>
-                <td style="font-size: 13px; color: #a0a0a0;">Aciliyet:</td>
-                <td style="font-weight: bold; color: {% if disc.urgency == 'HIGH' %}#ff9800{% else %}#ffffff{% endif %};">{{ disc.urgency }}</td>
-            </tr>
-        </table>
-    </div>
+{% block title %}KAP Bildirim Sinyali{% endblock %}
 
-    <p style="margin-top: 15px;">
-        <a href="https://www.kap.org.tr/tr/Bildirim/{{ disc.disclosure_index }}" target="_blank" style="background-color: #e94560; color: #ffffff; text-decoration: none; padding: 10px 20px; border-radius: 4px; display: inline-block; font-weight: bold;">KAP Bildirimini Aç</a>
-    </p>
+{% block content %}
+<h2 style="margin-top: 0; border-bottom: 2px solid #e94560; padding-bottom: 12px; font-size: 18px; color: #ffffff;">
+    {% if disc.sentiment == 'BULLISH' %}🟢 KAP AL SİNYALİ{% else %}🔴 KAP SAT SİNYALİ{% endif %}: {{ disc.stock_code }}
+</h2>
 
-    <div style="background-color: #111827; padding: 10px; margin-top: 25px; border-radius: 5px;">
-        <p style="margin: 0; font-size: 11px; color: #808080;">Yayınlanma Zamanı: {{ disc.publish_date.strftime('%Y-%m-%d %H:%M:%S') }}</p>
-        <p style="margin: 5px 0 0 0; font-size: 11px; color: #808080;">Bu bildirim Gemini yapay zeka modeli tarafından otomatik analiz edilmiştir, yatırım tavsiyesi değildir.</p>
-    </div>
+<div style="margin-bottom: 20px;">
+    <p style="font-size: 15px; margin: 6px 0; color: #ffffff;"><strong>Şirket:</strong> {{ disc.company_name }}</p>
+    <p style="font-size: 13px; color: #a0a0a0; margin: 6px 0;"><strong>Konu:</strong> {{ disc.subject }}</p>
+    <p style="font-size: 13px; color: #a0a0a0; margin: 6px 0;"><strong>Kategori:</strong> {{ disc.disclosure_class }} ({{ disc.event_type }})</p>
 </div>
+
+<div style="background-color: #16213e; padding: 15px; border-radius: 6px; margin-bottom: 20px; border-left: 4px solid {% if disc.sentiment == 'BULLISH' %}#4caf50{% else %}#f44336{% endif %};">
+    <h3 style="margin-top: 0; font-size: 15px; color: #e94560;">Yapay Zeka Analiz Özeti</h3>
+    <p style="line-height: 1.6; margin: 10px 0; color: #e0e0e0;">{{ disc.summary_tr }}</p>
+    
+    <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin-top: 15px; border-top: 1px solid #2e3b5e; padding-top: 10px;">
+        <tr>
+            <td style="font-size: 13px; color: #a0a0a0; padding: 4px 0;">Duygu Analizi:</td>
+            <td style="font-weight: bold; padding: 4px 0; color: {% if disc.sentiment == 'BULLISH' %}#4caf50{% else %}#f44336{% endif %};">{{ disc.sentiment }}</td>
+        </tr>
+        <tr>
+            <td style="font-size: 13px; color: #a0a0a0; padding: 4px 0;">Etki Skoru (0-1):</td>
+            <td style="font-weight: bold; color: #ffffff; padding: 4px 0;">{{ "%.2f"|format(disc.impact_score) }}</td>
+        </tr>
+        <tr>
+            <td style="font-size: 13px; color: #a0a0a0; padding: 4px 0;">Aciliyet:</td>
+            <td style="font-weight: bold; padding: 4px 0; color: {% if disc.urgency == 'HIGH' %}#ff9800{% else %}#ffffff{% endif %};">{{ disc.urgency }}</td>
+        </tr>
+    </table>
+</div>
+
+<!-- Outlook Compatible Table Button -->
+<table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin-top: 20px;">
+    <tr>
+        <td align="center" bgcolor="#e94560" style="border-radius: 4px;">
+            <a href="https://www.kap.org.tr/tr/Bildirim/{{ disc.disclosure_index }}" target="_blank" style="font-size: 14px; font-weight: bold; color: #ffffff; text-decoration: none; padding: 10px 20px; border: 1px solid #e94560; display: inline-block; border-radius: 4px;">
+                KAP Bildirimini Aç &rarr;
+            </a>
+        </td>
+    </tr>
+</table>
+{% endblock %}

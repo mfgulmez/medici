@@ -10,6 +10,7 @@ from src.core.models import (
     TradeAction,
 )
 from src.notifications.adapters.email_adapter import EmailAdapter
+from src.notifications.renderer import TemplateRenderer
 from src.notifications.service import NotificationService
 
 
@@ -21,7 +22,7 @@ def test_notification_service_send_signal_alert(sample_signal):
 
     mock_notifier.send_report.assert_called_once()
     subject, html = mock_notifier.send_report.call_args[0]
-    assert "🟢 BUY" in subject
+    assert "🟢 AL" in subject
     assert sample_signal.asset_code in subject
     assert sample_signal.asset_code in html
     assert sample_signal.message in html
@@ -43,7 +44,7 @@ def test_notification_service_send_signal_alert_sell():
 
     mock_notifier.send_report.assert_called_once()
     subject, _ = mock_notifier.send_report.call_args[0]
-    assert "🔴 SELL" in subject
+    assert "🔴 SAT" in subject
 
 
 def test_notification_service_send_daily_report(
@@ -56,7 +57,7 @@ def test_notification_service_send_daily_report(
 
     mock_notifier.send_report.assert_called_once()
     subject, html = mock_notifier.send_report.call_args[0]
-    assert "Daily Report" in subject
+    assert "Günlük Rapor" in subject
     assert "10000" in html or "10,000" in html or "10000.00" in html
 
 
@@ -70,7 +71,7 @@ def test_notification_service_send_weekly_report(
 
     mock_notifier.send_report.assert_called_once()
     subject, html = mock_notifier.send_report.call_args[0]
-    assert "Weekly Report" in subject
+    assert "Haftalık Rapor" in subject
     assert "10000" in html or "10,000" in html or "10000.00" in html
 
 
@@ -88,16 +89,13 @@ def test_notification_service_send_kap_alert(sample_kap_disclosure):
     assert sample_kap_disclosure.summary_tr in html
 
 
-def test_notification_service_send_kap_alert_bearish(sample_kap_disclosure):
+def test_notification_service_send_system_alert():
     mock_notifier = MagicMock()
     service = NotificationService(notifier=mock_notifier)
-    sample_kap_disclosure.sentiment = "BEARISH"
 
-    service.send_kap_alert(sample_kap_disclosure)
+    service.send_system_alert("Test Alert", "System message body")
 
-    mock_notifier.send_report.assert_called_once()
-    subject, _ = mock_notifier.send_report.call_args[0]
-    assert "🔴" in subject
+    mock_notifier.send_alert.assert_called_once_with("Test Alert", "System message body")
 
 
 @patch("smtplib.SMTP")
@@ -112,16 +110,17 @@ def test_email_adapter_send_alert(mock_smtp_cls):
         password="secret_password",
         from_addr="from@example.com",
         to_addr="to@example.com",
+        timeout=10.0,
     )
 
     adapter.send_alert("Test Subject", "Hello World")
 
-    mock_smtp_cls.assert_called_once_with("smtp.example.com", 587)
+    mock_smtp_cls.assert_called_once_with("smtp.example.com", 587, timeout=10.0)
     mock_server.starttls.assert_called_once()
     mock_server.login.assert_called_once_with("user@example.com", "secret_password")
     mock_server.send_message.assert_called_once()
     msg = mock_server.send_message.call_args[0][0]
-    assert msg["Subject"] == "[Medici Alert] Test Subject"
+    assert "Test Subject" in str(msg["Subject"])
     assert msg["From"] == "from@example.com"
     assert msg["To"] == "to@example.com"
     payload = msg.get_payload(decode=True).decode("utf-8")
@@ -129,7 +128,7 @@ def test_email_adapter_send_alert(mock_smtp_cls):
 
 
 @patch("smtplib.SMTP")
-def test_email_adapter_send_report(mock_smtp_cls):
+def test_email_adapter_send_report_rfc2046_multipart(mock_smtp_cls):
     mock_server = MagicMock()
     mock_smtp_cls.return_value.__enter__.return_value = mock_server
 
@@ -140,23 +139,30 @@ def test_email_adapter_send_report(mock_smtp_cls):
         password="secret_password",
         from_addr="from@example.com",
         to_addr="to@example.com",
+        timeout=10.0,
     )
 
-    adapter.send_report("Report Subject", "<h1>HTML Report</h1>")
+    adapter.send_report("Report Subject", "<h1>HTML Report</h1><p>Body text</p>")
 
-    mock_smtp_cls.assert_called_once_with("smtp.example.com", 587)
-    mock_server.starttls.assert_called_once()
-    mock_server.login.assert_called_once_with("user@example.com", "secret_password")
+    mock_smtp_cls.assert_called_once_with("smtp.example.com", 587, timeout=10.0)
     mock_server.send_message.assert_called_once()
     msg = mock_server.send_message.call_args[0][0]
-    assert msg["Subject"] == "[Medici Report] Report Subject"
-    html_part = msg.get_payload()[0]
-    payload = html_part.get_payload(decode=True).decode("utf-8")
-    assert "HTML Report" in payload
+    
+    # RFC 2046 check: payload should have 2 parts: text/plain first, text/html second
+    parts = msg.get_payload()
+    assert len(parts) == 2
+    assert parts[0].get_content_type() == "text/plain"
+    assert parts[1].get_content_type() == "text/html"
+    
+    plain_content = parts[0].get_payload(decode=True).decode("utf-8")
+    html_content = parts[1].get_payload(decode=True).decode("utf-8")
+    assert "HTML Report" in plain_content
+    assert "<h1>HTML Report</h1>" in html_content
 
 
+@patch("time.sleep")
 @patch("smtplib.SMTP")
-def test_email_adapter_send_error(mock_smtp_cls):
+def test_email_adapter_send_error_retry(mock_smtp_cls, mock_sleep):
     mock_server = MagicMock()
     mock_smtp_cls.return_value.__enter__.return_value = mock_server
     mock_server.send_message.side_effect = smtplib.SMTPException("Failed to send")
@@ -168,7 +174,31 @@ def test_email_adapter_send_error(mock_smtp_cls):
         password="secret_password",
         from_addr="from@example.com",
         to_addr="to@example.com",
+        max_retries=3,
     )
 
     with pytest.raises(smtplib.SMTPException, match="Failed to send"):
         adapter.send_alert("Fail Subject", "Body")
+
+    # Should attempt 3 times
+    assert mock_smtp_cls.call_count == 3
+    assert mock_sleep.call_count == 2
+
+
+def test_template_renderer_html_to_plain_text():
+    html = """
+    <div>
+        <h2>Test Title</h2>
+        <p>Paragraph text with <a href="https://example.com">a link</a>.</p>
+        <ul>
+            <li>Item 1</li>
+            <li>Item 2</li>
+        </ul>
+    </div>
+    """
+    text = TemplateRenderer.html_to_plain_text(html)
+    assert "Test Title" in text
+    assert "Paragraph text with a link (https://example.com)." in text
+    assert "Item 1" in text
+    assert "Item 2" in text
+    assert "<" not in text

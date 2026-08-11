@@ -1,35 +1,55 @@
-<div style="background-color: #1a1a2e; color: #ffffff; font-family: Arial, sans-serif; padding: 20px;">
-    <h2 style="margin-top: 0; border-bottom: 2px solid #e94560; padding-bottom: 10px;">Daily Portfolio Report</h2>
-    <p><strong>Total Value:</strong> {{ snapshot.total_value }}</p>
-    
-    <h3 style="color: #e94560;">Holdings Breakdown</h3>
-    <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
-        <thead>
-            <tr>
-                <th style="border-bottom: 1px solid #303050; text-align: left; padding: 8px;">Asset</th>
-                <th style="border-bottom: 1px solid #303050; text-align: right; padding: 8px;">Value</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for asset, value in snapshot.holdings.items() %}
-            <tr>
-                <td style="border-bottom: 1px solid #303050; padding: 8px;">{{ asset }}</td>
-                <td style="border-bottom: 1px solid #303050; text-align: right; padding: 8px;">{{ value }}</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-    
-    {% if signals %}
-    <h3 style="color: #e94560;">Active Signals</h3>
-    <ul>
-        {% for signal in signals %}
-        <li>{{ signal.asset_code }} - {{ signal.action.name }} ({{ signal.signal_type.name }})</li>
+{% extends "base_email.html" %}
+
+{% block title %}Günlük Portföy Raporu{% endblock %}
+
+{% block content %}
+<h2 style="margin-top: 0; color: #ffffff; border-bottom: 2px solid #e94560; padding-bottom: 10px; font-size: 18px;">
+    Günlük Portföy Raporu
+</h2>
+
+<p style="font-size: 15px; margin-bottom: 20px;">
+    <strong>Toplam Portföy Değeri:</strong> 
+    <span style="color: #4caf50; font-size: 18px; font-weight: bold;">
+        {{ snapshot.total_value if snapshot.total_value is string else "%.2f"|format(snapshot.total_value) }} TL
+    </span>
+</p>
+
+<h3 style="color: #e94560; font-size: 15px; margin-top: 20px;">Varlık Dağılımı</h3>
+<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="border-collapse: collapse; margin-bottom: 20px;">
+    <thead>
+        <tr style="background-color: #16213e;">
+            <th style="border-bottom: 1px solid #303050; text-align: left; padding: 10px; color: #a0a0a0; font-size: 13px;">Varlık Kodu</th>
+            <th style="border-bottom: 1px solid #303050; text-align: right; padding: 10px; color: #a0a0a0; font-size: 13px;">Değer (TL)</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for asset, value in snapshot.holdings.items() %}
+        <tr>
+            <td style="border-bottom: 1px solid #2e3b5e; padding: 10px; color: #ffffff;">{{ asset }}</td>
+            <td style="border-bottom: 1px solid #2e3b5e; text-align: right; padding: 10px; color: #ffffff; font-weight: bold;">
+                {{ value if value is string else "%.2f"|format(value) }}
+            </td>
+        </tr>
         {% endfor %}
-    </ul>
-    {% endif %}
-    
-    <div style="background-color: #16213e; padding: 10px; margin-top: 20px; border-radius: 5px;">
-        <p style="margin: 0; font-size: 12px; color: #a0a0a0;">Generated at: {{ now.strftime('%Y-%m-%d %H:%M:%S') }}</p>
-    </div>
-</div>
+    </tbody>
+</table>
+
+{% if signals %}
+<h3 style="color: #e94560; font-size: 15px; margin-top: 20px;">Aktif Sinyaller</h3>
+<ul style="padding-left: 20px; margin: 10px 0;">
+    {% for signal in signals %}
+    <style>
+        .action-buy { color: #4caf50; }
+        .action-sell { color: #f44336; }
+    </style>
+    <li style="margin-bottom: 8px;">
+        <strong>{{ signal.asset_code }}</strong> — 
+        {% if signal.action.name == 'BUY' %}<span style="color: #4caf50;">AL</span>{% else %}<span style="color: #f44336;">SAT</span>{% endif %} 
+        ({{ signal.signal_type.name }})
+    </li>
+    {% endfor %}
+</ul>
+{% else %}
+<p style="color: #a0a0a0; font-style: italic;">Şu an için aktif bir trading sinyali bulunmamaktadır.</p>
+{% endif %}
+{% endblock %}
