@@ -75,7 +75,7 @@ async def test_worker_shutdown(monkeypatch):
 
 def test_worker_settings():
     settings = worker_module.WorkerSettings
-    assert len(settings.functions) == 7
+    assert len(settings.functions) == 8
     assert len(settings.cron_jobs) == 7
     assert settings.max_jobs == 10
 

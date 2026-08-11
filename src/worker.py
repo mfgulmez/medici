@@ -88,9 +88,39 @@ async def send_daily_report(ctx: dict[str, Any]) -> None:
     get_scheduler(ctx).send_daily_report()
 
 
+async def check_data_staleness(ctx: dict[str, Any]) -> None:
+    get_scheduler(ctx).check_data_staleness()
+
+
 async def send_weekly_report(ctx: dict[str, Any]) -> None:
     get_scheduler(ctx).send_weekly_report()
 
+
+import time
+
+async def worker_health_check(ctx: dict[str, Any]) -> None:
+    """Updates worker heartbeat file for readiness probes."""
+    try:
+        data_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
+        os.makedirs(data_dir, exist_ok=True)
+        heartbeat_file = os.path.join(data_dir, ".worker_heartbeat")
+        with open(heartbeat_file, "w", encoding="utf-8") as f:
+            f.write(str(time.time()))
+    except Exception as e:
+        logger.warning(f"Failed writing worker heartbeat: {e}")
+
+async def on_job_failure(ctx: dict[str, Any], job_id: str, exc: Exception) -> None:
+    """Dispatches system alert notification on worker job failure."""
+    logger.error(f"Worker job {job_id} failed with error: {exc}", exc_info=exc)
+    try:
+        scheduler = get_scheduler(ctx)
+        if hasattr(scheduler, "_notification"):
+            scheduler._notification.send_system_alert(
+                f"Worker Job Failure: {job_id}",
+                f"Background task {job_id} encountered an unhandled exception:\n\n{exc}"
+            )
+    except Exception as e:
+        logger.error(f"Failed to dispatch job failure notification: {e}")
 
 class WorkerSettings:
     redis_settings = RedisSettings.from_dsn(
@@ -102,12 +132,16 @@ class WorkerSettings:
     health_check_interval = 30
     on_startup = startup
     on_shutdown = shutdown
+    on_job_failure = on_job_failure
+    health_check_key = "arq:health-check"
+    on_health_check = worker_health_check
     functions = [
         fetch_and_cache_prices,
         take_portfolio_snapshot,
         evaluate_signals,
         check_kap_disclosures,
         check_rebalance,
+        check_data_staleness,
         send_daily_report,
         send_weekly_report,
     ]

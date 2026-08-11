@@ -55,6 +55,35 @@ class SQLiteAdapter(StoragePort):
         except OSError:
             pass
 
+    def get_db_size_mb(self) -> float:
+        """Returns database file size in megabytes."""
+        try:
+            if os.path.exists(self.db_path):
+                return round(os.path.getsize(self.db_path) / (1024 * 1024), 2)
+        except Exception:
+            pass
+        return 0.0
+
+    def check_health(self) -> bool:
+        """Probes database connection readiness."""
+        try:
+            row = self.conn.execute("SELECT 1").fetchone()
+            return row is not None and row[0] == 1
+        except Exception as e:
+            logging.getLogger(__name__).error(f"SQLite health check failed: {e}")
+            return False
+
+    def execute_timed(self, query: str, params: tuple[typing.Any, ...] = ()) -> sqlite3.Cursor:
+        """Executes query and logs warning if execution duration exceeds slow query threshold (200ms)."""
+        start = time.perf_counter()
+        cursor = self.conn.execute(query, params)
+        elapsed_ms = (time.perf_counter() - start) * 1000
+        if elapsed_ms > 200.0:
+            logging.getLogger(__name__).warning(
+                f"[SLOW_QUERY] SQLite query took {elapsed_ms:.1f}ms (threshold: 200ms): {query[:100]}"
+            )
+        return cursor
+
     @sqlite_retry()
     def _run_migrations(self) -> None:
         """Run the schema migrations in order with tracking in atomic transactions."""

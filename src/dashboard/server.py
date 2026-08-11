@@ -4,6 +4,7 @@ import logging
 import os
 import secrets
 import time
+import uuid
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -15,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from src.core.exceptions import MediciError
+from src.core.logging_config import request_id_var
 
 try:
     from dotenv import find_dotenv, load_dotenv
@@ -184,22 +186,64 @@ def create_app(api_router: Any, market_service: Any = None, startup_callback: An
 
     @app.exception_handler(Exception)
     async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
-        logger.error(f"Unhandled server exception on {request.url.path}: {exc}", exc_info=True)
+        error_id = f"ERR-{uuid.uuid4().hex[:8].upper()}"
+        logger.error(f"[Ref: {error_id}] Unhandled server exception on {request.url.path}: {exc}", exc_info=True)
         response = JSONResponse(
             status_code=500,
             content={
                 "error": "InternalServerError",
                 "code": "INTERNAL_SERVER_ERROR",
-                "message": "An internal server error occurred.",
+                "message": f"An internal server error occurred. (Ref: {error_id})",
+                "error_id": error_id,
             },
         )
         for header, value in SECURITY_HEADERS.items():
             response.headers[header] = value
         return response
 
+    @app.get("/health/liveness")
+    async def liveness_check() -> dict[str, str]:
+        return {"status": "alive"}
+
+    @app.get("/health/readiness")
     @app.get("/health")
-    async def health_check() -> dict[str, str]:
-        return {"status": "ok"}
+    async def health_check() -> JSONResponse:
+        data_dir = os.path.join(os.path.dirname(__file__), "..", "..", "data")
+        db_path = os.path.join(data_dir, "medici.db")
+        db_ok = os.path.exists(db_path) or os.path.exists(data_dir)
+
+        # Worker heartbeat check
+        hb_file = os.path.join(data_dir, ".worker_heartbeat")
+        worker_ok = False
+        if os.path.exists(hb_file):
+            try:
+                with open(hb_file, "r") as f:
+                    ts = float(f.read().strip())
+                worker_ok = (time.time() - ts) < 120.0
+            except Exception:
+                pass
+
+        status = "ok" if (db_ok) else "degraded"
+        status_code = 200 if db_ok else 503
+        return JSONResponse(
+            status_code=status_code,
+            content={
+                "status": status,
+                "database": db_ok,
+                "worker_heartbeat": worker_ok,
+                "timestamp": time.time(),
+            },
+        )
+
+    @app.get("/metrics")
+    async def metrics_endpoint() -> dict[str, Any]:
+        """Exposes operational telemetry metrics."""
+        return {
+            "service": "medici",
+            "version": "1.0.0",
+            "uptime_seconds": time.time(),
+            "active_sessions": len(_SESSION_STORE),
+        }
 
     cors_origins = os.environ.get("CORS_ORIGINS", "").split(",")
     cors_origins = [o.strip() for o in cors_origins if o.strip()]
@@ -227,11 +271,15 @@ def create_app(api_router: Any, market_service: Any = None, startup_callback: An
         path = request.url.path
         client_ip = request.client.host if request.client else "unknown"
 
+        # Request correlation ID tracking
+        req_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:12]
+        request_id_var.set(req_id)
+
         if _is_route_rate_limited(client_ip, path):
             response = JSONResponse(
                 status_code=429,
                 content={"detail": "Too many requests to this endpoint. Please try again later."},
-                headers={"Retry-After": "60"},
+                headers={"Retry-After": "60", "X-Request-ID": req_id},
             )
             for header, value in SECURITY_HEADERS.items():
                 response.headers[header] = value

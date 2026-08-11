@@ -852,7 +852,8 @@ class BrowserStatementScraper:
                 if cash_balance > 0:
                     break
 
-        logger.info(f"[BrowserScraper] Extracted cash balance: {cash_balance} TL")
+        logger.info("[BrowserScraper] Extracted cash balance successfully")
+        logger.debug(f"[BrowserScraper] Extracted cash balance: {cash_balance} TL")
         return cash_balance
 
     def _dump_raw_text(self, context: Any, update_status: Callable[[str], None], label: str = "") -> None:

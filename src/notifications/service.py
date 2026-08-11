@@ -1,5 +1,6 @@
 import logging
 from datetime import datetime
+from typing import Any
 
 from src.core.models import (
     KAPDisclosure,
@@ -19,14 +20,23 @@ class NotificationService:
         notifier: NotificationPort,
         templates_dir: str | None = None,
         renderer: TemplateRenderer | None = None,
+        webhook_adapter: Any | None = None,
     ):
         self._notifier = notifier
         self._renderer = renderer or TemplateRenderer(templates_dir=templates_dir)
+        self._webhook_adapter = webhook_adapter
         self._logger = logging.getLogger(__name__)
 
     def send_system_alert(self, subject: str, message: str) -> None:
-        """Send a plain text system alert."""
-        self._notifier.send_alert(subject, message)
+        """Send a plain text system alert with fallback webhook dispatch."""
+        try:
+            self._notifier.send_alert(subject, message)
+        except Exception as e:
+            self._logger.error(f"Primary notification failed: {e}")
+            if self._webhook_adapter:
+                self._webhook_adapter.send_alert(subject, message)
+            else:
+                raise e
 
     def send_signal_alert(self, signal: Signal) -> None:
         """Send immediate email alert for a trading signal."""

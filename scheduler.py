@@ -34,13 +34,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from main import CONFIG_PATH, build_app
 from src.core.config import load_config
 from src.core.models import PriceSnapshot
+from src.core.logging_config import configure_logging
 from src.signals.models import SignalContext
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-    datefmt="%Y-%m-%d %H:%M:%S",
-)
+configure_logging()
 logger = logging.getLogger("scheduler")
 
 
@@ -98,6 +95,14 @@ class MediciScheduler:
             logger.info("Price snapshots saved.")
         except Exception as e:
             logger.error(f"Failed to fetch market data: {e}")
+            if self._should_send_alert(f"fetch_prices_failure_{date.today().isoformat()}"):
+                try:
+                    self._notification.send_system_alert(
+                        "Market Data Fetch Failure",
+                        f"Failed to fetch market price snapshots: {e}"
+                    )
+                except Exception as alert_err:
+                    logger.error(f"Failed to dispatch alert: {alert_err}")
 
     def take_portfolio_snapshot(self) -> None:
         """Save a portfolio snapshot for performance tracking."""
@@ -361,6 +366,45 @@ class MediciScheduler:
 
         except Exception as e:
             logger.error(f"KAP disclosures check failed: {e}")
+
+    def check_data_staleness(self) -> None:
+        """Check if market data has become stale (>60m) during active market hours."""
+        now = datetime.now(TRT)
+        if now.weekday() >= 5:
+            return  # Weekend
+
+        current_minute = now.hour * 60 + now.minute
+        if not (9 * 60 <= current_minute <= 18 * 60):
+            return  # Outside market hours
+
+        try:
+            # Check price snapshot timestamps
+            snapshots = self._storage.get_latest_price_snapshots()
+            if not snapshots:
+                is_stale = True
+                latest_ts_str = "None"
+            else:
+                latest_ts = max(s.timestamp for s in snapshots.values())
+                # Handle tz awareness
+                now_naive = datetime.now()
+                latest_naive = latest_ts.replace(tzinfo=None) if hasattr(latest_ts, "tzinfo") and latest_ts.tzinfo else latest_ts
+                diff_minutes = (now_naive - latest_naive).total_seconds() / 60.0
+                is_stale = diff_minutes > 60.0
+                latest_ts_str = latest_ts.strftime("%Y-%m-%d %H:%M:%S")
+
+            if is_stale:
+                alert_key = f"stale_data_warning_{now.strftime('%Y%m%d_%H')}"
+                if self._should_send_alert(alert_key):
+                    self._notification.send_system_alert(
+                        "Market Data Staleness Warning",
+                        f"Market price snapshots have not updated in over 60 minutes during active trading hours.\n\n"
+                        f"Latest Price Snapshot: {latest_ts_str}\n"
+                        f"Current Time: {now.strftime('%Y-%m-%d %H:%M:%S TRT')}\n\n"
+                        f"Please check background worker or market API status."
+                    )
+                    logger.warning(f"Market data staleness alert sent. Latest snapshot: {latest_ts_str}")
+        except Exception as e:
+            logger.error(f"Staleness watchdog check failed: {e}")
 
     def send_daily_report(self) -> None:
         """Send daily portfolio summary email."""

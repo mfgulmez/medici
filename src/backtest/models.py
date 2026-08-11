@@ -145,6 +145,8 @@ class BacktestResult(BaseModel):
     daily_snapshots: list[DailySnapshot]
     total_trades_executed: int
     error_log: list[str] = Field(default_factory=list)
+    dataset_hash: str | None = None
+    engine_version: str = "1.0.0"
 
     # Real Returns (Inflation adjusted)
     real_total_return_pct: float | None = None

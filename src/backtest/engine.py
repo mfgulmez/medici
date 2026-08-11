@@ -1,3 +1,4 @@
+import hashlib
 import logging
 import queue
 from datetime import UTC, date, datetime, timedelta
@@ -625,6 +626,13 @@ class BacktestEngine:
             except Exception as e_m:
                 logger.warning(f"Extended rolling metrics calculation failed: {e_m}")
 
+        # Compute SHA-256 hash of historical price data matrix for auditability
+        try:
+            ds_str = str(sorted(self.data_loader.prices_by_code.items()))
+            dataset_hash = hashlib.sha256(ds_str.encode("utf-8")).hexdigest()[:16]
+        except Exception:
+            dataset_hash = None
+
         return BacktestResult(
             config=self.config,
             final_value=final_value,
@@ -637,6 +645,8 @@ class BacktestEngine:
             daily_snapshots=self.snapshots,
             total_trades_executed=len(self.oems.executed_trades),
             error_log=self.error_log,
+            dataset_hash=dataset_hash,
+            engine_version="1.0.0",
             # Extended metrics
             sortino_ratio=sortino,
             calmar_ratio=calmar,
