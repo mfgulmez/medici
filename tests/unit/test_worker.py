@@ -10,14 +10,14 @@ async def test_get_scheduler_and_startup():
     with patch("src.worker.load_config") as mock_load_config, \
          patch("src.worker.build_app") as mock_build_app, \
          patch("src.worker.MediciScheduler") as mock_scheduler_cls:
-        
+
         # Reset globals
         worker_module._components = None
         worker_module._scheduler_instance = None
 
         mock_config = MagicMock()
         mock_load_config.return_value = mock_config
-        mock_app = {"storage": MagicMock()}
+        mock_app = {"storage": MagicMock(), "kap_adapter": MagicMock()}
         mock_build_app.return_value = mock_app
         mock_sched = MagicMock()
         mock_scheduler_cls.return_value = mock_sched
@@ -27,6 +27,8 @@ async def test_get_scheduler_and_startup():
         await worker_module.startup(ctx)
 
         assert worker_module._scheduler_instance == mock_sched
+        assert ctx["scheduler"] == mock_sched
+        assert ctx["components"] == mock_app
         mock_load_config.assert_called_once()
         mock_build_app.assert_called_once_with(mock_config)
 
@@ -35,8 +37,8 @@ async def test_get_scheduler_and_startup():
 async def test_background_task_wrappers():
     mock_sched = MagicMock()
     worker_module._scheduler_instance = mock_sched
+    ctx = {"scheduler": mock_sched}
 
-    ctx = {}
     await worker_module.fetch_and_cache_prices(ctx)
     mock_sched.fetch_and_cache_prices.assert_called_once()
 
@@ -62,11 +64,14 @@ async def test_background_task_wrappers():
 @pytest.mark.asyncio
 async def test_worker_shutdown():
     mock_storage = MagicMock()
-    worker_module._components = {"storage": mock_storage}
+    mock_kap = MagicMock()
+    mock_components = {"storage": mock_storage, "kap_adapter": mock_kap}
+    worker_module._components = mock_components
 
-    ctx = {}
+    ctx = {"components": mock_components}
     await worker_module.shutdown(ctx)
     mock_storage.close.assert_called_once()
+    mock_kap.close.assert_called_once()
 
 
 def test_worker_settings():
@@ -74,3 +79,4 @@ def test_worker_settings():
     assert len(settings.functions) == 7
     assert len(settings.cron_jobs) == 7
     assert settings.max_jobs == 10
+

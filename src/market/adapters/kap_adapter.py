@@ -126,3 +126,12 @@ class KAPAdapter:
                 f"Failed to fetch body for KAP disclosure {disclosure_index}: {e}"
             )
             return ""
+
+    def close(self) -> None:
+        """Close the underlying HTTP client session."""
+        try:
+            self.client.close()
+            logger.info("KAPAdapter HTTP client closed.")
+        except Exception as e:
+            logger.warning(f"Error closing KAPAdapter HTTP client: {e}")
+

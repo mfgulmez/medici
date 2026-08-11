@@ -21,6 +21,21 @@ from src.core.config import load_config
 from src.core.models import PriceSnapshot
 from src.signals.models import SignalContext
 
+import logging
+import os
+import sys
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+
+TRT = ZoneInfo("Europe/Istanbul")
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from main import CONFIG_PATH, build_app
+from src.core.config import load_config
+from src.core.models import PriceSnapshot
+from src.signals.models import SignalContext
+
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
@@ -50,6 +65,15 @@ class MediciScheduler:
         from src.signals.regime_detector import CompositeRegimeDetector
 
         self._regime_detector = CompositeRegimeDetector()
+        self._sent_alert_keys: set[str] = set()
+
+    def _should_send_alert(self, alert_key: str) -> bool:
+        """Deduplicate alert dispatches across job retries."""
+        if alert_key in self._sent_alert_keys:
+            logger.info(f"Skipping duplicate alert dispatch for key: {alert_key}")
+            return False
+        self._sent_alert_keys.add(alert_key)
+        return True
 
     def fetch_and_cache_prices(self) -> None:
         """Fetch current market data and cache price snapshots."""
@@ -85,6 +109,151 @@ class MediciScheduler:
         except Exception as e:
             logger.error(f"Failed to take portfolio snapshot: {e}")
 
+    def _build_holding_contexts(self, holdings: list[typing.Any]) -> list[SignalContext]:
+        """Build signal evaluation contexts for held and targeted assets."""
+        contexts = []
+        for holding in holdings:
+            if holding.asset_code in ("TAKAS", "YATIRIM"):
+                continue
+            try:
+                current_price = self._market.get_fund_price(holding.asset_code)
+                try:
+                    history = self._market.get_fund_history(
+                        holding.asset_code,
+                        start_date=date.today().replace(
+                            month=max(1, date.today().month - 3)
+                        ),
+                        end_date=date.today(),
+                    )
+                except Exception:
+                    history = []
+
+                policy_rate = self._market.get_policy_rate()
+
+                ctx = SignalContext(
+                    asset_code=holding.asset_code,
+                    current_price=current_price,
+                    cost_basis=holding.cost_basis,
+                    price_history=history,
+                    policy_rate=policy_rate,
+                    inflation_rate=0.32,
+                    asset_type=holding.asset_type,
+                )
+                contexts.append(ctx)
+            except Exception as e:
+                logger.warning(
+                    f"Could not build context for {holding.asset_code}: {e}"
+                )
+
+        held_codes = {h.asset_code for h in holdings}
+        for target in self._config.portfolio.targets:
+            if target.asset_code not in held_codes and target.asset_code != "IPO_FUND":
+                try:
+                    price = self._market.get_fund_price(target.asset_code)
+                    if price and price > 0:
+                        try:
+                            history = self._market.get_fund_history(
+                                target.asset_code,
+                                start_date=date.today().replace(
+                                    month=max(1, date.today().month - 3)
+                                ),
+                                end_date=date.today(),
+                            )
+                        except Exception:
+                            history = []
+                        ctx = SignalContext(
+                            asset_code=target.asset_code,
+                            current_price=price,
+                            price_history=history,
+                            policy_rate=self._market.get_policy_rate(),
+                            inflation_rate=0.32,
+                            asset_type=target.asset_type,
+                        )
+                        contexts.append(ctx)
+                except Exception as e:
+                    logger.warning(
+                        f"Could not build context for target {target.asset_code}: {e}"
+                    )
+        return contexts
+
+    def _evaluate_ipo_signals(self, holdings: list[typing.Any]) -> list[typing.Any]:
+        """Evaluate active IPO signals for unheld IPO assets."""
+        try:
+            active_ipos = self._market.get_active_ipos()
+            held_asset_codes = {h.asset_code for h in holdings}
+            unheld_active_ipos = [
+                ipo for ipo in active_ipos if ipo.get("asset_code") not in held_asset_codes
+            ]
+            current_regime = self._signal_engine.evaluate_market_regime()
+            return self._signal_engine.evaluate_ipos(
+                unheld_active_ipos, market_regime=current_regime
+            )
+        except Exception as e:
+            logger.warning(f"IPO evaluation failed: {e}")
+            return []
+
+    def _detect_and_handle_regime_shift(self, holdings: list[typing.Any]) -> None:
+        """Detect potential market regime shifts and update configuration if detected."""
+        try:
+            price_histories = {}
+            for holding in holdings:
+                try:
+                    hist = self._market.get_fund_history(
+                        holding.asset_code,
+                        start_date=date.today().replace(
+                            month=max(1, date.today().month - 3)
+                        ),
+                        end_date=date.today(),
+                    )
+                    if hist:
+                        price_histories[holding.asset_code] = hist
+                except Exception:
+                    pass
+
+            if "TIE" not in price_histories:
+                try:
+                    tie_hist = self._market.get_fund_history(
+                        "TIE",
+                        start_date=date.today().replace(
+                            month=max(1, date.today().month - 3)
+                        ),
+                        end_date=date.today(),
+                    )
+                    if tie_hist:
+                        price_histories["TIE"] = tie_hist
+                except Exception:
+                    pass
+
+            market_data = {
+                "price_histories": price_histories,
+                "policy_rate": self._market.get_policy_rate(),
+                "inflation": 0.32,
+            }
+            new_regime = self._regime_detector.detect_regime(market_data)
+        except Exception as e:
+            logger.warning(f"Advanced regime detection failed: {e}")
+            new_regime = self._signal_engine.evaluate_market_regime()
+
+        current_regime = self._config.portfolio.active_regime
+
+        if new_regime != current_regime:
+            logger.info(
+                f"Regime shift detected: {current_regime.value} -> {new_regime.value}"
+            )
+            self._config.portfolio.active_regime = new_regime
+            from src.core.config import save_config
+
+            save_config(self._config, CONFIG_PATH)
+
+            alert_key = f"regime_shift_{current_regime.value}_to_{new_regime.value}_{date.today().isoformat()}"
+            if self._should_send_alert(alert_key):
+                self._notification.send_system_alert(
+                    "Market Regime Shift Detected",
+                    f"The market regime has automatically shifted from {current_regime.value} to {new_regime.value} "
+                    f"based on active technical and macro signals.\n\n"
+                    f"Target allocations have been updated. The rebalancer will evaluate drift at the next scheduled check.",
+                )
+
     def evaluate_signals(self) -> None:
         """Run signal evaluation on all holdings."""
         logger.info("Evaluating signals...")
@@ -94,94 +263,17 @@ class MediciScheduler:
                 logger.info("No holdings to evaluate.")
                 return
 
-            contexts = []
-            for holding in holdings:
-                if holding.asset_code in ("TAKAS", "YATIRIM"):
-                    continue
-                try:
-                    current_price = self._market.get_fund_price(holding.asset_code)
-                    # Try to get price history for technical indicators
-                    try:
-                        history = self._market.get_fund_history(
-                            holding.asset_code,
-                            start_date=date.today().replace(
-                                month=max(1, date.today().month - 3)
-                            ),
-                            end_date=date.today(),
-                        )
-                    except Exception:
-                        history = []
-
-                    policy_rate = self._market.get_policy_rate()
-
-                    ctx = SignalContext(
-                        asset_code=holding.asset_code,
-                        current_price=current_price,
-                        cost_basis=holding.cost_basis,
-                        price_history=history,
-                        policy_rate=policy_rate,
-                        inflation_rate=0.32,  # Updated periodically from config
-                        asset_type=holding.asset_type,
-                    )
-                    contexts.append(ctx)
-                except Exception as e:
-                    logger.warning(
-                        f"Could not build context for {holding.asset_code}: {e}"
-                    )
-
-            # Evaluate non-held target assets for opportunity signals
-            held_codes = {h.asset_code for h in holdings}
-            for target in self._config.portfolio.targets:
-                if (
-                    target.asset_code not in held_codes
-                    and target.asset_code != "IPO_FUND"
-                ):
-                    try:
-                        price = self._market.get_fund_price(target.asset_code)
-                        if price and price > 0:
-                            try:
-                                history = self._market.get_fund_history(
-                                    target.asset_code,
-                                    start_date=date.today().replace(
-                                        month=max(1, date.today().month - 3)
-                                    ),
-                                    end_date=date.today(),
-                                )
-                            except Exception:
-                                history = []
-                            ctx = SignalContext(
-                                asset_code=target.asset_code,
-                                current_price=price,
-                                price_history=history,
-                                policy_rate=self._market.get_policy_rate(),
-                                inflation_rate=0.32,
-                                asset_type=target.asset_type,
-                            )
-                            contexts.append(ctx)
-                    except Exception as e:
-                        logger.warning(
-                            f"Could not build context for target {target.asset_code}: {e}"
-                        )
-
-            new_signals = []
-            if contexts:
-                new_signals = self._signal_engine.evaluate(contexts)
-
-            active_ipos = self._market.get_active_ipos()
-            held_asset_codes = {h.asset_code for h in holdings}
-            unheld_active_ipos = [
-                ipo for ipo in active_ipos if ipo["asset_code"] not in held_asset_codes
-            ]
-            current_regime = self._signal_engine.evaluate_market_regime()
-            ipo_signals = self._signal_engine.evaluate_ipos(
-                unheld_active_ipos, market_regime=current_regime
-            )
-
+            contexts = self._build_holding_contexts(holdings)
+            new_signals = self._signal_engine.evaluate(contexts) if contexts else []
+            ipo_signals = self._evaluate_ipo_signals(holdings)
             all_new_signals = new_signals + ipo_signals
 
             if all_new_signals:
                 logger.info(f"Generated {len(all_new_signals)} new signal(s)")
                 for signal in all_new_signals:
+                    alert_key = f"signal_{signal.asset_code}_{signal.signal_type.value}_{date.today().isoformat()}"
+                    if not self._should_send_alert(alert_key):
+                        continue
                     try:
                         self._notification.send_signal_alert(signal)
                         logger.info(
@@ -192,65 +284,7 @@ class MediciScheduler:
             else:
                 logger.info("No new signals generated.")
 
-            # Check for Regime Shifts
-            try:
-                price_histories = {}
-                for holding in holdings:
-                    try:
-                        hist = self._market.get_fund_history(
-                            holding.asset_code,
-                            start_date=date.today().replace(
-                                month=max(1, date.today().month - 3)
-                            ),
-                            end_date=date.today(),
-                        )
-                        if hist:
-                            price_histories[holding.asset_code] = hist
-                    except Exception:
-                        pass
-
-                # Fetch TIE as well to ensure trend proxy exists
-                if "TIE" not in price_histories:
-                    try:
-                        tie_hist = self._market.get_fund_history(
-                            "TIE",
-                            start_date=date.today().replace(
-                                month=max(1, date.today().month - 3)
-                            ),
-                            end_date=date.today(),
-                        )
-                        if tie_hist:
-                            price_histories["TIE"] = tie_hist
-                    except Exception:
-                        pass
-
-                market_data = {
-                    "price_histories": price_histories,
-                    "policy_rate": self._market.get_policy_rate(),
-                    "inflation": 0.32,
-                }
-                new_regime = self._regime_detector.detect_regime(market_data)
-            except Exception as e:
-                logger.warning(f"Advanced regime detection failed: {e}")
-                new_regime = self._signal_engine.evaluate_market_regime()
-
-            current_regime = self._config.portfolio.active_regime
-
-            if new_regime != current_regime:
-                logger.info(
-                    f"Regime shift detected: {current_regime.value} -> {new_regime.value}"
-                )
-                self._config.portfolio.active_regime = new_regime
-                from src.core.config import save_config
-
-                save_config(self._config, CONFIG_PATH)
-
-                self._notification.send_system_alert(
-                    "Market Regime Shift Detected",
-                    f"The market regime has automatically shifted from {current_regime.value} to {new_regime.value} "
-                    f"based on active technical and macro signals.\n\n"
-                    f"Target allocations have been updated. The rebalancer will evaluate drift at the next scheduled check.",
-                )
+            self._detect_and_handle_regime_shift(holdings)
 
         except Exception as e:
             logger.error(f"Signal evaluation failed: {e}")
@@ -266,8 +300,8 @@ class MediciScheduler:
             )
             return
 
-        # Only run during market hours (09:30 - 18:30) on weekdays
-        now = datetime.now()
+        # Only run during market hours (09:30 - 18:30 TRT) on weekdays
+        now = datetime.now(TRT)
         if now.weekday() >= 5:
             return
         current_minute = now.hour * 60 + now.minute
@@ -309,6 +343,9 @@ class MediciScheduler:
                     f"KAP disclosures triggered {len(triggered_discs)} alert(s)!"
                 )
                 for disc in triggered_discs:
+                    alert_key = f"kap_{disc.stock_code}_{disc.disclosure_index}"
+                    if not self._should_send_alert(alert_key):
+                        continue
                     try:
                         self._notification.send_kap_alert(disc)
                         logger.info(
@@ -352,6 +389,7 @@ class MediciScheduler:
             if self._rebalancer.needs_rebalance(summary):
                 rebalance_orders = self._rebalancer.generate_rebalance_orders(summary)
                 if rebalance_orders:
+                    from decimal import Decimal
                     from src.core.models import MarketRegime, Order
                     raw_orders = [
                         Order(
@@ -370,24 +408,26 @@ class MediciScheduler:
                     )
                     valid_orders = [o for o in filtered_orders if o.amount > Decimal("0")]
                     if valid_orders:
-                        order_text = "\n".join(
-                            f"  {o.action.value} {o.amount:.2f} TL of {o.asset_code} "
-                            f"({o.reason})"
-                            for o in valid_orders
-                        )
-                        self._notification.send_system_alert(
-                            "Rebalance Needed",
-                            f"Your portfolio has drifted beyond threshold.\n\n"
-                            f"Risk-evaluated suggested orders:\n{order_text}\n\n"
-                            f"Execute these trades via İşCep.",
-                        )
-                        logger.info(f"Rebalance alert sent with {len(valid_orders)} order(s).")
+                        alert_key = f"rebalance_{date.today().isoformat()}"
+                        if self._should_send_alert(alert_key):
+                            order_text = "\n".join(
+                                f"  {o.action.value} {o.amount:.2f} TL of {o.asset_code} "
+                                f"({o.reason})"
+                                for o in valid_orders
+                            )
+                            self._notification.send_system_alert(
+                                "Rebalance Needed",
+                                f"Your portfolio has drifted beyond threshold.\n\n"
+                                f"Risk-evaluated suggested orders:\n{order_text}\n\n"
+                                f"Execute these trades via İşCep.",
+                            )
+                            logger.info(f"Rebalance alert sent with {len(valid_orders)} order(s).")
             else:
                 logger.info("Portfolio within bounds, no rebalance needed.")
         except Exception as e:
             logger.error(f"Rebalance check failed: {e}")
 
-    def run_all(self) -> None:
+    def run_all(self, include_reports: bool = False) -> None:
         """Run all tasks once (for Task Scheduler single-shot mode)."""
         logger.info("=== Running all scheduled tasks ===")
         self.fetch_and_cache_prices()
@@ -395,6 +435,9 @@ class MediciScheduler:
         self.evaluate_signals()
         self.check_kap_disclosures()
         self.check_rebalance()
+        if include_reports:
+            self.send_daily_report()
+            self.send_weekly_report()
         logger.info("=== All tasks complete ===")
 
 
@@ -405,9 +448,8 @@ def main() -> None:
     scheduler = MediciScheduler(components)
 
     logger.info("Running in one-shot mode.")
-    scheduler.run_all()
-    if "--daily-report" in sys.argv:
-        scheduler.send_daily_report()
+    include_reports = "--daily-report" in sys.argv or "--with-reports" in sys.argv
+    scheduler.run_all(include_reports=include_reports)
 
     components["storage"].close()
     logger.info(
@@ -417,3 +459,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
