@@ -1,15 +1,34 @@
+"""
+Historical KAP Disclosure Sync & AI Analysis Script
+
+Batch parses raw KAP disclosures from data lake JSON files and runs Gemini AI sentiment
+and event classification analysis, persisting results to SQLite repository.
+"""
+
 import json
+import logging
 import os
+import sys
 import time
+import uuid
+from datetime import datetime
 
 from src.core.config import load_config
+from src.core.models import KAPDisclosure
 from src.market.adapters.kap_adapter import KAPAdapter
 from src.persistence.adapters.sqlite_adapter import SQLiteAdapter
 from src.signals.kap_analyzer import KAPAnalyzer
 
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
+)
+logger = logging.getLogger("SyncHistoricalKAPs")
 
-def run():
-    print("Geçmiş KAP analizi başlatılıyor...")
+
+def run() -> None:
+    logger.info("Geçmiş KAP analizi başlatılıyor...")
     config_path = os.path.join("config", "settings.json")
     config = load_config(config_path)
 
@@ -22,14 +41,14 @@ def run():
     # 1. Get existing indices from database
     existing = storage.get_kap_disclosures(limit=5000)
     existing_indices = {str(d.disclosure_index) for d in existing}
-    print(f"Veritabanında önceden analiz edilmiş KAP sayısı: {len(existing_indices)}")
+    logger.info(f"Veritabanında önceden analiz edilmiş KAP sayısı: {len(existing_indices)}")
 
     # 2. Load raw JSON from today's data lake
     date_str = time.strftime("%Y-%m-%d")
     raw_path = os.path.join("data", "raw", "kap", f"{date_str}.json")
     if not os.path.exists(raw_path):
-        print(f"Hata: {raw_path} bulunamadı!")
-        return
+        logger.error(f"Hata: {raw_path} bulunamadı!")
+        sys.exit(1)
 
     with open(raw_path, encoding="utf-8") as f:
         data = json.load(f)
@@ -43,21 +62,16 @@ def run():
             if raw_codes and raw_codes.strip():
                 to_analyze.append(item)
 
-    print(
+    logger.info(
         f"İçerisinde hisse kodu barındıran ve henüz ANALİZ EDİLMEMİŞ yeni KAP sayısı: {len(to_analyze)}"
     )
 
     if not to_analyze:
-        print("Tüm bildirimler zaten analiz edilmiş. İşlem tamamlandı.")
+        logger.info("Tüm bildirimler zaten analiz edilmiş. İşlem tamamlandı.")
         return
 
-    import uuid
-    from datetime import datetime
-
-    from src.core.models import KAPDisclosure
-
     # 4. Process each new disclosure with a 4-second delay to respect API rate limits
-    print("Tek tek analiz yapılıyor (Her işlem arası 4 saniye beklenecek)...")
+    logger.info("Tek tek analiz yapılıyor (Her işlem arası 4 saniye beklenecek)...")
     for i, item in enumerate(to_analyze):
         idx = int(item.get("disclosureIndex"))
         company_name = item.get("kapTitle") or item.get("memberTitle") or ""
@@ -67,7 +81,7 @@ def run():
         raw_codes = item.get("stockCodes") or ""
         stock_codes = [c.strip().upper() for c in raw_codes.split(",") if c.strip()]
 
-        print(
+        logger.info(
             f"[{i + 1}/{len(to_analyze)}] Analiz ediliyor: {idx} - {company_name[:20]}..."
         )
 
@@ -112,22 +126,23 @@ def run():
                     )
 
                     storage.save_kap_disclosure(disc)
-                    print(
+                    logger.info(
                         f"  --> Başarılı! (Etki: {disc.impact_score}, Tür: {disc.sentiment})"
                     )
                 else:
-                    print("  --> Atlandı: Analiz boş döndü.")
+                    logger.warning("  --> Atlandı: Analiz boş döndü.")
             else:
-                print("  --> Hata: KAP metni çekilemedi.")
+                logger.warning("  --> Hata: KAP metni çekilemedi.")
         except Exception as e:
-            print(f"  --> Hata oluştu: {e}")
+            logger.error(f"  --> Hata oluştu: {e}")
 
         # API Limit koruması için bekle (Son eleman değilse)
         if i < len(to_analyze) - 1:
             time.sleep(4)
 
-    print("\n--- TÜM GEÇMİŞ KAP BİLDİRİMLERİ BAŞARIYLA ANALİZ EDİLDİ ---")
+    logger.info("--- TÜM GEÇMİŞ KAP BİLDİRİMLERİ BAŞARIYLA ANALİZ EDİLDİ ---")
 
 
 if __name__ == "__main__":
     run()
+

@@ -206,6 +206,11 @@ def main() -> None:
     parser.add_argument(
         "--port", type=int, default=9222, help="Chrome CDP port (default: 9222)"
     )
+    parser.add_argument(
+        "--non-interactive",
+        action="store_true",
+        help="Bypass interactive Enter key prompt on completion",
+    )
     args = parser.parse_args()
 
     port = args.port
@@ -431,8 +436,9 @@ def main() -> None:
                 f"Çıkarılan İşlem/Hareket Sayısı: {len(structured_data['transactions'])}"
             )
 
-            print("\nTarayıcıyı kapatmak için Enter'a basın...")
-            input()
+            if not args.non_interactive:
+                print("\nTarayıcıyı kapatmak için Enter'a basın...")
+                input()
             browser.close()
 
         except Exception as e:

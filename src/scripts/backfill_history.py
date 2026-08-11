@@ -1,5 +1,14 @@
+"""
+Historical Portfolio Snapshot Backfiller
+
+Reconstructs daily portfolio valuation snapshots from transaction history and
+historical asset pricing data fetched from TEFAS and Yahoo Finance.
+"""
+
 import json
+import logging
 import os
+import pathlib
 import sqlite3
 import sys
 import time
@@ -8,16 +17,25 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
-# Add project root to sys.path
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__))))
+# Resolve project root path dynamically
+PROJECT_ROOT = pathlib.Path(__file__).resolve().parents[2]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.core.models import PortfolioSnapshot
 from src.persistence.adapters.sqlite_adapter import SQLiteAdapter
 
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
+)
+logger = logging.getLogger("BackfillHistory")
+
 try:
     from pytefas import Crawler
 except ImportError:
-    print("pytefas is not installed. Please install it.")
+    logger.error("pytefas is not installed. Please install it.")
     sys.exit(1)
 
 
@@ -40,19 +58,19 @@ def fetch_yahoo_history(symbol: str, start_ts: int, end_ts: int) -> dict[str, De
                     result[dt_str] = Decimal(str(close_prices[i]))
         return result
     except Exception as e:
-        print(f"Error fetching Yahoo data for {symbol}: {e}")
+        logger.warning(f"Error fetching Yahoo data for {symbol}: {e}")
         return {}
 
 
 def main() -> None:
-    db_path = os.path.join(os.path.dirname(__file__), "data", "medici.db")
+    db_path = PROJECT_ROOT / "data" / "medici.db"
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
 
     # 1. Get all trades
     trades = conn.execute("SELECT * FROM trades ORDER BY date ASC").fetchall()
     if not trades:
-        print("No trades found. Nothing to backfill.")
+        logger.info("No trades found. Nothing to backfill.")
         return
 
     start_date_str = trades[0]["date"][:10]
@@ -60,10 +78,10 @@ def main() -> None:
     end_date = date.today() - timedelta(days=1)
 
     if start_date > end_date:
-        print("First trade is today or in the future. Nothing to backfill.")
+        logger.info("First trade is today or in the future. Nothing to backfill.")
         return
 
-    print(f"Backfilling from {start_date} to {end_date}")
+    logger.info(f"Backfilling from {start_date} to {end_date}")
 
     # Extract unique assets and their types
     assets: dict[str, str] = {}
@@ -85,13 +103,13 @@ def main() -> None:
         if len(code) == 3 and code not in ("GLD", "USD", "EUR")
     ]
     if tefas_funds:
-        print("Fetching TEFAS history...")
+        logger.info("Fetching TEFAS history...")
         crawler = Crawler()
         start_date_str_tefas = start_date.strftime("%Y-%m-%d")
         end_date_str_tefas = end_date.strftime("%Y-%m-%d")
 
         for fund in tefas_funds:
-            print(f"  - {fund}")
+            logger.info(f"  - {fund}")
             try:
                 history = crawler.fetch(
                     start=start_date_str_tefas,
@@ -103,7 +121,7 @@ def main() -> None:
                     d_str = row["date"]
                     historical_prices[d_str][fund] = Decimal(str(row["price"]))
             except Exception as e:
-                print(f"Failed to fetch TEFAS for {fund}: {e}")
+                logger.warning(f"Failed to fetch TEFAS for {fund}: {e}")
             time.sleep(1)
 
     # Yahoo Data
@@ -114,7 +132,7 @@ def main() -> None:
         datetime(end_date.year, end_date.month, end_date.day, 23, 59, 59).timestamp()
     )
 
-    print("Fetching Yahoo history...")
+    logger.info("Fetching Yahoo history...")
     usd_try_history = fetch_yahoo_history("TRY=X", start_ts, end_ts)
     gold_oz_history = fetch_yahoo_history("GC=F", start_ts, end_ts)
 
@@ -125,7 +143,7 @@ def main() -> None:
     ]
     stock_histories: dict[str, dict[str, Decimal]] = {}
     for stock in stocks:
-        print(f"  - {stock}.IS")
+        logger.info(f"  - {stock}.IS")
         stock_histories[stock] = fetch_yahoo_history(f"{stock}.IS", start_ts, end_ts)
 
     # 3. Simulate Day by Day BACKWARDS
@@ -145,7 +163,7 @@ def main() -> None:
     )
     conn.commit()
 
-    adapter = SQLiteAdapter(db_path)
+    adapter = SQLiteAdapter(str(db_path))
 
     # First, reverse trades that happened TODAY to find the state at the end of `end_date` (yesterday)
     today_str = date.today().strftime("%Y-%m-%d")
@@ -243,10 +261,11 @@ def main() -> None:
     snapshots_to_save.reverse()
     for snap in snapshots_to_save:
         adapter.save_portfolio_snapshot(snap)
-        print(f"Saved snapshot for {snap.timestamp.date()}: {snap.total_value} TL")
+        logger.info(f"Saved snapshot for {snap.timestamp.date()}: {snap.total_value} TL")
 
-    print("Backfill complete.")
+    logger.info("Backfill complete.")
 
 
 if __name__ == "__main__":
     main()
+
