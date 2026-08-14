@@ -10,8 +10,7 @@ logger = logging.getLogger(__name__)
 try:
     import redis
 except ImportError:
-    redis_client: typing.Any = None
-import typing
+    redis_client: Any = None
 
 
 class MarketCache:

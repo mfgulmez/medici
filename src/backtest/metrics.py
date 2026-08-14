@@ -1,8 +1,8 @@
-import numpy.typing as npt
-from typing import Any
 import typing
+from typing import Any
 
 import numpy as np
+import numpy.typing as npt
 
 
 class PerformanceMetrics:

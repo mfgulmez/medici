@@ -1,12 +1,12 @@
-import numpy.typing as npt
-from typing import Any
 import hashlib
 import logging
 import queue
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from typing import Any
 
 import numpy as np
+import numpy.typing as npt
 
 from src.backtest.data_loader import HistoricalDataLoader
 from src.backtest.metrics import PerformanceMetrics

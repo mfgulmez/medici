@@ -1,5 +1,3 @@
-import numpy.typing as npt
-from typing import Any
 import copy
 import logging
 from datetime import date
@@ -7,6 +5,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
+import numpy.typing as npt
 
 if TYPE_CHECKING:
     from src.backtest.data_loader import HistoricalDataLoader

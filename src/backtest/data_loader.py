@@ -6,11 +6,11 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from src.core.models import PricePoint
+from src.core.resilience import sqlite_retry
 from src.market.adapters.bist_adapter import BISTAdapter
 from src.market.adapters.gold_adapter import GoldAdapter
 from src.market.adapters.tcmb_adapter import TCMBAdapter
 from src.market.adapters.tefas_adapter import TEFASAdapter
-from src.persistence.adapters.sqlite_adapter import sqlite_retry  # type: ignore[attr-defined]
 
 logger = logging.getLogger(__name__)
 

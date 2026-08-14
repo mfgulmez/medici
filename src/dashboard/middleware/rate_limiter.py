@@ -8,8 +8,7 @@ logger = logging.getLogger(__name__)
 try:
     import redis
 except ImportError:
-    redis_client: typing.Any = None
-import typing
+    redis_client: Any = None
 
 
 class RedisRateLimiter:
@@ -65,7 +64,7 @@ class RedisRateLimiter:
     def is_rate_limited(self, client_ip: str, path: str) -> bool:
         """Check if request exceeds rate limit for heavy endpoints."""
         if path not in self.HEAVY_PATHS or not client_ip:
-            return bool(False)
+            return False
 
         key = f"ratelimit:{client_ip}:{path}"
         now = time.time()
@@ -93,6 +92,6 @@ class RedisRateLimiter:
         ]
         self._local_limits[local_key] = attempts
         if len(attempts) >= self.max_requests:
-            return bool(True)
+            return True
         self._local_limits[local_key].append(now)
-        return bool(False)
+        return False
