@@ -24,7 +24,8 @@ _scheduler_instance: MediciScheduler | None = None
 def get_scheduler(ctx: dict[str, Any] | None = None) -> MediciScheduler:
     global _components, _scheduler_instance
     if ctx is not None and "scheduler" in ctx:
-        return ctx["scheduler"]
+        import typing
+        return typing.cast(MediciScheduler, ctx["scheduler"])
 
     if _scheduler_instance is None:
         config = load_config(CONFIG_PATH)

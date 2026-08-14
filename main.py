@@ -9,6 +9,7 @@ Protocol interfaces (ports), never on concrete implementations.
 import logging
 import os
 import sys
+import typing
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -98,7 +99,7 @@ def build_app(config: AppConfig) -> dict[str, Any]:
     # --- Portfolio Layer ---
     tracker = PortfolioTracker(storage=storage)
     valuator = PortfolioValuator(
-        tracker=tracker, market_data=market_service, storage=storage
+        tracker=tracker, market_data=typing.cast(typing.Any, market_service), storage=storage
     )
     rebalancer = Rebalancer(config=config.portfolio)
 

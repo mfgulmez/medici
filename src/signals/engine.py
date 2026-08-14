@@ -112,9 +112,9 @@ class SignalEngine:
             candidates = []
 
             for rule in self._rules:
-                if getattr(rule, "is_emergency", False) or getattr(
-                    rule, "__class__", None
-                ).__name__ == "VolatilityRule":
+                if rule is not None and (getattr(rule, "is_emergency", False) or getattr(
+                    getattr(rule, "__class__", None), "__name__", ""
+                ) == "VolatilityRule"):
                     sig = rule.evaluate(ctx)
                     if sig is not None:
                         candidates.append(sig)
@@ -125,9 +125,9 @@ class SignalEngine:
 
             # Pass 2: Evaluate remaining standard entry rules
             for rule in self._rules:
-                if getattr(rule, "is_emergency", False) or getattr(
-                    rule, "__class__", None
-                ).__name__ == "VolatilityRule":
+                if rule is not None and (getattr(rule, "is_emergency", False) or getattr(
+                    getattr(rule, "__class__", None), "__name__", ""
+                ) == "VolatilityRule"):
                     continue
                 if getattr(rule, "suppress_on_high_volatility", False) and effective_high_vol:
                     continue

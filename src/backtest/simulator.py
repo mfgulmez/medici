@@ -93,7 +93,7 @@ class MockStorage(StoragePort):
     def save_pending_trade(self, trade: Any) -> None:
         self.pending_trades.append(trade)
 
-    def get_pending_trades(self) -> list[Any]:
+    def get_pending_trades(self, include_rejected: bool = False) -> list[Any]:
         return [
             t for t in self.pending_trades if getattr(t, "status", "pending") == "pending"
         ]
@@ -184,6 +184,13 @@ class MockMarketService(MarketDataService, MarketDataPort):
     A time-machine market service that returns data as of a simulated date.
     """
 
+    def get_exchange_rate_history(self, currency: str, start: typing.Any, end: typing.Any) -> list[typing.Any]: return []
+    def get_gold_history(self, start: typing.Any, end: typing.Any) -> list[typing.Any]: return []
+    def get_stock_history(self, symbol: str, start: typing.Any, end: typing.Any) -> list[typing.Any]: return []
+    def get_all_exchange_rates(self, date: typing.Any = None) -> dict[str, Decimal]: return {}
+    def get_all_fund_prices(self, date: typing.Any = None) -> dict[str, Decimal]: return {}
+    _xml_cache: typing.Any = None
+
     def __init__(self, data_loader: HistoricalDataLoader):
         self.data_loader = data_loader
         self.current_date: date = date.today()
@@ -239,7 +246,7 @@ class MockMarketService(MarketDataService, MarketDataPort):
                 history.append(PricePoint(date=d, price=p, high=p, low=p))
         return history
 
-    def get_fund_history(self, fund_code: str, start_date: date, end_date: date) -> list[PricePoint]:
+    def get_fund_history(self, fund_code: str, start_date: date, end_date: date, kind: str | None = None) -> list[PricePoint]:
         # Implement enough for the interface
         return self.get_price_history(fund_code, 30)
 

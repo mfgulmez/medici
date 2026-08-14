@@ -54,7 +54,7 @@ async def get_portfolio(
             total_cost=str(summary.total_cost),
             total_return=str(summary.total_return),
             total_return_pct=summary.total_return_pct,
-            holdings=holdings,
+            holdings=typing.cast(list[typing.Any], holdings),
             allocation=summary.allocation,
             cash_balance=str(summary.cash_balance),
             pending_cash=str(getattr(summary, "pending_cash", Decimal("0"))),

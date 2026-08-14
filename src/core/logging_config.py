@@ -62,8 +62,9 @@ def configure_logging(level: int = logging.INFO) -> None:
     """Configures system-wide logging with formatters and credential security filters."""
     if sys.platform == "win32":
         try:
-            sys.stdout.reconfigure(encoding="utf-8")
-            sys.stderr.reconfigure(encoding="utf-8")
+            import typing
+            typing.cast(typing.Any, sys.stdout).reconfigure(encoding="utf-8")
+            typing.cast(typing.Any, sys.stderr).reconfigure(encoding="utf-8")
         except AttributeError:
             pass
 

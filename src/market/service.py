@@ -74,7 +74,7 @@ class MarketDataService:
         if date is None:
             bulk_funds = self.cache.get("tefas_all_funds")
             if bulk_funds and fund_code in bulk_funds:
-                p_val = Decimal(str(bulk_funds[fund_code]["price"]))
+                p_val = Decimal(str(typing.cast(typing.Any, bulk_funds)[fund_code]["price"]))
                 if p_val > 0:
                     self.cache.set(cache_key, p_val)
                     return p_val
@@ -103,7 +103,7 @@ class MarketDataService:
             try:
                 stored_price = self.storage.get_latest_price(fund_code)
                 if stored_price and stored_price > 0:
-                    return stored_price
+                    return Decimal(str(stored_price))
             except Exception:
                 pass
 
@@ -145,9 +145,7 @@ class MarketDataService:
 
             sig = inspect.signature(self.tefas.get_fund_history)
             if "kind" in sig.parameters:
-                return self.tefas.get_fund_history(
-                    fund_code, start_date, end_date, kind=kind
-                )
+                return typing.cast(list[typing.Any], typing.cast(typing.Any, self.tefas).get_fund_history(fund_code, start_date, end_date, kind=kind))
             return self.tefas.get_fund_history(fund_code, start_date, end_date)
         return []
 
@@ -223,8 +221,10 @@ class MarketDataService:
             self.cache.set("tefas_all_funds", funds, ttl=900)
             # Also seed individual fund caches for get_fund_price() fast path
             for code, info in funds.items():
-                if info["price"] and info["price"] > 0:
-                    self.cache.set(f"fund_{code}_latest", info["price"])
+                info_dict = typing.cast(dict[str, typing.Any], info)
+                if info_dict.get("price") and info_dict["price"] > 0:
+                    self.cache.set(f"fund_{code}_latest", info_dict["price"])
+                    
             return ("tefas", len(funds))
 
         with ThreadPoolExecutor(max_workers=2) as executor:

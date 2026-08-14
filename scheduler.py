@@ -187,9 +187,10 @@ class MediciScheduler:
                 ipo for ipo in active_ipos if ipo.get("asset_code") not in held_asset_codes
             ]
             current_regime = self._signal_engine.evaluate_market_regime()
-            return self._signal_engine.evaluate_ipos(
+            import typing
+            return typing.cast(list[typing.Any], self._signal_engine.evaluate_ipos(
                 unheld_active_ipos, market_regime=current_regime
-            )
+            ))
         except Exception as e:
             logger.warning(f"IPO evaluation failed: {e}")
             return []

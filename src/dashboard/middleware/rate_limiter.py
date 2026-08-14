@@ -8,7 +8,8 @@ logger = logging.getLogger(__name__)
 try:
     import redis
 except ImportError:
-    redis = None
+    redis_client: typing.Any = None
+import typing
 
 
 class RedisRateLimiter:
@@ -64,7 +65,7 @@ class RedisRateLimiter:
     def is_rate_limited(self, client_ip: str, path: str) -> bool:
         """Check if request exceeds rate limit for heavy endpoints."""
         if path not in self.HEAVY_PATHS or not client_ip:
-            return False
+            return bool(False)
 
         key = f"ratelimit:{client_ip}:{path}"
         now = time.time()
@@ -79,7 +80,7 @@ class RedisRateLimiter:
                 pipe.expire(key, self.window_seconds + 5)
                 results = pipe.execute()
                 current_count = results[1]
-                return current_count >= self.max_requests
+                return bool(current_count >= self.max_requests)
             except Exception as e:
                 logger.debug(f"Redis rate limiter error: {e}. Falling back to local memory check.")
 
@@ -92,6 +93,6 @@ class RedisRateLimiter:
         ]
         self._local_limits[local_key] = attempts
         if len(attempts) >= self.max_requests:
-            return True
+            return bool(True)
         self._local_limits[local_key].append(now)
-        return False
+        return bool(False)

@@ -1,3 +1,5 @@
+import numpy.typing as npt
+from typing import Any
 import copy
 import logging
 from datetime import date
@@ -71,7 +73,7 @@ class MonteCarloValidator:
         self.seed = seed
         self._rng = np.random.RandomState(seed)
 
-    def _extract_daily_returns(self, res: BacktestResult) -> np.ndarray:
+    def _extract_daily_returns(self, res: BacktestResult) -> npt.NDArray[Any]:
         if not res.daily_snapshots or len(res.daily_snapshots) < 2:
             return np.array([])
 

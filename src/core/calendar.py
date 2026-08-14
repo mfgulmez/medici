@@ -90,8 +90,9 @@ def add_business_days(
     start_dt: date | datetime, num_days: int
 ) -> date | datetime:
     """Add N business days to a date, skipping weekends and official Turkish holidays."""
+    
     is_datetime = isinstance(start_dt, datetime)
-    current = start_dt.date() if is_datetime else start_dt
+    current = start_dt.date() if isinstance(start_dt, datetime) else start_dt
     added = 0
 
     while added < num_days:

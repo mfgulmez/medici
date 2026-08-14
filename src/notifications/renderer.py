@@ -17,7 +17,8 @@ class TemplateRenderer:
             autoescape=select_autoescape(["html"]),
         )
 
-    def render_template(self, template_name: str, **context) -> str:
+    import typing
+    def render_template(self, template_name: str, **context: typing.Any) -> str:
         """Render a Jinja2 HTML template with the given context."""
         template = self._env.get_template(template_name)
         if "now" not in context:

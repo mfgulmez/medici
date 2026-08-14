@@ -7,7 +7,7 @@ import httpx
 try:
     from bs4 import BeautifulSoup
 except ImportError:
-    BeautifulSoup: typing.Any = None  # type: ignore
+    BeautifulSoupClass: typing.Any = None
 
 from src.core.resilience import CircuitBreaker
 

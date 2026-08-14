@@ -1,3 +1,5 @@
+import numpy.typing as npt
+from typing import Any
 import typing
 
 import numpy as np
@@ -17,7 +19,7 @@ class PerformanceMetrics:
 
     @staticmethod
     def sharpe_ratio(
-        returns: np.ndarray, risk_free_rate: float, periods: int = 252
+        returns: npt.NDArray[Any], risk_free_rate: float, periods: int = 252
     ) -> float:
         """
         Annualized Sharpe Ratio: (mean(excess_returns) / std(excess_returns)) * sqrt(periods)
@@ -37,7 +39,7 @@ class PerformanceMetrics:
 
     @staticmethod
     def sortino_ratio(
-        returns: np.ndarray, risk_free_rate: float, periods: int = 252
+        returns: npt.NDArray[Any], risk_free_rate: float, periods: int = 252
     ) -> float:
         """
         Annualized Sortino Ratio: Uses downside deviation only.
@@ -68,7 +70,7 @@ class PerformanceMetrics:
         return float(annualized_return / max_drawdown)
 
     @staticmethod
-    def max_drawdown(equity_curve: np.ndarray) -> dict[typing.Any, typing.Any]:
+    def max_drawdown(equity_curve: npt.NDArray[Any]) -> dict[typing.Any, typing.Any]:
         """
         Calculate maximum drawdown and its duration.
         """
@@ -136,8 +138,8 @@ class PerformanceMetrics:
 
     @staticmethod
     def alpha_beta(
-        returns: np.ndarray,
-        benchmark_returns: np.ndarray,
+        returns: npt.NDArray[Any],
+        benchmark_returns: npt.NDArray[Any],
         risk_free_rate: float,
         periods: int = 252,
     ) -> dict[typing.Any, typing.Any]:
@@ -180,7 +182,7 @@ class PerformanceMetrics:
         }
 
     @staticmethod
-    def information_ratio(returns: np.ndarray, benchmark_returns: np.ndarray) -> float:
+    def information_ratio(returns: npt.NDArray[Any], benchmark_returns: npt.NDArray[Any]) -> float:
         """
         Information Ratio: mean(active_returns) / std(active_returns)
         """
@@ -205,7 +207,7 @@ class PerformanceMetrics:
 
     @staticmethod
     def tracking_error(
-        returns: np.ndarray, benchmark_returns: np.ndarray, periods: int = 252
+        returns: npt.NDArray[Any], benchmark_returns: npt.NDArray[Any], periods: int = 252
     ) -> float:
         """
         Tracking Error: Annualized std of active returns
@@ -231,7 +233,7 @@ class PerformanceMetrics:
 
     @staticmethod
     def value_at_risk(
-        returns: np.ndarray, confidence: float = 0.95, method: str = "historical"
+        returns: npt.NDArray[Any], confidence: float = 0.95, method: str = "historical"
     ) -> float:
         """
         Calculate Value at Risk (VaR).
@@ -255,7 +257,7 @@ class PerformanceMetrics:
         return 0.0
 
     @staticmethod
-    def conditional_var(returns: np.ndarray, confidence: float = 0.95) -> float:
+    def conditional_var(returns: npt.NDArray[Any], confidence: float = 0.95) -> float:
         """
         Expected Shortfall (CVaR): mean of returns below VaR threshold.
         """
@@ -275,7 +277,7 @@ class PerformanceMetrics:
         return float(-np.mean(tail_returns))
 
     @staticmethod
-    def omega_ratio(returns: np.ndarray, threshold: float = 0.0) -> float:
+    def omega_ratio(returns: npt.NDArray[Any], threshold: float = 0.0) -> float:
         """
         Omega Ratio: Sum of returns above threshold / sum of returns below threshold
         """
@@ -390,11 +392,11 @@ class PerformanceMetrics:
 
     @staticmethod
     def rolling_sharpe(
-        returns: np.ndarray,
+        returns: npt.NDArray[Any],
         risk_free_rate: float = 0.425,
         window: int = 63,
         periods: int = 252,
-    ) -> np.ndarray:
+    ) -> npt.NDArray[Any]:
         """
         Calculate rolling annualized Sharpe ratio series.
         Window defaults to 63 trading days (~3 months).
@@ -417,8 +419,8 @@ class PerformanceMetrics:
 
     @staticmethod
     def rolling_beta(
-        returns: np.ndarray, benchmark_returns: np.ndarray, window: int = 63
-    ) -> np.ndarray:
+        returns: npt.NDArray[Any], benchmark_returns: npt.NDArray[Any], window: int = 63
+    ) -> npt.NDArray[Any]:
         """
         Calculate rolling Beta relative to benchmark.
         Window defaults to 63 trading days.
@@ -443,7 +445,7 @@ class PerformanceMetrics:
         return rolling_res
 
     @staticmethod
-    def rolling_drawdown(equity_curve: np.ndarray) -> np.ndarray:
+    def rolling_drawdown(equity_curve: npt.NDArray[Any]) -> npt.NDArray[Any]:
         """
         Calculate instantaneous drawdown percentage series for underwater charts.
         Returns array of negative percentage values (e.g., -5.2 for -5.2% DD).
@@ -459,7 +461,7 @@ class PerformanceMetrics:
         return dd_pct
 
     @staticmethod
-    def return_distribution(returns: np.ndarray) -> dict[str, float]:
+    def return_distribution(returns: npt.NDArray[Any]) -> dict[str, float]:
         """
         Calculate return distribution statistics (skewness, kurtosis, percentiles, std).
         """
@@ -544,9 +546,9 @@ class PerformanceMetrics:
 
     @staticmethod
     def calculate_all(
-        returns: np.ndarray,
-        equity_curve: np.ndarray,
-        benchmark_returns: np.ndarray,
+        returns: npt.NDArray[Any],
+        equity_curve: npt.NDArray[Any],
+        benchmark_returns: npt.NDArray[Any],
         trade_pnls: list[float],
         risk_free_rate: float,
     ) -> dict[typing.Any, typing.Any]:

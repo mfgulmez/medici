@@ -36,9 +36,9 @@ class EmailAdapter:
         """Send a plain text alert email."""
         msg = MIMEText(body, "plain", "utf-8")
         full_subject = f"[Medici Alert] {subject}"
-        msg["Subject"] = Header(full_subject, "utf-8")
-        msg["From"] = self._from
-        msg["To"] = self._to
+        msg["Subject"] = str(Header(full_subject, "utf-8"))
+        msg["From"] = str(self._from)
+        msg["To"] = str(self._to)
         self._send(msg)
 
     def send_report(
@@ -47,9 +47,9 @@ class EmailAdapter:
         """Send an HTML report email with plain-text alternative fallback (RFC 2046)."""
         msg = MIMEMultipart("alternative")
         full_subject = f"[Medici Report] {subject}"
-        msg["Subject"] = Header(full_subject, "utf-8")
-        msg["From"] = self._from
-        msg["To"] = self._to
+        msg["Subject"] = str(Header(full_subject, "utf-8"))
+        msg["From"] = str(self._from)
+        msg["To"] = str(self._to)
 
         # Generate plain text alternative if not explicitly provided
         plain_body = plain_text_body or TemplateRenderer.html_to_plain_text(html_body)

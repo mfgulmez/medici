@@ -340,7 +340,7 @@ class StrategyOptimizer:
         all_results = []
 
         def optuna_objective(trial: optuna.Trial) -> float:
-            param_dict = {}
+            param_dict: dict[str, typing.Any] = {}
             for k, v_list in filtered_param_grid.items():
                 if all(isinstance(x, int) for x in v_list):
                     param_dict[k] = trial.suggest_int(k, min(v_list), max(v_list))
@@ -378,7 +378,8 @@ class StrategyOptimizer:
 
         exec_time = time.time() - start_time
         
-        all_results_sorted = sorted(all_results, key=lambda x: x["score"], reverse=True)
+        import typing
+        all_results_sorted = sorted(all_results, key=lambda x: float(typing.cast(typing.Any, x).get("score", 0.0)), reverse=True)
         top_candidates = all_results_sorted[:5]
 
         return OptimizationResult(

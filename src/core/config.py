@@ -19,7 +19,7 @@ def default_regime_targets() -> dict[MarketRegime, list[AllocationTarget]]:
                 max_weight=0.20,
                 buy_valor_days=0,
                 sell_valor_days=0,
-                stopaj_rate=0.10,
+                stopaj_rate=Decimal("0.10"),
             ),
             AllocationTarget(
                 asset_code="TTE",
@@ -29,7 +29,7 @@ def default_regime_targets() -> dict[MarketRegime, list[AllocationTarget]]:
                 max_weight=0.35,
                 buy_valor_days=1,
                 sell_valor_days=2,
-                stopaj_rate=0.0,
+                stopaj_rate=Decimal("0.0"),
             ),
             AllocationTarget(
                 asset_code="YAY",
@@ -39,7 +39,7 @@ def default_regime_targets() -> dict[MarketRegime, list[AllocationTarget]]:
                 max_weight=0.35,
                 buy_valor_days=1,
                 sell_valor_days=3,
-                stopaj_rate=0.10,
+                stopaj_rate=Decimal("0.10"),
             ),
             AllocationTarget(
                 asset_code="TIE",
@@ -49,7 +49,7 @@ def default_regime_targets() -> dict[MarketRegime, list[AllocationTarget]]:
                 max_weight=0.30,
                 buy_valor_days=1,
                 sell_valor_days=2,
-                stopaj_rate=0.0,
+                stopaj_rate=Decimal("0.0"),
             ),
             AllocationTarget(
                 asset_code="IPO_FUND",
@@ -59,7 +59,7 @@ def default_regime_targets() -> dict[MarketRegime, list[AllocationTarget]]:
                 max_weight=0.25,
                 buy_valor_days=0,
                 sell_valor_days=0,
-                stopaj_rate=0.0,
+                stopaj_rate=Decimal("0.0"),
             ),
         ],
         MarketRegime.NEUTRAL: [
@@ -71,7 +71,7 @@ def default_regime_targets() -> dict[MarketRegime, list[AllocationTarget]]:
                 max_weight=0.40,
                 buy_valor_days=0,
                 sell_valor_days=0,
-                stopaj_rate=0.10,
+                stopaj_rate=Decimal("0.10"),
             ),
             AllocationTarget(
                 asset_code="TIE",
@@ -81,7 +81,7 @@ def default_regime_targets() -> dict[MarketRegime, list[AllocationTarget]]:
                 max_weight=0.40,
                 buy_valor_days=1,
                 sell_valor_days=2,
-                stopaj_rate=0.0,
+                stopaj_rate=Decimal("0.0"),
             ),
             AllocationTarget(
                 asset_code="AFA",
@@ -91,7 +91,7 @@ def default_regime_targets() -> dict[MarketRegime, list[AllocationTarget]]:
                 max_weight=0.30,
                 buy_valor_days=1,
                 sell_valor_days=3,
-                stopaj_rate=0.10,
+                stopaj_rate=Decimal("0.10"),
             ),
             AllocationTarget(
                 asset_code="GLD",
@@ -101,7 +101,7 @@ def default_regime_targets() -> dict[MarketRegime, list[AllocationTarget]]:
                 max_weight=0.15,
                 buy_valor_days=0,
                 sell_valor_days=0,
-                stopaj_rate=0.002,
+                stopaj_rate=Decimal("0.002"),
             ),
             AllocationTarget(
                 asset_code="IPO_FUND",
@@ -111,7 +111,7 @@ def default_regime_targets() -> dict[MarketRegime, list[AllocationTarget]]:
                 max_weight=0.20,
                 buy_valor_days=0,
                 sell_valor_days=0,
-                stopaj_rate=0.0,
+                stopaj_rate=Decimal("0.0"),
             ),
         ],
         MarketRegime.BEAR: [
@@ -123,7 +123,7 @@ def default_regime_targets() -> dict[MarketRegime, list[AllocationTarget]]:
                 max_weight=0.60,
                 buy_valor_days=0,
                 sell_valor_days=0,
-                stopaj_rate=0.10,
+                stopaj_rate=Decimal("0.10"),
             ),
             AllocationTarget(
                 asset_code="AYA",
@@ -133,7 +133,7 @@ def default_regime_targets() -> dict[MarketRegime, list[AllocationTarget]]:
                 max_weight=0.25,
                 buy_valor_days=1,
                 sell_valor_days=2,
-                stopaj_rate=0.0,
+                stopaj_rate=Decimal("0.0"),
             ),
             AllocationTarget(
                 asset_code="IPV",
@@ -143,7 +143,7 @@ def default_regime_targets() -> dict[MarketRegime, list[AllocationTarget]]:
                 max_weight=0.25,
                 buy_valor_days=1,
                 sell_valor_days=1,
-                stopaj_rate=0.10,
+                stopaj_rate=Decimal("0.10"),
             ),
             AllocationTarget(
                 asset_code="GLD",
@@ -153,7 +153,7 @@ def default_regime_targets() -> dict[MarketRegime, list[AllocationTarget]]:
                 max_weight=0.25,
                 buy_valor_days=0,
                 sell_valor_days=0,
-                stopaj_rate=0.002,
+                stopaj_rate=Decimal("0.002"),
             ),
             AllocationTarget(
                 asset_code="IPO_FUND",
@@ -163,7 +163,7 @@ def default_regime_targets() -> dict[MarketRegime, list[AllocationTarget]]:
                 max_weight=0.10,
                 buy_valor_days=0,
                 sell_valor_days=0,
-                stopaj_rate=0.0,
+                stopaj_rate=Decimal("0.0"),
             ),
         ],
     }

@@ -103,7 +103,7 @@ class SyncCoordinator:
             local_cash = Decimal(str(self.storage.get_cash_balance()))
             local_trades = self.storage.get_trades()
             try:
-                pending_trades = self.storage.get_pending_trades(include_rejected=True) or []
+                pending_trades = self.storage.get_pending_trades(include_rejected=True)  # Still need ignore if port gets imported weirdly, let's see or []
             except TypeError:
                 pending_trades = self.storage.get_pending_trades() or []
         except Exception as e:
@@ -314,7 +314,7 @@ class SyncCoordinator:
             local_cash = Decimal(str(self.storage.get_cash_balance()))
             local_trades = self.storage.get_trades()
             try:
-                pending_trades = self.storage.get_pending_trades(include_rejected=True) or []
+                pending_trades = self.storage.get_pending_trades(include_rejected=True)  # Still need ignore if port gets imported weirdly, let's see or []
             except TypeError:
                 pending_trades = self.storage.get_pending_trades() or []
         except Exception as e:

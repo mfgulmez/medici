@@ -345,10 +345,10 @@ def create_app(api_router: Any, market_service: Any = None, startup_callback: An
                 response.headers[header] = value
             return response
 
-        response = RedirectResponse(url="/login", status_code=302)
+        redirect_response = RedirectResponse(url="/login", status_code=302)
         for header, value in SECURITY_HEADERS.items():
-            response.headers[header] = value
-        return response
+            redirect_response.headers[header] = value
+        return redirect_response
 
     @app.get("/login")
     async def login_page(request: Request) -> Any:

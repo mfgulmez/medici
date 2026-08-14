@@ -1,3 +1,5 @@
+import numpy.typing as npt
+from typing import Any
 import hashlib
 import logging
 import queue
@@ -628,7 +630,7 @@ class BacktestEngine:
 
         # Compute SHA-256 hash of historical price data matrix for auditability
         try:
-            ds_str = str(sorted(self.data_loader.prices_by_code.items()))
+            ds_str = str(sorted(self.data_loader.price_history.items()))
             dataset_hash = hashlib.sha256(ds_str.encode("utf-8")).hexdigest()[:16]
         except Exception:
             dataset_hash = None
@@ -733,7 +735,7 @@ class BacktestEngine:
 
         return pnls
 
-    def _get_benchmark_returns(self, benchmark_code: str) -> np.ndarray | None:
+    def _get_benchmark_returns(self, benchmark_code: str) -> npt.NDArray[Any] | None:
         """Get daily returns for a benchmark fund from historical data."""
         if len(self.snapshots) < 2:
             return None
