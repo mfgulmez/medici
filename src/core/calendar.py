@@ -1,5 +1,4 @@
 from datetime import date, datetime, timedelta
-from typing import Union
 
 # Official Turkish Financial Market Holidays (2023 - 2027)
 TR_HOLIDAYS: set[str] = {
@@ -79,7 +78,7 @@ TR_HOLIDAYS: set[str] = {
 }
 
 
-def is_business_day(d: Union[date, datetime]) -> bool:
+def is_business_day(d: date | datetime) -> bool:
     """Check if a date is a Turkish financial business day (Mon-Fri, non-holiday)."""
     target = d.date() if isinstance(d, datetime) else d
     if target.weekday() >= 5:
@@ -88,8 +87,8 @@ def is_business_day(d: Union[date, datetime]) -> bool:
 
 
 def add_business_days(
-    start_dt: Union[date, datetime], num_days: int
-) -> Union[date, datetime]:
+    start_dt: date | datetime, num_days: int
+) -> date | datetime:
     """Add N business days to a date, skipping weekends and official Turkish holidays."""
     is_datetime = isinstance(start_dt, datetime)
     current = start_dt.date() if is_datetime else start_dt

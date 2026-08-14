@@ -3,7 +3,7 @@ import json
 import logging
 import os
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 # ContextVar for storing correlation/request IDs across async execution
@@ -39,7 +39,7 @@ class JSONFormatter(logging.Formatter):
 
     def format(self, record: logging.LogRecord) -> str:
         log_entry: dict[str, Any] = {
-            "timestamp": datetime.fromtimestamp(record.created, tz=timezone.utc).isoformat(),
+            "timestamp": datetime.fromtimestamp(record.created, tz=UTC).isoformat(),
             "level": record.levelname,
             "logger": record.name,
             "message": record.getMessage(),
@@ -60,6 +60,13 @@ class JSONFormatter(logging.Formatter):
 
 def configure_logging(level: int = logging.INFO) -> None:
     """Configures system-wide logging with formatters and credential security filters."""
+    if sys.platform == "win32":
+        try:
+            sys.stdout.reconfigure(encoding="utf-8")
+            sys.stderr.reconfigure(encoding="utf-8")
+        except AttributeError:
+            pass
+
     root_logger = logging.getLogger()
     root_logger.setLevel(level)
 

@@ -19,6 +19,7 @@ from fastapi import FastAPI
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from src.core.config import AppConfig, load_config
+from src.core.logging_config import configure_logging
 from src.core.models import AssetType
 from src.dashboard.api import router as api_router
 
@@ -47,7 +48,6 @@ from src.portfolio.valuator import PortfolioValuator
 from src.signals.engine import SignalEngine
 from src.signals.kap_analyzer import KAPAnalyzer
 from src.signals.rules import StrategyRules
-from src.core.logging_config import configure_logging
 
 configure_logging()
 logger = logging.getLogger(__name__)

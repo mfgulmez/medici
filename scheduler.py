@@ -16,26 +16,20 @@ from datetime import date, datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import os
+import sys
+from zoneinfo import ZoneInfo
+
 from main import CONFIG_PATH, build_app
 from src.core.config import load_config
 from src.core.models import PriceSnapshot
 from src.signals.models import SignalContext
-
-import logging
-import os
-import sys
-from datetime import date, datetime
-from zoneinfo import ZoneInfo
 
 TRT = ZoneInfo("Europe/Istanbul")
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from main import CONFIG_PATH, build_app
-from src.core.config import load_config
-from src.core.models import PriceSnapshot
 from src.core.logging_config import configure_logging
-from src.signals.models import SignalContext
 
 configure_logging()
 logger = logging.getLogger("scheduler")
@@ -437,6 +431,7 @@ class MediciScheduler:
                 rebalance_orders = self._rebalancer.generate_rebalance_orders(summary)
                 if rebalance_orders:
                     from decimal import Decimal
+
                     from src.core.models import MarketRegime, Order
                     raw_orders = [
                         Order(
