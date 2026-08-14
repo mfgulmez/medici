@@ -115,33 +115,14 @@ SECURITY_HEADERS = {
 }
 
 
-_ROUTE_RATE_LIMITS: dict[str, list[float]] = {}
-_ROUTE_MAX_REQUESTS = 10
-_ROUTE_WINDOW_SECONDS = 60
+from src.dashboard.middleware.rate_limiter import RedisRateLimiter
+
+_RATE_LIMITER = RedisRateLimiter(max_requests=10, window_seconds=60)
 
 
 def _is_route_rate_limited(client_ip: str, path: str) -> bool:
-    heavy_paths = (
-        "/api/backtest/run",
-        "/api/v1/backtest/run",
-        "/api/optimize/run",
-        "/api/v1/optimize/run",
-        "/api/sync/browser",
-        "/api/v1/sync/browser",
-        "/api/kap/check",
-        "/api/v1/kap/check",
-    )
-    if path not in heavy_paths or not client_ip:
-        return False
+    return _RATE_LIMITER.is_rate_limited(client_ip, path)
 
-    key = f"{client_ip}:{path}"
-    now = time.time()
-    attempts = [a for a in _ROUTE_RATE_LIMITS.get(key, []) if now - a < _ROUTE_WINDOW_SECONDS]
-    _ROUTE_RATE_LIMITS[key] = attempts
-    if len(attempts) >= _ROUTE_MAX_REQUESTS:
-        return True
-    _ROUTE_RATE_LIMITS[key].append(now)
-    return False
 
 
 class LoginRequest(BaseModel):
@@ -217,7 +198,7 @@ def create_app(api_router: Any, market_service: Any = None, startup_callback: An
         worker_ok = False
         if os.path.exists(hb_file):
             try:
-                with open(hb_file, "r") as f:
+                with open(hb_file) as f:
                     ts = float(f.read().strip())
                 worker_ok = (time.time() - ts) < 120.0
             except Exception:

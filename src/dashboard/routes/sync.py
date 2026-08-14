@@ -3,6 +3,7 @@ import typing
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel
+from src.core.exceptions import ConfigurationError, InvalidTradeError, InsufficientFundsError
 
 from src.dashboard.deps import (
     get_config,
@@ -335,7 +336,7 @@ async def approve_pending_trade(
             price=pending.price,
             notes=f"Approved sync: {pending.source}",
             timestamp=pending.date,
-            is_sync=True,
+            is_sync=False,
         )
 
         storage.update_pending_trade_status(trade_id, "approved")
@@ -345,6 +346,8 @@ async def approve_pending_trade(
             "status": "success",
             "message": f"Trade {trade_id} approved and recorded.",
         }
+    except (InsufficientFundsError, InvalidTradeError) as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except HTTPException:
         raise
     except Exception as e:

@@ -1,17 +1,18 @@
 import os
 from typing import Any
+
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from src.dashboard.server import (
+    _LOGIN_ATTEMPTS,
+    _SESSION_MAX_AGE,
+    _SESSION_STORE,
     _create_session,
     _is_rate_limited,
     _record_login_attempt,
     _verify_password,
-    _SESSION_STORE,
-    _LOGIN_ATTEMPTS,
-    _SESSION_MAX_AGE,
 )
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
