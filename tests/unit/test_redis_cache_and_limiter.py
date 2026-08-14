@@ -1,7 +1,5 @@
-import time
-import pytest
-from src.market.cache import MarketCache
 from src.dashboard.middleware.rate_limiter import RedisRateLimiter
+from src.market.cache import MarketCache
 
 
 def test_market_cache_in_memory_fallback():

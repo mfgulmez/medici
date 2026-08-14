@@ -1,8 +1,6 @@
-from datetime import datetime, UTC
+from datetime import UTC, datetime
 from decimal import Decimal
 from unittest.mock import MagicMock
-
-import pytest
 
 from src.core.models import Signal, SignalType, TradeAction
 from src.services.signals import SignalApplicationService

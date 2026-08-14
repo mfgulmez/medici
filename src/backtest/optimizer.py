@@ -327,8 +327,9 @@ class StrategyOptimizer:
         objective: str,
         max_evals: int
     ) -> OptimizationResult:
-        import optuna
         import time
+
+        import optuna
         from optuna.samplers import TPESampler
 
         start_time = time.time()

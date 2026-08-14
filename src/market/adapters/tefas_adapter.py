@@ -1,10 +1,7 @@
 import logging
-import time
 import typing
 from datetime import date
 from decimal import Decimal
-
-import pandas as pd
 
 from src.core.exceptions import DataFetchError
 from src.core.models import PricePoint

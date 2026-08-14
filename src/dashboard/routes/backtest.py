@@ -9,7 +9,6 @@ from pydantic import BaseModel
 from src.backtest.models import BacktestRequest, OptimizeRequest
 from src.dashboard.deps import get_backtest_service, get_backtest_store
 
-
 logger = logging.getLogger(__name__)
 
 router = APIRouter()

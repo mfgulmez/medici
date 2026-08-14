@@ -3,8 +3,11 @@ import typing
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel
-from src.core.exceptions import ConfigurationError, InvalidTradeError, InsufficientFundsError
 
+from src.core.exceptions import (
+    InsufficientFundsError,
+    InvalidTradeError,
+)
 from src.dashboard.deps import (
     get_config,
     get_portfolio_tracker,
