@@ -185,6 +185,11 @@ class StrategyOptimizer:
                 walk_forward_result=wf_res,
             )
 
+        if method == "bayesian":
+            return self._run_bayesian_optimization(
+                funds, param_grid, objective, kwargs.get("max_evals", 30)
+            )
+
         # Standard grid search or random search
         filtered_param_grid = {k: v for k, v in param_grid.items() if v}
         keys = list(filtered_param_grid.keys())
@@ -313,6 +318,80 @@ class StrategyOptimizer:
             p_value=top_p_value,
             is_statistically_significant=top_sig,
             stability_score=top_stab,
+        )
+
+    def _run_bayesian_optimization(
+        self,
+        funds: list[str],
+        param_grid: dict[str, list[Any]],
+        objective: str,
+        max_evals: int
+    ) -> OptimizationResult:
+        import optuna
+        import time
+        from optuna.samplers import TPESampler
+
+        start_time = time.time()
+        filtered_param_grid = {k: v for k, v in param_grid.items() if v}
+
+        optuna.logging.set_verbosity(optuna.logging.WARNING)
+
+        all_results = []
+
+        def optuna_objective(trial: optuna.Trial) -> float:
+            param_dict = {}
+            for k, v_list in filtered_param_grid.items():
+                if all(isinstance(x, int) for x in v_list):
+                    param_dict[k] = trial.suggest_int(k, min(v_list), max(v_list))
+                elif all(isinstance(x, float) for x in v_list):
+                    param_dict[k] = trial.suggest_float(k, min(v_list), max(v_list))
+                else:
+                    param_dict[k] = trial.suggest_categorical(k, v_list)
+
+            try:
+                engine = self.create_engine_with_params(param_dict)
+                res = engine.run(funds)
+                score = self._get_objective_score(res, objective)
+            except Exception as e:
+                logger.warning(f"Optimization simulation failed for params {param_dict}: {e}")
+                score = -999.0
+                res = None
+
+            record = {
+                "params": param_dict,
+                "score": score,
+                "return_pct": res.total_return_pct if res else -999.0,
+                "sharpe": res.sharpe_ratio if res else -999.0,
+                "sharpe_ratio": res.sharpe_ratio if res else -999.0,
+                "sortino": getattr(res, "sortino_ratio", -999.0) if res else -999.0,
+                "calmar": getattr(res, "calmar_ratio", -999.0) if res else -999.0,
+                "max_dd_pct": res.max_drawdown_pct if res else 999.0,
+                "max_drawdown_pct": res.max_drawdown_pct if res else 999.0,
+            }
+            all_results.append(record)
+            return score
+
+        study = optuna.create_study(direction="maximize", sampler=TPESampler(seed=42))
+        logger.info(f"Starting Bayesian Optimization over {max_evals} trials (objective: {objective})...")
+        study.optimize(optuna_objective, n_trials=max_evals)
+
+        exec_time = time.time() - start_time
+        
+        all_results_sorted = sorted(all_results, key=lambda x: x["score"], reverse=True)
+        top_candidates = all_results_sorted[:5]
+
+        return OptimizationResult(
+            best_params=study.best_params,
+            best_score=float(study.best_value),
+            objective=objective,
+            method="bayesian",
+            total_combinations_tested=max_evals,
+            execution_time_seconds=exec_time,
+            all_results=all_results_sorted,
+            top_candidates=top_candidates,
+            p_value=None,
+            is_statistically_significant=None,
+            stability_score=None,
         )
 
     def parameter_stability(

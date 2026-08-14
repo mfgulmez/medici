@@ -271,7 +271,7 @@ def _is_tefas_fund(asset_code: str, asset_type: AssetType | None = None) -> bool
     return len(clean_code) == 3 and clean_code != "GLD"
 
 
-from src.core.calendar import TR_HOLIDAYS, add_business_days as _calendar_add_business_days
+from src.core.calendar import add_business_days as _calendar_add_business_days
 
 
 def _add_business_days(start_date: date, days: int) -> date:
