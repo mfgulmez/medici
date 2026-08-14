@@ -37,10 +37,73 @@ jobs:
       - name: Run Mypy Type Checker
         run: uv run mypy src
 
+  secret-scanning:
+    name: Secret & Credential Scanning
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.7
+        with:
+          fetch-depth: 0
+
+      - name: Gitleaks Secret Scanner
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Python
+        uses: actions/setup-python@39cd14951840394ea96ee49ab4b92c0f6b1f65f3 # v5.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install uv & Restore Cache
+        uses: astral-sh/setup-uv@0a3fe978395898414a2ed3f46f3630f9a26322b7 # v3.0.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      - name: Install Dependencies
+        run: uv sync --all-extras
+
+      - name: Run Semgrep Static Security Scan
+        run: uv run semgrep scan --config=.semgrep/medici-rules.yml src
+
+  dependency-audit:
+    name: Dependency Vulnerability Audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.7
+
+      - name: Set up Python
+        uses: actions/setup-python@39cd14951840394ea96ee49ab4b92c0f6b1f65f3 # v5.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install uv & Restore Cache
+        uses: astral-sh/setup-uv@0a3fe978395898414a2ed3f46f3630f9a26322b7 # v3.0.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      - name: Install Dependencies
+        run: uv sync --all-extras
+
+      - name: Run Python Dependency Vulnerability Audit
+        run: uv run pip-audit
+
+      - name: Run Trivy Filesystem Dependency Scan
+        uses: aquasecurity/trivy-action@18f2510ee396bbf400402947b394d2dd8c87dbb9 # v0.20.0
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          severity: 'CRITICAL,HIGH'
+          exit-code: '0'
+
   parallel-tests:
     name: Parallel Pytest & Coverage Baseline
     runs-on: ubuntu-latest
-    needs: lint-and-typecheck
+    needs: [lint-and-typecheck, secret-scanning, dependency-audit]
     steps:
       - name: Checkout Repository
         uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.7
@@ -68,4 +131,5 @@ jobs:
           name: coverage-report
           path: coverage.xml
           retention-days: 30
+
 

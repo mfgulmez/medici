@@ -1,7 +1,7 @@
 services:
   redis:
     image: redis:7-alpine
-    command: ["redis-server", "--appendonly", "yes", "--save", "60", "1"]
+    command: ["redis-server", "--appendonly", "yes", "--save", "60", "1", "--maxmemory", "200mb", "--maxmemory-policy", "volatile-lru"]
     ports:
       - "127.0.0.1:6379:6379"
     volumes:
@@ -27,6 +27,7 @@ services:
       - REDIS_URL=redis://redis:6379/0
       - DASHBOARD_HOST=0.0.0.0
       - TZ=Europe/Istanbul
+      - PLAYWRIGHT_BROWSERS_PATH=/home/appuser/.cache/ms-playwright
     volumes:
       - ./data:/app/data
       - ./config:/app/config
@@ -56,6 +57,7 @@ services:
       - REDIS_URL=redis://redis:6379/0
       - ARQ_WORKER=1
       - TZ=Europe/Istanbul
+      - PLAYWRIGHT_BROWSERS_PATH=/home/appuser/.cache/ms-playwright
     depends_on:
       - redis
     networks:
