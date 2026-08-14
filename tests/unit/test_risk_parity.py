@@ -1,14 +1,11 @@
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal
 
-import pytest
-
-from src.backtest.simulator import MockMarketService, MockOEMS, MockStorage
+from src.backtest.simulator import MockStorage
 from src.core.calendar import add_business_days, is_business_day
 from src.core.models import AssetType, MarketRegime, Order, TradeAction
-from src.core.taxonomy import TaxonomyRegistry
 from src.execution.oems import OrderExecutionSystem
-from src.portfolio.models import HoldingSummary, PortfolioSummary
+from src.portfolio.models import PortfolioSummary
 from src.portfolio.risk_manager import RiskManager
 from src.portfolio.tracker import PortfolioTracker
 

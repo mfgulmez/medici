@@ -1,9 +1,8 @@
-import copy
 from collections import defaultdict
 from decimal import Decimal
 from typing import Protocol
 
-from src.core.models import AssetType, MarketRegime, Order, TradeAction
+from src.core.models import MarketRegime, Order, TradeAction
 from src.core.taxonomy import TaxonomyRegistry
 from src.portfolio.models import PortfolioSummary
 

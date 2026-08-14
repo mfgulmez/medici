@@ -4,12 +4,17 @@ for PerformanceMetrics, BacktestEngine, and Plotter report functions.
 """
 
 from decimal import Decimal
+
 import numpy as np
 import pytest
 
 from src.backtest.metrics import PerformanceMetrics
-from src.backtest.models import DailySnapshot, BacktestResult, BacktestConfig, TradeRecord
-from src.backtest.plotter import _compute_monthly_returns, _build_kpi_cards_html
+from src.backtest.models import (
+    BacktestConfig,
+    BacktestResult,
+    DailySnapshot,
+)
+from src.backtest.plotter import _build_kpi_cards_html, _compute_monthly_returns
 
 
 class TestMetricsCompliance:

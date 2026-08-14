@@ -98,6 +98,7 @@ async def send_weekly_report(ctx: dict[str, Any]) -> None:
 
 import time
 
+
 async def worker_health_check(ctx: dict[str, Any]) -> None:
     """Updates worker heartbeat file for readiness probes."""
     try:

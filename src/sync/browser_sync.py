@@ -34,17 +34,27 @@ _DEFAULT_PROFILE_DIR = os.path.join(
 
 
 def _find_chrome_path() -> str | None:
-    """Auto-detect Chrome executable path on Windows."""
+    """Auto-detect Chrome executable path on Windows and Linux."""
     candidates = [
         os.path.expandvars(r"%ProgramFiles%\Google\Chrome\Application\chrome.exe"),
         os.path.expandvars(r"%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe"),
         os.path.expandvars(r"%LocalAppData%\Google\Chrome\Application\chrome.exe"),
+        "/usr/bin/google-chrome",
+        "/usr/bin/google-chrome-stable",
+        "/usr/bin/chromium",
+        "/usr/bin/chromium-browser",
     ]
     for path in candidates:
         if os.path.isfile(path):
             return path
-    # Try 'where' command as fallback
-    chrome_in_path = shutil.which("chrome") or shutil.which("google-chrome")
+    # Try 'which' / 'where' command as fallback
+    chrome_in_path = (
+        shutil.which("chrome")
+        or shutil.which("google-chrome")
+        or shutil.which("google-chrome-stable")
+        or shutil.which("chromium")
+        or shutil.which("chromium-browser")
+    )
     if chrome_in_path:
         return chrome_in_path
     return None
@@ -199,18 +209,47 @@ class BrowserStatementScraper:
         """Launch Playwright Chromium with stealth patches and persistent context."""
         os.makedirs(self.chrome_profile_dir, exist_ok=True)
 
-        context = p.chromium.launch_persistent_context(
-            user_data_dir=self.chrome_profile_dir,
-            headless=self.headless,
-            viewport={"width": 1280, "height": 800},
-            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
-            args=[
-                "--disable-blink-features=AutomationControlled",
-                "--no-sandbox",
-                "--disable-dev-shm-usage",
-            ],
-            ignore_default_args=["--enable-automation"],
-        )
+        try:
+            context = p.chromium.launch_persistent_context(
+                user_data_dir=self.chrome_profile_dir,
+                headless=self.headless,
+                viewport={"width": 1280, "height": 800},
+                user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+                args=[
+                    "--disable-blink-features=AutomationControlled",
+                    "--no-sandbox",
+                    "--disable-dev-shm-usage",
+                ],
+                ignore_default_args=["--enable-automation"],
+            )
+        except Exception as e:
+            err_str = str(e)
+            if "Executable doesn't exist" in err_str or "playwright install" in err_str:
+                logger.warning(
+                    "[BrowserScraper] ⚠️ Playwright Chromium tarayıcısı eksik. Otomatik indiriliyor..."
+                )
+                import subprocess
+                import sys
+
+                subprocess.run(
+                    [sys.executable, "-m", "playwright", "install", "chromium"],
+                    check=True,
+                )
+                logger.info("[BrowserScraper] ✅ Chromium başarıyla indirildi, yeniden başlatılıyor...")
+                context = p.chromium.launch_persistent_context(
+                    user_data_dir=self.chrome_profile_dir,
+                    headless=self.headless,
+                    viewport={"width": 1280, "height": 800},
+                    user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+                    args=[
+                        "--disable-blink-features=AutomationControlled",
+                        "--no-sandbox",
+                        "--disable-dev-shm-usage",
+                    ],
+                    ignore_default_args=["--enable-automation"],
+                )
+            else:
+                raise
 
         # Apply stealth patches if available
         try:
@@ -1221,6 +1260,11 @@ class BrowserStatementScraper:
         browser = None
         context = None
         used_cdp = False
+
+        import sys
+        if sys.platform == "win32":
+            import asyncio
+            asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
 
         with sync_playwright() as p:
             try:

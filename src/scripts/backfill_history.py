@@ -7,7 +7,6 @@ historical asset pricing data fetched from TEFAS and Yahoo Finance.
 
 import json
 import logging
-import os
 import pathlib
 import sqlite3
 import sys

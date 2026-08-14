@@ -51,7 +51,11 @@ class SignalApplicationService:
 
         deduped = []
         for key, group in grouped_signals.items():
-            best_sig = sorted(group, key=lambda x: x.confidence, reverse=True)[0]
+            best_sig = sorted(
+                group,
+                key=lambda x: int(x.confidence) if hasattr(x, "confidence") and x.confidence is not None and str(x.confidence).lstrip("-").isdigit() else 0,
+                reverse=True,
+            )[0]
             # Pure in-memory deduplication (no DB deletion during GET retrieval)
             deduped.append(best_sig)
 
@@ -67,12 +71,13 @@ class SignalApplicationService:
                 raw = s.message[len("Confluence: "):]
                 reasons = [part.strip() for part in raw.split(" | ") if part.strip()]
 
+            sig_conf = int(s.confidence) if s.confidence is not None and str(s.confidence).lstrip("-").isdigit() else 50
             item: dict[str, Any] = {
                 "id": s.id,
                 "signal_type": s.signal_type.value,
                 "asset_code": s.asset_code,
                 "action": s.action.value,
-                "confidence": s.confidence,
+                "confidence": sig_conf,
                 "message": s.message,
                 "created_at": s.created_at.isoformat(),
                 "is_active": s.is_active,
@@ -87,14 +92,30 @@ class SignalApplicationService:
             price = Decimal("0")
             _mkt = cast(Any, self.valuator._market)
             if tax.asset_type in (AssetType.EQUITY, AssetType.IPO):
-                price = _mkt.get_stock_price(s.asset_code)
-                if price == 0 and tax.asset_type == AssetType.IPO:
-                    price = self.valuator._market.get_fund_price(s.asset_code)
+                try:
+                    raw_p = _mkt.get_stock_price(s.asset_code)
+                    price = Decimal(str(raw_p)) if raw_p is not None else Decimal("0")
+                except Exception:
+                    price = Decimal("0")
+                if price == Decimal("0") and tax.asset_type == AssetType.IPO:
+                    try:
+                        raw_p = self.valuator._market.get_fund_price(s.asset_code)
+                        price = Decimal(str(raw_p)) if raw_p is not None else Decimal("0")
+                    except Exception:
+                        price = Decimal("0")
             else:
-                price = self.valuator._market.get_fund_price(s.asset_code)
-                if price == 0:
-                    price = _mkt.get_stock_price(s.asset_code)
-            if price > 0:
+                try:
+                    raw_p = self.valuator._market.get_fund_price(s.asset_code)
+                    price = Decimal(str(raw_p)) if raw_p is not None else Decimal("0")
+                except Exception:
+                    price = Decimal("0")
+                if price == Decimal("0"):
+                    try:
+                        raw_p = _mkt.get_stock_price(s.asset_code)
+                        price = Decimal(str(raw_p)) if raw_p is not None else Decimal("0")
+                    except Exception:
+                        price = Decimal("0")
+            if price > Decimal("0"):
                 item["details"]["nav_price"] = float(price)
 
             if s.asset_code in holdings_map:
@@ -119,10 +140,10 @@ class SignalApplicationService:
             elif s.action == TradeAction.BUY:
                 cash = self.storage.get_cash_balance()
                 if cash > Decimal("1000"):
-                    alloc = cash * Decimal(str(s.confidence / 100.0))
+                    alloc = cash * Decimal(str(sig_conf / 100.0))
                     item["details"]["suggested_amount"] = float(alloc)
                     nav_p = item["details"].get("nav_price", 0)
-                    if nav_p > 0:
+                    if nav_p and float(nav_p) > 0:
                         item["details"]["suggested_qty"] = float(
                             alloc / Decimal(str(nav_p))
                         )
@@ -147,30 +168,35 @@ class SignalApplicationService:
         for item in trading_results:
             asset_type = TaxonomyRegistry.classify(item["asset_code"])
             ct = class_targets.get(asset_type, {})
-            actual_weight = class_actual.get(asset_type, 0.0)
-            class_max = ct.get("max_weight", 1.0)
-            class_min = ct.get("min_weight", 0.0)
+            actual_weight = float(class_actual.get(asset_type, 0.0))
+            class_max = float(ct.get("max_weight", 1.0))
+            class_min = float(ct.get("min_weight", 0.0))
+            conf = int(item.get("confidence", 50))
+            msg = str(item.get("message", ""))
 
             if item["action"] == "BUY" and actual_weight > class_max:
-                item["confidence"] = max(10, item["confidence"] - 30)
-                item["message"] += (
+                conf = max(10, conf - 30)
+                msg += (
                     f" ⚠️ {asset_type.value} overweight ({actual_weight:.1%} > {class_max:.1%})"
                 )
             elif item["action"] == "BUY" and actual_weight < class_min:
-                item["confidence"] = min(100, item["confidence"] + 20)
-                item["message"] += (
+                conf = min(100, conf + 20)
+                msg += (
                     f" 🟢 {asset_type.value} underweight ({actual_weight:.1%} < {class_min:.1%})"
                 )
             elif item["action"] == "SELL" and actual_weight > class_max:
-                item["confidence"] = min(100, item["confidence"] + 20)
-                item["message"] += (
+                conf = min(100, conf + 20)
+                msg += (
                     f" 🟢 {asset_type.value} overweight rebalance boost ({actual_weight:.1%} > {class_max:.1%})"
                 )
             elif item["action"] == "SELL" and actual_weight < class_min:
-                item["confidence"] = max(10, item["confidence"] - 30)
-                item["message"] += (
+                conf = max(10, conf - 30)
+                msg += (
                     f" ⚠️ {asset_type.value} underweight ({actual_weight:.1%} < {class_min:.1%})"
                 )
+
+            item["confidence"] = conf
+            item["message"] = msg
 
         # 2. Portfolio Rebalancing signals
         recent_sold_assets = set()
@@ -196,11 +222,12 @@ class SignalApplicationService:
         rebalance_results = []
 
         for ro in rebalance_orders:
+            if ro.asset_code in ("IPO_FUND", "CASH"):
+                continue
             if ro.action == TradeAction.BUY and ro.asset_code in recent_sold_assets:
                 continue
-            if ro.action == TradeAction.SELL and summary.allocation.get(
-                ro.asset_code, 0
-            ) < Decimal("0.05"):
+            alloc_pct = float(summary.allocation.get(ro.asset_code, 0.0)) if summary.allocation else 0.0
+            if ro.action == TradeAction.SELL and alloc_pct < 0.05:
                 continue
 
             tax = TaxonomyRegistry.get(ro.asset_code)
@@ -213,20 +240,36 @@ class SignalApplicationService:
                 "stopaj_rate": float(tax.stopaj_rate),
                 "suggested_amount": float(ro.amount) if hasattr(ro, "amount") else 0.0,
             }
-            if hasattr(ro, "quantity") and ro.quantity > 0:
+            if hasattr(ro, "quantity") and ro.quantity and float(ro.quantity) > 0:
                 details["suggested_qty"] = float(ro.quantity)
 
             price = Decimal("0")
             _mkt2 = cast(Any, self.valuator._market)
             if tax.asset_type in (AssetType.EQUITY, AssetType.IPO):
-                price = _mkt2.get_stock_price(ro.asset_code)
-                if price == 0 and tax.asset_type == AssetType.IPO:
-                    price = self.valuator._market.get_fund_price(ro.asset_code)
+                try:
+                    raw_p = _mkt2.get_stock_price(ro.asset_code)
+                    price = Decimal(str(raw_p)) if raw_p is not None else Decimal("0")
+                except Exception:
+                    price = Decimal("0")
+                if price == Decimal("0") and tax.asset_type == AssetType.IPO:
+                    try:
+                        raw_p = self.valuator._market.get_fund_price(ro.asset_code)
+                        price = Decimal(str(raw_p)) if raw_p is not None else Decimal("0")
+                    except Exception:
+                        price = Decimal("0")
             else:
-                price = self.valuator._market.get_fund_price(ro.asset_code)
-                if price == 0:
-                    price = _mkt2.get_stock_price(ro.asset_code)
-            if price > 0:
+                try:
+                    raw_p = self.valuator._market.get_fund_price(ro.asset_code)
+                    price = Decimal(str(raw_p)) if raw_p is not None else Decimal("0")
+                except Exception:
+                    price = Decimal("0")
+                if price == Decimal("0"):
+                    try:
+                        raw_p = _mkt2.get_stock_price(ro.asset_code)
+                        price = Decimal(str(raw_p)) if raw_p is not None else Decimal("0")
+                    except Exception:
+                        price = Decimal("0")
+            if price > Decimal("0"):
                 details["nav_price"] = float(price)
 
             if ro.asset_code in holdings_map:

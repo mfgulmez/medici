@@ -1,13 +1,18 @@
+from datetime import UTC, datetime
 from decimal import Decimal
-from datetime import datetime, UTC
-import pytest
 
-from src.core.models import AssetType, Holding, Order, PricePoint, Signal, SignalType, TradeAction
+from src.backtest.simulator import MockStorage
+from src.core.models import (
+    AssetType,
+    PricePoint,
+    Signal,
+    SignalType,
+    TradeAction,
+)
 from src.core.taxonomy import TaxonomyRegistry
 from src.portfolio.allocator import PortfolioAllocator
-from src.portfolio.models import HoldingSummary, PortfolioSummary
+from src.portfolio.models import PortfolioSummary
 from src.signals.models import SignalContext
-from src.backtest.simulator import MockStorage
 
 
 def test_negative_kelly_returns_zero_order():

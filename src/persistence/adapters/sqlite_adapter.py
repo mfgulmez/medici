@@ -1,4 +1,3 @@
-import functools
 import json
 import logging
 import os
@@ -324,7 +323,7 @@ class SQLiteAdapter(StoragePort):
                 signal_type=SignalType(row["signal_type"]),
                 asset_code=row["asset_code"],
                 action=TradeAction(row["action"]),
-                confidence=row["confidence"],
+                confidence=int(row["confidence"]) if row["confidence"] is not None and str(row["confidence"]).lstrip("-").isdigit() else 50,
                 message=row["message"],
                 created_at=datetime.fromisoformat(row["created_at"]),
                 is_active=bool(row["is_active"]),
@@ -343,7 +342,7 @@ class SQLiteAdapter(StoragePort):
                 signal_type=SignalType(row["signal_type"]),
                 asset_code=row["asset_code"],
                 action=TradeAction(row["action"]),
-                confidence=row["confidence"],
+                confidence=int(row["confidence"]) if row["confidence"] is not None and str(row["confidence"]).lstrip("-").isdigit() else 50,
                 message=row["message"],
                 created_at=datetime.fromisoformat(row["created_at"]),
                 is_active=bool(row["is_active"]),

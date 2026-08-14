@@ -1,4 +1,3 @@
-import os
 from datetime import datetime
 from decimal import Decimal
 
@@ -15,7 +14,6 @@ from src.core.models import (
     Trade,
     TradeAction,
 )
-from src.persistence.adapters.sqlite_adapter import SQLiteAdapter
 from src.sync.models import PendingTrade, SyncLog
 
 

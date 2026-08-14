@@ -1,6 +1,6 @@
 import logging
 import typing
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 
 from src.core.models import Holding, Trade
@@ -13,8 +13,7 @@ def _to_naive_utc(dt: datetime) -> datetime:
     if dt is None:
         return datetime.min
     if dt.tzinfo is not None:
-        from datetime import timezone
-        dt = dt.astimezone(timezone.utc)
+        dt = dt.astimezone(UTC)
     return dt.replace(tzinfo=None)
 
 

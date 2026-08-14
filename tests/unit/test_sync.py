@@ -524,6 +524,7 @@ def test_parse_turkish_number_single_dot_decimal():
 
 def test_reconcile_and_apply_auto_apply_deduplication():
     from unittest.mock import MagicMock
+
     from src.core.config import SyncConfig
     from src.core.models import AssetType, Trade, TradeAction
     from src.sync.coordinator import SyncCoordinator
@@ -572,6 +573,7 @@ def test_reconcile_and_apply_auto_apply_deduplication():
 
 def test_rejected_pending_trades_not_recreated():
     from unittest.mock import MagicMock
+
     from src.core.config import SyncConfig
     from src.core.models import AssetType, TradeAction
     from src.sync.coordinator import SyncCoordinator

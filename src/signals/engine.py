@@ -12,7 +12,7 @@ from src.core.models import (
 from src.core.ports import StoragePort
 from src.signals.models import SignalContext
 from src.signals.protocols import IRule
-from src.signals.rules import DipBuyRule, check_ipo_alert, check_kap_alert
+from src.signals.rules import check_ipo_alert, check_kap_alert
 
 logger = logging.getLogger(__name__)
 

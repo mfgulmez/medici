@@ -1,16 +1,17 @@
 import json
 import logging
 import os
-import sqlite3
-import time
-from datetime import datetime, timezone
-import pytest
+
 from fastapi.testclient import TestClient
 
-from src.core.logging_config import CredentialFilter, JSONFormatter, request_id_var, configure_logging
-from src.persistence.adapters.sqlite_adapter import SQLiteAdapter
-from src.notifications.adapters.webhook_adapter import WebhookAdapter
+from src.core.logging_config import (
+    CredentialFilter,
+    JSONFormatter,
+    request_id_var,
+)
 from src.dashboard.server import create_app
+from src.notifications.adapters.webhook_adapter import WebhookAdapter
+from src.persistence.adapters.sqlite_adapter import SQLiteAdapter
 
 
 def test_credential_filter():
@@ -44,6 +45,7 @@ def test_sqlite_health_and_slow_query(tmp_path):
 
 
 from fastapi import APIRouter
+
 
 def test_health_and_metrics_endpoints(tmp_path):
     app = create_app(APIRouter())

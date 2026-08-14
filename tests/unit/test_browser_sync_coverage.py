@@ -1,9 +1,11 @@
 from decimal import Decimal
 from unittest.mock import MagicMock, patch
 
-import pytest
-
-from src.sync.browser_sync import BrowserStatementScraper, _find_chrome_path, _human_delay
+from src.sync.browser_sync import (
+    BrowserStatementScraper,
+    _find_chrome_path,
+    _human_delay,
+)
 
 
 def test_find_chrome_path():

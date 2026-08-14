@@ -48,11 +48,27 @@ def test_get_fund_history():
 
     with patch("src.market.adapters.tefas_adapter.Crawler", return_value=mock_crawler):
         history = adapter.get_fund_history(
-            "TIE", start_date=date(2026, 1, 15), end_date=date(2026, 1, 16)
+            "TIE", start_date=date(2026, 1, 15), end_date=date(2026, 1, 16), kind="YAT"
         )
         assert len(history) == 2
         assert history[0].price == Decimal("12.34")
         assert history[1].price == Decimal("12.50")
+
+
+def test_get_fund_history_probe_fail_fast():
+    adapter = TEFASAdapter()
+
+    import pandas as pd
+
+    mock_crawler = MagicMock()
+    mock_crawler.fetch.return_value = pd.DataFrame()
+
+    with patch("src.market.adapters.tefas_adapter.Crawler", return_value=mock_crawler):
+        history = adapter.get_fund_history(
+            "INVALID", start_date=date(2026, 1, 15), end_date=date(2026, 1, 16)
+        )
+        assert history == []
+
 
 
 def test_get_all_fund_prices():

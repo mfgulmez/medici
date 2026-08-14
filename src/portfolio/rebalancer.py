@@ -157,6 +157,8 @@ class Rebalancer:
         drifts = self.check_drift(summary)
         return any(abs(drift) >= self._drift_threshold for drift in drifts.values())
 
+    NON_TRADABLE_TARGETS: set[str] = {"IPO_FUND", "CASH"}
+
     def generate_rebalance_orders(
         self,
         summary: PortfolioSummary | dict[str, float],
@@ -166,10 +168,12 @@ class Rebalancer:
 
         Uses a two-phase approach:
         - Phase 1: Per-ticker target min/max checks with class-level buy guard
+          (skips synthetic/event-driven envelopes like IPO_FUND which are primary-market driven)
         - Phase 2: Non-target assets checked at asset-TYPE level (not ticker)
         """
         effective_allocation = self.get_effective_allocation(summary)
-        tot_val = getattr(summary, "total_value", total_value)
+        raw_tot = getattr(summary, "total_value", total_value)
+        tot_val = Decimal(str(raw_tot)) if raw_tot is not None else Decimal("0")
         orders: list[RebalanceOrder] = []
 
         # Build class-level intelligence
@@ -188,6 +192,13 @@ class Rebalancer:
 
                 if current_value > target_value:
                     # SELL: individual ticker overweight
+                    # Skip synthetic/virtual envelopes (e.g. IPO_FUND is not an executable ticker)
+                    if (
+                        asset_code in self.NON_TRADABLE_TARGETS
+                        or target.asset_type == AssetType.IPO
+                    ):
+                        continue
+
                     amount = current_value - target_value
                     orders.append(
                         RebalanceOrder(
@@ -200,6 +211,15 @@ class Rebalancer:
                         )
                     )
                 elif current_value < target_value:
+                    # BUY: Skip synthetic/event-driven targets (e.g. IPO_FUND / AssetType.IPO)
+                    # Deficit in IPO envelope represents available capacity for primary market applications,
+                    # not secondary market rebalancing orders.
+                    if (
+                        asset_code in self.NON_TRADABLE_TARGETS
+                        or target.asset_type == AssetType.IPO
+                    ):
+                        continue
+
                     # BUY: but only if asset class total is not already above class max
                     ct = class_targets.get(target.asset_type, {})
                     class_weight = class_actual.get(target.asset_type, {}).get(
@@ -222,7 +242,11 @@ class Rebalancer:
 
         # ── Phase 2: Non-target assets — check asset TYPE, not ticker ──
         for asset_code, weight in effective_allocation.items():
-            if asset_code not in self._targets and weight > 0:
+            if (
+                asset_code not in self._targets
+                and asset_code not in self.NON_TRADABLE_TARGETS
+                and weight > 0
+            ):
                 asset_type = type_map.get(asset_code, AssetType.TEFAS_FUND)
                 if asset_type in class_targets:
                     # Asset type is targeted — acceptable holding, skip

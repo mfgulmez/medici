@@ -1,7 +1,6 @@
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
-
 from src.core.models import AssetType, Signal, SignalType, TradeAction
 from src.signals.indicators import TechnicalIndicators
 from src.signals.models import SignalContext

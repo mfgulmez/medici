@@ -12,6 +12,16 @@ from src.portfolio.tracker import HoldingsReader
 logger = logging.getLogger(__name__)
 
 
+def to_decimal(val: typing.Any) -> Decimal:
+    """Safely convert a raw value to Decimal."""
+    if val is None or str(val).strip() == "":
+        return Decimal("0")
+    try:
+        return Decimal(str(val))
+    except Exception:
+        return Decimal("0")
+
+
 class PortfolioValuator:
     """Calculates real-time portfolio value and performance."""
 
@@ -68,28 +78,24 @@ class PortfolioValuator:
 
         for holding in holdings:
             try:
+                raw_p = Decimal("0")
                 if holding.asset_type == AssetType.GOLD:
-                    current_price = self._market.get_gold_price()
+                    raw_p = self._market.get_gold_price()
                 elif holding.asset_type in (AssetType.CASH, AssetType.DEPOSIT):
-                    current_price = Decimal("1.0")
+                    raw_p = Decimal("1.0")
                 elif holding.asset_type == AssetType.CURRENCY:
-                    current_price = self._market.get_exchange_rate(holding.asset_code)
+                    raw_p = self._market.get_exchange_rate(holding.asset_code)
                 elif (
                     holding.asset_type in (AssetType.IPO, AssetType.EQUITY)
                     and len(holding.asset_code) > 3
                 ):
-                    stock_method = getattr(self._market, "get_stock_price", None)
-                    if stock_method:
-                        current_price = stock_method(holding.asset_code)
-                    else:
-                        current_price = Decimal("0")
-                    if current_price == Decimal("0") and hasattr(
-                        self._market, "get_fund_price"
-                    ):
-                        current_price = self._market.get_fund_price(holding.asset_code)
+                    raw_p = self._market.get_stock_price(holding.asset_code)
+                    if to_decimal(raw_p) == Decimal("0"):
+                        raw_p = self._market.get_fund_price(holding.asset_code)
                 else:
-                    current_price = self._market.get_fund_price(holding.asset_code)
+                    raw_p = self._market.get_fund_price(holding.asset_code)
 
+                current_price = to_decimal(raw_p)
                 if current_price == Decimal("0"):
                     current_price = holding.cost_basis
             except Exception as e:

@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 from src.backtest.data_loader import HistoricalDataLoader
 from src.backtest.engine import BacktestEngine
 from src.backtest.models import BacktestConfig
-from src.backtest.simulator import MockMarketService, MockOEMS, _is_tefas_fund
+from src.backtest.simulator import MockOEMS, _is_tefas_fund
 from src.core.models import AssetType, TradeAction
 
 

@@ -166,3 +166,30 @@ def test_random_search_optimization():
     assert len(res.top_candidates) == 3
     assert res.p_value is not None
     assert res.stability_score is not None
+
+def test_bayesian_optimization():
+    engine = create_mock_base_engine()
+    optimizer = StrategyOptimizer(engine)
+
+    def mock_create_engine(param_dict, **kwargs):
+        e = create_mock_base_engine()
+        return e
+
+    optimizer.create_engine_with_params = MagicMock(side_effect=mock_create_engine)
+
+    res = optimizer.optimize(
+        funds=["TIE"],
+        param_grid={
+            "rsi_oversold": [20, 25, 30],
+            "dip_buy_atr_multiplier": [1.5, 2.0],
+            "profit_take_atr_multiplier": [2.5, 3.0],
+        },
+        method="bayesian",
+        objective="sharpe",
+        max_evals=5,
+    )
+
+    assert isinstance(res, OptimizationResult)
+    assert res.method == "bayesian"
+    assert res.total_combinations_tested == 5
+    assert len(res.all_results) == 5

@@ -1,7 +1,6 @@
 from datetime import datetime
-from decimal import Decimal
 
-from src.core.models import AssetType, ExecutionStatus, MarketRegime, Order, TradeAction
+from src.core.models import ExecutionStatus, MarketRegime, Order, TradeAction
 from src.core.taxonomy import TaxonomyRegistry
 from src.portfolio.models import PortfolioSummary
 from src.portfolio.risk_manager import RiskManager
