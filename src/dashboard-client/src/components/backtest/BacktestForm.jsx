@@ -51,7 +51,7 @@ export function BacktestForm({ mode, onSubmit, isLoading }) {
       cash_yield_rate: 0.40,
       inflation_annual_rate: 0.50,
       method: 'grid',
-      objective: 'sharpe_ratio',
+      objective: 'sharpe',
       max_evals: 25,
       rsi_oversold_range: '20,25,30,35',
       dip_buy_atr_range: '1.5,2.0,2.5,3.0',
@@ -248,15 +248,16 @@ export function BacktestForm({ mode, onSubmit, isLoading }) {
                 <option value="grid">Grid Search</option>
                 <option value="random">Random Search</option>
                 <option value="bayesian">Bayesian Optimization</option>
+                <option value="walk_forward">Walk-Forward Optimization</option>
               </select>
             </div>
             <div>
               <label htmlFor="objective_input" className="block text-xs text-[var(--color-text-secondary)] uppercase tracking-wider mb-1">Objective</label>
           <select id="objective_input" {...register("objective")} className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]">
-                <option value="sharpe_ratio">Sharpe Ratio</option>
-                <option value="total_return">Total Return</option>
-                <option value="sortino_ratio">Sortino Ratio</option>
-                <option value="calmar_ratio">Calmar Ratio</option>
+                <option value="sharpe">Sharpe Ratio</option>
+                <option value="return">Total Return</option>
+                <option value="sortino">Sortino Ratio</option>
+                <option value="calmar">Calmar Ratio</option>
               </select>
             </div>
             <div>

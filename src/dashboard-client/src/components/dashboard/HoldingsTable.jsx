@@ -45,11 +45,11 @@ export function HoldingsTable({ portfolio, isPortfolioLoading, onAssetClick }) {
                     role="row"
                     tabIndex={0}
                     className="border-b border-white/5 hover:bg-white/5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:bg-white/10" 
-                    onClick={() => onAssetClick(h.asset_code, isBistOrIpo)}
+                    onClick={() => onAssetClick(h.asset_code, isBistOrIpo, h.asset_type)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
-                        onAssetClick(h.asset_code, isBistOrIpo);
+                        onAssetClick(h.asset_code, isBistOrIpo, h.asset_type);
                       }
                     }}
                   >

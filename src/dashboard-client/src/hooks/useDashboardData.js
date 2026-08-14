@@ -50,6 +50,8 @@ export function useMarketHistorical(assetCode, dateVal) {
     queryKey: ['market-historical', assetCode, dateVal],
     queryFn: () => api.get(`/market/historical?asset_code=${assetCode}&date=${dateVal}`),
     enabled: !!assetCode && !!dateVal,
+    staleTime: 5 * 60 * 1000, // 5 minutes
+    gcTime: 30 * 60 * 1000, // 30 minutes
   });
 }
 

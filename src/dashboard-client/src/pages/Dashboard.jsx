@@ -19,6 +19,7 @@ import { BistDetailModal } from '../components/modals/BistDetailModal';
 import { IpoDetailModal } from '../components/modals/IpoDetailModal';
 import { SignalDetailModal } from '../components/modals/SignalDetailModal';
 import { KapDetailModal } from '../components/modals/KapDetailModal';
+import { CurrencyDetailModal } from '../components/modals/CurrencyDetailModal';
 
 import { PortfolioOverview } from '../components/dashboard/PortfolioOverview';
 import { ActiveSignals } from '../components/dashboard/ActiveSignals';
@@ -91,7 +92,8 @@ export default function Dashboard() {
           marketSearch={marketSearch}
           setMarketSearch={setMarketSearch}
           onItemClick={(tab, item) => {
-            if (tab === 'funds') openModal('fund', item.code);
+            if (tab === 'currencies') openModal('currency', item.code);
+            else if (tab === 'funds') openModal('fund', item.code);
             else if (tab === 'ipos') openModal('ipo', item._raw || item);
             else if (tab === 'bist') openModal('stock', item.code);
           }}
@@ -100,8 +102,10 @@ export default function Dashboard() {
         <HoldingsTable 
           portfolio={portfolio}
           isPortfolioLoading={isPortfolioLoading}
-          onAssetClick={(code, isBistOrIpo) => {
-            if (isBistOrIpo) openModal('stock', code);
+          onAssetClick={(code, isBistOrIpo, assetType) => {
+            const isCurrency = assetType === 'CURRENCY' || assetType === 'GOLD' || ['USD', 'EUR', 'GBP', 'GOLD', 'GLD', 'XAU'].includes(code?.toUpperCase());
+            if (isCurrency) openModal('currency', code);
+            else if (isBistOrIpo) openModal('stock', code);
             else openModal('fund', code);
           }}
         />
@@ -146,6 +150,12 @@ export default function Dashboard() {
         onClose={closeModal} 
         kapData={activeModal === 'kap' ? modalData : null} 
         onTrade={(asset, action) => handleTrade(asset, action)} 
+      />
+      <CurrencyDetailModal 
+        isOpen={activeModal === 'currency'} 
+        onClose={closeModal} 
+        currencyCode={activeModal === 'currency' ? modalData : null} 
+        onTrade={(asset, action, price) => handleTrade(asset, action, price)} 
       />
     </>
   );
