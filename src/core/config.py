@@ -444,5 +444,16 @@ def save_config(config: AppConfig, path: str) -> None:
 
     config_dict = _convert_keys(asdict(config))
 
+    # Security: Prevent secrets loaded from environment variables 
+    # from being persisted back to the unencrypted JSON file.
+    if "notifications" in config_dict:
+        config_dict["notifications"]["smtp_password"] = ""
+    if "sync" in config_dict:
+        config_dict["sync"]["imap_password"] = ""
+        config_dict["sync"]["isbank_customer_id"] = ""
+        config_dict["sync"]["isbank_password"] = ""
+    if "kap" in config_dict:
+        config_dict["kap"]["gemini_api_key"] = ""
+
     with open(path, "w") as f:
         json.dump(config_dict, f, cls=ConfigEncoder, indent=4)
