@@ -18,12 +18,12 @@ jobs:
         uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.7
 
       - name: Set up Python
-        uses: actions/setup-python@39cd14951840394ea96ee49ab4b92c0f6b1f65f3 # v5.1.0
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.11"
 
       - name: Install uv & Restore Cache
-        uses: astral-sh/setup-uv@0a3fe978395898414a2ed3f46f3630f9a26322b7 # v3.0.0
+        uses: astral-sh/setup-uv@caf0cab7a618c569241d31dcd442f54681755d39 # v3.2.4
         with:
           enable-cache: true
           cache-dependency-glob: "uv.lock"
@@ -52,12 +52,12 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Set up Python
-        uses: actions/setup-python@39cd14951840394ea96ee49ab4b92c0f6b1f65f3 # v5.1.0
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.11"
 
       - name: Install uv & Restore Cache
-        uses: astral-sh/setup-uv@0a3fe978395898414a2ed3f46f3630f9a26322b7 # v3.0.0
+        uses: astral-sh/setup-uv@caf0cab7a618c569241d31dcd442f54681755d39 # v3.2.4
         with:
           enable-cache: true
           cache-dependency-glob: "uv.lock"
@@ -76,12 +76,12 @@ jobs:
         uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.7
 
       - name: Set up Python
-        uses: actions/setup-python@39cd14951840394ea96ee49ab4b92c0f6b1f65f3 # v5.1.0
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.11"
 
       - name: Install uv & Restore Cache
-        uses: astral-sh/setup-uv@0a3fe978395898414a2ed3f46f3630f9a26322b7 # v3.0.0
+        uses: astral-sh/setup-uv@caf0cab7a618c569241d31dcd442f54681755d39 # v3.2.4
         with:
           enable-cache: true
           cache-dependency-glob: "uv.lock"
@@ -109,12 +109,12 @@ jobs:
         uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.7
 
       - name: Set up Python
-        uses: actions/setup-python@39cd14951840394ea96ee49ab4b92c0f6b1f65f3 # v5.1.0
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.11"
 
       - name: Install uv & Restore Cache
-        uses: astral-sh/setup-uv@0a3fe978395898414a2ed3f46f3630f9a26322b7 # v3.0.0
+        uses: astral-sh/setup-uv@caf0cab7a618c569241d31dcd442f54681755d39 # v3.2.4
         with:
           enable-cache: true
           cache-dependency-glob: "uv.lock"
