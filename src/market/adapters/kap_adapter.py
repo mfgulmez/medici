@@ -7,7 +7,6 @@ from typing import Any
 
 import httpx
 
-from src.core.exceptions import DataFetchError
 from src.core.resilience import CircuitBreaker
 
 try:

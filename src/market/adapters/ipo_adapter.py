@@ -9,7 +9,6 @@ try:
 except ImportError:
     BeautifulSoup: typing.Any = None  # type: ignore
 
-from src.core.exceptions import DataFetchError
 from src.core.resilience import CircuitBreaker
 
 logger = logging.getLogger(__name__)
@@ -213,6 +212,7 @@ class IPOAdapter:
     ) -> list[typing.Any]:
         """Fetch historical IPO pricing points (static issue price during offering)."""
         from datetime import date, timedelta
+
         from src.core.models import PricePoint
 
         price = self.get_ipo_price(asset_code)

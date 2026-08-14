@@ -4,9 +4,7 @@ from datetime import date
 from decimal import Decimal
 
 import httpx
-import pandas as pd
 
-from src.core.exceptions import DataFetchError
 from src.core.resilience import CircuitBreaker
 
 logger = logging.getLogger(__name__)
@@ -126,7 +124,9 @@ class BISTAdapter:
 
     def get_stock_history(self, symbol: str, start_date: date | str, end_date: date | str) -> list[typing.Any]:
         """Fetch historical adjusted prices for a BIST stock using direct Yahoo v8 chart API."""
-        from datetime import datetime, date as dt_date
+        from datetime import date as dt_date
+        from datetime import datetime
+
         from src.core.models import PricePoint
 
         sym = symbol.strip().upper().replace(".IS", "")

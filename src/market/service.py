@@ -3,16 +3,12 @@ from decimal import Decimal
 
 from src.core.ports import (
     EquityDataPort,
-    FXDataPort,
     FundDataPort,
+    FXDataPort,
     GoldDataPort,
     IPODataPort,
 )
 from src.market.adapters.bist_adapter import BISTAdapter
-from src.market.adapters.gold_adapter import GoldAdapter
-from src.market.adapters.ipo_adapter import IPOAdapter
-from src.market.adapters.tcmb_adapter import TCMBAdapter
-from src.market.adapters.tefas_adapter import TEFASAdapter
 from src.market.cache import MarketCache
 
 
@@ -72,7 +68,7 @@ class MarketDataService:
         cache_key = f"fund_{fund_code}_{date or 'latest'}"
         cached = self.cache.get(cache_key)
         if cached is not None:
-            return typing.cast(Decimal, cached)
+            return Decimal(str(cached))
 
         # Check bulk fund cache first (0ms lookup if bulk data is cached)
         if date is None:
@@ -127,7 +123,7 @@ class MarketDataService:
         cache_key = f"stock_{sym}"
         cached = self.cache.get(cache_key)
         if cached is not None:
-            return typing.cast(Decimal, cached)
+            return Decimal(str(cached))
         if self.bist:
             price = self.bist.get_stock_price(sym)
             if price > 0:
@@ -135,16 +131,31 @@ class MarketDataService:
                 return price
         return Decimal("0")
 
-    def get_fund_history(self, fund_code: str, start_date: typing.Any, end_date: typing.Any) -> list[typing.Any]:
+    def get_fund_history(
+        self,
+        fund_code: str,
+        start_date: typing.Any,
+        end_date: typing.Any,
+        kind: str | None = None,
+    ) -> list[typing.Any]:
         if len(fund_code) != 3:
             return []
-        return self.tefas.get_fund_history(fund_code, start_date, end_date)
+        if hasattr(self.tefas, "get_fund_history"):
+            import inspect
+
+            sig = inspect.signature(self.tefas.get_fund_history)
+            if "kind" in sig.parameters:
+                return self.tefas.get_fund_history(
+                    fund_code, start_date, end_date, kind=kind
+                )
+            return self.tefas.get_fund_history(fund_code, start_date, end_date)
+        return []
 
     def get_exchange_rate(self, currency: str) -> Decimal:
         cache_key = f"fx_{currency}"
         cached = self.cache.get(cache_key)
         if cached is not None:
-            return typing.cast(Decimal, cached)
+            return Decimal(str(cached))
         rate = self.tcmb.get_exchange_rate(currency)
         self.cache.set(cache_key, rate, ttl=86400)
         return rate
@@ -153,7 +164,7 @@ class MarketDataService:
         cache_key = "gold_price"
         cached = self.cache.get(cache_key)
         if cached is not None:
-            return typing.cast(Decimal, cached)
+            return Decimal(str(cached))
         price = self.gold.get_gold_price()
         self.cache.set(cache_key, price, ttl=7200)
         return price
@@ -162,7 +173,7 @@ class MarketDataService:
         cache_key = "policy_rate"
         cached = self.cache.get(cache_key)
         if cached is not None:
-            return typing.cast(Decimal, cached)
+            return Decimal(str(cached))
         rate = self.tcmb.get_policy_rate()
         self.cache.set(cache_key, rate, ttl=86400)
         return rate
@@ -185,7 +196,7 @@ class MarketDataService:
         cache_key = f"ipo_price_{asset_code}"
         cached = self.cache.get(cache_key)
         if cached is not None:
-            return typing.cast(Decimal, cached)
+            return Decimal(str(cached))
         price = self.ipo.get_ipo_price(asset_code)
         if price > 0:
             self.cache.set(cache_key, price, ttl=3600)

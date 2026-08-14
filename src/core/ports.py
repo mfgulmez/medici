@@ -18,7 +18,6 @@ from .models import (
 )
 
 
-
 class FundDataPort(Protocol):
     """Port for mutual fund data."""
 
@@ -32,6 +31,9 @@ class FXDataPort(Protocol):
     """Port for exchange rates and macroeconomic policy rates."""
 
     def get_exchange_rate(self, currency: str) -> Decimal: ...
+    def get_exchange_rate_history(
+        self, currency: str, start_date: date, end_date: date
+    ) -> list[PricePoint]: ...
     def get_policy_rate(self) -> Decimal: ...
 
 
@@ -39,12 +41,18 @@ class GoldDataPort(Protocol):
     """Port for gold price data."""
 
     def get_gold_price(self) -> Decimal: ...
+    def get_gold_history(
+        self, start_date: date, end_date: date
+    ) -> list[PricePoint]: ...
 
 
 class EquityDataPort(Protocol):
     """Port for BIST stock data."""
 
     def get_stock_price(self, symbol: str) -> Decimal: ...
+    def get_stock_history(
+        self, symbol: str, start_date: date, end_date: date
+    ) -> list[PricePoint]: ...
 
 
 class IPODataPort(Protocol):

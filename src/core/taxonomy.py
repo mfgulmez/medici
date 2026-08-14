@@ -4,6 +4,18 @@ from decimal import Decimal
 
 from src.core.models import AssetType
 
+CURRENCY_CODES = {
+    "USD", "EUR", "GBP", "CHF", "JPY", "CAD", "AUD", "DKK", "SEK", "NOK",
+    "KWD", "SAR", "AED", "RUB", "BGN", "RON", "CNY", "PLN", "SGD", "BRL",
+    "INR", "KRW", "MXN", "MYR", "NZD", "PHP", "THB", "TWD", "ZAR", "QAR",
+    "IRR", "PKR", "AZN", "EGP", "CZK", "HKD", "HUF", "IDR", "ILS", "TRY", "TL",
+    "CLP", "COP", "PEN", "UAH", "VND", "DOP", "RSD", "CASH"
+}
+
+GOLD_CODES = {
+    "GOLD", "GLD", "ALTIN", "XAU", "XAU/TRY", "GA1", "GRAM_GOLD", "ALT", "ALTIN_S1", "ALTINS1"
+}
+
 
 @dataclass
 class AssetTaxonomy:
@@ -81,10 +93,11 @@ class TaxonomyRegistry:
 
     @classmethod
     def classify(cls, code: str) -> AssetType:
-        code = code.upper()
-        if code in ("GLD", "GOLD", "ALTIN", "XAU", "GA1", "GRAM_GOLD"):
+        code = code.upper().strip()
+        base_code = code.split("/")[0]
+        if code in GOLD_CODES or base_code in GOLD_CODES:
             return AssetType.GOLD
-        if code in ("USD", "EUR", "GBP"):
+        if code in CURRENCY_CODES or base_code in CURRENCY_CODES or code.endswith("/TRY"):
             return AssetType.CURRENCY
         if code in ("TRY", "TL", "CASH"):
             return AssetType.CASH
@@ -100,7 +113,7 @@ class TaxonomyRegistry:
     @classmethod
     def get_fund_asset_type(cls, code: str) -> AssetType:
         """Classify a fund code to its AssetType based on known prefix/suffix patterns."""
-        code = code.upper()
+        code = code.upper().strip()
         if code in ("TIE", "TTE", "AYA", "YAS", "HKH", "MAC"):
             return AssetType.EQUITY
         elif code in ("TIV", "IPB", "PPF", "TI1", "801", "802", "803"):
@@ -111,6 +124,6 @@ class TaxonomyRegistry:
             return AssetType.FIXED_INCOME
         elif code in ("IPO", "IPO_FUND") or code.startswith("IPO_"):
             return AssetType.IPO
-        elif code in ("GLD", "GOLD", "ALTIN", "ALT", "XAU", "ALTIN_S1", "ALTINS1"):
+        elif code in GOLD_CODES:
             return AssetType.GOLD
         return AssetType.TEFAS_FUND

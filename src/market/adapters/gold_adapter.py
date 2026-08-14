@@ -41,8 +41,11 @@ class GoldAdapter:
     def get_gold_history(self, start_date: typing.Any, end_date: typing.Any) -> list[typing.Any]:
         """Fetch historical Gram Gold price in TRY using direct Yahoo v8 chart API."""
         import logging
-        from datetime import datetime, date as dt_date
+        from datetime import date as dt_date
+        from datetime import datetime
+
         import httpx
+
         from src.core.models import PricePoint
 
         start_dt = (
