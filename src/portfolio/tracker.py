@@ -79,7 +79,7 @@ class PortfolioTracker:
 
         try:
             self._storage.deactivate_signals_for_asset(asset_code)
-        except Exception:
+        except Exception as _e:
             pass
 
         trade = Trade(

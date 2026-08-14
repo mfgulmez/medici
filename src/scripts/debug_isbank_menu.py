@@ -16,7 +16,7 @@ def safe_print(msg: Any) -> None:
     except Exception:
         try:
             print(str(msg).encode("ascii", "replace").decode("ascii"))
-        except Exception:
+        except Exception as _e:
             pass
 
 
@@ -81,7 +81,7 @@ def main() -> None:
                         safe_print("Giris algilandi!")
                         time.sleep(3)
                         break
-                except Exception:
+                except Exception as _e:
                     pass
                 time.sleep(2)
 

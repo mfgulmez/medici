@@ -518,7 +518,7 @@ class SyncCoordinator:
         if any(h.asset_code not in ("GLD", "YATIRIM") for h in parsed.holdings):
             try:
                 self.storage.delete_holding("YATIRIM")
-            except Exception:
+            except Exception as _e:
                 pass
 
         summary = (

@@ -85,7 +85,7 @@ class MarketDataService:
                 if price > 0:
                     self.cache.set(cache_key, price)
                     return price
-        except Exception:
+        except Exception as _e:
             pass
 
         if self.ipo:
@@ -95,7 +95,7 @@ class MarketDataService:
                     val = Decimal(str(ipo_price))
                     self.cache.set(cache_key, val)
                     return val
-            except Exception:
+            except Exception as _e:
                 pass
 
         # Fallback to persistent storage if available
@@ -104,7 +104,7 @@ class MarketDataService:
                 stored_price = self.storage.get_latest_price(fund_code)
                 if stored_price and stored_price > 0:
                     return Decimal(str(stored_price))
-            except Exception:
+            except Exception as _e:
                 pass
 
         return Decimal("0")

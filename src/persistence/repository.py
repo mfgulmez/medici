@@ -58,7 +58,7 @@ class Repository:
                 res = batch_func(asset_codes)
                 if isinstance(res, dict) and res:
                     return res
-            except Exception:
+            except Exception as _e:
                 pass
         prices = {}
         for code in asset_codes:

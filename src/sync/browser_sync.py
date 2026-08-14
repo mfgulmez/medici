@@ -140,7 +140,7 @@ class BrowserStatementScraper:
                 t = pg.evaluate(js_extract)
                 if t:
                     texts.append(t)
-            except Exception:
+            except Exception as _e:
                 pass
 
             for frame in pg.frames:
@@ -148,7 +148,7 @@ class BrowserStatementScraper:
                     ft = frame.evaluate(js_extract)
                     if ft and ft not in texts:
                         texts.append(ft)
-                except Exception:
+                except Exception as _e:
                     pass
         return "\n".join(texts)
 
@@ -190,7 +190,7 @@ class BrowserStatementScraper:
             except Exception:
                 try:
                     self._chrome_process.kill()
-                except Exception:
+                except Exception as _e:
                     pass
             self._chrome_process = None
 
@@ -342,7 +342,7 @@ class BrowserStatementScraper:
 
                     if filled:
                         break
-                except Exception:
+                except Exception as _e:
                     pass
             time.sleep(1)
 
@@ -397,7 +397,7 @@ class BrowserStatementScraper:
                             "✅ Giriş algılandı! Hesaplar ve varlıklar taranıyor..."
                         )
                         return True
-            except Exception:
+            except Exception as _e:
                 pass
             time.sleep(2)
 
@@ -426,7 +426,7 @@ class BrowserStatementScraper:
                     output_file.write(
                         f"  [{item.get('text', '')}] -> {item.get('href', '')}\n"
                     )
-            except Exception:
+            except Exception as _e:
                 pass
 
             for fidx, frame in enumerate(pg.frames):
@@ -449,7 +449,7 @@ class BrowserStatementScraper:
                             output_file.write(
                                 f"  [{item.get('text', '')}] -> {item.get('href', '')}\n"
                             )
-                except Exception:
+                except Exception as _e:
                     pass
 
     def _js_click_by_id(self, target: Any, element_id: str, timeout: float = 3.0) -> bool:
@@ -626,7 +626,7 @@ class BrowserStatementScraper:
                         )
                         yatirim_clicked = True
                         break
-                except Exception:
+                except Exception as _e:
                     pass
             if yatirim_clicked:
                 break
@@ -670,7 +670,7 @@ class BrowserStatementScraper:
                         )
                         fonu_clicked = True
                         break
-                except Exception:
+                except Exception as _e:
                     pass
             if fonu_clicked:
                 break
@@ -725,7 +725,7 @@ class BrowserStatementScraper:
                             )
                             portfoy_clicked = True
                             break
-                    except Exception:
+                    except Exception as _e:
                         pass
                 if portfoy_clicked:
                     break
@@ -791,7 +791,7 @@ class BrowserStatementScraper:
                         )
                         hesap_clicked = True
                         break
-                except Exception:
+                except Exception as _e:
                     pass
             if hesap_clicked:
                 break
@@ -831,7 +831,7 @@ class BrowserStatementScraper:
                         )
                         bilgi_clicked = True
                         break
-                except Exception:
+                except Exception as _e:
                     pass
             if bilgi_clicked:
                 break
@@ -934,7 +934,7 @@ class BrowserStatementScraper:
                             if ft and ft.strip():
                                 f.write(f"\n--- FRAME {fidx} TEXT ({frame.url}) ---\n")
                                 f.write(ft + "\n")
-                        except Exception:
+                        except Exception as _e:
                             pass
 
             update_status(
@@ -1011,13 +1011,13 @@ class BrowserStatementScraper:
                                         f"[BrowserScraper] ✅ Safely expanded Investment Account row via {selector} (force={force})"
                                     )
                                     return True
-                            except Exception:
+                            except Exception as _e:
                                 pass
 
                         logger.debug(
                             "Tried all click targets, but row did not expand on this frame."
                         )
-                except Exception:
+                except Exception as _e:
                     pass
         return False
 
@@ -1065,7 +1065,7 @@ class BrowserStatementScraper:
                             "[BrowserScraper] ✅ Clicked 'Hesap Detayı' button exactly via native injected ID click (forced)"
                         )
                         return True
-                except Exception:
+                except Exception as _e:
                     pass
         logger.debug("Could not click Hesap Detayı on any frame.")
         return False
@@ -1139,7 +1139,7 @@ class BrowserStatementScraper:
                             f"[BrowserScraper] ✅ Extracted investment detail text ({len(str(ft))} chars) from playwright frame"
                         )
                         return str(ft)
-                except Exception:
+                except Exception as _e:
                     pass
         return ""
 
@@ -1346,7 +1346,7 @@ class BrowserStatementScraper:
                             context.close()
                         if browser:
                             browser.close()
-                except Exception:
+                except Exception as _e:
                     pass
 
         return ParsedPortfolio(

@@ -33,7 +33,7 @@ def _read_raw_kap_disclosures(code: str) -> list[dict[str, typing.Any]]:
                     stock_codes = [c.strip().upper() for c in raw_codes.split(",") if c.strip()]
                     if code.upper() in stock_codes:
                         results.append(item)
-        except Exception:
+        except Exception as _e:
             pass
 
     results.sort(key=lambda x: int(x.get("disclosureIndex", 0)), reverse=True)
@@ -72,7 +72,7 @@ async def get_raw_kap_codes() -> typing.Any:
                             for c in raw_codes.split(","):
                                 if c.strip():
                                     codes.add(c.strip().upper())
-            except Exception:
+            except Exception as _e:
                 pass
         return list(codes)
     except Exception as e:

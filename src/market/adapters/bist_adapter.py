@@ -115,7 +115,7 @@ class BISTAdapter:
                         val = Decimal(str(price))
                         self._price_cache[sym] = (val, now)
                         return val
-            except Exception:
+            except Exception as _e:
                 pass
 
         # If it's not found in IsYatirim bulk data and not a known index, it's an invalid or unlisted symbol.

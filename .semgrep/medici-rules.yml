@@ -1,0 +1,43 @@
+rules:
+  - id: medici-no-sql-string-interpolation
+    patterns:
+      - pattern-either:
+          - pattern: $CONN.execute(f"...")
+          - pattern: $CONN.execute("..." % ...)
+    message: "Do not use string interpolation or formatting for SQL queries. Use parameterized queries instead."
+    severity: ERROR
+    languages:
+      - python
+
+  - id: medici-no-hardcoded-secrets
+    patterns:
+      - pattern-either:
+          - pattern: $SECRET = "..."
+      - pattern-not: $SECRET = ""
+      - metavariable-regex:
+          metavariable: $SECRET
+          regex: (?i).*(password|api_key|secret).*
+    message: "Potential hardcoded secret found."
+    severity: WARNING
+    languages:
+      - python
+
+  - id: medici-no-api-key-in-url
+    patterns:
+      - pattern: f"http{...}?api_key={...}"
+    message: "API key used in URL string."
+    severity: WARNING
+    languages:
+      - python
+
+  - id: medici-no-bare-except
+    patterns:
+      - pattern: |
+          try:
+            ...
+          except Exception:
+            pass
+    message: "Bare except Exception: pass hides errors."
+    severity: INFO
+    languages:
+      - python

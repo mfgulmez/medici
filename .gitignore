@@ -60,7 +60,6 @@ node_modules/
 
 # Security
 data/.session_secret
-.semgrep/
 
 # Debug and Task Logs
 *errors.txt

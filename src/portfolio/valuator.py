@@ -150,7 +150,7 @@ class PortfolioValuator:
                 cb = self._storage.get_cash_balance()
                 if isinstance(cb, (Decimal, int, float, str)):
                     cash_balance = Decimal(str(cb))
-            except Exception:
+            except Exception as _e:
                 pass
 
         pending_cash = Decimal("0")
@@ -159,7 +159,7 @@ class PortfolioValuator:
                 pc = self._storage.get_pending_cash()
                 if isinstance(pc, (Decimal, int, float, str)):
                     pending_cash = Decimal(str(pc))
-            except Exception:
+            except Exception as _e:
                 pass
 
         total_value_with_cash = total_value + cash_balance + pending_cash

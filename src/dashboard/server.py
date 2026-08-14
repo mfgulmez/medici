@@ -22,7 +22,7 @@ try:
     from dotenv import find_dotenv, load_dotenv
 
     load_dotenv(find_dotenv(usecwd=True))
-except Exception:
+except Exception as _e:
     pass
 
 logger = logging.getLogger(__name__)
@@ -50,7 +50,7 @@ def _get_instance_secret(data_dir: str = 'data') -> bytes:
             f.write(_INSTANCE_SECRET)
         try:
             os.chmod(secret_path, 0o600)
-        except Exception:
+        except Exception as _e:
             pass
     return _INSTANCE_SECRET
 
@@ -201,7 +201,7 @@ def create_app(api_router: Any, market_service: Any = None, startup_callback: An
                 with open(hb_file) as f:
                     ts = float(f.read().strip())
                 worker_ok = (time.time() - ts) < 120.0
-            except Exception:
+            except Exception as _e:
                 pass
 
         status = "ok" if (db_ok) else "degraded"

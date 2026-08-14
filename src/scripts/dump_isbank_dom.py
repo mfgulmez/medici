@@ -52,7 +52,7 @@ def extract_tables_from_target(target: typing.Any) -> list[typing.Any]:
         }""")
         for tbl in raw_tables:
             tables_data.append(tbl)
-    except Exception:
+    except Exception as _e:
         pass
     return tables_data
 
@@ -83,7 +83,7 @@ def extract_accounts_from_page(target: typing.Any) -> list[typing.Any]:
             return accs;
         }""")
         accounts.extend(extracted)
-    except Exception:
+    except Exception as _e:
         pass
     return accounts
 
@@ -112,7 +112,7 @@ def dump_page_text(context: typing.Any, label: str, output_file: typing.Any) -> 
                         f"\n--- Frame {fidx} in Page {idx}: {frame.url} ---\n"
                     )
                     output_file.write(frame_text[:8000] + "\n")
-            except Exception:
+            except Exception as _e:
                 pass
 
 
@@ -143,7 +143,7 @@ def click_menu_item(page: typing.Any, menu_id: str, text_fallback: str = "") -> 
                         el.click(timeout=3000)
                         time.sleep(2)
                         return True
-        except Exception:
+        except Exception as _e:
             pass
     return False
 
@@ -160,7 +160,7 @@ def open_side_menu(page: typing.Any) -> None:
                 menu_btn.click()
                 time.sleep(1)
                 break
-        except Exception:
+        except Exception as _e:
             pass
 
 
@@ -196,7 +196,7 @@ def extract_transactions_from_target(target: typing.Any) -> list[typing.Any]:
                     "receipt_no": row[4] if len(row) > 4 else "",
                 }
                 transactions.append(tx_dict)
-    except Exception:
+    except Exception as _e:
         pass
     return transactions
 
@@ -328,7 +328,7 @@ def main() -> None:
                         print("\n>>> Giriş başarıyla algılandı!")
                         time.sleep(3)
                         break
-                except Exception:
+                except Exception as _e:
                     pass
                 time.sleep(2)
 

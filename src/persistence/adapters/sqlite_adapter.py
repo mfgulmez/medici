@@ -59,7 +59,7 @@ class SQLiteAdapter(StoragePort):
         try:
             if os.path.exists(self.db_path):
                 return round(os.path.getsize(self.db_path) / (1024 * 1024), 2)
-        except Exception:
+        except Exception as _e:
             pass
         return 0.0
 
