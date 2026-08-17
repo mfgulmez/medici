@@ -1,10 +1,8 @@
-import React, { useState, useMemo } from 'react';
+import React from 'react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { useMarketHistorical } from '../../hooks/useDashboardData';
-import { Line } from 'react-chartjs-2';
 import { STATUS_CONFIG, DEFAULT_CONFIG } from '../../constants/ipoStatus';
-import { getThemeColor, formatChartLabel, formatChartTooltipTitle } from '../../lib/utils';
 
 import { useTimeframe, usePriceHistoryStats } from '../../hooks/usePriceHistoryStats';
 import { PriceHistoryChart } from '../dashboard/PriceHistoryChart';

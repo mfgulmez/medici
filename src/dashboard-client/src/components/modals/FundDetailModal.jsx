@@ -1,11 +1,9 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { Skeleton } from '../ui/Skeleton';
 import api from '../../services/api';
 import { useMarketHistorical } from '../../hooks/useDashboardData';
-import { Line } from 'react-chartjs-2';
-import { getThemeColor, formatChartLabel, formatChartTooltipTitle } from '../../lib/utils';
 import { TrendingUp, TrendingDown, ShieldCheck, PieChart } from 'lucide-react';
 
 import { useTimeframe, usePriceHistoryStats } from '../../hooks/usePriceHistoryStats';

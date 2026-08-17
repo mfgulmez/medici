@@ -18,6 +18,8 @@ if _redis_spec is not None:
 else:
     _redis_module = None
 
+redis: Any = _redis_module
+
 
 class MarketCache:
     """Hybrid distributed Redis and in-memory TTL cache for market data.
@@ -43,13 +45,13 @@ class MarketCache:
         self._lock = threading.Lock()
         self._redis_client: Any | None = None
 
-        if self.enabled and _redis_module is not None:
+        if self.enabled and redis is not None:
             if redis_client is not None:
                 self._redis_client = redis_client
                 try:
                     self._redis_client.ping()
                     logger.info("MarketCache connected to injected Redis client")
-                except _redis_module.RedisError as e:
+                except redis.RedisError as e:
                     logger.warning(
                         f"Injected Redis connection unavailable ({e}). Falling back to in-memory TTL cache."
                     )
@@ -59,7 +61,7 @@ class MarketCache:
                 password = redis_password or os.getenv("REDIS_PASSWORD") or None
                 if url:
                     try:
-                        self._redis_client = _redis_module.Redis.from_url(
+                        self._redis_client = redis.Redis.from_url(
                             url,
                             password=password,
                             socket_timeout=2.0,
@@ -68,7 +70,7 @@ class MarketCache:
                         )
                         self._redis_client.ping()
                         logger.info(f"MarketCache connected to Redis at {url}")
-                    except _redis_module.RedisError as e:
+                    except redis.RedisError as e:
                         logger.warning(
                             f"Redis connection unavailable for MarketCache ({e}). Falling back to in-memory TTL cache."
                         )
@@ -81,7 +83,7 @@ class MarketCache:
                 raw_val = self._redis_client.get(f"market:cache:{key}")
                 if raw_val is not None:
                     return json.loads(raw_val)
-            except _redis_module.RedisError as e:
+            except (redis.RedisError if redis else Exception) as e:
                 logger.debug(
                     f"Redis cache get error for {key}: {e}. Checking local cache."
                 )
@@ -103,7 +105,7 @@ class MarketCache:
             try:
                 serialized = json.dumps(value, default=str)
                 self._redis_client.setex(f"market:cache:{key}", actual_ttl, serialized)
-            except _redis_module.RedisError as e:
+            except (redis.RedisError if redis else Exception) as e:
                 logger.debug(f"Redis cache set error for {key}: {e}.")
 
         with self._lock:
@@ -114,7 +116,7 @@ class MarketCache:
         if self._redis_client is not None:
             try:
                 self._redis_client.delete(f"market:cache:{key}")
-            except _redis_module.RedisError as e:
+            except (redis.RedisError if redis else Exception) as e:
                 logger.debug(f"Redis cache delete error for {key}: {e}.")
 
         with self._lock:
@@ -127,7 +129,7 @@ class MarketCache:
                 keys = self._redis_client.keys("market:cache:*")
                 if keys:
                     self._redis_client.delete(*keys)
-            except _redis_module.RedisError as e:
+            except (redis.RedisError if redis else Exception) as e:
                 logger.debug(f"Redis cache clear error: {e}.")
 
         with self._lock:
