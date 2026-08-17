@@ -146,7 +146,12 @@ class TechnicalIndicators:
         curr_short = TechnicalIndicators.sma(prices, short_period)
         curr_long = TechnicalIndicators.sma(prices, long_period)
 
-        if prev_short is None or prev_long is None or curr_short is None or curr_long is None:
+        if (
+            prev_short is None
+            or prev_long is None
+            or curr_short is None
+            or curr_long is None
+        ):
             return None
 
         if prev_short <= prev_long and curr_short > curr_long:
@@ -205,8 +210,7 @@ class TechnicalIndicators:
             return None
 
         macd_lines = [
-            fast_series[i + offset] - slow_series[i]
-            for i in range(len(slow_series))
+            fast_series[i + offset] - slow_series[i] for i in range(len(slow_series))
         ]
 
         if len(macd_lines) < signal:
@@ -235,7 +239,6 @@ class TechnicalIndicators:
             "histogram": float(histogram),
             "crossover": crossover,
         }
-
 
     @staticmethod
     def bollinger_bands(

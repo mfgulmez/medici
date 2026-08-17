@@ -188,4 +188,3 @@ def test_time_based_stop_rule_not_triggered_young():
     sig = rule.evaluate(ctx)
 
     assert sig is None
-

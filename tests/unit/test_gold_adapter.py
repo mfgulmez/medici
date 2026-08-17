@@ -48,7 +48,8 @@ def test_get_gold_history_success():
     adapter = GoldAdapter(mock_tcmb)
 
     from datetime import date
-    ts1 = 1767225600 # 2026-01-01
+
+    ts1 = 1767225600  # 2026-01-01
 
     gold_json = {
         "chart": {
@@ -112,4 +113,3 @@ def test_get_gold_history_empty_or_error():
     with patch("httpx.Client", return_value=mock_client):
         points = adapter.get_gold_history("2026-01-01", "2026-01-02")
         assert points == []
-

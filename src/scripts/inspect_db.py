@@ -18,13 +18,22 @@ DB_PATH = PROJECT_ROOT / "data" / "medici.db"
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Inspect Medici SQLite Database")
     parser.add_argument(
-        "--limit-pending", type=int, default=5, help="Number of pending trades to display (default: 5)"
+        "--limit-pending",
+        type=int,
+        default=5,
+        help="Number of pending trades to display (default: 5)",
     )
     parser.add_argument(
-        "--limit-trades", type=int, default=5, help="Number of executed trades to display (default: 5)"
+        "--limit-trades",
+        type=int,
+        default=5,
+        help="Number of executed trades to display (default: 5)",
     )
     parser.add_argument(
-        "--limit-sync", type=int, default=3, help="Number of sync logs to display (default: 3)"
+        "--limit-sync",
+        type=int,
+        default=3,
+        help="Number of sync logs to display (default: 3)",
     )
     return parser.parse_args()
 
@@ -51,11 +60,14 @@ def main() -> None:
 
     print("\n=== NAKİT BAKİYESİ ===")
     for r in cur.execute("SELECT * FROM cash_balance"):
-        print(f"  - {float(r['balance']):,.2f} TL (Son Güncelleme: {r['last_updated']})")
+        print(
+            f"  - {float(r['balance']):,.2f} TL (Son Güncelleme: {r['last_updated']})"
+        )
 
     print("\n=== SON BEKLEYEN İŞLEMLER (PENDING TRADES) ===")
     for r in cur.execute(
-        "SELECT * FROM pending_trades ORDER BY created_at DESC LIMIT ?", (args.limit_pending,)
+        "SELECT * FROM pending_trades ORDER BY created_at DESC LIMIT ?",
+        (args.limit_pending,),
     ):
         d = dict(r)
         print(
@@ -85,4 +97,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

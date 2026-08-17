@@ -353,7 +353,9 @@ def test_rebalancer_synthetic_ipo_fund_no_buy_order(sample_config):
     # But generate_rebalance_orders must NOT emit a BUY order for IPO_FUND
     orders = reb.generate_rebalance_orders(summary, total_value=Decimal("1000.00"))
     ipo_orders = [o for o in orders if o.asset_code == "IPO_FUND"]
-    assert len(ipo_orders) == 0, f"IPO_FUND should not have rebalance orders but got: {ipo_orders}"
+    assert len(ipo_orders) == 0, (
+        f"IPO_FUND should not have rebalance orders but got: {ipo_orders}"
+    )
     assert len(orders) == 0
 
 

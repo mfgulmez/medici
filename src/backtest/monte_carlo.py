@@ -21,7 +21,9 @@ logger = logging.getLogger(__name__)
 class NoisyDataLoader:
     """Wraps a HistoricalDataLoader and injects Gaussian noise into historical prices."""
 
-    def __init__(self, base_loader: 'HistoricalDataLoader', noise_std: float, seed: int) -> None:
+    def __init__(
+        self, base_loader: "HistoricalDataLoader", noise_std: float, seed: int
+    ) -> None:
         self.base_loader = base_loader
         self.noise_std = noise_std
         self.seed = seed
@@ -153,7 +155,10 @@ class MonteCarloValidator:
         )
 
     def validate(
-        self, original_result: BacktestResult, method: str = "trade_shuffling", **kwargs: Any
+        self,
+        original_result: BacktestResult,
+        method: str = "trade_shuffling",
+        **kwargs: Any,
     ) -> MonteCarloResult:
         """Run Monte Carlo validation on a backtest result."""
         if method == "bootstrap":
@@ -259,7 +264,7 @@ class MonteCarloValidator:
 
     def noise_injection(
         self,
-        engine: 'BacktestEngine',
+        engine: "BacktestEngine",
         funds: list[str],
         noise_pct: float = 0.5,
         n_sims: int | None = None,
@@ -297,13 +302,15 @@ class MonteCarloValidator:
             # Recreate stateless components
             new_signal_engine = SignalEngine(
                 rules=engine.signal_engine._rules,
-                storage=cast('StoragePort', getattr(engine.signal_engine, "_storage", None)),
+                storage=cast(
+                    "StoragePort", getattr(engine.signal_engine, "_storage", None)
+                ),
             )
             new_allocator = PortfolioAllocator()
 
             sim_engine = BacktestEngine(
                 config=new_config,
-                data_loader=cast('HistoricalDataLoader', noisy_loader),
+                data_loader=cast("HistoricalDataLoader", noisy_loader),
                 signal_engine=new_signal_engine,
                 allocator=new_allocator,
                 app_config=new_app_config,

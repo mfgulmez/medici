@@ -11,7 +11,9 @@ class GoldAdapter:
 
     def __init__(self, tcmb_adapter: TCMBAdapter):
         self.tcmb_adapter = tcmb_adapter
-        self.circuit_breaker = CircuitBreaker(failure_threshold=5, recovery_timeout=60.0)
+        self.circuit_breaker = CircuitBreaker(
+            failure_threshold=5, recovery_timeout=60.0
+        )
 
     def get_gold_price(self) -> Decimal:
         """Get current gram gold price in TRY."""
@@ -22,7 +24,9 @@ class GoldAdapter:
 
             url = "https://query1.finance.yahoo.com/v8/finance/chart/GC=F"
             with self.circuit_breaker.guard():
-                with httpx.Client(timeout=10.0, headers={"User-Agent": "Mozilla/5.0"}) as client:
+                with httpx.Client(
+                    timeout=10.0, headers={"User-Agent": "Mozilla/5.0"}
+                ) as client:
                     resp = client.get(url)
                     resp.raise_for_status()
                     data = resp.json()
@@ -38,7 +42,9 @@ class GoldAdapter:
                 raise
             raise DataFetchError(f"Failed to calculate gold price: {e}") from e
 
-    def get_gold_history(self, start_date: typing.Any, end_date: typing.Any) -> list[typing.Any]:
+    def get_gold_history(
+        self, start_date: typing.Any, end_date: typing.Any
+    ) -> list[typing.Any]:
         """Fetch historical Gram Gold price in TRY using direct Yahoo v8 chart API."""
         import logging
         from datetime import date as dt_date
@@ -59,8 +65,12 @@ class GoldAdapter:
             else dt_date.fromisoformat(str(end_date)[:10])
         )
 
-        ts_start = int(datetime(start_dt.year, start_dt.month, start_dt.day).timestamp())
-        ts_end = int(datetime(end_dt.year, end_dt.month, end_dt.day).timestamp()) + 86400
+        ts_start = int(
+            datetime(start_dt.year, start_dt.month, start_dt.day).timestamp()
+        )
+        ts_end = (
+            int(datetime(end_dt.year, end_dt.month, end_dt.day).timestamp()) + 86400
+        )
 
         headers = {"User-Agent": "Mozilla/5.0"}
 
@@ -76,8 +86,14 @@ class GoldAdapter:
                     return {}
                 res = res_list[0]
                 timestamps = res.get("timestamp", [])
-                adjclose_list = res.get("indicators", {}).get("adjclose", [{}])[0].get("adjclose", [])
-                closes = res.get("indicators", {}).get("quote", [{}])[0].get("close", [])
+                adjclose_list = (
+                    res.get("indicators", {})
+                    .get("adjclose", [{}])[0]
+                    .get("adjclose", [])
+                )
+                closes = (
+                    res.get("indicators", {}).get("quote", [{}])[0].get("close", [])
+                )
 
                 series = {}
                 for i, ts in enumerate(timestamps):
@@ -103,7 +119,9 @@ class GoldAdapter:
             for d in common_dates:
                 ons_usd = gold_map[d]
                 usd_try = usd_map[d]
-                gram_gold_tl = (Decimal(str(ons_usd)) / Decimal("31.1035")) * Decimal(str(usd_try))
+                gram_gold_tl = (Decimal(str(ons_usd)) / Decimal("31.1035")) * Decimal(
+                    str(usd_try)
+                )
                 price = gram_gold_tl.quantize(Decimal("0.0001"))
                 points.append(PricePoint(date=d, price=price, high=price, low=price))
 

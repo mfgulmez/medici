@@ -56,7 +56,9 @@ class SignalEngine:
         self._storage = storage
         self.cooldown_days = cooldown_days
         self.confluence_weights = (
-            confluence_weights if confluence_weights is not None else DEFAULT_CONFLUENCE_WEIGHTS
+            confluence_weights
+            if confluence_weights is not None
+            else DEFAULT_CONFLUENCE_WEIGHTS
         )
 
     def _is_in_cooldown(self, sig: Signal, ctx: SignalContext) -> bool:
@@ -112,9 +114,11 @@ class SignalEngine:
             candidates = []
 
             for rule in self._rules:
-                if rule is not None and (getattr(rule, "is_emergency", False) or getattr(
-                    getattr(rule, "__class__", None), "__name__", ""
-                ) == "VolatilityRule"):
+                if rule is not None and (
+                    getattr(rule, "is_emergency", False)
+                    or getattr(getattr(rule, "__class__", None), "__name__", "")
+                    == "VolatilityRule"
+                ):
                     sig = rule.evaluate(ctx)
                     if sig is not None:
                         candidates.append(sig)
@@ -125,11 +129,16 @@ class SignalEngine:
 
             # Pass 2: Evaluate remaining standard entry rules
             for rule in self._rules:
-                if rule is not None and (getattr(rule, "is_emergency", False) or getattr(
-                    getattr(rule, "__class__", None), "__name__", ""
-                ) == "VolatilityRule"):
+                if rule is not None and (
+                    getattr(rule, "is_emergency", False)
+                    or getattr(getattr(rule, "__class__", None), "__name__", "")
+                    == "VolatilityRule"
+                ):
                     continue
-                if getattr(rule, "suppress_on_high_volatility", False) and effective_high_vol:
+                if (
+                    getattr(rule, "suppress_on_high_volatility", False)
+                    and effective_high_vol
+                ):
                     continue
                 sig = rule.evaluate(ctx)
                 if sig is not None:
@@ -163,7 +172,8 @@ class SignalEngine:
 
                     group.sort(
                         key=lambda s: (
-                            s.signal_type in (SignalType.HIGH_VOLATILITY, SignalType.STOP_LOSS),
+                            s.signal_type
+                            in (SignalType.HIGH_VOLATILITY, SignalType.STOP_LOSS),
                             s.confidence,
                         ),
                         reverse=True,
@@ -218,11 +228,17 @@ class SignalEngine:
         active_signals = self.get_active_signals()
 
         for sig in active_signals:
-            if sig.asset_code == asset_code and sig.action == opposing_action and sig.id is not None:
+            if (
+                sig.asset_code == asset_code
+                and sig.action == opposing_action
+                and sig.id is not None
+            ):
                 self.deactivate_signal(sig.id)
 
     def evaluate_ipos(
-        self, active_ipos: list[dict[Any, Any]], market_regime: MarketRegime | None = None
+        self,
+        active_ipos: list[dict[Any, Any]],
+        market_regime: MarketRegime | None = None,
     ) -> list[Signal]:
         """Evaluate upcoming IPOs for alerts with market regime gating."""
         if market_regime is None:

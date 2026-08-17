@@ -106,7 +106,9 @@ class HistoricalDataLoader:
         return points
 
     @sqlite_retry()
-    def _save_prices_to_cache(self, asset_code: str, price_points: list[PricePoint]) -> None:
+    def _save_prices_to_cache(
+        self, asset_code: str, price_points: list[PricePoint]
+    ) -> None:
         """Save new price points into SQLite cache."""
         if not price_points:
             return
@@ -185,7 +187,11 @@ class HistoricalDataLoader:
                             fetched_points = self.bist.get_stock_history(
                                 code, start_date, end_date
                             )
-                        if not fetched_points and self.ipo and hasattr(self.ipo, "get_ipo_history"):
+                        if (
+                            not fetched_points
+                            and self.ipo
+                            and hasattr(self.ipo, "get_ipo_history")
+                        ):
                             fetched_points = self.ipo.get_ipo_history(
                                 code, start_date, end_date
                             )

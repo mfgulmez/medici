@@ -72,6 +72,7 @@ class MockStorage(StoragePort):
         if isinstance(max_date, str):
             return datetime.fromisoformat(max_date)
         from typing import cast
+
         return cast(datetime, max_date)
 
     def get_pending_cash(self) -> Decimal:
@@ -95,7 +96,9 @@ class MockStorage(StoragePort):
 
     def get_pending_trades(self, include_rejected: bool = False) -> list[Any]:
         return [
-            t for t in self.pending_trades if getattr(t, "status", "pending") == "pending"
+            t
+            for t in self.pending_trades
+            if getattr(t, "status", "pending") == "pending"
         ]
 
     def update_pending_trade_status(self, trade_id: str, status: str) -> None:
@@ -153,21 +156,33 @@ class MockStorage(StoragePort):
     def has_kap_disclosure(self, disclosure_index: int) -> bool:
         return False
 
-    def save_pending_settlement(self, id: str, trade_id: str, asset_code: str, action: str, amount: Any, settlement_date: str) -> None:
-        self.pending_settlements.append({
-            "id": id,
-            "trade_id": trade_id,
-            "asset_code": asset_code,
-            "action": action,
-            "amount": amount,
-            "settlement_date": settlement_date,
-        })
+    def save_pending_settlement(
+        self,
+        id: str,
+        trade_id: str,
+        asset_code: str,
+        action: str,
+        amount: Any,
+        settlement_date: str,
+    ) -> None:
+        self.pending_settlements.append(
+            {
+                "id": id,
+                "trade_id": trade_id,
+                "asset_code": asset_code,
+                "action": action,
+                "amount": amount,
+                "settlement_date": settlement_date,
+            }
+        )
 
     def get_pending_settlements(self) -> list[Any]:
         return self.pending_settlements
 
     def delete_pending_settlement(self, settlement_id: str) -> None:
-        self.pending_settlements = [ps for ps in self.pending_settlements if ps["id"] != settlement_id]
+        self.pending_settlements = [
+            ps for ps in self.pending_settlements if ps["id"] != settlement_id
+        ]
 
     def settle_pending_settlement(self, id: str) -> None:
         self.delete_pending_settlement(id)
@@ -184,11 +199,25 @@ class MockMarketService(MarketDataService, MarketDataPort):
     A time-machine market service that returns data as of a simulated date.
     """
 
-    def get_exchange_rate_history(self, currency: str, start: typing.Any, end: typing.Any) -> list[typing.Any]: return []
-    def get_gold_history(self, start: typing.Any, end: typing.Any) -> list[typing.Any]: return []
-    def get_stock_history(self, symbol: str, start: typing.Any, end: typing.Any) -> list[typing.Any]: return []
-    def get_all_exchange_rates(self, date: typing.Any = None) -> dict[str, Decimal]: return {}
-    def get_all_fund_prices(self, date: typing.Any = None) -> dict[str, Decimal]: return {}
+    def get_exchange_rate_history(
+        self, currency: str, start: typing.Any, end: typing.Any
+    ) -> list[typing.Any]:
+        return []
+
+    def get_gold_history(self, start: typing.Any, end: typing.Any) -> list[typing.Any]:
+        return []
+
+    def get_stock_history(
+        self, symbol: str, start: typing.Any, end: typing.Any
+    ) -> list[typing.Any]:
+        return []
+
+    def get_all_exchange_rates(self, date: typing.Any = None) -> dict[str, Decimal]:
+        return {}
+
+    def get_all_fund_prices(self, date: typing.Any = None) -> dict[str, Decimal]:
+        return {}
+
     _xml_cache: typing.Any = None
 
     def __init__(self, data_loader: HistoricalDataLoader):
@@ -246,11 +275,15 @@ class MockMarketService(MarketDataService, MarketDataPort):
                 history.append(PricePoint(date=d, price=p, high=p, low=p))
         return history
 
-    def get_fund_history(self, fund_code: str, start_date: date, end_date: date, kind: str | None = None) -> list[PricePoint]:
+    def get_fund_history(
+        self, fund_code: str, start_date: date, end_date: date, kind: str | None = None
+    ) -> list[PricePoint]:
         # Implement enough for the interface
         return self.get_price_history(fund_code, 30)
 
-    def fetch_market_data(self, asset_code: str, start_date: str) -> dict[typing.Any, typing.Any]:
+    def fetch_market_data(
+        self, asset_code: str, start_date: str
+    ) -> dict[typing.Any, typing.Any]:
         return {}
 
 
@@ -296,7 +329,9 @@ class MockOEMS:
     valör settlement delays, and stopaj (withholding tax) applied.
     """
 
-    def __init__(self, tracker: PortfolioTracker, market: MockMarketService, config: Any):
+    def __init__(
+        self, tracker: PortfolioTracker, market: MockMarketService, config: Any
+    ):
         self.tracker = tracker
         self.market = market
         self.config = config

@@ -51,6 +51,7 @@ class MediciScheduler:
         self._kap_adapter = components.get("kap_adapter")
         self._kap_analyzer = components.get("kap_analyzer")
         from src.portfolio.risk_manager import RiskManager
+
         self._risk_manager = components.get("risk_manager") or RiskManager()
 
         from src.signals.regime_detector import CompositeRegimeDetector
@@ -89,11 +90,13 @@ class MediciScheduler:
             logger.info("Price snapshots saved.")
         except Exception as e:
             logger.error(f"Failed to fetch market data: {e}")
-            if self._should_send_alert(f"fetch_prices_failure_{date.today().isoformat()}"):
+            if self._should_send_alert(
+                f"fetch_prices_failure_{date.today().isoformat()}"
+            ):
                 try:
                     self._notification.send_system_alert(
                         "Market Data Fetch Failure",
-                        f"Failed to fetch market price snapshots: {e}"
+                        f"Failed to fetch market price snapshots: {e}",
                     )
                 except Exception as alert_err:
                     logger.error(f"Failed to dispatch alert: {alert_err}")
@@ -108,7 +111,9 @@ class MediciScheduler:
         except Exception as e:
             logger.error(f"Failed to take portfolio snapshot: {e}")
 
-    def _build_holding_contexts(self, holdings: list[typing.Any]) -> list[SignalContext]:
+    def _build_holding_contexts(
+        self, holdings: list[typing.Any]
+    ) -> list[SignalContext]:
         """Build signal evaluation contexts for held and targeted assets."""
         contexts = []
         for holding in holdings:
@@ -143,9 +148,7 @@ class MediciScheduler:
                 )
                 contexts.append(ctx)
             except Exception as e:
-                logger.warning(
-                    f"Could not build context for {holding.asset_code}: {e}"
-                )
+                logger.warning(f"Could not build context for {holding.asset_code}: {e}")
 
         held_codes = {h.asset_code for h in holdings}
         for target in self._config.portfolio.targets:
@@ -184,13 +187,19 @@ class MediciScheduler:
             active_ipos = self._market.get_active_ipos()
             held_asset_codes = {h.asset_code for h in holdings}
             unheld_active_ipos = [
-                ipo for ipo in active_ipos if ipo.get("asset_code") not in held_asset_codes
+                ipo
+                for ipo in active_ipos
+                if ipo.get("asset_code") not in held_asset_codes
             ]
             current_regime = self._signal_engine.evaluate_market_regime()
             import typing
-            return typing.cast(list[typing.Any], self._signal_engine.evaluate_ipos(
-                unheld_active_ipos, market_regime=current_regime
-            ))
+
+            return typing.cast(
+                list[typing.Any],
+                self._signal_engine.evaluate_ipos(
+                    unheld_active_ipos, market_regime=current_regime
+                ),
+            )
         except Exception as e:
             logger.warning(f"IPO evaluation failed: {e}")
             return []
@@ -382,7 +391,11 @@ class MediciScheduler:
                 latest_ts = max(s.timestamp for s in snapshots.values())
                 # Handle tz awareness
                 now_naive = datetime.now()
-                latest_naive = latest_ts.replace(tzinfo=None) if hasattr(latest_ts, "tzinfo") and latest_ts.tzinfo else latest_ts
+                latest_naive = (
+                    latest_ts.replace(tzinfo=None)
+                    if hasattr(latest_ts, "tzinfo") and latest_ts.tzinfo
+                    else latest_ts
+                )
                 diff_minutes = (now_naive - latest_naive).total_seconds() / 60.0
                 is_stale = diff_minutes > 60.0
                 latest_ts_str = latest_ts.strftime("%Y-%m-%d %H:%M:%S")
@@ -395,9 +408,11 @@ class MediciScheduler:
                         f"Market price snapshots have not updated in over 60 minutes during active trading hours.\n\n"
                         f"Latest Price Snapshot: {latest_ts_str}\n"
                         f"Current Time: {now.strftime('%Y-%m-%d %H:%M:%S TRT')}\n\n"
-                        f"Please check background worker or market API status."
+                        f"Please check background worker or market API status.",
                     )
-                    logger.warning(f"Market data staleness alert sent. Latest snapshot: {latest_ts_str}")
+                    logger.warning(
+                        f"Market data staleness alert sent. Latest snapshot: {latest_ts_str}"
+                    )
         except Exception as e:
             logger.error(f"Staleness watchdog check failed: {e}")
 
@@ -434,6 +449,7 @@ class MediciScheduler:
                     from decimal import Decimal
 
                     from src.core.models import MarketRegime, Order
+
                     raw_orders = [
                         Order(
                             asset_code=o.asset_code,
@@ -449,7 +465,9 @@ class MediciScheduler:
                     filtered_orders = self._risk_manager.filter_orders(
                         raw_orders, summary, current_regime=current_regime
                     )
-                    valid_orders = [o for o in filtered_orders if o.amount > Decimal("0")]
+                    valid_orders = [
+                        o for o in filtered_orders if o.amount > Decimal("0")
+                    ]
                     if valid_orders:
                         alert_key = f"rebalance_{date.today().isoformat()}"
                         if self._should_send_alert(alert_key):
@@ -464,7 +482,9 @@ class MediciScheduler:
                                 f"Risk-evaluated suggested orders:\n{order_text}\n\n"
                                 f"Execute these trades via İşCep.",
                             )
-                            logger.info(f"Rebalance alert sent with {len(valid_orders)} order(s).")
+                            logger.info(
+                                f"Rebalance alert sent with {len(valid_orders)} order(s)."
+                            )
             else:
                 logger.info("Portfolio within bounds, no rebalance needed.")
         except Exception as e:
@@ -502,4 +522,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

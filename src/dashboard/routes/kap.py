@@ -30,7 +30,9 @@ def _read_raw_kap_disclosures(code: str) -> list[dict[str, typing.Any]]:
                     raw_codes = item.get("stockCodes")
                     if raw_codes is None:
                         raw_codes = ""
-                    stock_codes = [c.strip().upper() for c in raw_codes.split(",") if c.strip()]
+                    stock_codes = [
+                        c.strip().upper() for c in raw_codes.split(",") if c.strip()
+                    ]
                     if code.upper() in stock_codes:
                         results.append(item)
         except Exception as _e:
@@ -81,7 +83,9 @@ async def get_raw_kap_codes() -> typing.Any:
 
 
 @router.get("/kap/disclosures", response_model=list[KapDisclosureResponse])
-async def get_kap_disclosures(limit: int = 50, storage: typing.Any = Depends(get_storage)) -> typing.Any:
+async def get_kap_disclosures(
+    limit: int = 50, storage: typing.Any = Depends(get_storage)
+) -> typing.Any:
     """Get recently processed KAP disclosures."""
     try:
         if not storage:
@@ -109,7 +113,6 @@ async def get_kap_disclosures(limit: int = 50, storage: typing.Any = Depends(get
     except Exception as e:
         logger.error(f"API Error: {e}")
         raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
-
 
 
 from src.dashboard.deps import (
@@ -178,7 +181,9 @@ async def trigger_kap_check(
                 try:
                     notification_service.send_kap_alert(disc)
                 except Exception as ne:
-                    logger.error(f"KAP alert notification error for disclosure {disc.disclosure_index}: {ne}")
+                    logger.error(
+                        f"KAP alert notification error for disclosure {disc.disclosure_index}: {ne}"
+                    )
 
         return {
             "status": "success",

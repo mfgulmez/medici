@@ -27,7 +27,9 @@ class BISTAdapter:
                 "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
             },
         )
-        self.circuit_breaker = CircuitBreaker(failure_threshold=5, recovery_timeout=60.0)
+        self.circuit_breaker = CircuitBreaker(
+            failure_threshold=5, recovery_timeout=60.0
+        )
         self._price_cache: dict[str, tuple[Decimal, float]] = {}
         self._cache_ttl = 60  # 1 minute cache
         self._bulk_last_fetch: float = 0.0
@@ -122,7 +124,9 @@ class BISTAdapter:
         # We don't fall back to other sources to prevent HTTP 404 spam.
         return Decimal("0")
 
-    def get_stock_history(self, symbol: str, start_date: date | str, end_date: date | str) -> list[typing.Any]:
+    def get_stock_history(
+        self, symbol: str, start_date: date | str, end_date: date | str
+    ) -> list[typing.Any]:
         """Fetch historical adjusted prices for a BIST stock using direct Yahoo v8 chart API."""
         from datetime import date as dt_date
         from datetime import datetime
@@ -146,8 +150,12 @@ class BISTAdapter:
             else dt_date.fromisoformat(str(end_date)[:10])
         )
 
-        ts_start = int(datetime(start_dt.year, start_dt.month, start_dt.day).timestamp())
-        ts_end = int(datetime(end_dt.year, end_dt.month, end_dt.day).timestamp()) + 86400
+        ts_start = int(
+            datetime(start_dt.year, start_dt.month, start_dt.day).timestamp()
+        )
+        ts_end = (
+            int(datetime(end_dt.year, end_dt.month, end_dt.day).timestamp()) + 86400
+        )
 
         url = f"https://query1.finance.yahoo.com/v8/finance/chart/{yf_symbol}?period1={ts_start}&period2={ts_end}&interval=1d"
 
@@ -181,7 +189,9 @@ class BISTAdapter:
                     continue
 
                 dt = datetime.fromtimestamp(ts).date()
-                high_val = highs[i] if (i < len(highs) and highs[i] is not None) else p_val
+                high_val = (
+                    highs[i] if (i < len(highs) and highs[i] is not None) else p_val
+                )
                 low_val = lows[i] if (i < len(lows) and lows[i] is not None) else p_val
 
                 points.append(

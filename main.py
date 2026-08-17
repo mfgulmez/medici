@@ -63,7 +63,9 @@ def _audit_env_file() -> None:
         try:
             mode = os.stat(env_path).st_mode
             if mode & 0o077:
-                logger.warning("Insecure .env permissions detected. Consider restricting access.")
+                logger.warning(
+                    "Insecure .env permissions detected. Consider restricting access."
+                )
         except Exception as e:
             logger.error(f"Error checking .env file permissions: {e}")
 
@@ -99,7 +101,9 @@ def build_app(config: AppConfig) -> dict[str, Any]:
     # --- Portfolio Layer ---
     tracker = PortfolioTracker(storage=storage)
     valuator = PortfolioValuator(
-        tracker=tracker, market_data=typing.cast(typing.Any, market_service), storage=storage
+        tracker=tracker,
+        market_data=typing.cast(typing.Any, market_service),
+        storage=storage,
     )
     rebalancer = Rebalancer(config=config.portfolio)
 
@@ -241,6 +245,7 @@ def build_app(config: AppConfig) -> dict[str, Any]:
 app: FastAPI | None = None
 config: AppConfig | None = None
 
+
 def _init_app() -> None:
     global app, config
     if app is not None:
@@ -252,6 +257,7 @@ def _init_app() -> None:
     except Exception as e:
         logger.error(f"Failed to initialize global app: {e}")
         raise
+
 
 # Eagerly init unless we are being imported by the arq worker
 if not os.environ.get("ARQ_WORKER"):

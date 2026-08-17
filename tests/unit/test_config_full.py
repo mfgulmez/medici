@@ -154,12 +154,14 @@ def test_load_config_missing_secrets_warning(tmp_path):
     cfg = AppConfig()
     save_config(cfg, cfg_file)
 
-    with patch("dotenv.load_dotenv"), patch.dict(os.environ, {}, clear=True), patch("logging.Logger.warning") as mock_warn:
+    with (
+        patch("dotenv.load_dotenv"),
+        patch.dict(os.environ, {}, clear=True),
+        patch("logging.Logger.warning") as mock_warn,
+    ):
         loaded_cfg = load_config(cfg_file)
         assert loaded_cfg is not None
         mock_warn.assert_called_once()
         warning_msg = mock_warn.call_args[0][1]
         assert "ISBANK_CUSTOMER_ID" in warning_msg
         assert "ISBANK_PASSWORD" in warning_msg
-
-

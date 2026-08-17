@@ -30,7 +30,9 @@ class StrategyOptimizer:
     - Integration with Walk-Forward Analysis
     """
 
-    def __init__(self, engine: Any = None, base_engine: Any = None, config: Any = None) -> None:
+    def __init__(
+        self, engine: Any = None, base_engine: Any = None, config: Any = None
+    ) -> None:
         """
         Initialize with a base BacktestEngine instance.
         The data_loader from this engine will be shared across all simulation runs.
@@ -42,7 +44,7 @@ class StrategyOptimizer:
             )
         self.config = config or getattr(self.base_engine, "app_config", None)
 
-    def clone(self, new_engine: Any) -> 'StrategyOptimizer':
+    def clone(self, new_engine: Any) -> "StrategyOptimizer":
         """Clone optimizer with a new base engine."""
         return self.__class__(new_engine)
 
@@ -53,7 +55,7 @@ class StrategyOptimizer:
         end_date: Any = None,
         initial_capital: Any = None,
         initial_holdings: Any = None,
-    ) -> 'BacktestEngine':
+    ) -> "BacktestEngine":
         """Creates a fresh BacktestEngine instance with modified parameters and optional overrides."""
         new_config = self.base_engine.config.model_copy(deep=True)
         if start_date:
@@ -113,7 +115,9 @@ class StrategyOptimizer:
         new_signal_engine = SignalEngine(
             rules=new_rules,
             cooldown_days=new_rules.cooldown_days,
-            storage=cast(Any, getattr(self.base_engine.signal_engine, "_storage", None)),
+            storage=cast(
+                Any, getattr(self.base_engine.signal_engine, "_storage", None)
+            ),
         )
 
         from src.portfolio.allocator import PortfolioAllocator
@@ -270,7 +274,9 @@ class StrategyOptimizer:
             for i in range(top_n):
                 cand = copy.deepcopy(all_results[i])
                 try:
-                    eng = self.create_engine_with_params(cast(dict[str, Any], cand["params"]))
+                    eng = self.create_engine_with_params(
+                        cast(dict[str, Any], cand["params"])
+                    )
                     res = eng.run(funds)
                     mc_res = mc_validator.shuffle_trades(res)
                     cand["p_value"] = mc_res.p_value
@@ -298,13 +304,19 @@ class StrategyOptimizer:
                     cand["stability_score"] = 0.0
                 top_candidates.append(cand)
 
-        top_p_value = float(cast(Any, top_candidates[0]["p_value"])) if top_candidates else None
+        top_p_value = (
+            float(cast(Any, top_candidates[0]["p_value"])) if top_candidates else None
+        )
         top_sig = (
             bool(top_candidates[0]["is_statistically_significant"])
             if top_candidates
             else None
         )
-        top_stab = float(cast(Any, top_candidates[0]["stability_score"])) if top_candidates else None
+        top_stab = (
+            float(cast(Any, top_candidates[0]["stability_score"]))
+            if top_candidates
+            else None
+        )
 
         return OptimizationResult(
             best_params=best_params,
@@ -325,7 +337,7 @@ class StrategyOptimizer:
         funds: list[str],
         param_grid: dict[str, list[Any]],
         objective: str,
-        max_evals: int
+        max_evals: int,
     ) -> OptimizationResult:
         import time
 
@@ -354,7 +366,9 @@ class StrategyOptimizer:
                 res = engine.run(funds)
                 score = self._get_objective_score(res, objective)
             except Exception as e:
-                logger.warning(f"Optimization simulation failed for params {param_dict}: {e}")
+                logger.warning(
+                    f"Optimization simulation failed for params {param_dict}: {e}"
+                )
                 score = -999.0
                 res = None
 
@@ -373,13 +387,20 @@ class StrategyOptimizer:
             return score
 
         study = optuna.create_study(direction="maximize", sampler=TPESampler(seed=42))
-        logger.info(f"Starting Bayesian Optimization over {max_evals} trials (objective: {objective})...")
+        logger.info(
+            f"Starting Bayesian Optimization over {max_evals} trials (objective: {objective})..."
+        )
         study.optimize(optuna_objective, n_trials=max_evals)
 
         exec_time = time.time() - start_time
-        
+
         import typing
-        all_results_sorted = sorted(all_results, key=lambda x: float(typing.cast(typing.Any, x).get("score", 0.0)), reverse=True)
+
+        all_results_sorted = sorted(
+            all_results,
+            key=lambda x: float(typing.cast(typing.Any, x).get("score", 0.0)),
+            reverse=True,
+        )
         top_candidates = all_results_sorted[:5]
 
         return OptimizationResult(

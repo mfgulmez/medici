@@ -120,4 +120,3 @@ class ValidationError(MediciError):
             status_code=400,
             details=details,
         )
-

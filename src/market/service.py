@@ -42,7 +42,9 @@ class MarketDataService:
     def get_stock_details(self, symbol: str) -> dict[str, typing.Any]:
         """Get full details for a BIST stock."""
         if self.bist and hasattr(self.bist, "get_stock_details"):
-            return typing.cast(dict[str, typing.Any], self.bist.get_stock_details(symbol))
+            return typing.cast(
+                dict[str, typing.Any], self.bist.get_stock_details(symbol)
+            )
         return {}
 
     def get_all_prices(self) -> dict[str, Decimal]:
@@ -74,7 +76,9 @@ class MarketDataService:
         if date is None:
             bulk_funds = self.cache.get("tefas_all_funds")
             if bulk_funds and fund_code in bulk_funds:
-                p_val = Decimal(str(typing.cast(typing.Any, bulk_funds)[fund_code]["price"]))
+                p_val = Decimal(
+                    str(typing.cast(typing.Any, bulk_funds)[fund_code]["price"])
+                )
                 if p_val > 0:
                     self.cache.set(cache_key, p_val)
                     return p_val
@@ -145,7 +149,12 @@ class MarketDataService:
 
             sig = inspect.signature(self.tefas.get_fund_history)
             if "kind" in sig.parameters:
-                return typing.cast(list[typing.Any], typing.cast(typing.Any, self.tefas).get_fund_history(fund_code, start_date, end_date, kind=kind))
+                return typing.cast(
+                    list[typing.Any],
+                    typing.cast(typing.Any, self.tefas).get_fund_history(
+                        fund_code, start_date, end_date, kind=kind
+                    ),
+                )
             return self.tefas.get_fund_history(fund_code, start_date, end_date)
         return []
 
@@ -201,7 +210,6 @@ class MarketDataService:
         return price
 
     def warm_up_cache(self) -> None:
-
         """Pre-populate cache with all critical data on application startup."""
         import logging
         from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -224,7 +232,7 @@ class MarketDataService:
                 info_dict = typing.cast(dict[str, typing.Any], info)
                 if info_dict.get("price") and info_dict["price"] > 0:
                     self.cache.set(f"fund_{code}_latest", info_dict["price"])
-                    
+
             return ("tefas", len(funds))
 
         with ThreadPoolExecutor(max_workers=2) as executor:

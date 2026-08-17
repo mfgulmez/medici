@@ -92,7 +92,9 @@ class EmailStatementParser:
                                 if decoded_filename.lower().endswith((".pdf", ".xml")):
                                     file_data = part.get_payload(decode=True)
                                     if isinstance(file_data, bytes):
-                                        attachments.append((decoded_filename, file_data))
+                                        attachments.append(
+                                            (decoded_filename, file_data)
+                                        )
 
                 # Mark email as read / seen
                 mail.store(mail_id, "+FLAGS", "\\Seen")

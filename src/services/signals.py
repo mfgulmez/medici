@@ -53,7 +53,13 @@ class SignalApplicationService:
         for key, group in grouped_signals.items():
             best_sig = sorted(
                 group,
-                key=lambda x: int(x.confidence) if hasattr(x, "confidence") and x.confidence is not None and str(x.confidence).lstrip("-").isdigit() else 0,
+                key=lambda x: (
+                    int(x.confidence)
+                    if hasattr(x, "confidence")
+                    and x.confidence is not None
+                    and str(x.confidence).lstrip("-").isdigit()
+                    else 0
+                ),
                 reverse=True,
             )[0]
             # Pure in-memory deduplication (no DB deletion during GET retrieval)
@@ -65,13 +71,18 @@ class SignalApplicationService:
 
         from src.core.models import AssetType
         from src.core.taxonomy import TaxonomyRegistry
+
         for s in signals:
             reasons = []
             if s.message.startswith("Confluence: "):
-                raw = s.message[len("Confluence: "):]
+                raw = s.message[len("Confluence: ") :]
                 reasons = [part.strip() for part in raw.split(" | ") if part.strip()]
 
-            sig_conf = int(s.confidence) if s.confidence is not None and str(s.confidence).lstrip("-").isdigit() else 50
+            sig_conf = (
+                int(s.confidence)
+                if s.confidence is not None and str(s.confidence).lstrip("-").isdigit()
+                else 50
+            )
             item: dict[str, Any] = {
                 "id": s.id,
                 "signal_type": s.signal_type.value,
@@ -100,7 +111,9 @@ class SignalApplicationService:
                 if price == Decimal("0") and tax.asset_type == AssetType.IPO:
                     try:
                         raw_p = self.valuator._market.get_fund_price(s.asset_code)
-                        price = Decimal(str(raw_p)) if raw_p is not None else Decimal("0")
+                        price = (
+                            Decimal(str(raw_p)) if raw_p is not None else Decimal("0")
+                        )
                     except Exception:
                         price = Decimal("0")
             else:
@@ -112,7 +125,9 @@ class SignalApplicationService:
                 if price == Decimal("0"):
                     try:
                         raw_p = _mkt.get_stock_price(s.asset_code)
-                        price = Decimal(str(raw_p)) if raw_p is not None else Decimal("0")
+                        price = (
+                            Decimal(str(raw_p)) if raw_p is not None else Decimal("0")
+                        )
                     except Exception:
                         price = Decimal("0")
             if price > Decimal("0"):
@@ -176,24 +191,16 @@ class SignalApplicationService:
 
             if item["action"] == "BUY" and actual_weight > class_max:
                 conf = max(10, conf - 30)
-                msg += (
-                    f" ⚠️ {asset_type.value} overweight ({actual_weight:.1%} > {class_max:.1%})"
-                )
+                msg += f" ⚠️ {asset_type.value} overweight ({actual_weight:.1%} > {class_max:.1%})"
             elif item["action"] == "BUY" and actual_weight < class_min:
                 conf = min(100, conf + 20)
-                msg += (
-                    f" 🟢 {asset_type.value} underweight ({actual_weight:.1%} < {class_min:.1%})"
-                )
+                msg += f" 🟢 {asset_type.value} underweight ({actual_weight:.1%} < {class_min:.1%})"
             elif item["action"] == "SELL" and actual_weight > class_max:
                 conf = min(100, conf + 20)
-                msg += (
-                    f" 🟢 {asset_type.value} overweight rebalance boost ({actual_weight:.1%} > {class_max:.1%})"
-                )
+                msg += f" 🟢 {asset_type.value} overweight rebalance boost ({actual_weight:.1%} > {class_max:.1%})"
             elif item["action"] == "SELL" and actual_weight < class_min:
                 conf = max(10, conf - 30)
-                msg += (
-                    f" ⚠️ {asset_type.value} underweight ({actual_weight:.1%} < {class_min:.1%})"
-                )
+                msg += f" ⚠️ {asset_type.value} underweight ({actual_weight:.1%} < {class_min:.1%})"
 
             item["confidence"] = conf
             item["message"] = msg
@@ -226,7 +233,11 @@ class SignalApplicationService:
                 continue
             if ro.action == TradeAction.BUY and ro.asset_code in recent_sold_assets:
                 continue
-            alloc_pct = float(summary.allocation.get(ro.asset_code, 0.0)) if summary.allocation else 0.0
+            alloc_pct = (
+                float(summary.allocation.get(ro.asset_code, 0.0))
+                if summary.allocation
+                else 0.0
+            )
             if ro.action == TradeAction.SELL and alloc_pct < 0.05:
                 continue
 
@@ -254,7 +265,9 @@ class SignalApplicationService:
                 if price == Decimal("0") and tax.asset_type == AssetType.IPO:
                     try:
                         raw_p = self.valuator._market.get_fund_price(ro.asset_code)
-                        price = Decimal(str(raw_p)) if raw_p is not None else Decimal("0")
+                        price = (
+                            Decimal(str(raw_p)) if raw_p is not None else Decimal("0")
+                        )
                     except Exception:
                         price = Decimal("0")
             else:
@@ -266,7 +279,9 @@ class SignalApplicationService:
                 if price == Decimal("0"):
                     try:
                         raw_p = _mkt2.get_stock_price(ro.asset_code)
-                        price = Decimal(str(raw_p)) if raw_p is not None else Decimal("0")
+                        price = (
+                            Decimal(str(raw_p)) if raw_p is not None else Decimal("0")
+                        )
                     except Exception:
                         price = Decimal("0")
             if price > Decimal("0"):

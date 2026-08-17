@@ -22,4 +22,6 @@ class SignalContext:
     policy_rate: Decimal = Decimal("50.0")
     inflation_rate: float = 0.35  # e.g., 0.35
     asset_type: AssetType = AssetType.EQUITY
-    portfolio_drawdown: float = 0.0  # Current portfolio max drawdown as decimal (0.15 = 15%)
+    portfolio_drawdown: float = (
+        0.0  # Current portfolio max drawdown as decimal (0.15 = 15%)
+    )

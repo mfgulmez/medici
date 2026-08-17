@@ -78,4 +78,8 @@ filterwarnings = [
 [tool.coverage.run]
 source = ["src"]
 branch = true
+omit = [
+    "src/scripts/*",
+    "src/persistence/migrations/*"
+]
 

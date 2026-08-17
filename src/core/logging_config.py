@@ -7,7 +7,9 @@ from datetime import UTC, datetime
 from typing import Any
 
 # ContextVar for storing correlation/request IDs across async execution
-request_id_var: contextvars.ContextVar[str | None] = contextvars.ContextVar("request_id", default=None)
+request_id_var: contextvars.ContextVar[str | None] = contextvars.ContextVar(
+    "request_id", default=None
+)
 
 _SENSITIVE_KEYWORDS = {
     "password",
@@ -27,9 +29,11 @@ class CredentialFilter(logging.Filter):
 
     def filter(self, record: logging.LogRecord) -> bool:
         msg = str(record.msg)
+        args_str = str(record.args)
         for keyword in _SENSITIVE_KEYWORDS:
-            if keyword in msg.lower():
+            if keyword in msg.lower() or keyword in args_str.lower():
                 record.msg = "[REDACTED — sensitive keyword detected in log record]"
+                record.args = ()
                 break
         return True
 
@@ -63,6 +67,7 @@ def configure_logging(level: int = logging.INFO) -> None:
     if sys.platform == "win32":
         try:
             import typing
+
             typing.cast(typing.Any, sys.stdout).reconfigure(encoding="utf-8")
             typing.cast(typing.Any, sys.stderr).reconfigure(encoding="utf-8")
         except AttributeError:

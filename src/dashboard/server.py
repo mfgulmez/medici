@@ -35,18 +35,18 @@ _SESSION_MAX_AGE = 30 * 86400
 _INSTANCE_SECRET: bytes | None = None
 
 
-def _get_instance_secret(data_dir: str = 'data') -> bytes:
+def _get_instance_secret(data_dir: str = "data") -> bytes:
     global _INSTANCE_SECRET
     if _INSTANCE_SECRET is not None:
         return _INSTANCE_SECRET
     os.makedirs(data_dir, exist_ok=True)
-    secret_path = os.path.join(data_dir, '.session_secret')
+    secret_path = os.path.join(data_dir, ".session_secret")
     if os.path.exists(secret_path):
-        with open(secret_path, 'rb') as f:
+        with open(secret_path, "rb") as f:
             _INSTANCE_SECRET = f.read()
     else:
         _INSTANCE_SECRET = secrets.token_bytes(32)
-        with open(secret_path, 'wb') as f:
+        with open(secret_path, "wb") as f:
             f.write(_INSTANCE_SECRET)
         try:
             os.chmod(secret_path, 0o600)
@@ -66,10 +66,7 @@ def _verify_password(provided: str, expected: str) -> bool:
 
 def _create_session(client_ip: str) -> str:
     token = secrets.token_urlsafe(32)
-    _SESSION_STORE[token] = {
-        'ip': client_ip,
-        'created_at': time.time()
-    }
+    _SESSION_STORE[token] = {"ip": client_ip, "created_at": time.time()}
     return token
 
 
@@ -79,7 +76,7 @@ def _validate_session(token: str) -> bool:
     session = _SESSION_STORE.get(token)
     if not session:
         return False
-    if time.time() - session['created_at'] > _SESSION_MAX_AGE:
+    if time.time() - session["created_at"] > _SESSION_MAX_AGE:
         del _SESSION_STORE[token]
         return False
     return True
@@ -111,7 +108,7 @@ SECURITY_HEADERS = {
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "Permissions-Policy": "geolocation=(), microphone=()",
     "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
-    "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline';"
+    "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline';",
 }
 
 
@@ -124,12 +121,13 @@ def _is_route_rate_limited(client_ip: str, path: str) -> bool:
     return _RATE_LIMITER.is_rate_limited(client_ip, path)
 
 
-
 class LoginRequest(BaseModel):
     password: str
 
 
-def create_app(api_router: Any, market_service: Any = None, startup_callback: Any = None) -> FastAPI:
+def create_app(
+    api_router: Any, market_service: Any = None, startup_callback: Any = None
+) -> FastAPI:
     current_password = os.environ.get("DASHBOARD_PASSWORD", "").strip().strip("'\"")
     if not current_password:
         logger.warning(
@@ -151,7 +149,9 @@ def create_app(api_router: Any, market_service: Any = None, startup_callback: An
     app = FastAPI(title="Medici", version="1.0.0", lifespan=lifespan)
 
     @app.exception_handler(MediciError)
-    async def medici_exception_handler(request: Request, exc: MediciError) -> JSONResponse:
+    async def medici_exception_handler(
+        request: Request, exc: MediciError
+    ) -> JSONResponse:
         response = JSONResponse(
             status_code=exc.status_code,
             content={
@@ -166,9 +166,14 @@ def create_app(api_router: Any, market_service: Any = None, startup_callback: An
         return response
 
     @app.exception_handler(Exception)
-    async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    async def unhandled_exception_handler(
+        request: Request, exc: Exception
+    ) -> JSONResponse:
         error_id = f"ERR-{uuid.uuid4().hex[:8].upper()}"
-        logger.error(f"[Ref: {error_id}] Unhandled server exception on {request.url.path}: {exc}", exc_info=True)
+        logger.error(
+            f"[Ref: {error_id}] Unhandled server exception on {request.url.path}: {exc}",
+            exc_info=True,
+        )
         response = JSONResponse(
             status_code=500,
             content={
@@ -259,7 +264,9 @@ def create_app(api_router: Any, market_service: Any = None, startup_callback: An
         if _is_route_rate_limited(client_ip, path):
             response = JSONResponse(
                 status_code=429,
-                content={"detail": "Too many requests to this endpoint. Please try again later."},
+                content={
+                    "detail": "Too many requests to this endpoint. Please try again later."
+                },
                 headers={"Retry-After": "60", "X-Request-ID": req_id},
             )
             for header, value in SECURITY_HEADERS.items():
@@ -291,7 +298,11 @@ def create_app(api_router: Any, market_service: Any = None, startup_callback: An
         )
 
         # Allow login, register, health, and static assets without auth
-        if path in auth_routes or path.startswith("/static/") or path.startswith("/assets/"):
+        if (
+            path in auth_routes
+            or path.startswith("/static/")
+            or path.startswith("/assets/")
+        ):
             response = await call_next(request)
             for header, value in SECURITY_HEADERS.items():
                 response.headers[header] = value
@@ -303,13 +314,23 @@ def create_app(api_router: Any, market_service: Any = None, startup_callback: An
 
         # Check API Key
         api_key_header = request.headers.get("X-API-Key")
-        has_valid_api_key = bool(api_key_header and current_password and _verify_password(api_key_header, current_password))
+        has_valid_api_key = bool(
+            api_key_header
+            and current_password
+            and _verify_password(api_key_header, current_password)
+        )
 
         if has_valid_session or has_valid_api_key or allow_unauthenticated:
-            if has_valid_session and request.method in ("POST", "PUT", "PATCH", "DELETE") and path not in auth_routes:
+            if (
+                has_valid_session
+                and request.method in ("POST", "PUT", "PATCH", "DELETE")
+                and path not in auth_routes
+            ):
                 csrf_header = request.headers.get("X-CSRF-Token")
                 sec_fetch_site = request.headers.get("Sec-Fetch-Site")
-                if not csrf_header and (sec_fetch_site == "cross-site" or not request.headers.get("Origin")):
+                if not csrf_header and (
+                    sec_fetch_site == "cross-site" or not request.headers.get("Origin")
+                ):
                     response = JSONResponse(
                         status_code=403, content={"detail": "CSRF validation failed."}
                     )
@@ -332,7 +353,9 @@ def create_app(api_router: Any, market_service: Any = None, startup_callback: An
             else:
                 response = JSONResponse(
                     status_code=401,
-                    content={"detail": "Authentication required. DASHBOARD_PASSWORD environment variable is not configured."},
+                    content={
+                        "detail": "Authentication required. DASHBOARD_PASSWORD environment variable is not configured."
+                    },
                 )
                 for header, value in SECURITY_HEADERS.items():
                     response.headers[header] = value
@@ -369,7 +392,7 @@ def create_app(api_router: Any, market_service: Any = None, startup_callback: An
             return JSONResponse(
                 status_code=429,
                 content={"detail": "Too many login attempts. Please try again later."},
-                headers={"Retry-After": str(_LOGIN_WINDOW_SECONDS)}
+                headers={"Retry-After": str(_LOGIN_WINDOW_SECONDS)},
             )
 
         if _verify_password(data.password.strip(), current_password):
@@ -377,7 +400,11 @@ def create_app(api_router: Any, market_service: Any = None, startup_callback: An
             if client_ip in _LOGIN_ATTEMPTS:
                 del _LOGIN_ATTEMPTS[client_ip]
             response = JSONResponse({"status": "ok"})
-            is_secure = request.url.scheme == "https" or os.environ.get("ENV") == "production" or os.environ.get("ENVIRONMENT") == "production"
+            is_secure = (
+                request.url.scheme == "https"
+                or os.environ.get("ENV") == "production"
+                or os.environ.get("ENVIRONMENT") == "production"
+            )
             response.set_cookie(
                 key="medici_session",
                 value=token,
@@ -417,4 +444,3 @@ def create_app(api_router: Any, market_service: Any = None, startup_callback: An
         app.mount("/assets", StaticFiles(directory=dist_assets_dir), name="vite-assets")
 
     return app
-

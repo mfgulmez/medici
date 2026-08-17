@@ -351,4 +351,3 @@ class OptimizeRequest(BaseModel):
             return val
         except (ValueError, TypeError):
             return v
-

@@ -103,14 +103,19 @@ class SyncCoordinator:
             local_cash = Decimal(str(self.storage.get_cash_balance()))
             local_trades = self.storage.get_trades()
             try:
-                pending_trades = self.storage.get_pending_trades(include_rejected=True)  # Still need ignore if port gets imported weirdly, let's see or []
+                pending_trades = self.storage.get_pending_trades(
+                    include_rejected=True
+                )  # Still need ignore if port gets imported weirdly, let's see or []
             except TypeError:
                 pending_trades = self.storage.get_pending_trades() or []
         except Exception as e:
             err_msg = f"Failed fetching local portfolio state: {str(e)}"
             errors.append(err_msg)
             return SyncResult(
-                status="error", timestamp=started_at, report=ReconciliationReport(), errors=errors
+                status="error",
+                timestamp=started_at,
+                report=ReconciliationReport(),
+                errors=errors,
             )
 
         # Get latest parsed portfolio snapshot if any
@@ -314,7 +319,9 @@ class SyncCoordinator:
             local_cash = Decimal(str(self.storage.get_cash_balance()))
             local_trades = self.storage.get_trades()
             try:
-                pending_trades = self.storage.get_pending_trades(include_rejected=True)  # Still need ignore if port gets imported weirdly, let's see or []
+                pending_trades = self.storage.get_pending_trades(
+                    include_rejected=True
+                )  # Still need ignore if port gets imported weirdly, let's see or []
             except TypeError:
                 pending_trades = self.storage.get_pending_trades() or []
         except Exception as e:
@@ -336,7 +343,11 @@ class SyncCoordinator:
         )
 
         # Apply holdings / cash updates if allowed by configuration
-        if self.config.auto_apply_trades and parsed.cash_balance > 0 and abs(report.cash_diff) > Decimal("0.01"):
+        if (
+            self.config.auto_apply_trades
+            and parsed.cash_balance > 0
+            and abs(report.cash_diff) > Decimal("0.01")
+        ):
             try:
                 self.storage.set_cash_balance(parsed.cash_balance)
                 summary_parts.append(
@@ -351,7 +362,13 @@ class SyncCoordinator:
         parsed_map = {h.asset_code: h for h in parsed.holdings}
         local_map = {lh.asset_code: lh for lh in local_holdings}
 
-        def handle_trade(asset_code: str, asset_type: AssetType, action: TradeAction, quantity: Decimal, price: Decimal) -> None:
+        def handle_trade(
+            asset_code: str,
+            asset_type: AssetType,
+            action: TradeAction,
+            quantity: Decimal,
+            price: Decimal,
+        ) -> None:
             nonlocal pending_count
             now = datetime.now()
             if self.config.auto_apply_trades:

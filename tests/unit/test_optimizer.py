@@ -167,6 +167,7 @@ def test_random_search_optimization():
     assert res.p_value is not None
     assert res.stability_score is not None
 
+
 def test_bayesian_optimization():
     engine = create_mock_base_engine()
     optimizer = StrategyOptimizer(engine)

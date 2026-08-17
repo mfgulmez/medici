@@ -18,6 +18,7 @@ class TemplateRenderer:
         )
 
     import typing
+
     def render_template(self, template_name: str, **context: typing.Any) -> str:
         """Render a Jinja2 HTML template with the given context."""
         template = self._env.get_template(template_name)
@@ -50,7 +51,12 @@ class TemplateRenderer:
         text = re.sub(r"<[^>]+>", "", text)
 
         # Decode HTML entities
-        text = text.replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
+        text = (
+            text.replace("&nbsp;", " ")
+            .replace("&amp;", "&")
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+        )
 
         # Clean up whitespace
         lines = [line.strip() for line in text.splitlines()]

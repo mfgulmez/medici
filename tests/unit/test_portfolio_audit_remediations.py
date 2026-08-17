@@ -26,7 +26,7 @@ def test_negative_kelly_returns_zero_order():
         message="Test loss",
         created_at=datetime.now(UTC),
     )
-    
+
     # Create price history where losses drastically exceed wins (negative expectation)
     prices = []
     base_price = Decimal("100.0")
@@ -82,4 +82,6 @@ def test_taxonomy_stock_fund_stopaj_exemption():
     """Verify that stock-intensive funds have 0% stopaj rate per Turkish tax exemption."""
     for fund in ["TIE", "TTE", "AYA", "YAS", "HKH", "MAC"]:
         tax = TaxonomyRegistry.get(fund)
-        assert tax.stopaj_rate == Decimal("0.00"), f"Fund {fund} should have 0% stopaj rate"
+        assert tax.stopaj_rate == Decimal("0.00"), (
+            f"Fund {fund} should have 0% stopaj rate"
+        )

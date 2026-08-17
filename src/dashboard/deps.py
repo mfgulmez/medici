@@ -90,5 +90,3 @@ def get_market_query_service(
     from src.services.market import MarketQueryService
 
     return MarketQueryService(market_service)
-
-

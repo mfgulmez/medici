@@ -69,7 +69,9 @@ class BacktestResultStore:
             try:
                 with open(self._index_path, encoding="utf-8") as f:
                     data = json.load(f)
-                    return typing.cast(list[dict[typing.Any, typing.Any]], _sanitize_floats(data))
+                    return typing.cast(
+                        list[dict[typing.Any, typing.Any]], _sanitize_floats(data)
+                    )
             except (OSError, json.JSONDecodeError):
                 logger.warning("Corrupted backtest index, reinitializing.")
         return []
@@ -166,7 +168,9 @@ class BacktestResultStore:
         sorted_results = sorted(
             self._index, key=lambda x: x.get("saved_at", ""), reverse=True
         )
-        return typing.cast(list[dict[typing.Any, typing.Any]], _sanitize_floats(sorted_results[:limit]))
+        return typing.cast(
+            list[dict[typing.Any, typing.Any]], _sanitize_floats(sorted_results[:limit])
+        )
 
     def load(self, result_id: str) -> BacktestResult | None:
         """

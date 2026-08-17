@@ -38,9 +38,24 @@ def test_risk_manager_safe_haven_bear_exemption():
     )
 
     orders = [
-        Order(asset_code="TIE", action=TradeAction.BUY, amount=Decimal("20000"), reason="Equity Buy"),
-        Order(asset_code="PPF", action=TradeAction.BUY, amount=Decimal("20000"), reason="Money Market Buy"),
-        Order(asset_code="GLD", action=TradeAction.BUY, amount=Decimal("20000"), reason="Gold Buy"),
+        Order(
+            asset_code="TIE",
+            action=TradeAction.BUY,
+            amount=Decimal("20000"),
+            reason="Equity Buy",
+        ),
+        Order(
+            asset_code="PPF",
+            action=TradeAction.BUY,
+            amount=Decimal("20000"),
+            reason="Money Market Buy",
+        ),
+        Order(
+            asset_code="GLD",
+            action=TradeAction.BUY,
+            amount=Decimal("20000"),
+            reason="Gold Buy",
+        ),
     ]
 
     filtered = rm.filter_orders(orders, summary, current_regime=MarketRegime.BEAR)
@@ -61,12 +76,16 @@ def test_live_tracker_stopaj_deduction():
 
     # Buy 100 units of TEFAS fund (e.g. IPV - Fixed Income with 10% stopaj) at ₺10
     tracker.cash_balance = Decimal("2000")
-    tracker.record_trade("IPV", AssetType.FIXED_INCOME, TradeAction.BUY, Decimal("100"), Decimal("10"))
+    tracker.record_trade(
+        "IPV", AssetType.FIXED_INCOME, TradeAction.BUY, Decimal("100"), Decimal("10")
+    )
     assert tracker.cash_balance == Decimal("1000")
 
     # Sell 100 units of IPV at ₺15 (Capital gain = ₺500, Stopaj at 10% = ₺50)
     # T+1 valör for FIXED_INCOME -> Net proceeds ₺1450 directed to pending_settlements
-    tracker.record_trade("IPV", AssetType.FIXED_INCOME, TradeAction.SELL, Decimal("100"), Decimal("15"))
+    tracker.record_trade(
+        "IPV", AssetType.FIXED_INCOME, TradeAction.SELL, Decimal("100"), Decimal("15")
+    )
     pending = storage.get_pending_settlements()
     assert len(pending) == 1
     # Gross proceeds = ₺1500, Stopaj = ₺50, Net proceeds = ₺1450
@@ -77,7 +96,12 @@ def test_taban_lockup_parity():
     """Verify -9.90% Taban lockup blocks SELL execution in live OEMS and MockOEMS."""
     oems = OrderExecutionSystem()
     orders = [
-        Order(asset_code="THYAO", action=TradeAction.SELL, amount=Decimal("1000"), reason="Sell"),
+        Order(
+            asset_code="THYAO",
+            action=TradeAction.SELL,
+            amount=Decimal("1000"),
+            reason="Sell",
+        ),
     ]
     daily_changes = {"THYAO": -0.0995}  # -9.95% drop (limit down)
 
@@ -100,9 +124,19 @@ def test_risk_manager_cash_precheck():
     )
 
     orders = [
-        Order(asset_code="TIE", action=TradeAction.BUY, amount=Decimal("20000"), reason="Big Buy"),
+        Order(
+            asset_code="TIE",
+            action=TradeAction.BUY,
+            amount=Decimal("20000"),
+            reason="Big Buy",
+        ),
     ]
 
-    filtered = rm.filter_orders(orders, summary, current_regime=MarketRegime.NEUTRAL, available_cash=Decimal("5000"))
+    filtered = rm.filter_orders(
+        orders,
+        summary,
+        current_regime=MarketRegime.NEUTRAL,
+        available_cash=Decimal("5000"),
+    )
     assert filtered[0].amount == Decimal("5000")
     assert "Cash capped" in filtered[0].reason

@@ -15,4 +15,3 @@ class IRule(Protocol):
     priority: int = 0
 
     def evaluate(self, ctx: SignalContext) -> Signal | None: ...
-

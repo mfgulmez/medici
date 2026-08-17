@@ -86,11 +86,9 @@ def is_business_day(d: date | datetime) -> bool:
     return target.strftime("%Y-%m-%d") not in TR_HOLIDAYS
 
 
-def add_business_days(
-    start_dt: date | datetime, num_days: int
-) -> date | datetime:
+def add_business_days(start_dt: date | datetime, num_days: int) -> date | datetime:
     """Add N business days to a date, skipping weekends and official Turkish holidays."""
-    
+
     is_datetime = isinstance(start_dt, datetime)
     current = start_dt.date() if isinstance(start_dt, datetime) else start_dt
     added = 0

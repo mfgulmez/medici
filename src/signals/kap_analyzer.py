@@ -10,15 +10,17 @@ import jsonschema
 
 logger = logging.getLogger(__name__)
 
+
 class TokenBucketRateLimiter:
     """Token bucket rate limiter for API call throttling."""
+
     def __init__(self, rate: float = 0.5, burst: int = 5):
         self.rate = rate
         self.burst = burst
         self._tokens = float(burst)
         self._last_refill = time.monotonic()
         self._lock = threading.Lock()
-    
+
     def acquire(self, timeout: float = 30.0) -> bool:
         deadline = time.monotonic() + timeout
         while True:
@@ -30,27 +32,29 @@ class TokenBucketRateLimiter:
             if time.monotonic() >= deadline:
                 return False
             time.sleep(min(1.0 / self.rate, max(0.01, deadline - time.monotonic())))
-    
+
     def _refill(self) -> None:
         now = time.monotonic()
         elapsed = now - self._last_refill
         self._tokens = min(self.burst, self._tokens + elapsed * self.rate)
         self._last_refill = now
 
+
 def _sanitize_disclosure_text(text: str, max_length: int = 4000) -> str:
     """Sanitize KAP disclosure text before LLM prompt injection."""
     text = text[:max_length]
-    text = re.sub(r'```[\s\S]*?```', '[code block removed]', text)
+    text = re.sub(r"```[\s\S]*?```", "[code block removed]", text)
     injection_patterns = [
-        r'(?i)ignore\s+(all\s+)?previous\s+instructions?',
-        r'(?i)you\s+are\s+now\s+a',
-        r'(?i)system\s*:\s*',
-        r'(?i)assistant\s*:\s*',
-        r'(?i)forget\s+(everything|all)',
+        r"(?i)ignore\s+(all\s+)?previous\s+instructions?",
+        r"(?i)you\s+are\s+now\s+a",
+        r"(?i)system\s*:\s*",
+        r"(?i)assistant\s*:\s*",
+        r"(?i)forget\s+(everything|all)",
     ]
     for pattern in injection_patterns:
-        text = re.sub(pattern, '[filtered]', text)
+        text = re.sub(pattern, "[filtered]", text)
     return text.strip()
+
 
 _ANALYSIS_SCHEMA = {
     "type": "object",
@@ -58,8 +62,16 @@ _ANALYSIS_SCHEMA = {
     "properties": {
         "event_type": {
             "type": "string",
-            "enum": ["SIPARIS", "TEMETTÜ", "BIRLESME", "YONETIM_DEGISIKLIGI",
-                     "FIYAT_ISTIKRARI", "SERMAYE_ARTIRIMI", "DAVA", "DIGER"],
+            "enum": [
+                "SIPARIS",
+                "TEMETTÜ",
+                "BIRLESME",
+                "YONETIM_DEGISIKLIGI",
+                "FIYAT_ISTIKRARI",
+                "SERMAYE_ARTIRIMI",
+                "DAVA",
+                "DIGER",
+            ],
         },
         "sentiment": {"type": "string", "enum": ["BULLISH", "BEARISH", "NEUTRAL"]},
         "impact_score": {"type": "number", "minimum": 0.0, "maximum": 1.0},
@@ -68,6 +80,7 @@ _ANALYSIS_SCHEMA = {
     },
     "additionalProperties": False,
 }
+
 
 def _validate_analysis(analysis: dict[Any, Any]) -> dict[Any, Any] | None:
     """Validate LLM output against expected schema."""

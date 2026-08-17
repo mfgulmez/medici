@@ -343,10 +343,13 @@ class StrategyRules:
         elif float(self.dip_buy_atr_multiplier) < 0:
             self.dip_buy_atr_multiplier = 2.0
         self.dip_buy_atr_multiplier = float(self.dip_buy_atr_multiplier)
-        
-        self.profit_take_atr_multiplier = float(kwargs.get(
-            "profit_take_atr_multiplier", kwargs.get("profit_take_threshold", 3.0)
-        ) or 3.0)
+
+        self.profit_take_atr_multiplier = float(
+            kwargs.get(
+                "profit_take_atr_multiplier", kwargs.get("profit_take_threshold", 3.0)
+            )
+            or 3.0
+        )
         self.profit_take_ratio = kwargs.get("profit_take_ratio", 0.25)
         self.rsi_oversold = kwargs.get("rsi_oversold", 30)
         self.rsi_overbought = kwargs.get("rsi_overbought", 70)

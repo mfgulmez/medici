@@ -82,7 +82,9 @@ class HistoricalPriceRepository:
         records = [
             (
                 code_upper,
-                p.date.strftime("%Y-%m-%d") if isinstance(p.date, date) else str(p.date)[:10],
+                p.date.strftime("%Y-%m-%d")
+                if isinstance(p.date, date)
+                else str(p.date)[:10],
                 str(p.price),
             )
             for p in points

@@ -41,10 +41,16 @@ class DummyStorage:
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Run Medici Backtest Engine")
     parser.add_argument(
-        "--days", type=int, default=90, help="Number of historical days to backtest (default: 90)"
+        "--days",
+        type=int,
+        default=90,
+        help="Number of historical days to backtest (default: 90)",
     )
     parser.add_argument(
-        "--capital", type=float, default=50000.0, help="Initial capital in TRY (default: 50000.0)"
+        "--capital",
+        type=float,
+        default=50000.0,
+        help="Initial capital in TRY (default: 50000.0)",
     )
     parser.add_argument(
         "--funds",
@@ -180,4 +186,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

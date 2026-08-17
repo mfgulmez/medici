@@ -62,14 +62,18 @@ class TestCircuitBreaker:
 class TestMarketAPIResilience:
     def test_retry_on_500_error(self):
         mock_func = MagicMock(side_effect=[ValueError("500 Server Error"), "success"])
-        decorated = retry_with_backoff(max_retries=2, base_delay=0.01, exceptions=(ValueError,))(mock_func)
+        decorated = retry_with_backoff(
+            max_retries=2, base_delay=0.01, exceptions=(ValueError,)
+        )(mock_func)
         res = decorated()
         assert res == "success"
         assert mock_func.call_count == 2
 
     def test_gives_up_after_max_retries(self):
         mock_func = MagicMock(side_effect=RuntimeError("Persistent Error"))
-        decorated = retry_with_backoff(max_retries=2, base_delay=0.01, exceptions=(RuntimeError,))(mock_func)
+        decorated = retry_with_backoff(
+            max_retries=2, base_delay=0.01, exceptions=(RuntimeError,)
+        )(mock_func)
         with pytest.raises(RuntimeError):
             decorated()
         assert mock_func.call_count == 3
@@ -114,7 +118,7 @@ class TestDiskQuotaResilience:
         for i in range(10):
             conn.execute(
                 "INSERT INTO price_snapshots VALUES (?, ?, ?)",
-                ("THYAO", f"2026-01-0{i+1}", 100.0 + i),
+                ("THYAO", f"2026-01-0{i + 1}", 100.0 + i),
             )
         conn.commit()
 
@@ -145,4 +149,3 @@ class TestDiskQuotaResilience:
         summary = manager.get_disk_usage_summary()
         assert summary["reports_count"] == 1
         assert summary["reports_mb"] > 0
-

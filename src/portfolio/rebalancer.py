@@ -64,9 +64,7 @@ class Rebalancer:
         """Public alias for _get_class_targets."""
         return self._get_class_targets()
 
-    def get_class_allocation(
-        self, summary: PortfolioSummary
-    ) -> dict[AssetType, float]:
+    def get_class_allocation(self, summary: PortfolioSummary) -> dict[AssetType, float]:
         """Calculates actual weight allocated per asset class."""
         eff_alloc = self.get_effective_allocation(summary)
         type_map = self._build_type_map(eff_alloc, summary)

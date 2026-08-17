@@ -17,7 +17,9 @@ logger = logging.getLogger(__name__)
 class TEFASAdapter:
     """Fetches mutual fund prices and history from TEFAS via pytefas / FonAnaliz."""
 
-    def get_fund_price(self, fund_code: str, target_date: date | None = None) -> Decimal:
+    def get_fund_price(
+        self, fund_code: str, target_date: date | None = None
+    ) -> Decimal:
         """Fetch price for a single fund code (latest or as of target_date)."""
         if Crawler is None:
             raise DataFetchError("pytefas is not installed")
@@ -190,6 +192,7 @@ class TEFASAdapter:
 
         try:
             from bs4 import BeautifulSoup
+
             has_bs4 = True
         except ImportError:
             has_bs4 = False

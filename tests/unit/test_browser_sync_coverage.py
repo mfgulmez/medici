@@ -65,8 +65,10 @@ def test_scrape_portfolio_error_handling():
     def callback(msg: str):
         status_updates.append(msg)
 
-    with patch.object(scraper, "_launch_chrome_cdp", side_effect=Exception("CDP Fail")), \
-         patch.object(scraper, "_launch_stealth", side_effect=Exception("Stealth Fail")):
+    with (
+        patch.object(scraper, "_launch_chrome_cdp", side_effect=Exception("CDP Fail")),
+        patch.object(scraper, "_launch_stealth", side_effect=Exception("Stealth Fail")),
+    ):
         with patch("playwright.sync_api.sync_playwright") as mock_pw:
             mock_pw_inst = MagicMock()
             mock_pw.return_value.__enter__.return_value = mock_pw_inst

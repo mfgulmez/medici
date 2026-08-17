@@ -120,7 +120,7 @@ async def upload_sync_file(
 
     raw_filename = file.filename or "unknown"
     filename = os.path.basename(raw_filename)
-    filename = re.sub(r'[^\w\.\-]', '_', filename)
+    filename = re.sub(r"[^\w\.\-]", "_", filename)
     if not filename.lower().endswith((".xlsx", ".xls", ".csv", ".pdf", ".xml")):
         raise HTTPException(
             status_code=400,
@@ -202,7 +202,9 @@ async def trigger_browser_sync(
 
 
 @router.get("/sync/status", response_model=SyncStatusResponse)
-async def get_sync_status(config: typing.Any = Depends(get_config), storage: typing.Any = Depends(get_storage)) -> typing.Any:
+async def get_sync_status(
+    config: typing.Any = Depends(get_config), storage: typing.Any = Depends(get_storage)
+) -> typing.Any:
     """Retrieve last sync log and settings."""
     try:
         logs = storage.get_sync_logs(limit=1)
@@ -213,7 +215,9 @@ async def get_sync_status(config: typing.Any = Depends(get_config), storage: typ
                 "source": log_item.source,
                 "status": log_item.status,
                 "started_at": log_item.started_at.isoformat(),
-                "completed_at": log_item.completed_at.isoformat() if log_item.completed_at else None,
+                "completed_at": log_item.completed_at.isoformat()
+                if log_item.completed_at
+                else None,
                 "summary": log_item.summary,
                 "error_detail": log_item.error_detail,
             }
@@ -269,7 +273,9 @@ async def get_sync_history(
                 "source": log_item.source,
                 "status": log_item.status,
                 "started_at": log_item.started_at.isoformat(),
-                "completed_at": log_item.completed_at.isoformat() if log_item.completed_at else None,
+                "completed_at": log_item.completed_at.isoformat()
+                if log_item.completed_at
+                else None,
                 "summary": log_item.summary,
                 "error_detail": log_item.error_detail,
             }
@@ -377,7 +383,9 @@ async def reject_pending_trade(
 
 @router.post("/sync/config")
 @router.put("/sync/config")
-async def save_sync_config(req: SyncConfigRequest, config: typing.Any = Depends(get_config)) -> typing.Any:
+async def save_sync_config(
+    req: SyncConfigRequest, config: typing.Any = Depends(get_config)
+) -> typing.Any:
     """Save IMAP and sync configuration."""
     try:
         config.sync.imap_host = req.imap_host
@@ -395,4 +403,3 @@ async def save_sync_config(req: SyncConfigRequest, config: typing.Any = Depends(
     except Exception as e:
         logger.error(f"Bad Request: {e}")
         raise HTTPException(status_code=400, detail="Geçersiz istek.")
-

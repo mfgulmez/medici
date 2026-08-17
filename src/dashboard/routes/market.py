@@ -22,7 +22,8 @@ router = APIRouter()
 
 @router.get("/market", response_model=MarketResponse)
 async def get_market(
-    market_service: typing.Any = Depends(get_market_service), storage: typing.Any = Depends(get_storage)
+    market_service: typing.Any = Depends(get_market_service),
+    storage: typing.Any = Depends(get_storage),
 ) -> typing.Any:
     """Get high-level market indicators."""
     try:
@@ -52,7 +53,9 @@ async def get_market(
 
 
 @router.get("/market/all")
-async def get_market_all(market_service: typing.Any = Depends(get_market_service)) -> typing.Any:
+async def get_market_all(
+    market_service: typing.Any = Depends(get_market_service),
+) -> typing.Any:
     """Fetch full market overview data."""
     try:
         return market_service.get_full_market_data()
@@ -62,7 +65,9 @@ async def get_market_all(market_service: typing.Any = Depends(get_market_service
 
 
 @router.get("/market/fund_detail", response_model=FundDetailResponse)
-async def get_fund_detail(code: str, market_service: typing.Any = Depends(get_market_service)) -> typing.Any:
+async def get_fund_detail(
+    code: str, market_service: typing.Any = Depends(get_market_service)
+) -> typing.Any:
     """Fetch fund or stock detail specifications by ticker code."""
     try:
         code_upper = code.upper()
@@ -107,14 +112,18 @@ async def get_fund_detail(code: str, market_service: typing.Any = Depends(get_ma
 
 
 @router.get("/market/bist/{symbol}")
-async def get_bist_stock_data(symbol: str, market_service: typing.Any = Depends(get_market_service)) -> typing.Any:
+async def get_bist_stock_data(
+    symbol: str, market_service: typing.Any = Depends(get_market_service)
+) -> typing.Any:
     """Get BIST stock details by symbol."""
     try:
         price = market_service.get_stock_price(symbol.upper())
         details = {}
         if hasattr(market_service, "get_stock_details"):
             details = market_service.get_stock_details(symbol.upper())
-        elif hasattr(market_service, "bist") and hasattr(market_service.bist, "get_stock_details"):
+        elif hasattr(market_service, "bist") and hasattr(
+            market_service.bist, "get_stock_details"
+        ):
             details = market_service.bist.get_stock_details(symbol.upper())
 
         return {"symbol": symbol.upper(), "price": str(price), "details": details}
@@ -125,7 +134,9 @@ async def get_bist_stock_data(symbol: str, market_service: typing.Any = Depends(
 
 @router.get("/market/historical")
 async def get_historical_price(
-    asset_code: str, date: str, query_service: typing.Any = Depends(get_market_query_service)
+    asset_code: str,
+    date: str,
+    query_service: typing.Any = Depends(get_market_query_service),
 ) -> typing.Any:
     """Fetch historical price range for a specific asset from the given date to today."""
     try:
@@ -150,7 +161,9 @@ async def get_historical_price(
 
 
 @router.get("/market/search", response_model=list[MarketSearchItemResponse])
-async def search_market(q: str = "", market_service: typing.Any = Depends(get_market_service)) -> typing.Any:
+async def search_market(
+    q: str = "", market_service: typing.Any = Depends(get_market_service)
+) -> typing.Any:
     """Search all available market assets by symbol or name."""
     try:
         query = q.lower().strip()
@@ -196,4 +209,3 @@ async def search_market(q: str = "", market_service: typing.Any = Depends(get_ma
     except Exception as e:
         logger.error(f"API Error in search: {e}")
         raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
-

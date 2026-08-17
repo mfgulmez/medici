@@ -18,15 +18,25 @@ from src.sync.browser_sync import (
 def test_credential_filter_redacts_sensitive_fields():
     """Verify logger filter redacts sensitive credential strings."""
     filt = _CredentialFilter()
-    
+
     # Sensitive record
-    rec_sensitive = logging.LogRecord("test", logging.INFO, "path", 10, "Attempting login with password: secret123", (), None)
+    rec_sensitive = logging.LogRecord(
+        "test",
+        logging.INFO,
+        "path",
+        10,
+        "Attempting login with password: secret123",
+        (),
+        None,
+    )
     assert filt.filter(rec_sensitive) is True
     assert "REDACTED" in rec_sensitive.msg
     assert "secret123" not in rec_sensitive.msg
 
     # Safe record
-    rec_safe = logging.LogRecord("test", logging.INFO, "path", 10, "Navigating to login page", (), None)
+    rec_safe = logging.LogRecord(
+        "test", logging.INFO, "path", 10, "Navigating to login page", (), None
+    )
     assert filt.filter(rec_safe) is True
     assert "Navigating to login page" in rec_safe.msg
 
@@ -57,17 +67,17 @@ def test_find_chrome_path_returns_string_or_none():
 def test_extract_all_text_with_mock_context():
     """Verify DOM text extractor iterates across pages and frames safely."""
     scraper = BrowserStatementScraper()
-    
+
     mock_frame = MagicMock()
     mock_frame.evaluate.return_value = "İş Bankası Vadesiz Hesap Bakiyesi: 10.000 TL"
-    
+
     mock_page = MagicMock()
     mock_page.evaluate.return_value = "İş Bankası İnternet Şubesi Portföy Sayfası"
     mock_page.frames = [mock_frame]
-    
+
     mock_context = MagicMock()
     mock_context.pages = [mock_page]
-    
+
     extracted = scraper._extract_all_text(mock_context)
     assert "Portföy Sayfası" in extracted
     assert "Vadesiz Hesap" in extracted

@@ -47,7 +47,11 @@ class RiskContext:
 
         # Simulation tracking state
         self.current_weights: dict[str, Decimal] = {}
-        if hasattr(summary, "allocation") and summary.allocation and isinstance(summary.allocation, dict):
+        if (
+            hasattr(summary, "allocation")
+            and summary.allocation
+            and isinstance(summary.allocation, dict)
+        ):
             for k, v in summary.allocation.items():
                 self.current_weights[k] = Decimal(str(v))
 
@@ -76,8 +80,7 @@ class RiskContext:
 class IRiskRule(Protocol):
     """Interface for composable risk rules."""
 
-    def evaluate(self, order: Order, context: RiskContext) -> Order:
-        ...
+    def evaluate(self, order: Order, context: RiskContext) -> Order: ...
 
 
 class RegimeScalingRule:
@@ -132,9 +135,7 @@ class PositionLimitRule:
         if projected_weight > self.max_asset_weight:
             allowed_weight = self.max_asset_weight - current_weight
             if allowed_weight <= Decimal("0"):
-                order.reason += (
-                    " [REJECTED by RiskManager: max_asset_weight exceeded]"
-                )
+                order.reason += " [REJECTED by RiskManager: max_asset_weight exceeded]"
                 order.amount = Decimal("0")
             else:
                 order.reason += f" [DOWNSIZED by RiskManager: from {float(order_weight_pct) * 100:.1f}% to {float(allowed_weight) * 100:.1f}%]"
@@ -189,7 +190,10 @@ class CashCheckRule:
         if order.action != TradeAction.BUY or order.amount <= Decimal("0"):
             return order
 
-        if context.available_cash != Decimal("Infinity") and context.available_cash < order.amount:
+        if (
+            context.available_cash != Decimal("Infinity")
+            and context.available_cash < order.amount
+        ):
             if context.available_cash <= Decimal("0"):
                 order.reason += " [REJECTED by RiskManager: Insufficient cash]"
                 order.amount = Decimal("0")
@@ -234,7 +238,9 @@ class RiskManager:
     ) -> list[Order]:
         """Downsize or reject orders that violate risk limits."""
         tot_val = getattr(summary, "total_value", Decimal("0"))
-        if isinstance(tot_val, (int, float, str, Decimal)) and Decimal(str(tot_val)) <= Decimal("0"):
+        if isinstance(tot_val, (int, float, str, Decimal)) and Decimal(
+            str(tot_val)
+        ) <= Decimal("0"):
             return proposed_orders
 
         context = RiskContext(

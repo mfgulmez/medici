@@ -75,7 +75,9 @@ def test_get_historical_price_range_db_snapshots():
     mock_port.storage = mock_storage
 
     service = MarketQueryService(mock_port)
-    res = service.get_historical_price_range("THYAO", date(2026, 1, 1), date(2026, 1, 2))
+    res = service.get_historical_price_range(
+        "THYAO", date(2026, 1, 1), date(2026, 1, 2)
+    )
     assert len(res) == 1
     assert res[0]["price"] == "100.00"
 
@@ -98,7 +100,9 @@ def test_get_historical_price_range_ipo_fallback():
     mock_port.storage = None
     mock_port.tefas.get_fund_history.return_value = []
     mock_port.bist = None
-    mock_port.ipo.get_active_ipos.return_value = [{"asset_code": "IPO", "price": "50.0"}]
+    mock_port.ipo.get_active_ipos.return_value = [
+        {"asset_code": "IPO", "price": "50.0"}
+    ]
 
     service = MarketQueryService(mock_port)
     res = service.get_historical_price_range("IPO", date(2026, 1, 1), date(2026, 1, 2))
@@ -114,11 +118,15 @@ def test_get_historical_price_range_usd_tcmb():
     ]
 
     service = MarketQueryService(mock_port)
-    res = service.get_historical_price_range("USD", date(2026, 7, 11), date(2026, 7, 12))
+    res = service.get_historical_price_range(
+        "USD", date(2026, 7, 11), date(2026, 7, 12)
+    )
     assert len(res) == 1
     assert res[0]["price"] == "32.85"
     mock_port.tefas.get_fund_history.assert_not_called()
-    mock_port.tcmb.get_exchange_rate_history.assert_called_once_with("USD", date(2024, 7, 11), date(2024, 7, 12))
+    mock_port.tcmb.get_exchange_rate_history.assert_called_once_with(
+        "USD", date(2024, 7, 11), date(2024, 7, 12)
+    )
 
 
 def test_get_historical_price_range_gold():
@@ -129,11 +137,15 @@ def test_get_historical_price_range_gold():
     ]
 
     service = MarketQueryService(mock_port)
-    res = service.get_historical_price_range("GOLD", date(2026, 7, 11), date(2026, 7, 12))
+    res = service.get_historical_price_range(
+        "GOLD", date(2026, 7, 11), date(2026, 7, 12)
+    )
     assert len(res) == 1
     assert res[0]["price"] == "2540.00"
     mock_port.tefas.get_fund_history.assert_not_called()
-    mock_port.gold.get_gold_history.assert_called_once_with(date(2024, 7, 11), date(2024, 7, 12))
+    mock_port.gold.get_gold_history.assert_called_once_with(
+        date(2024, 7, 11), date(2024, 7, 12)
+    )
 
 
 def test_get_historical_price_range_dkk_tcmb():
@@ -144,11 +156,15 @@ def test_get_historical_price_range_dkk_tcmb():
     ]
 
     service = MarketQueryService(mock_port)
-    res = service.get_historical_price_range("DKK", date(2026, 7, 11), date(2026, 7, 12))
+    res = service.get_historical_price_range(
+        "DKK", date(2026, 7, 11), date(2026, 7, 12)
+    )
     assert len(res) == 1
     assert res[0]["price"] == "4.85"
     mock_port.tefas.get_fund_history.assert_not_called()
-    mock_port.tcmb.get_exchange_rate_history.assert_called_once_with("DKK", date(2024, 7, 11), date(2024, 7, 12))
+    mock_port.tcmb.get_exchange_rate_history.assert_called_once_with(
+        "DKK", date(2024, 7, 11), date(2024, 7, 12)
+    )
 
 
 def test_get_historical_price_range_currency_live_fallback():
@@ -158,9 +174,9 @@ def test_get_historical_price_range_currency_live_fallback():
     mock_port.get_exchange_rate.return_value = Decimal("4.92")
 
     service = MarketQueryService(mock_port)
-    res = service.get_historical_price_range("DKK", date(2026, 7, 11), date(2026, 7, 12))
+    res = service.get_historical_price_range(
+        "DKK", date(2026, 7, 11), date(2026, 7, 12)
+    )
     assert len(res) == 2
     assert res[0]["price"] == "4.92"
     mock_port.tefas.get_fund_history.assert_not_called()
-
-

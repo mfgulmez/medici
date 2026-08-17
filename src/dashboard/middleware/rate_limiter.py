@@ -1,3 +1,5 @@
+import importlib
+import importlib.util
 import logging
 import os
 import time
@@ -5,10 +7,13 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
-try:
-    import redis
-except ImportError:
-    redis_client: Any = None
+_redis_spec = importlib.util.find_spec("redis")
+
+_redis_module: Any
+if _redis_spec is not None:
+    _redis_module = importlib.import_module("redis")
+else:
+    _redis_module = None
 
 
 class RedisRateLimiter:
@@ -41,12 +46,12 @@ class RedisRateLimiter:
         self._local_limits: dict[str, list[float]] = {}
         self._redis_client: Any | None = None
 
-        if redis is not None:
+        if _redis_module is not None:
             url = redis_url or os.getenv("REDIS_URL")
             password = redis_password or os.getenv("REDIS_PASSWORD") or None
             if url:
                 try:
-                    self._redis_client = redis.Redis.from_url(
+                    self._redis_client = _redis_module.Redis.from_url(
                         url,
                         password=password,
                         socket_timeout=2.0,
@@ -81,7 +86,9 @@ class RedisRateLimiter:
                 current_count = results[1]
                 return bool(current_count >= self.max_requests)
             except Exception as e:
-                logger.debug(f"Redis rate limiter error: {e}. Falling back to local memory check.")
+                logger.debug(
+                    f"Redis rate limiter error: {e}. Falling back to local memory check."
+                )
 
         # Fallback to local memory sliding window
         local_key = f"{client_ip}:{path}"

@@ -62,7 +62,9 @@ def test_get_trading_signals_and_rebalance_orders_mixed_types():
         rebalancer=mock_rebalancer,
     )
 
-    trading_results, rebalance_results = service.get_trading_signals_and_rebalance_orders()
+    trading_results, rebalance_results = (
+        service.get_trading_signals_and_rebalance_orders()
+    )
 
     assert len(trading_results) == 1
     # Deduplication selected sig2 (confidence 90 > "80")

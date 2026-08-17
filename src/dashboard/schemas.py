@@ -185,4 +185,3 @@ class KapDisclosureResponse(BaseModel):
     summary_tr: str
     urgency: str
     is_processed: bool
-

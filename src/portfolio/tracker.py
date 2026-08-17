@@ -11,8 +11,7 @@ from src.core.ports import StoragePort
 class HoldingsReader(Protocol):
     """Read-only interface for retrieving portfolio holdings."""
 
-    def get_holdings(self) -> list[Holding]:
-        ...
+    def get_holdings(self) -> list[Holding]: ...
 
 
 from src.core.calendar import add_business_days as calendar_add_business_days
@@ -42,7 +41,9 @@ class PortfolioTracker:
     def cash_balance(self, value: Decimal) -> None:
         self._storage.set_cash_balance(value)
 
-    def process_pending_settlements(self, as_of_date: datetime | None = None) -> list[dict[Any, Any]]:
+    def process_pending_settlements(
+        self, as_of_date: datetime | None = None
+    ) -> list[dict[Any, Any]]:
         """Check and settle all pending settlements whose settlement date is on or before as_of_date."""
         target_date_str = (as_of_date or datetime.now(UTC)).date().isoformat()
 
@@ -143,15 +144,15 @@ class PortfolioTracker:
                     )
 
                 if not is_sync:
-                    taxonomy = TaxonomyRegistry.get_taxonomy(
-                        asset_type, asset_code
-                    )
+                    taxonomy = TaxonomyRegistry.get_taxonomy(asset_type, asset_code)
                     sell_valor_days = taxonomy.valor_sell_days
 
                     # --- Stopaj (Withholding Tax) Calculation ---
                     capital_gain = (price - holding.cost_basis) * quantity
                     stopaj_amount = Decimal("0")
-                    if capital_gain > Decimal("0") and taxonomy.stopaj_rate > Decimal("0"):
+                    if capital_gain > Decimal("0") and taxonomy.stopaj_rate > Decimal(
+                        "0"
+                    ):
                         stopaj_amount = capital_gain * taxonomy.stopaj_rate
 
                     net_proceeds = trade_cost - stopaj_amount

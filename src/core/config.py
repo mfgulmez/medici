@@ -382,6 +382,7 @@ def load_config(path: str) -> AppConfig:
             )
         except Exception as e:
             import logging
+
             logging.getLogger(__name__).error(
                 "Failed to parse configuration file %s: %s. Reverting to default configuration.",
                 path,
@@ -444,7 +445,7 @@ def save_config(config: AppConfig, path: str) -> None:
 
     config_dict = _convert_keys(asdict(config))
 
-    # Security: Prevent secrets loaded from environment variables 
+    # Security: Prevent secrets loaded from environment variables
     # from being persisted back to the unencrypted JSON file.
     if "notifications" in config_dict:
         config_dict["notifications"]["smtp_password"] = ""

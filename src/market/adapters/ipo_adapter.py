@@ -26,7 +26,9 @@ class IPOAdapter:
                 "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
             },
         )
-        self.circuit_breaker = CircuitBreaker(failure_threshold=5, recovery_timeout=60.0)
+        self.circuit_breaker = CircuitBreaker(
+            failure_threshold=5, recovery_timeout=60.0
+        )
         self._page_cache: dict[str, tuple[str, float]] = {}
         self._page_cache_ttl = 600  # 10 minutes
 
@@ -177,7 +179,11 @@ class IPOAdapter:
                     a_tag = card.find("a")
                     if a_tag and "href" in a_tag.attrs:
                         href_val = a_tag["href"]
-                        detail_url = str(href_val[0]) if isinstance(href_val, list) else str(href_val)
+                        detail_url = (
+                            str(href_val[0])
+                            if isinstance(href_val, list)
+                            else str(href_val)
+                        )
                         break
 
             if not detail_url:
@@ -219,8 +225,16 @@ class IPOAdapter:
         if price <= 0:
             return []
 
-        cur = start_date if isinstance(start_date, date) else date.fromisoformat(str(start_date))
-        end = end_date if isinstance(end_date, date) else date.fromisoformat(str(end_date))
+        cur = (
+            start_date
+            if isinstance(start_date, date)
+            else date.fromisoformat(str(start_date))
+        )
+        end = (
+            end_date
+            if isinstance(end_date, date)
+            else date.fromisoformat(str(end_date))
+        )
 
         history = []
         while cur <= end:

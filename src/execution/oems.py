@@ -40,16 +40,15 @@ class OrderExecutionSystem:
                 change = daily_changes.get(order.asset_code, 0.0)
                 if change <= -0.095:
                     order.status = ExecutionStatus.REJECTED
-                    order.execution_notes = (
-                        f"HIGH RISK: Taban limit down detected ({change * 100:.2f}%). Sell execution blocked."
-                    )
+                    order.execution_notes = f"HIGH RISK: Taban limit down detected ({change * 100:.2f}%). Sell execution blocked."
                     processed_orders.append(order)
                     continue
 
             # TEFAS cutoff filter using TaxonomyRegistry
             taxonomy = TaxonomyRegistry.get(order.asset_code)
             is_tefas = taxonomy.tefas_cutoff_time is not None or (
-                len(order.asset_code) == 3 and order.asset_code not in ("USD", "EUR", "GBP")
+                len(order.asset_code) == 3
+                and order.asset_code not in ("USD", "EUR", "GBP")
             )
 
             if (
@@ -58,9 +57,7 @@ class OrderExecutionSystem:
                 and order.action in [TradeAction.BUY, TradeAction.SELL]
             ):
                 order.status = ExecutionStatus.QUEUED
-                order.execution_notes = (
-                    f"Past {self.tefas_cutoff_hour}:{self.tefas_cutoff_minute:02d} cutoff. Queued for T+1 execution."
-                )
+                order.execution_notes = f"Past {self.tefas_cutoff_hour}:{self.tefas_cutoff_minute:02d} cutoff. Queued for T+1 execution."
                 processed_orders.append(order)
                 continue
 

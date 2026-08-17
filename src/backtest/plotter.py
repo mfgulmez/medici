@@ -123,7 +123,9 @@ def _build_kpi_cards_html(res: BacktestResult) -> str:
         },
         {
             "title": "Win Rate",
-            "val": fmt_num(res.win_rate * 100.0 if res.win_rate is not None else None, "%"),
+            "val": fmt_num(
+                res.win_rate * 100.0 if res.win_rate is not None else None, "%"
+            ),
             "color": "#10b981" if (res.win_rate or 0) >= 0.50 else "#f97316",
         },
         {
@@ -144,7 +146,10 @@ def _build_kpi_cards_html(res: BacktestResult) -> str:
         },
         {
             "title": "Tracking Error",
-            "val": fmt_num(res.tracking_error * 100.0 if res.tracking_error is not None else None, "%"),
+            "val": fmt_num(
+                res.tracking_error * 100.0 if res.tracking_error is not None else None,
+                "%",
+            ),
             "color": "#64748b",
         },
         {
@@ -154,7 +159,9 @@ def _build_kpi_cards_html(res: BacktestResult) -> str:
         },
         {
             "title": "Conditional VaR (95%)",
-            "val": fmt_num(res.cvar_95 * 100.0 if res.cvar_95 is not None else None, "%"),
+            "val": fmt_num(
+                res.cvar_95 * 100.0 if res.cvar_95 is not None else None, "%"
+            ),
             "color": "#ef4444",
         },
         {

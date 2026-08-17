@@ -260,11 +260,12 @@ def main() -> None:
     snapshots_to_save.reverse()
     for snap in snapshots_to_save:
         adapter.save_portfolio_snapshot(snap)
-        logger.info(f"Saved snapshot for {snap.timestamp.date()}: {snap.total_value} TL")
+        logger.info(
+            f"Saved snapshot for {snap.timestamp.date()}: {snap.total_value} TL"
+        )
 
     logger.info("Backfill complete.")
 
 
 if __name__ == "__main__":
     main()
-

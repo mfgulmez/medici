@@ -267,20 +267,35 @@ def test_bollinger_rule_buy_and_sell(mock_bb):
     )
 
     # Buy when percent_b < 0
-    mock_bb.return_value = {"percent_b": -0.1, "bandwidth": 0.03, "lower": 10.5, "upper": 12.0}
+    mock_bb.return_value = {
+        "percent_b": -0.1,
+        "bandwidth": 0.03,
+        "lower": 10.5,
+        "upper": 12.0,
+    }
     rule = BollingerRule()
     sig = rule.evaluate(ctx)
     assert sig is not None
     assert sig.action == TradeAction.BUY
 
     # Sell when percent_b > 1
-    mock_bb.return_value = {"percent_b": 1.2, "bandwidth": 0.05, "lower": 8.0, "upper": 9.5}
+    mock_bb.return_value = {
+        "percent_b": 1.2,
+        "bandwidth": 0.05,
+        "lower": 8.0,
+        "upper": 9.5,
+    }
     sig_sell = rule.evaluate(ctx)
     assert sig_sell is not None
     assert sig_sell.action == TradeAction.SELL
 
     # None when percent_b in [0, 1]
-    mock_bb.return_value = {"percent_b": 0.5, "bandwidth": 0.05, "lower": 8.0, "upper": 12.0}
+    mock_bb.return_value = {
+        "percent_b": 0.5,
+        "bandwidth": 0.05,
+        "lower": 8.0,
+        "upper": 12.0,
+    }
     assert rule.evaluate(ctx) is None
 
 
@@ -299,19 +314,33 @@ def test_macd_rule_buy_and_sell(mock_macd):
     )
 
     # Bullish crossover
-    mock_macd.return_value = {"crossover": "BULLISH", "histogram": 0.5, "macd": 1.2, "signal": 0.7}
+    mock_macd.return_value = {
+        "crossover": "BULLISH",
+        "histogram": 0.5,
+        "macd": 1.2,
+        "signal": 0.7,
+    }
     rule = MACDRule()
     sig = rule.evaluate(ctx)
     assert sig is not None
     assert sig.action == TradeAction.BUY
 
     # Bearish crossover
-    mock_macd.return_value = {"crossover": "BEARISH", "histogram": -0.5, "macd": 0.7, "signal": 1.2}
+    mock_macd.return_value = {
+        "crossover": "BEARISH",
+        "histogram": -0.5,
+        "macd": 0.7,
+        "signal": 1.2,
+    }
     sig_sell = rule.evaluate(ctx)
     assert sig_sell is not None
     assert sig_sell.action == TradeAction.SELL
 
     # Neutral
-    mock_macd.return_value = {"crossover": "NONE", "histogram": 0.0, "macd": 1.0, "signal": 1.0}
+    mock_macd.return_value = {
+        "crossover": "NONE",
+        "histogram": 0.0,
+        "macd": 1.0,
+        "signal": 1.0,
+    }
     assert rule.evaluate(ctx) is None
-

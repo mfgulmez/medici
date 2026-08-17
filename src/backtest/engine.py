@@ -116,6 +116,7 @@ class BacktestEngine:
 
         self.regime_detector = CompositeRegimeDetector()
         from typing import Any
+
         self.events: queue.Queue[Any] = queue.Queue()
         self._current_funds: list[str] = []
         self._last_accrual_date: date | None = None
@@ -138,14 +139,20 @@ class BacktestEngine:
 
         while True:
             if self.events.empty():
-                while (
-                    current_date <= self.config.end_date and not is_business_day(current_date)
+                while current_date <= self.config.end_date and not is_business_day(
+                    current_date
                 ):
                     current_date += timedelta(days=1)
                 if current_date > self.config.end_date:
                     break
                 self.events.put(
-                    MarketEvent(date=datetime.combine(current_date, datetime.min.time(), tzinfo=UTC), asset_code="MARKET", price=0.0)
+                    MarketEvent(
+                        date=datetime.combine(
+                            current_date, datetime.min.time(), tzinfo=UTC
+                        ),
+                        asset_code="MARKET",
+                        price=0.0,
+                    )
                 )
                 current_date += timedelta(days=1)
 
@@ -172,6 +179,7 @@ class BacktestEngine:
         """
         # Build market data
         from typing import Any
+
         market_data: dict[str, Any] = {
             "price_histories": {},
             "policy_rate": Decimal("50.0"),
@@ -225,7 +233,9 @@ class BacktestEngine:
         # Otherwise maintain current regime (no change on NONE)
 
     def _process_market_event(self, event: MarketEvent) -> None:
-        current_date = event.date.date() if isinstance(event.date, datetime) else event.date
+        current_date = (
+            event.date.date() if isinstance(event.date, datetime) else event.date
+        )
         self.data_loader.simulation_end_date = current_date
         self.market.set_date(current_date)
         try:
@@ -326,8 +336,12 @@ class BacktestEngine:
                             self.events.put(
                                 OrderEvent(
                                     asset_code=order.asset_code,
-                                    asset_type=a_type.value if hasattr(a_type, "value") else str(a_type),
-                                    action=order.action.value if hasattr(order.action, "value") else str(order.action),
+                                    asset_type=a_type.value
+                                    if hasattr(a_type, "value")
+                                    else str(a_type),
+                                    action=order.action.value
+                                    if hasattr(order.action, "value")
+                                    else str(order.action),
                                     quantity=qty,
                                     order_type=o_type_str,
                                     limit_price=float(order.limit_price)
@@ -369,8 +383,12 @@ class BacktestEngine:
         o_type_str = o_type.value if hasattr(o_type, "value") else str(o_type)
         self.oems.execute_trade(
             asset_code=event.asset_code,
-            asset_type=AssetType(event.asset_type) if hasattr(AssetType, "__call__") else getattr(AssetType, str(event.asset_type), AssetType.EQUITY),
-            action=TradeAction(event.action) if hasattr(TradeAction, "__call__") else getattr(TradeAction, str(event.action), TradeAction.BUY),
+            asset_type=AssetType(event.asset_type)
+            if hasattr(AssetType, "__call__")
+            else getattr(AssetType, str(event.asset_type), AssetType.EQUITY),
+            action=TradeAction(event.action)
+            if hasattr(TradeAction, "__call__")
+            else getattr(TradeAction, str(event.action), TradeAction.BUY),
             quantity=Decimal(str(event.quantity)),
             order_type=o_type_str,
             limit_price=Decimal(str(event.limit_price)) if event.limit_price else None,
@@ -685,7 +703,9 @@ class BacktestEngine:
         pnls = [
             float(t.pnl)
             for t in trade_records
-            if hasattr(t, "pnl") and t.pnl is not None and getattr(t, "action", "") == "SELL"
+            if hasattr(t, "pnl")
+            and t.pnl is not None
+            and getattr(t, "action", "") == "SELL"
         ]
         if pnls:
             return pnls

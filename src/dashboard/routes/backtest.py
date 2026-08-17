@@ -14,7 +14,6 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-
 @router.get("/backtest/report/{report_name}")
 def get_backtest_report(report_name: str) -> typing.Any:
     """Serve backtest HTML report."""
@@ -39,12 +38,16 @@ def get_backtest_report(report_name: str) -> typing.Any:
 
 
 @router.post("/backtest/run")
-def run_backtest(req: BacktestRequest, backtest_service: typing.Any = Depends(get_backtest_service)) -> typing.Any:
+def run_backtest(
+    req: BacktestRequest, backtest_service: typing.Any = Depends(get_backtest_service)
+) -> typing.Any:
     return backtest_service.run_backtest(req)
 
 
 @router.post("/optimize/run")
-def run_optimize(req: OptimizeRequest, backtest_service: typing.Any = Depends(get_backtest_service)) -> typing.Any:
+def run_optimize(
+    req: OptimizeRequest, backtest_service: typing.Any = Depends(get_backtest_service)
+) -> typing.Any:
     return backtest_service.run_optimization(req)
 
 

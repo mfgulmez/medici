@@ -66,7 +66,9 @@ def test_market_query_service_l2_cache_hit(temp_repo, mock_market_port):
 
 def test_market_query_service_smart_catalog_routing(temp_repo, mock_market_port):
     # Seed tefas_all_funds catalog with TIE as YAT
-    mock_market_port.cache.set("tefas_all_funds", {"TIE": {"price": 10.0, "kind": "YAT"}})
+    mock_market_port.cache.set(
+        "tefas_all_funds", {"TIE": {"price": 10.0, "kind": "YAT"}}
+    )
     mock_market_port.tefas.get_fund_history.return_value = [
         PricePoint(date=date(2024, 1, 1), price=Decimal("15.00"))
     ]
@@ -81,9 +83,6 @@ def test_market_query_service_smart_catalog_routing(temp_repo, mock_market_port)
     )
 
 
-
-
-
 def test_market_query_service_gold_and_currency(temp_repo, mock_market_port):
     mock_market_port.gold.get_gold_history.return_value = [
         PricePoint(date=date(2024, 1, 1), price=Decimal("3000.00"))
@@ -94,8 +93,12 @@ def test_market_query_service_gold_and_currency(temp_repo, mock_market_port):
 
     service = MarketQueryService(mock_market_port, historical_cache=temp_repo)
 
-    gold_res = service.get_historical_price_range("GLD", date(2024, 1, 1), date(2024, 1, 1))
+    gold_res = service.get_historical_price_range(
+        "GLD", date(2024, 1, 1), date(2024, 1, 1)
+    )
     assert gold_res[0]["price"] == "3000.00"
 
-    usd_res = service.get_historical_price_range("USD", date(2024, 1, 1), date(2024, 1, 1))
+    usd_res = service.get_historical_price_range(
+        "USD", date(2024, 1, 1), date(2024, 1, 1)
+    )
     assert usd_res[0]["price"] == "34.50"

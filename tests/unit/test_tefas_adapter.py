@@ -70,7 +70,6 @@ def test_get_fund_history_probe_fail_fast():
         assert history == []
 
 
-
 def test_get_all_fund_prices():
     adapter = TEFASAdapter()
     import pandas as pd

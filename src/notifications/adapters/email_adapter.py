@@ -81,6 +81,8 @@ class EmailAdapter:
                 if attempt < self._max_retries:
                     time.sleep(2 ** (attempt - 1))  # 1s, 2s, 4s backoff
 
-        self._logger.error(f"Failed to send email after {self._max_retries} attempts: {last_exception}")
+        self._logger.error(
+            f"Failed to send email after {self._max_retries} attempts: {last_exception}"
+        )
         if last_exception:
             raise last_exception

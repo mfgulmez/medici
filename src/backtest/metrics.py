@@ -182,7 +182,9 @@ class PerformanceMetrics:
         }
 
     @staticmethod
-    def information_ratio(returns: npt.NDArray[Any], benchmark_returns: npt.NDArray[Any]) -> float:
+    def information_ratio(
+        returns: npt.NDArray[Any], benchmark_returns: npt.NDArray[Any]
+    ) -> float:
         """
         Information Ratio: mean(active_returns) / std(active_returns)
         """
@@ -207,7 +209,9 @@ class PerformanceMetrics:
 
     @staticmethod
     def tracking_error(
-        returns: npt.NDArray[Any], benchmark_returns: npt.NDArray[Any], periods: int = 252
+        returns: npt.NDArray[Any],
+        benchmark_returns: npt.NDArray[Any],
+        periods: int = 252,
     ) -> float:
         """
         Tracking Error: Annualized std of active returns
@@ -498,7 +502,9 @@ class PerformanceMetrics:
         }
 
     @staticmethod
-    def trade_analytics(trade_records: list[typing.Any]) -> dict[typing.Any, typing.Any]:
+    def trade_analytics(
+        trade_records: list[typing.Any],
+    ) -> dict[typing.Any, typing.Any]:
         """
         Advanced trade-level analytics from a list of TradeRecord objects.
         Computes average holding duration, best/worst trade PnL, asset breakdown.

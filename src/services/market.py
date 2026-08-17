@@ -21,7 +21,9 @@ class MarketQueryService:
         self.market_port = market_port
         if isinstance(historical_cache, HistoricalPriceRepository):
             self.historical_cache: HistoricalPriceRepository | None = historical_cache
-        elif isinstance(getattr(market_port, "historical_cache", None), HistoricalPriceRepository):
+        elif isinstance(
+            getattr(market_port, "historical_cache", None), HistoricalPriceRepository
+        ):
             self.historical_cache = getattr(market_port, "historical_cache")
         elif isinstance(market_port, MagicMock):
             self.historical_cache = None
@@ -44,7 +46,9 @@ class MarketQueryService:
         asset_type = TaxonomyRegistry.classify(code_upper)
 
         try:
-            if asset_type in (AssetType.TEFAS_FUND, AssetType.BES_FUND) or (asset_type == AssetType.EQUITY and len(code_upper) == 3):
+            if asset_type in (AssetType.TEFAS_FUND, AssetType.BES_FUND) or (
+                asset_type == AssetType.EQUITY and len(code_upper) == 3
+            ):
                 price = self.market_port.tefas.get_fund_price(code_upper, target_date)
                 if price and Decimal(str(price)) > 0:
                     return str(price)
@@ -71,7 +75,9 @@ class MarketQueryService:
                 if price and Decimal(str(price)) > 0:
                     return str(price)
         except Exception as e:
-            logger.debug(f"Failed to fetch historical price for {code_upper}: {e}", exc_info=True)
+            logger.debug(
+                f"Failed to fetch historical price for {code_upper}: {e}", exc_info=True
+            )
 
         return "0"
 
@@ -84,7 +90,9 @@ class MarketQueryService:
 
         # 0. L1 In-Memory / Redis Cache Check
         cache = getattr(self.market_port, "cache", None)
-        l1_cache_key = f"hist_range_{code_upper}_{start_date.isoformat()}_{end_date.isoformat()}"
+        l1_cache_key = (
+            f"hist_range_{code_upper}_{start_date.isoformat()}_{end_date.isoformat()}"
+        )
         if cache and hasattr(cache, "get") and not isinstance(cache, MagicMock):
             l1_cached = cache.get(l1_cache_key)
             if isinstance(l1_cached, list) and l1_cached:
@@ -102,10 +110,16 @@ class MarketQueryService:
                         if hasattr(s, "timestamp") and hasattr(s, "price"):
                             s_dt = s.timestamp.date()
                             s_price = str(s.price)
-                            history_points.append({"date": s_dt.isoformat(), "price": s_price})
-                            new_price_points.append(PricePoint(date=s_dt, price=Decimal(s_price)))
+                            history_points.append(
+                                {"date": s_dt.isoformat(), "price": s_price}
+                            )
+                            new_price_points.append(
+                                PricePoint(date=s_dt, price=Decimal(s_price))
+                            )
                     if history_points:
-                        self._persist_and_cache(code_upper, new_price_points, history_points, l1_cache_key)
+                        self._persist_and_cache(
+                            code_upper, new_price_points, history_points, l1_cache_key
+                        )
                         return history_points
             except Exception as e:
                 logger.warning(
@@ -114,11 +128,21 @@ class MarketQueryService:
 
         # 2. L2 SQLite Disk Cache Check
         if isinstance(self.historical_cache, HistoricalPriceRepository):
-            cached_prices = self.historical_cache.get_prices(code_upper, start_date, end_date)
+            cached_prices = self.historical_cache.get_prices(
+                code_upper, start_date, end_date
+            )
             if isinstance(cached_prices, list) and cached_prices:
-                res = [{"date": p.date.isoformat(), "price": str(p.price)} for p in cached_prices if hasattr(p, "date") and hasattr(p, "price")]
+                res = [
+                    {"date": p.date.isoformat(), "price": str(p.price)}
+                    for p in cached_prices
+                    if hasattr(p, "date") and hasattr(p, "price")
+                ]
                 if res:
-                    if cache and hasattr(cache, "set") and not isinstance(cache, MagicMock):
+                    if (
+                        cache
+                        and hasattr(cache, "set")
+                        and not isinstance(cache, MagicMock)
+                    ):
                         cache.set(l1_cache_key, res, ttl=3600)
                     return res
 
@@ -138,18 +162,24 @@ class MarketQueryService:
             if asset_type == AssetType.GOLD:
                 points = self.market_port.gold.get_gold_history(real_start, real_end)
             elif asset_type == AssetType.CURRENCY:
-                points = self.market_port.tcmb.get_exchange_rate_history(base_curr, real_start, real_end)
+                points = self.market_port.tcmb.get_exchange_rate_history(
+                    base_curr, real_start, real_end
+                )
             elif asset_type == AssetType.EQUITY and len(code_upper) > 3:
                 points = []
                 date_ranges_to_try = [(real_start, real_end, shift_years)]
                 if shift_years > 0:
                     date_ranges_to_try.append((start_date, end_date, 0))
                 for cur_start, cur_end, cur_shift in date_ranges_to_try:
-                    points = self.market_port.bist.get_stock_history(code_upper, cur_start, cur_end)
+                    points = self.market_port.bist.get_stock_history(
+                        code_upper, cur_start, cur_end
+                    )
                     if points and isinstance(points, (list, tuple)):
                         shift_years = cur_shift
                         break
-            elif asset_type in (AssetType.TEFAS_FUND, AssetType.BES_FUND) or (asset_type == AssetType.EQUITY and len(code_upper) == 3):
+            elif asset_type in (AssetType.TEFAS_FUND, AssetType.BES_FUND) or (
+                asset_type == AssetType.EQUITY and len(code_upper) == 3
+            ):
                 fund_kind = None
                 tefas_catalog = None
                 if cache and hasattr(cache, "get") and not isinstance(cache, MagicMock):
@@ -159,10 +189,12 @@ class MarketQueryService:
                 if tefas_catalog and code_upper in tefas_catalog:
                     fund_kind = tefas_catalog[code_upper].get("kind")
                 kwargs = {"kind": fund_kind} if fund_kind else {}
-                points = self.market_port.tefas.get_fund_history(code_upper, real_start, real_end, **kwargs)
+                points = self.market_port.tefas.get_fund_history(
+                    code_upper, real_start, real_end, **kwargs
+                )
             else:
                 points = []
-            
+
             if points and isinstance(points, (list, tuple)):
                 for p in points:
                     if hasattr(p, "date") and hasattr(p, "price"):
@@ -170,12 +202,18 @@ class MarketQueryService:
                         history_points.append(
                             {"date": sim_date.isoformat(), "price": str(p.price)}
                         )
-                        new_price_points.append(PricePoint(date=sim_date, price=Decimal(str(p.price))))
+                        new_price_points.append(
+                            PricePoint(date=sim_date, price=Decimal(str(p.price)))
+                        )
                 if history_points:
-                    self._persist_and_cache(code_upper, new_price_points, history_points, l1_cache_key)
+                    self._persist_and_cache(
+                        code_upper, new_price_points, history_points, l1_cache_key
+                    )
                     return history_points
         except Exception as e:
-            logger.warning(f"Failed to fetch history range via adapter for {asset_code}: {e}")
+            logger.warning(
+                f"Failed to fetch history range via adapter for {asset_code}: {e}"
+            )
 
         # 7. Fallback: Active IPOs or Flat Baseline
         if not history_points:
@@ -190,7 +228,9 @@ class MarketQueryService:
                     if isinstance(active_ipos, (list, tuple)):
                         for ipo_item in active_ipos:
                             if isinstance(ipo_item, dict):
-                                code_val = ipo_item.get("asset_code") or ipo_item.get("code")
+                                code_val = ipo_item.get("asset_code") or ipo_item.get(
+                                    "code"
+                                )
                                 if code_val == code_upper and ipo_item.get("price"):
                                     base_price = Decimal(str(ipo_item["price"]))
                                     break
@@ -219,7 +259,9 @@ class MarketQueryService:
                     )
                     new_price_points.append(PricePoint(date=curr_dt, price=base_price))
                     curr_dt += timedelta(days=1)
-                self._persist_and_cache(code_upper, new_price_points, history_points, l1_cache_key)
+                self._persist_and_cache(
+                    code_upper, new_price_points, history_points, l1_cache_key
+                )
 
         return history_points
 
@@ -232,7 +274,10 @@ class MarketQueryService:
     ) -> None:
         """Helper to batch persist to SQLite L2 cache and seed L1 cache."""
         try:
-            if isinstance(self.historical_cache, HistoricalPriceRepository) and price_points:
+            if (
+                isinstance(self.historical_cache, HistoricalPriceRepository)
+                and price_points
+            ):
                 self.historical_cache.save_prices(asset_code, price_points)
             cache = getattr(self.market_port, "cache", None)
             if cache and hasattr(cache, "set") and not isinstance(cache, MagicMock):

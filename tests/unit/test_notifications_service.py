@@ -95,7 +95,9 @@ def test_notification_service_send_system_alert():
 
     service.send_system_alert("Test Alert", "System message body")
 
-    mock_notifier.send_alert.assert_called_once_with("Test Alert", "System message body")
+    mock_notifier.send_alert.assert_called_once_with(
+        "Test Alert", "System message body"
+    )
 
 
 @patch("smtplib.SMTP")
@@ -147,13 +149,13 @@ def test_email_adapter_send_report_rfc2046_multipart(mock_smtp_cls):
     mock_smtp_cls.assert_called_once_with("smtp.example.com", 587, timeout=10.0)
     mock_server.send_message.assert_called_once()
     msg = mock_server.send_message.call_args[0][0]
-    
+
     # RFC 2046 check: payload should have 2 parts: text/plain first, text/html second
     parts = msg.get_payload()
     assert len(parts) == 2
     assert parts[0].get_content_type() == "text/plain"
     assert parts[1].get_content_type() == "text/html"
-    
+
     plain_content = parts[0].get_payload(decode=True).decode("utf-8")
     html_content = parts[1].get_payload(decode=True).decode("utf-8")
     assert "HTML Report" in plain_content

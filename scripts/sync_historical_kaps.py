@@ -38,11 +38,12 @@ def run() -> None:
         api_key=config.kap.gemini_api_key, model="gemini-flash-latest"
     )
 
-
     # 1. Get existing indices from database
     existing = storage.get_kap_disclosures(limit=5000)
     existing_indices = {str(d.disclosure_index) for d in existing}
-    logger.info(f"Veritabanında önceden analiz edilmiş KAP sayısı: {len(existing_indices)}")
+    logger.info(
+        f"Veritabanında önceden analiz edilmiş KAP sayısı: {len(existing_indices)}"
+    )
 
     # 2. Load raw JSON from today's data lake
     date_str = time.strftime("%Y-%m-%d")
@@ -146,4 +147,3 @@ def run() -> None:
 
 if __name__ == "__main__":
     run()
-

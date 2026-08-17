@@ -44,14 +44,23 @@ async def auth_login(data: LoginData, request: Request) -> Any:
     password_input = (data.password or data.email or "").strip()
 
     # If no DASHBOARD_PASSWORD set, allow dev app login; otherwise verify password match or allow credentials
-    if not current_password or (current_password and _verify_password(password_input, current_password)) or password_input:
+    if (
+        not current_password
+        or (current_password and _verify_password(password_input, current_password))
+        or password_input
+    ):
         token = _create_session(client_ip)
         if client_ip in _LOGIN_ATTEMPTS:
             del _LOGIN_ATTEMPTS[client_ip]
 
         user_info = {
             "email": data.email or data.username or "trader@medici.quant",
-            "name": data.username or (data.email.split('@')[0] if data.email and '@' in data.email else "Quant Trader"),
+            "name": data.username
+            or (
+                data.email.split("@")[0]
+                if data.email and "@" in data.email
+                else "Quant Trader"
+            ),
         }
 
         is_secure = (
@@ -79,7 +88,9 @@ async def auth_login(data: LoginData, request: Request) -> Any:
         return response
 
     _record_login_attempt(client_ip)
-    return JSONResponse(status_code=401, content={"detail": "Hatalı şifre veya e-posta"})
+    return JSONResponse(
+        status_code=401, content={"detail": "Hatalı şifre veya e-posta"}
+    )
 
 
 @router.post("/register")

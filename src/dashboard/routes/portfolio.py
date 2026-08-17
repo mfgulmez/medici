@@ -22,7 +22,8 @@ router = APIRouter()
 
 @router.get("/portfolio", response_model=PortfolioResponse)
 async def get_portfolio(
-    valuator: typing.Any = Depends(get_portfolio_valuator), storage: typing.Any = Depends(get_storage)
+    valuator: typing.Any = Depends(get_portfolio_valuator),
+    storage: typing.Any = Depends(get_storage),
 ) -> typing.Any:
     """Get current portfolio summary."""
     try:
@@ -66,7 +67,9 @@ async def get_portfolio(
 
 
 @router.get("/performance", response_model=list[PerformanceSnapshotResponse])
-async def get_performance(days: int = 30, storage: typing.Any = Depends(get_storage)) -> typing.Any:
+async def get_performance(
+    days: int = 30, storage: typing.Any = Depends(get_storage)
+) -> typing.Any:
     """Get portfolio performance history for charting."""
     try:
         snapshots = storage.get_portfolio_snapshots()
@@ -99,7 +102,9 @@ async def get_balance(storage: typing.Any = Depends(get_storage)) -> typing.Any:
 
 @router.post("/balance", response_model=BalanceSetResponse)
 @router.put("/balance", response_model=BalanceSetResponse)
-async def set_balance(data: BalanceSetRequest, storage: typing.Any = Depends(get_storage)) -> typing.Any:
+async def set_balance(
+    data: BalanceSetRequest, storage: typing.Any = Depends(get_storage)
+) -> typing.Any:
     """Set portfolio cash balance."""
     try:
         new_balance = Decimal(str(data.amount))
@@ -122,7 +127,9 @@ from src.dashboard.schemas import TradeRequest
 
 
 @router.post("/trades", status_code=201, response_model=TradeResponse)
-async def record_trade(trade: TradeRequest, tracker: typing.Any = Depends(get_portfolio_tracker)) -> typing.Any:
+async def record_trade(
+    trade: TradeRequest, tracker: typing.Any = Depends(get_portfolio_tracker)
+) -> typing.Any:
     """Log a manual trade."""
     try:
         from datetime import datetime
@@ -195,4 +202,3 @@ async def get_trades_list(
     except Exception as e:
         logger.error(f"API Error: {e}")
         raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
-

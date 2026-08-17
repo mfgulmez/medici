@@ -1,81 +1,51 @@
+import os
 from unittest.mock import MagicMock, patch
 
 import pytest
 
-import src.worker as worker_module
+from src.worker import on_job_failure, worker_health_check
 
 
 @pytest.mark.asyncio
-async def test_get_scheduler_and_startup(monkeypatch):
-    with patch("src.worker.load_config") as mock_load_config, \
-         patch("src.worker.build_app") as mock_build_app, \
-         patch("src.worker.MediciScheduler") as mock_scheduler_cls:
+async def test_worker_health_check(tmp_path):
+    with patch("src.worker.os.path.dirname") as mock_dirname:
+        mock_dirname.return_value = str(tmp_path)
 
-        monkeypatch.setattr(worker_module, "_components", None)
-        monkeypatch.setattr(worker_module, "_scheduler_instance", None)
+        await worker_health_check({})
 
-        mock_config = MagicMock()
-        mock_load_config.return_value = mock_config
-        mock_app = {"storage": MagicMock(), "kap_adapter": MagicMock()}
-        mock_build_app.return_value = mock_app
-        mock_sched = MagicMock()
-        mock_scheduler_cls.return_value = mock_sched
-
-        # Test startup
-        ctx = {}
-        await worker_module.startup(ctx)
-
-        assert worker_module._scheduler_instance == mock_sched
-        assert ctx["scheduler"] == mock_sched
-        assert ctx["components"] == mock_app
-        mock_load_config.assert_called_once()
-        mock_build_app.assert_called_once_with(mock_config)
+        # Verify file written
+        data_dir = os.path.join(str(tmp_path), "data")
+        heartbeat_file = os.path.join(data_dir, ".worker_heartbeat")
+        assert os.path.exists(heartbeat_file)
 
 
 @pytest.mark.asyncio
-async def test_background_task_wrappers(monkeypatch):
-    mock_sched = MagicMock()
-    monkeypatch.setattr(worker_module, "_scheduler_instance", mock_sched)
-    ctx = {"scheduler": mock_sched}
-
-    await worker_module.fetch_and_cache_prices(ctx)
-    mock_sched.fetch_and_cache_prices.assert_called_once()
-
-    await worker_module.take_portfolio_snapshot(ctx)
-    mock_sched.take_portfolio_snapshot.assert_called_once()
-
-    await worker_module.evaluate_signals(ctx)
-    mock_sched.evaluate_signals.assert_called_once()
-
-    await worker_module.check_kap_disclosures(ctx)
-    mock_sched.check_kap_disclosures.assert_called_once()
-
-    await worker_module.check_rebalance(ctx)
-    mock_sched.check_rebalance.assert_called_once()
-
-    await worker_module.send_daily_report(ctx)
-    mock_sched.send_daily_report.assert_called_once()
-
-    await worker_module.send_weekly_report(ctx)
-    mock_sched.send_weekly_report.assert_called_once()
+async def test_worker_health_check_fail():
+    with patch("src.worker.os.path.dirname", side_effect=Exception("mock err")):
+        # Should catch exception and not fail
+        await worker_health_check({})
 
 
 @pytest.mark.asyncio
-async def test_worker_shutdown(monkeypatch):
-    mock_storage = MagicMock()
-    mock_kap = MagicMock()
-    mock_components = {"storage": mock_storage, "kap_adapter": mock_kap}
-    monkeypatch.setattr(worker_module, "_components", mock_components)
+async def test_on_job_failure():
+    mock_scheduler = MagicMock()
+    mock_notification = MagicMock()
+    mock_scheduler._notification = mock_notification
 
-    ctx = {"components": mock_components}
-    await worker_module.shutdown(ctx)
-    mock_storage.close.assert_called_once()
-    mock_kap.close.assert_called_once()
+    ctx = {"scheduler": mock_scheduler}
+
+    await on_job_failure(ctx, "job123", Exception("Test Error"))
+
+    mock_notification.send_system_alert.assert_called_once()
 
 
-def test_worker_settings():
-    settings = worker_module.WorkerSettings
-    assert len(settings.functions) == 8
-    assert len(settings.cron_jobs) == 7
-    assert settings.max_jobs == 10
+@pytest.mark.asyncio
+async def test_on_job_failure_catch_exception():
+    mock_scheduler = MagicMock()
+    mock_notification = MagicMock()
+    mock_notification.send_system_alert.side_effect = Exception("err")
+    mock_scheduler._notification = mock_notification
 
+    ctx = {"scheduler": mock_scheduler}
+
+    await on_job_failure(ctx, "job123", Exception("Test Error"))

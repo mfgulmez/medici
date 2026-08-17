@@ -26,7 +26,9 @@ class TCMBAdapter:
                 "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
             },
         )
-        self.circuit_breaker = CircuitBreaker(failure_threshold=5, recovery_timeout=60.0)
+        self.circuit_breaker = CircuitBreaker(
+            failure_threshold=5, recovery_timeout=60.0
+        )
         self._xml_cache: ET.Element | None = None
         self._xml_cache_ts = 0.0
         self._xml_cache_ttl = 21600  # 6 hours safety net
@@ -134,7 +136,9 @@ class TCMBAdapter:
                     series[dt] = float(p_val)
             return series
         except Exception as e:
-            logger.warning(f"[TCMBAdapter] Failed to fetch Yahoo series for {symbol}: {e}")
+            logger.warning(
+                f"[TCMBAdapter] Failed to fetch Yahoo series for {symbol}: {e}"
+            )
             return {}
 
     def get_exchange_rate_history(
@@ -156,17 +160,25 @@ class TCMBAdapter:
             else dt_date.fromisoformat(str(end_date)[:10])
         )
 
-        ts_start = int(datetime(start_dt.year, start_dt.month, start_dt.day).timestamp())
-        ts_end = int(datetime(end_dt.year, end_dt.month, end_dt.day).timestamp()) + 86400
+        ts_start = int(
+            datetime(start_dt.year, start_dt.month, start_dt.day).timestamp()
+        )
+        ts_end = (
+            int(datetime(end_dt.year, end_dt.month, end_dt.day).timestamp()) + 86400
+        )
 
         try:
             # 1. Try direct symbol {curr}TRY=X (USD, EUR, GBP, CHF, etc.)
-            direct_map = self._fetch_yahoo_series(f"{curr_upper}TRY=X", ts_start, ts_end)
+            direct_map = self._fetch_yahoo_series(
+                f"{curr_upper}TRY=X", ts_start, ts_end
+            )
             if direct_map:
                 points = []
                 for dt in sorted(direct_map.keys()):
                     price = Decimal(str(direct_map[dt])).quantize(Decimal("0.0001"))
-                    points.append(PricePoint(date=dt, price=price, high=price, low=price))
+                    points.append(
+                        PricePoint(date=dt, price=price, high=price, low=price)
+                    )
                 return points
 
             # 2. Calculate cross-rate using USD/TRY (USDTRY=X)
@@ -175,7 +187,9 @@ class TCMBAdapter:
                 return []
 
             # Try USD{curr}=X (JPY, CAD, AUD, DKK, SEK, NOK, SAR, RUB, etc.)
-            usd_curr_map = self._fetch_yahoo_series(f"USD{curr_upper}=X", ts_start, ts_end)
+            usd_curr_map = self._fetch_yahoo_series(
+                f"USD{curr_upper}=X", ts_start, ts_end
+            )
             if usd_curr_map:
                 common_dates = sorted(
                     set(usd_try_map.keys()).intersection(usd_curr_map.keys())
@@ -185,11 +199,15 @@ class TCMBAdapter:
                     if usd_curr_map[dt] > 0:
                         val = usd_try_map[dt] / usd_curr_map[dt]
                         price = Decimal(str(val)).quantize(Decimal("0.0001"))
-                        points.append(PricePoint(date=dt, price=price, high=price, low=price))
+                        points.append(
+                            PricePoint(date=dt, price=price, high=price, low=price)
+                        )
                 return points
 
             # Try {curr}USD=X
-            curr_usd_map = self._fetch_yahoo_series(f"{curr_upper}USD=X", ts_start, ts_end)
+            curr_usd_map = self._fetch_yahoo_series(
+                f"{curr_upper}USD=X", ts_start, ts_end
+            )
             if curr_usd_map:
                 common_dates = sorted(
                     set(usd_try_map.keys()).intersection(curr_usd_map.keys())
@@ -198,7 +216,9 @@ class TCMBAdapter:
                 for dt in common_dates:
                     val = curr_usd_map[dt] * usd_try_map[dt]
                     price = Decimal(str(val)).quantize(Decimal("0.0001"))
-                    points.append(PricePoint(date=dt, price=price, high=price, low=price))
+                    points.append(
+                        PricePoint(date=dt, price=price, high=price, low=price)
+                    )
                 return points
 
             return []

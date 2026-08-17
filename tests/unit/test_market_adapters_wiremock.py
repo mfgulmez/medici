@@ -17,10 +17,12 @@ def test_gold_adapter_wiremock_fallback():
     mock_tcmb = MagicMock()
     mock_tcmb.get_exchange_rate.return_value = Decimal("32.50")
     adapter = GoldAdapter(tcmb_adapter=mock_tcmb)
-    
+
     with patch("urllib.request.urlopen") as mock_urlopen:
         mock_res = MagicMock()
-        mock_res.read.return_value = b'{"chart": {"result": [{"meta": {"regularMarketPrice": 2500.0}}]}}'
+        mock_res.read.return_value = (
+            b'{"chart": {"result": [{"meta": {"regularMarketPrice": 2500.0}}]}}'
+        )
         mock_urlopen.return_value = mock_res
 
         price = adapter.get_gold_price()
@@ -32,7 +34,7 @@ def test_gold_adapter_wiremock_fallback():
 def test_tcmb_adapter_wiremock_xml_parsing():
     """Verify TCMBAdapter parses policy rate XML response correctly."""
     adapter = TCMBAdapter()
-    
+
     sample_xml = """<?xml version="1.0" encoding="UTF-8"?>
     <Tarih_Date Tarih="01.01.2026">
         <Currency CurrencyCode="USD">
@@ -41,8 +43,8 @@ def test_tcmb_adapter_wiremock_xml_parsing():
         </Currency>
     </Tarih_Date>
     """
-    
-    with patch.object(adapter.client, 'get') as mock_get:
+
+    with patch.object(adapter.client, "get") as mock_get:
         mock_response = MagicMock()
         mock_response.status_code = 200
         mock_response.text = sample_xml
@@ -56,8 +58,8 @@ def test_tcmb_adapter_wiremock_xml_parsing():
 def test_tefas_adapter_wiremock_error_handling():
     """Verify TEFASAdapter handles network timeout exceptions gracefully."""
     adapter = TEFASAdapter()
-    
-    with patch.object(adapter, 'get_fund_price') as mock_fetch:
+
+    with patch.object(adapter, "get_fund_price") as mock_fetch:
         mock_fetch.return_value = Decimal("0.0")
 
         price = adapter.get_fund_price("TIE", date(2026, 1, 1))

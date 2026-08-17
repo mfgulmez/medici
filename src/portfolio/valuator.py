@@ -26,7 +26,10 @@ class PortfolioValuator:
     """Calculates real-time portfolio value and performance."""
 
     def __init__(
-        self, tracker: HoldingsReader, market_data: MarketDataPort, storage: typing.Any = None
+        self,
+        tracker: HoldingsReader,
+        market_data: MarketDataPort,
+        storage: typing.Any = None,
     ):
         self._tracker = tracker
         self._market = market_data
@@ -239,7 +242,9 @@ class PortfolioValuator:
             ),  # Simplified for snapshot without historical context
         )
 
-    def get_return_vs_inflation(self, inflation_rate: float = 0.32) -> dict[typing.Any, typing.Any]:
+    def get_return_vs_inflation(
+        self, inflation_rate: float = 0.32
+    ) -> dict[typing.Any, typing.Any]:
         """Compare portfolio return against inflation.
         Returns: {
             'portfolio_return_pct': float,

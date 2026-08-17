@@ -125,8 +125,12 @@ class PortfolioAllocator:
 
                 # Apply Risk Parity: Higher volatility (ATR as % of price) -> lower allocation
                 prices = [p.price for p in ctx.price_history]
-                highs = [p.high if p.high is not None else p.price for p in ctx.price_history]
-                lows = [p.low if p.low is not None else p.price for p in ctx.price_history]
+                highs = [
+                    p.high if p.high is not None else p.price for p in ctx.price_history
+                ]
+                lows = [
+                    p.low if p.low is not None else p.price for p in ctx.price_history
+                ]
 
                 atr_val = TechnicalIndicators.atr(
                     prices, highs, lows, period=self.atr_period

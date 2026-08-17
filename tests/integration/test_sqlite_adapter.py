@@ -29,10 +29,9 @@ def test_sqlite_adapter_implements_storage_port(db_adapter):
 
     for attr in dir(StoragePort):
         if not attr.startswith("_"):
-            assert hasattr(
-                db_adapter, attr
-            ), f"SQLiteAdapter missing StoragePort method: {attr}"
-
+            assert hasattr(db_adapter, attr), (
+                f"SQLiteAdapter missing StoragePort method: {attr}"
+            )
 
 
 def test_trade_persistence(adapter):
@@ -240,13 +239,19 @@ def test_get_pending_cash_decimal_precision(adapter):
 
 def test_batch_get_latest_prices(adapter):
     adapter.save_price_snapshot(
-        PriceSnapshot(asset_code="TIE", price=Decimal("10.00"), timestamp=datetime(2026, 1, 1))
+        PriceSnapshot(
+            asset_code="TIE", price=Decimal("10.00"), timestamp=datetime(2026, 1, 1)
+        )
     )
     adapter.save_price_snapshot(
-        PriceSnapshot(asset_code="TIE", price=Decimal("15.00"), timestamp=datetime(2026, 1, 2))
+        PriceSnapshot(
+            asset_code="TIE", price=Decimal("15.00"), timestamp=datetime(2026, 1, 2)
+        )
     )
     adapter.save_price_snapshot(
-        PriceSnapshot(asset_code="MAC", price=Decimal("20.00"), timestamp=datetime(2026, 1, 1))
+        PriceSnapshot(
+            asset_code="MAC", price=Decimal("20.00"), timestamp=datetime(2026, 1, 1)
+        )
     )
 
     prices = adapter.get_latest_prices(["TIE", "MAC", "NON_EXISTENT"])
@@ -293,5 +298,3 @@ def test_mock_storage_substitutability():
     assert retrieved.quantity == Decimal("100")
 
     mock.update_pending_trade_status("pt1", "completed")
-
-

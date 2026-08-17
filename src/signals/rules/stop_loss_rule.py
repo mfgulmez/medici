@@ -86,7 +86,11 @@ class TimeBasedStopRule(IRule):
         first_price = ctx.price_history[0]
         current_dt = ctx.price_history[-1].date
         current_date = current_dt if isinstance(current_dt, date) else current_dt.date()
-        first_date = first_price.date if isinstance(first_price.date, date) else first_price.date.date()
+        first_date = (
+            first_price.date
+            if isinstance(first_price.date, date)
+            else first_price.date.date()
+        )
         holding_period = (current_date - first_date).days
 
         current_return = float((ctx.current_price - ctx.cost_basis) / ctx.cost_basis)
@@ -105,4 +109,3 @@ class TimeBasedStopRule(IRule):
             )
 
         return None
-

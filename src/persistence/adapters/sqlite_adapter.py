@@ -72,7 +72,9 @@ class SQLiteAdapter(StoragePort):
             logging.getLogger(__name__).error(f"SQLite health check failed: {e}")
             return False
 
-    def execute_timed(self, query: str, params: tuple[typing.Any, ...] = ()) -> sqlite3.Cursor:
+    def execute_timed(
+        self, query: str, params: tuple[typing.Any, ...] = ()
+    ) -> sqlite3.Cursor:
         """Executes query and logs warning if execution duration exceeds slow query threshold (200ms)."""
         start = time.perf_counter()
         cursor = self.conn.execute(query, params)
@@ -133,7 +135,6 @@ class SQLiteAdapter(StoragePort):
     def close(self) -> None:
         """Close the database connection."""
         self.conn.close()
-
 
     @sqlite_retry()
     def save_trade(self, trade: Trade) -> None:
@@ -323,7 +324,10 @@ class SQLiteAdapter(StoragePort):
                 signal_type=SignalType(row["signal_type"]),
                 asset_code=row["asset_code"],
                 action=TradeAction(row["action"]),
-                confidence=int(row["confidence"]) if row["confidence"] is not None and str(row["confidence"]).lstrip("-").isdigit() else 50,
+                confidence=int(row["confidence"])
+                if row["confidence"] is not None
+                and str(row["confidence"]).lstrip("-").isdigit()
+                else 50,
                 message=row["message"],
                 created_at=datetime.fromisoformat(row["created_at"]),
                 is_active=bool(row["is_active"]),
@@ -342,7 +346,10 @@ class SQLiteAdapter(StoragePort):
                 signal_type=SignalType(row["signal_type"]),
                 asset_code=row["asset_code"],
                 action=TradeAction(row["action"]),
-                confidence=int(row["confidence"]) if row["confidence"] is not None and str(row["confidence"]).lstrip("-").isdigit() else 50,
+                confidence=int(row["confidence"])
+                if row["confidence"] is not None
+                and str(row["confidence"]).lstrip("-").isdigit()
+                else 50,
                 message=row["message"],
                 created_at=datetime.fromisoformat(row["created_at"]),
                 is_active=bool(row["is_active"]),
@@ -419,7 +426,9 @@ class SQLiteAdapter(StoragePort):
         cur.execute(query, params)
         snapshots = []
         for row in cur.fetchall():
-            raw_holdings = json.loads(row["holdings_json"]) if row["holdings_json"] else {}
+            raw_holdings = (
+                json.loads(row["holdings_json"]) if row["holdings_json"] else {}
+            )
             if isinstance(raw_holdings, dict):
                 parsed_holdings = {k: Decimal(str(v)) for k, v in raw_holdings.items()}
             elif isinstance(raw_holdings, list):
@@ -433,7 +442,9 @@ class SQLiteAdapter(StoragePort):
             else:
                 parsed_holdings = {}
 
-            raw_alloc = json.loads(row["allocation_json"]) if row["allocation_json"] else {}
+            raw_alloc = (
+                json.loads(row["allocation_json"]) if row["allocation_json"] else {}
+            )
             if isinstance(raw_alloc, dict):
                 parsed_alloc = {str(k): float(v) for k, v in raw_alloc.items()}
             else:
@@ -729,9 +740,7 @@ class SQLiteAdapter(StoragePort):
     def get_pending_cash(self) -> Decimal:
         """Get total pending cash balance from active settlements with exact Decimal precision."""
         cur = self.conn.cursor()
-        cur.execute(
-            "SELECT amount FROM pending_settlements WHERE status = 'PENDING'"
-        )
+        cur.execute("SELECT amount FROM pending_settlements WHERE status = 'PENDING'")
         return sum(
             (Decimal(row["amount"]) for row in cur.fetchall() if row["amount"]),
             Decimal("0"),

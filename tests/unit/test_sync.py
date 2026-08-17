@@ -620,4 +620,3 @@ def test_rejected_pending_trades_not_recreated():
     # Rejected pending trade should prevent re-creating pending trade
     assert result.pending_trades_created == 0
     assert storage.save_pending_trade.call_count == 0
-

@@ -25,6 +25,7 @@ def get_scheduler(ctx: dict[str, Any] | None = None) -> MediciScheduler:
     global _components, _scheduler_instance
     if ctx is not None and "scheduler" in ctx:
         import typing
+
         return typing.cast(MediciScheduler, ctx["scheduler"])
 
     if _scheduler_instance is None:
@@ -103,13 +104,16 @@ import time
 async def worker_health_check(ctx: dict[str, Any]) -> None:
     """Updates worker heartbeat file for readiness probes."""
     try:
-        data_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
+        data_dir = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data"
+        )
         os.makedirs(data_dir, exist_ok=True)
         heartbeat_file = os.path.join(data_dir, ".worker_heartbeat")
         with open(heartbeat_file, "w", encoding="utf-8") as f:
             f.write(str(time.time()))
     except Exception as e:
         logger.warning(f"Failed writing worker heartbeat: {e}")
+
 
 async def on_job_failure(ctx: dict[str, Any], job_id: str, exc: Exception) -> None:
     """Dispatches system alert notification on worker job failure."""
@@ -119,10 +123,11 @@ async def on_job_failure(ctx: dict[str, Any], job_id: str, exc: Exception) -> No
         if hasattr(scheduler, "_notification"):
             scheduler._notification.send_system_alert(
                 f"Worker Job Failure: {job_id}",
-                f"Background task {job_id} encountered an unhandled exception:\n\n{exc}"
+                f"Background task {job_id} encountered an unhandled exception:\n\n{exc}",
             )
     except Exception as e:
         logger.error(f"Failed to dispatch job failure notification: {e}")
+
 
 class WorkerSettings:
     redis_settings = RedisSettings.from_dsn(
@@ -184,4 +189,3 @@ class WorkerSettings:
         # Weekly report on Sundays at 20:00 TRT
         cron(send_weekly_report, weekday=6, hour=20, minute=0),
     ]
-

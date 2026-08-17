@@ -41,7 +41,9 @@ def real_api_client(tmp_path):
     cache = MarketCache(default_ttl=3600)
     market_service = MarketDataService(tefas=tefas, tcmb=tcmb, gold=gold, cache=cache)
     tracker = PortfolioTracker(storage=storage)
-    valuator = PortfolioValuator(tracker=tracker, market_data=market_service, storage=storage)
+    valuator = PortfolioValuator(
+        tracker=tracker, market_data=market_service, storage=storage
+    )
     rebalancer = Rebalancer(config=config.portfolio)
     signal_engine = SignalEngine(rules=[DipBuyRule()], storage=storage)
 

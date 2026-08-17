@@ -16,7 +16,9 @@ from src.persistence.adapters.sqlite_adapter import SQLiteAdapter
 
 def test_credential_filter():
     filter_obj = CredentialFilter()
-    record = logging.LogRecord("test", logging.INFO, "", 0, "ISBANK_PASSWORD=secret123", (), None)
+    record = logging.LogRecord(
+        "test", logging.INFO, "", 0, "ISBANK_PASSWORD=secret123", (), None
+    )
     filter_obj.filter(record)
     assert "[REDACTED" in record.msg
 
@@ -24,7 +26,9 @@ def test_credential_filter():
 def test_json_formatter():
     formatter = JSONFormatter()
     request_id_var.set("REQ-12345")
-    record = logging.LogRecord("test_logger", logging.INFO, "", 0, "Test log message", (), None)
+    record = logging.LogRecord(
+        "test_logger", logging.INFO, "", 0, "Test log message", (), None
+    )
     output = formatter.format(record)
     data = json.loads(output)
     assert data["message"] == "Test log message"
@@ -82,13 +86,18 @@ def test_error_id_generation():
 def test_webhook_adapter(monkeypatch):
     class DummyResponse:
         status = 200
-        def __enter__(self): return self
-        def __exit__(self, *args): pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
 
     def mock_urlopen(req, timeout):
         return DummyResponse()
 
     import urllib.request
+
     monkeypatch.setattr(urllib.request, "urlopen", mock_urlopen)
 
     adapter = WebhookAdapter("http://localhost:9999/webhook")

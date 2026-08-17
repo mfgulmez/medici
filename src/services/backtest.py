@@ -260,7 +260,9 @@ class BacktestService:
                 "real_cagr": result.real_cagr,
             }
 
-            return typing.cast(dict[str, typing.Any], _sanitize_json_floats(raw_response))
+            return typing.cast(
+                dict[str, typing.Any], _sanitize_json_floats(raw_response)
+            )
 
         except HTTPException:
             raise
@@ -304,8 +306,12 @@ class BacktestService:
             allocator = PortfolioAllocator()
 
             bt_rules = StrategyRules(
-                dip_buy_atr_multiplier=config.signals.dip_buy_atr_multiplier if config else 2.0,
-                profit_take_atr_multiplier=config.signals.profit_take_atr_multiplier if config else 3.0,
+                dip_buy_atr_multiplier=config.signals.dip_buy_atr_multiplier
+                if config
+                else 2.0,
+                profit_take_atr_multiplier=config.signals.profit_take_atr_multiplier
+                if config
+                else 3.0,
                 rsi_oversold=config.signals.rsi_oversold if config else 30,
                 rsi_overbought=config.signals.rsi_overbought if config else 70,
             )
@@ -327,8 +333,12 @@ class BacktestService:
 
             param_grid = {
                 "rsi_oversold": typing.cast(list[typing.Any], req.rsi_oversold_range),
-                "dip_buy_atr_multiplier": typing.cast(list[typing.Any], req.dip_buy_atr_range),
-                "profit_take_atr_multiplier": typing.cast(list[typing.Any], req.profit_take_atr_range),
+                "dip_buy_atr_multiplier": typing.cast(
+                    list[typing.Any], req.dip_buy_atr_range
+                ),
+                "profit_take_atr_multiplier": typing.cast(
+                    list[typing.Any], req.profit_take_atr_range
+                ),
             }
 
             res = optimizer.optimize(

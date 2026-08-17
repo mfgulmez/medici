@@ -16,14 +16,18 @@ logger = logging.getLogger(__name__)
 
 _SENSITIVE_FIELDS = {"password", "customer_id", "ISBANK_PASSWORD", "ISBANK_CUSTOMER_ID"}
 
+
 class _CredentialFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         msg = str(record.msg)
+        args_str = str(record.args)
         for field in _SENSITIVE_FIELDS:
-            if field.lower() in msg.lower():
+            if field.lower() in msg.lower() or field.lower() in args_str.lower():
                 record.msg = "[REDACTED — credential field detected in log output]"
+                record.args = ()
                 break
         return True
+
 
 logger.addFilter(_CredentialFilter())
 
@@ -65,7 +69,9 @@ def _human_delay(min_s: float = 0.3, max_s: float = 1.0) -> None:
     time.sleep(random.uniform(min_s, max_s))
 
 
-def _human_type(locator: Any, text: str, delay_min: int = 60, delay_max: int = 140) -> None:
+def _human_type(
+    locator: Any, text: str, delay_min: int = 60, delay_max: int = 140
+) -> None:
     """Type text character by character with random human-like delays."""
     for char in text:
         locator.press(char, delay=random.randint(delay_min, delay_max))
@@ -235,7 +241,9 @@ class BrowserStatementScraper:
                     [sys.executable, "-m", "playwright", "install", "chromium"],
                     check=True,
                 )
-                logger.info("[BrowserScraper] ✅ Chromium başarıyla indirildi, yeniden başlatılıyor...")
+                logger.info(
+                    "[BrowserScraper] ✅ Chromium başarıyla indirildi, yeniden başlatılıyor..."
+                )
                 context = p.chromium.launch_persistent_context(
                     user_data_dir=self.chrome_profile_dir,
                     headless=self.headless,
@@ -273,7 +281,9 @@ class BrowserStatementScraper:
         page = context.pages[0] if context.pages else context.new_page()
         return None, context, page  # No separate browser object for persistent context
 
-    def _fill_credentials(self, context: Any, update_status: Callable[[str], None]) -> bool:
+    def _fill_credentials(
+        self, context: Any, update_status: Callable[[str], None]
+    ) -> bool:
         """Find and fill login fields with human-like typing. Returns True if filled."""
         filled = False
         has_captcha = False
@@ -367,7 +377,9 @@ class BrowserStatementScraper:
 
         return filled
 
-    def _wait_for_login(self, context: Any, update_status: Callable[[str], None], max_wait: int = 180) -> bool:
+    def _wait_for_login(
+        self, context: Any, update_status: Callable[[str], None], max_wait: int = 180
+    ) -> bool:
         """Wait for successful login detection. Returns True if logged in."""
         start_time = time.time()
 
@@ -452,7 +464,9 @@ class BrowserStatementScraper:
                 except Exception as _e:
                     pass
 
-    def _js_click_by_id(self, target: Any, element_id: str, timeout: float = 3.0) -> bool:
+    def _js_click_by_id(
+        self, target: Any, element_id: str, timeout: float = 3.0
+    ) -> bool:
         """Click a DOM element by its ID using JavaScript. Works even if element is not visible.
         Returns True if the element was found and clicked."""
         try:
@@ -471,7 +485,9 @@ class BrowserStatementScraper:
             logger.debug(f"JS click by ID '{element_id}' failed: {e}")
             return False
 
-    def _js_click_by_text(self, target: Any, text: str, tag_filter: str | None = None) -> bool:
+    def _js_click_by_text(
+        self, target: Any, text: str, tag_filter: str | None = None
+    ) -> bool:
         """Click a DOM element by its text content using JavaScript.
         Optionally filter by tag name. Works even if element is not visible."""
         try:
@@ -568,7 +584,9 @@ class BrowserStatementScraper:
                     logger.debug(f"Error opening side menu in {target.url}: {e}")
         return False
 
-    def _navigate_to_portfolio(self, context: Any, update_status: Callable[[str], None]) -> bool:
+    def _navigate_to_portfolio(
+        self, context: Any, update_status: Callable[[str], None]
+    ) -> bool:
         """Navigate to Yatırım > Yatırım Fonu > Fon Portföyüm(Yeni) using exact DOM IDs.
         Returns True if navigation succeeded."""
 
@@ -744,7 +762,9 @@ class BrowserStatementScraper:
             )
             return False
 
-    def _navigate_to_accounts(self, context: Any, update_status: Callable[[str], None]) -> bool:
+    def _navigate_to_accounts(
+        self, context: Any, update_status: Callable[[str], None]
+    ) -> bool:
         """Navigate to Hesaplarım > Hesap Bilgilerim to get cash balance.
         Returns True if navigation succeeded."""
 
@@ -895,7 +915,9 @@ class BrowserStatementScraper:
         logger.debug(f"[BrowserScraper] Extracted cash balance: {cash_balance} TL")
         return cash_balance
 
-    def _dump_raw_text(self, context: Any, update_status: Callable[[str], None], label: str = "") -> None:
+    def _dump_raw_text(
+        self, context: Any, update_status: Callable[[str], None], label: str = ""
+    ) -> None:
         """Dump raw text from all pages/frames to a diagnostics file."""
         suffix = f"_{label}" if label else ""
         dump_path = os.path.join(
@@ -1143,7 +1165,9 @@ class BrowserStatementScraper:
                     pass
         return ""
 
-    def _scan_portfolio(self, context: Any, update_status: Callable[[str], None]) -> tuple[list[Any], Decimal]:
+    def _scan_portfolio(
+        self, context: Any, update_status: Callable[[str], None]
+    ) -> tuple[list[Any], Decimal]:
         """Scan portfolio and account data:
         1. Read cash balance from Hesaplarım > Hesap Bilgilerim
         2. Expand Yatırım TL row and click 'Hesap Detayı' to open investment detail iframe
@@ -1262,8 +1286,10 @@ class BrowserStatementScraper:
         used_cdp = False
 
         import sys
+
         if sys.platform == "win32":
             import asyncio
+
             asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
 
         with sync_playwright() as p:

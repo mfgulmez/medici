@@ -364,4 +364,3 @@ def test_kap_disclosures_contract(client_for_contracts):
     res = client_for_contracts.get("/api/kap/disclosures")
     assert res.status_code == 200
     assert isinstance(res.json(), list)
-
