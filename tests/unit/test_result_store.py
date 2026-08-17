@@ -157,3 +157,12 @@ class TestBacktestResultStore:
         results = store2.list_results()
         assert len(results) == 1
         assert results[0]["id"] == result_id
+
+    def test_path_traversal_attempts_rejected(self, store):
+        """Path traversal sequences (e.g. ../../) must be safely rejected."""
+        assert store.load("../../etc/passwd") is None
+        assert store.load("..\\..\\windows\\win.ini") is None
+        assert store.load("bt_valid/../../../secret") is None
+        assert store.delete("../../etc/passwd") is False
+        assert store.compare("../../id1", "../../id2") is None
+

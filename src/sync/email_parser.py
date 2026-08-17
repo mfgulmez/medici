@@ -4,11 +4,11 @@ import io
 import logging
 import re
 import typing
-import xml.etree.ElementTree as ET
 from datetime import datetime
 from decimal import Decimal
 from email.header import decode_header
 
+import defusedxml.ElementTree as ET
 import pdfplumber
 
 from src.core.models import TradeAction
@@ -16,6 +16,7 @@ from src.core.taxonomy import TaxonomyRegistry
 from src.sync.models import ParsedHolding, ParsedPortfolio, ParsedTrade
 
 logger = logging.getLogger(__name__)
+
 
 
 class EmailStatementParser:

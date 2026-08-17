@@ -19,3 +19,16 @@ def test_normalize_rate():
     assert normalize_rate(15.5) == Decimal("0.155")
     assert normalize_rate("15.5") == Decimal("0.155")
     assert normalize_rate(Decimal("10.2")) == Decimal("0.102")
+
+
+def test_sanitize_csv_cell():
+    from src.core.utils import sanitize_csv_cell
+
+    assert sanitize_csv_cell("=1+1") == "'=1+1"
+    assert sanitize_csv_cell("+cmd|' /C calc'!A0") == "'+cmd|' /C calc'!A0"
+    assert sanitize_csv_cell("-5+5") == "'-5+5"
+    assert sanitize_csv_cell("@SUM(A1:A10)") == "'@SUM(A1:A10)"
+    assert sanitize_csv_cell("\tTAB_INJECT") == "'\tTAB_INJECT"
+    assert sanitize_csv_cell("Normal Trade Note") == "Normal Trade Note"
+    assert sanitize_csv_cell(1234.56) == 1234.56
+

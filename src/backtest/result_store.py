@@ -172,15 +172,36 @@ class BacktestResultStore:
             list[dict[typing.Any, typing.Any]], _sanitize_floats(sorted_results[:limit])
         )
 
+    def _resolve_safe_path(self, result_id: str) -> str | None:
+        """Validate result_id format and ensure resolved path is strictly contained in base_dir."""
+        import re
+        from pathlib import Path
+
+        if not result_id or not isinstance(result_id, str):
+            return None
+        cleaned_id = os.path.basename(result_id).strip()
+        if not re.match(r"^bt_[A-Za-z0-9_\-\.]+$", cleaned_id):
+            return None
+        target_path = Path(self.base_dir) / f"{cleaned_id}.json"
+        try:
+            resolved = target_path.resolve()
+            base_resolved = Path(self.base_dir).resolve()
+            if not resolved.is_relative_to(base_resolved):
+                return None
+            return str(resolved)
+        except (ValueError, OSError):
+            return None
+
+
     def load(self, result_id: str) -> BacktestResult | None:
         """
         Load a saved result by ID.
 
-        Returns None if the file doesn't exist.
+        Returns None if the file doesn't exist or ID is invalid.
         """
-        filepath = os.path.join(self.base_dir, f"{result_id}.json")
-        if not os.path.exists(filepath):
-            logger.warning(f"Backtest result not found: {result_id}")
+        filepath = self._resolve_safe_path(result_id)
+        if not filepath or not os.path.exists(filepath):
+            logger.warning(f"Backtest result not found or invalid ID: {result_id}")
             return None
 
         try:
@@ -268,13 +289,16 @@ class BacktestResultStore:
 
     def delete(self, result_id: str) -> bool:
         """Delete a saved result by ID."""
-        filepath = os.path.join(self.base_dir, f"{result_id}.json")
-        if os.path.exists(filepath):
+        filepath = self._resolve_safe_path(result_id)
+        if filepath and os.path.exists(filepath):
             os.remove(filepath)
             with FileLock(self._lock_path):
                 self._index = self._load_index()
-                self._index = [r for r in self._index if r["id"] != result_id]
+                self._index = [
+                    r for r in self._index if r["id"] != os.path.basename(result_id)
+                ]
                 self._save_index()
             logger.info(f"Deleted backtest result: {result_id}")
             return True
         return False
+

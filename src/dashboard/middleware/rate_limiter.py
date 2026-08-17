@@ -34,6 +34,8 @@ class RedisRateLimiter:
         "/api/v1/kap/check",
     )
 
+    _MAX_LOCAL_KEYS = 5000
+
     def __init__(
         self,
         max_requests: int = 10,
@@ -66,6 +68,22 @@ class RedisRateLimiter:
                     )
                     self._redis_client = None
 
+    def _prune_local_limits(self, now: float) -> None:
+        """Prune expired and oldest entries from in-memory fallback store."""
+        expired_keys = []
+        for key, attempts in list(self._local_limits.items()):
+            valid_attempts = [a for a in attempts if now - a < self.window_seconds]
+            if valid_attempts:
+                self._local_limits[key] = valid_attempts
+            else:
+                expired_keys.append(key)
+        for key in expired_keys:
+            self._local_limits.pop(key, None)
+        if len(self._local_limits) > self._MAX_LOCAL_KEYS:
+            excess = len(self._local_limits) - self._MAX_LOCAL_KEYS
+            for key in list(self._local_limits.keys())[:excess]:
+                self._local_limits.pop(key, None)
+
     def is_rate_limited(self, client_ip: str, path: str) -> bool:
         """Check if request exceeds rate limit for heavy endpoints."""
         if path not in self.HEAVY_PATHS or not client_ip:
@@ -91,6 +109,7 @@ class RedisRateLimiter:
                 )
 
         # Fallback to local memory sliding window
+        self._prune_local_limits(now)
         local_key = f"{client_ip}:{path}"
         attempts = [
             a
@@ -102,3 +121,4 @@ class RedisRateLimiter:
             return True
         self._local_limits[local_key].append(now)
         return False
+

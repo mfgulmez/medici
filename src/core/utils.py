@@ -56,3 +56,12 @@ def normalize_rate(value: float | Decimal) -> Decimal:
     if val > Decimal("1.0"):
         return val / Decimal("100.0")
     return val
+
+
+def sanitize_csv_cell(val: object) -> object:
+    """Escapes leading formula trigger characters (=, +, -, @, tab, CR) to prevent CSV formula injection (CWE-1236)."""
+    if isinstance(val, str):
+        if val.startswith(("=", "+", "-", "@", "\t", "\r")):
+            return f"'{val}"
+    return val
+

@@ -1,7 +1,18 @@
 import React, { useState } from 'react';
+import DOMPurify from 'dompurify';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { useKapRaw } from '../../hooks/useDashboardData';
+
+function isSafeUrl(url) {
+  if (!url || typeof url !== 'string') return false;
+  try {
+    const parsed = new URL(url, window.location.origin);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
 
 export function KapDetailModal({ isOpen, onClose, kapData, onTrade }) {
   const [showRaw, setShowRaw] = useState(false);
@@ -62,12 +73,19 @@ export function KapDetailModal({ isOpen, onClose, kapData, onTrade }) {
                           </div>
                           <div className="text-xs font-semibold text-white mb-1">{item.title || item.subject || ''}</div>
                           {item.summary && <p className="text-[11px] text-[var(--color-text-muted)] whitespace-pre-wrap">{item.summary}</p>}
-                          {item.raw_html && <div className="prose prose-invert prose-sm text-xs text-[var(--color-text-muted)] mt-1" dangerouslySetInnerHTML={{ __html: item.raw_html }} />}
+                          {item.raw_html && (
+                            <div
+                              className="prose prose-invert prose-sm text-xs text-[var(--color-text-muted)] mt-1"
+                              dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(item.raw_html) }}
+                            />
+                          )}
                           {item.content && <pre className="whitespace-pre-wrap text-[11px] text-[var(--color-text-muted)] font-mono mt-1">{item.content}</pre>}
                           {item.attachments && item.attachments.length > 0 && (
                             <div className="mt-2 flex flex-wrap gap-2">
                               {item.attachments.map((att, i) => (
-                                <a key={i} href={att.url} target="_blank" rel="noreferrer" className="text-[10px] bg-white/10 px-2 py-1 rounded text-white hover:bg-white/20">📎 {att.name || `Ek ${i+1}`}</a>
+                                isSafeUrl(att.url) ? (
+                                  <a key={i} href={att.url} target="_blank" rel="noopener noreferrer" className="text-[10px] bg-white/10 px-2 py-1 rounded text-white hover:bg-white/20">📎 {att.name || `Ek ${i+1}`}</a>
+                                ) : null
                               ))}
                             </div>
                           )}
@@ -77,7 +95,10 @@ export function KapDetailModal({ isOpen, onClose, kapData, onTrade }) {
                       <p className="text-[11px] text-gray-500 italic">Bu hisse için ham bildirim kaydı bulunamadı.</p>
                     )
                   ) : rawData.raw_html ? (
-                    <div className="prose prose-invert prose-sm max-w-none text-[var(--color-text-muted)] text-xs" dangerouslySetInnerHTML={{ __html: rawData.raw_html }} />
+                    <div
+                      className="prose prose-invert prose-sm max-w-none text-[var(--color-text-muted)] text-xs"
+                      dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(rawData.raw_html) }}
+                    />
                   ) : rawData.content ? (
                     <pre className="whitespace-pre-wrap text-[11px] text-[var(--color-text-muted)] font-mono">{rawData.content}</pre>
                   ) : (
@@ -95,8 +116,8 @@ export function KapDetailModal({ isOpen, onClose, kapData, onTrade }) {
           <Button variant="secondary" className="flex-1 text-xs" onClick={() => setShowRaw(!showRaw)}>
             {showRaw ? 'Özeti Göster' : 'Ham Detayı Getir'}
           </Button>
-          {kapData.link && (
-            <Button variant="secondary" className="flex-1 text-xs" onClick={() => window.open(kapData.link, '_blank')}>
+          {kapData.link && isSafeUrl(kapData.link) && (
+            <Button variant="secondary" className="flex-1 text-xs" onClick={() => window.open(kapData.link, '_blank', 'noopener,noreferrer')}>
               KAP'ta Aç
             </Button>
           )}
@@ -108,3 +129,4 @@ export function KapDetailModal({ isOpen, onClose, kapData, onTrade }) {
     </Modal>
   );
 }
+

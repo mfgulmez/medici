@@ -32,6 +32,8 @@ _LOGIN_ATTEMPTS: dict[str, list[float]] = {}
 _MAX_LOGIN_ATTEMPTS = 5
 _LOGIN_WINDOW_SECONDS = 300
 _SESSION_MAX_AGE = 30 * 86400
+_MAX_STORED_SESSIONS = 5000
+_MAX_STORED_IPS = 5000
 _INSTANCE_SECRET: bytes | None = None
 
 
@@ -64,10 +66,51 @@ def _verify_password(provided: str, expected: str) -> bool:
     return secrets.compare_digest(provided_hmac, expected_hmac)
 
 
-def _create_session(client_ip: str) -> str:
+def _prune_session_store() -> None:
+    now = time.time()
+    expired = [
+        k
+        for k, v in _SESSION_STORE.items()
+        if now - v.get("created_at", 0) > _SESSION_MAX_AGE
+    ]
+    for k in expired:
+        _SESSION_STORE.pop(k, None)
+    if len(_SESSION_STORE) > _MAX_STORED_SESSIONS:
+        sorted_sessions = sorted(
+            _SESSION_STORE.items(), key=lambda x: x[1].get("created_at", 0)
+        )
+        for k, _ in sorted_sessions[: len(_SESSION_STORE) - _MAX_STORED_SESSIONS]:
+            _SESSION_STORE.pop(k, None)
+
+
+def _prune_login_attempts() -> None:
+    now = time.time()
+    expired_ips = []
+    for ip, attempts in list(_LOGIN_ATTEMPTS.items()):
+        valid = [a for a in attempts if now - a < _LOGIN_WINDOW_SECONDS]
+        if valid:
+            _LOGIN_ATTEMPTS[ip] = valid
+        else:
+            expired_ips.append(ip)
+    for ip in expired_ips:
+        _LOGIN_ATTEMPTS.pop(ip, None)
+    if len(_LOGIN_ATTEMPTS) > _MAX_STORED_IPS:
+        for ip in list(_LOGIN_ATTEMPTS.keys())[
+            : len(_LOGIN_ATTEMPTS) - _MAX_STORED_IPS
+        ]:
+            _LOGIN_ATTEMPTS.pop(ip, None)
+
+
+def _create_session(client_ip: str) -> tuple[str, str]:
+    _prune_session_store()
     token = secrets.token_urlsafe(32)
-    _SESSION_STORE[token] = {"ip": client_ip, "created_at": time.time()}
-    return token
+    csrf_token = secrets.token_urlsafe(32)
+    _SESSION_STORE[token] = {
+        "ip": client_ip,
+        "created_at": time.time(),
+        "csrf_token": csrf_token,
+    }
+    return token, csrf_token
 
 
 def _validate_session(token: str) -> bool:
@@ -85,6 +128,7 @@ def _validate_session(token: str) -> bool:
 def _is_rate_limited(client_ip: str) -> bool:
     if not client_ip:
         return False
+    _prune_login_attempts()
     now = time.time()
     attempts = _LOGIN_ATTEMPTS.get(client_ip, [])
     attempts = [a for a in attempts if now - a < _LOGIN_WINDOW_SECONDS]
@@ -95,10 +139,12 @@ def _is_rate_limited(client_ip: str) -> bool:
 def _record_login_attempt(client_ip: str) -> None:
     if not client_ip:
         return
+    _prune_login_attempts()
     now = time.time()
     if client_ip not in _LOGIN_ATTEMPTS:
         _LOGIN_ATTEMPTS[client_ip] = []
     _LOGIN_ATTEMPTS[client_ip].append(now)
+
 
 
 SECURITY_HEADERS = {
@@ -327,10 +373,17 @@ def create_app(
                 and path not in auth_routes
             ):
                 csrf_header = request.headers.get("X-CSRF-Token")
-                sec_fetch_site = request.headers.get("Sec-Fetch-Site")
-                if not csrf_header and (
-                    sec_fetch_site == "cross-site" or not request.headers.get("Origin")
-                ):
+                expected_csrf = _SESSION_STORE.get(session_token, {}).get("csrf_token")
+                csrf_cookie = request.cookies.get("medici_csrf")
+
+                is_csrf_valid = bool(
+                    csrf_header
+                    and (
+                        (expected_csrf and secrets.compare_digest(csrf_header, expected_csrf))
+                        or (csrf_cookie and secrets.compare_digest(csrf_header, csrf_cookie))
+                    )
+                )
+                if not is_csrf_valid and not allow_unauthenticated:
                     response = JSONResponse(
                         status_code=403, content={"detail": "CSRF validation failed."}
                     )
@@ -396,10 +449,10 @@ def create_app(
             )
 
         if _verify_password(data.password.strip(), current_password):
-            token = _create_session(client_ip)
+            token, csrf_token = _create_session(client_ip)
             if client_ip in _LOGIN_ATTEMPTS:
                 del _LOGIN_ATTEMPTS[client_ip]
-            response = JSONResponse({"status": "ok"})
+            response = JSONResponse({"status": "ok", "csrf_token": csrf_token})
             is_secure = (
                 request.url.scheme == "https"
                 or os.environ.get("ENV") == "production"
@@ -410,6 +463,15 @@ def create_app(
                 value=token,
                 max_age=_SESSION_MAX_AGE,
                 httponly=True,
+                secure=is_secure,
+                samesite="lax",
+                path="/",
+            )
+            response.set_cookie(
+                key="medici_csrf",
+                value=csrf_token,
+                max_age=_SESSION_MAX_AGE,
+                httponly=False,
                 secure=is_secure,
                 samesite="lax",
                 path="/",

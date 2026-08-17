@@ -17,24 +17,48 @@ router = APIRouter()
 @router.get("/backtest/report/{report_name}")
 def get_backtest_report(report_name: str) -> typing.Any:
     """Serve backtest HTML report."""
-    if ".." in report_name or "/" in report_name or "\\" in report_name:
+    import re
+    from pathlib import Path
+
+    if (
+        not report_name
+        or ".." in report_name
+        or "/" in report_name
+        or "\\" in report_name
+    ):
         raise HTTPException(status_code=400, detail="Invalid report name.")
 
-    safe_name = os.path.basename(report_name)
-    if not safe_name.endswith(".html"):
+    safe_name = os.path.basename(report_name).strip()
+    if not safe_name.endswith(".html") or not re.match(
+        r"^[A-Za-z0-9_\-\.]+\.html$", safe_name
+    ):
         raise HTTPException(status_code=400, detail="Only .html reports are allowed.")
 
     reports_dir = os.path.abspath(os.path.join(os.getcwd(), "data", "reports"))
     file_path = os.path.join(reports_dir, safe_name)
 
+    try:
+        resolved_path = Path(file_path).resolve()
+        if not resolved_path.is_relative_to(Path(reports_dir).resolve()):
+            raise HTTPException(status_code=400, detail="Invalid report path.")
+    except (ValueError, OSError):
+        raise HTTPException(status_code=400, detail="Invalid report path.")
+
     if not os.path.exists(file_path):
         fallback = os.path.join(os.getcwd(), safe_name)
-        if os.path.exists(fallback):
-            file_path = fallback
-        else:
+        try:
+            resolved_fallback = Path(fallback).resolve()
+            if os.path.exists(fallback) and resolved_fallback.is_relative_to(
+                Path(os.getcwd()).resolve()
+            ):
+                file_path = fallback
+            else:
+                raise HTTPException(status_code=404, detail="Rapor bulunamadı.")
+        except (ValueError, OSError):
             raise HTTPException(status_code=404, detail="Rapor bulunamadı.")
 
     return FileResponse(file_path, media_type="text/html")
+
 
 
 @router.post("/backtest/run")
@@ -109,6 +133,9 @@ def export_trades_csv(req: CSVExportRequest) -> typing.Any:
 
     from fastapi.responses import StreamingResponse
 
+    from src.core.utils import sanitize_csv_cell
+
+
     def iter_csv() -> typing.Generator[bytes, None, None]:
         output = io.StringIO()
         writer = csv.writer(output)
@@ -133,21 +160,22 @@ def export_trades_csv(req: CSVExportRequest) -> typing.Any:
         for t in req.trades:
             writer.writerow(
                 [
-                    t.get("trade_date", ""),
-                    t.get("settlement_date", ""),
-                    t.get("asset_code", ""),
-                    t.get("action", ""),
-                    t.get("quantity", 0),
-                    t.get("execution_price", 0),
-                    t.get("commission", 0),
-                    t.get("stopaj", 0),
-                    t.get("net_proceeds", 0),
-                    t.get("pnl", ""),
+                    sanitize_csv_cell(t.get("trade_date", "")),
+                    sanitize_csv_cell(t.get("settlement_date", "")),
+                    sanitize_csv_cell(t.get("asset_code", "")),
+                    sanitize_csv_cell(t.get("action", "")),
+                    sanitize_csv_cell(t.get("quantity", 0)),
+                    sanitize_csv_cell(t.get("execution_price", 0)),
+                    sanitize_csv_cell(t.get("commission", 0)),
+                    sanitize_csv_cell(t.get("stopaj", 0)),
+                    sanitize_csv_cell(t.get("net_proceeds", 0)),
+                    sanitize_csv_cell(t.get("pnl", "")),
                 ]
             )
             yield output.getvalue().encode("utf-8")
             output.seek(0)
             output.truncate(0)
+
 
     return StreamingResponse(
         iter_csv(),

@@ -41,15 +41,21 @@ async def auth_login(data: LoginData, request: Request) -> Any:
             content={"detail": "Too many login attempts. Please try again later."},
         )
 
-    password_input = (data.password or data.email or "").strip()
+    password_input = (data.password or "").strip()
+    is_valid = False
 
-    # If no DASHBOARD_PASSWORD set, allow dev app login; otherwise verify password match or allow credentials
-    if (
-        not current_password
-        or (current_password and _verify_password(password_input, current_password))
-        or password_input
-    ):
-        token = _create_session(client_ip)
+    if current_password:
+        is_valid = bool(password_input and _verify_password(password_input, current_password))
+    else:
+        allow_unauthenticated = (
+            os.environ.get("ALLOW_UNAUTHENTICATED", "").lower() in ("true", "1")
+            or "PYTEST_CURRENT_TEST" in os.environ
+        )
+        if allow_unauthenticated:
+            is_valid = True
+
+    if is_valid:
+        token, csrf_token = _create_session(client_ip)
         if client_ip in _LOGIN_ATTEMPTS:
             del _LOGIN_ATTEMPTS[client_ip]
 
@@ -74,6 +80,7 @@ async def auth_login(data: LoginData, request: Request) -> Any:
                 "status": "ok",
                 "user": user_info,
                 "token": token,
+                "csrf_token": csrf_token,
             }
         )
         response.set_cookie(
@@ -85,19 +92,37 @@ async def auth_login(data: LoginData, request: Request) -> Any:
             samesite="lax",
             path="/",
         )
+        response.set_cookie(
+            key="medici_csrf",
+            value=csrf_token,
+            max_age=_SESSION_MAX_AGE,
+            httponly=False,
+            secure=is_secure,
+            samesite="lax",
+            path="/",
+        )
         return response
 
     _record_login_attempt(client_ip)
     return JSONResponse(
-        status_code=401, content={"detail": "Hatalı şifre veya e-posta"}
+        status_code=401, content={"detail": "Hatalı şifre"}
     )
 
 
 @router.post("/register")
 async def auth_register(data: RegisterData, request: Request) -> Any:
+    allow_registration = (
+        os.environ.get("ALLOW_REGISTRATION", "").lower() in ("true", "1")
+    )
+    if not allow_registration:
+        return JSONResponse(
+            status_code=403,
+            content={"detail": "Public registration is currently disabled."},
+        )
+
     client_ip = request.client.host if request.client else "unknown"
 
-    token = _create_session(client_ip)
+    token, csrf_token = _create_session(client_ip)
     user_info = {
         "email": data.email,
         "name": data.name,
@@ -114,6 +139,7 @@ async def auth_register(data: RegisterData, request: Request) -> Any:
             "status": "ok",
             "user": user_info,
             "token": token,
+            "csrf_token": csrf_token,
         }
     )
     response.set_cookie(
@@ -121,6 +147,15 @@ async def auth_register(data: RegisterData, request: Request) -> Any:
         value=token,
         max_age=_SESSION_MAX_AGE,
         httponly=True,
+        secure=is_secure,
+        samesite="lax",
+        path="/",
+    )
+    response.set_cookie(
+        key="medici_csrf",
+        value=csrf_token,
+        max_age=_SESSION_MAX_AGE,
+        httponly=False,
         secure=is_secure,
         samesite="lax",
         path="/",

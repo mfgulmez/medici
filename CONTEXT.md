@@ -20,6 +20,10 @@ This document defines the shared vocabulary for the Medici project. Agents and d
 | **Backtest** | A historical strategy validation run. Configured with parameters, executed against historical data, and produces performance metrics. Managed in `src/backtest/`. |
 | **Dashboard** | The React frontend (`src/dashboard-client/`) that displays portfolio, signals, market data, and backtest results. |
 | **Signal engine** | The pipeline in `src/signals/` that ingests market data, applies technical indicators, and produces signals. |
+| **Fail-Closed** | Security design principle where the system defaults to denying access or rejecting requests when auth credentials or dependencies are unconfigured/failing. |
+| **Double-Submit CSRF** | Anti-forgery pattern where the server issues a CSRF cookie and the frontend client echoes it via an `X-CSRF-Token` request header. |
+| **Multi-User IAM** | Identity & Access Management supporting role-based access control (RBAC), tenant data isolation, and slow memory-hard password hashing. |
+| **Data Lake** | The staging directory (`data/raw/`) where raw, unparsed external feeds (KAP disclosures, XML confirms) are immutably archived prior to sanitization. |
 
 ## Module Boundaries
 
@@ -49,3 +53,10 @@ This document defines the shared vocabulary for the Medici project. Agents and d
 | TDD | Test-Driven Development |
 | ADR | Architecture Decision Record |
 | ARQ | Async Redis Queue (job processing library) |
+| IAM | Identity and Access Management |
+| RBAC | Role-Based Access Control |
+| CSRF | Cross-Site Request Forgery |
+| CSP | Content Security Policy |
+| XSS | Cross-Site Scripting |
+| XXE | XML External Entity |
+| DDE | Dynamic Data Exchange (Formula Injection) |

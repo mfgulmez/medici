@@ -1,10 +1,11 @@
 import logging
 import typing
-import xml.etree.ElementTree as ET
 from datetime import date as dt_date
 from datetime import datetime
 from decimal import Decimal
+from xml.etree.ElementTree import Element
 
+import defusedxml.ElementTree as ET
 import httpx
 
 from src.core.exceptions import DataFetchError
@@ -29,12 +30,13 @@ class TCMBAdapter:
         self.circuit_breaker = CircuitBreaker(
             failure_threshold=5, recovery_timeout=60.0
         )
-        self._xml_cache: ET.Element | None = None
+        self._xml_cache: Element | None = None
         self._xml_cache_ts = 0.0
         self._xml_cache_ttl = 21600  # 6 hours safety net
 
-    def _fetch_xml(self) -> ET.Element:
+    def _fetch_xml(self) -> Element:
         """Fetch and parse the TCMB XML once with in-memory caching."""
+
         import time
 
         now = time.time()
@@ -47,10 +49,11 @@ class TCMBAdapter:
         with self.circuit_breaker.guard():
             response = self.client.get(self.TCMB_FX_URL)
             response.raise_for_status()
-            root = ET.fromstring(response.text)
+            root = typing.cast(Element, ET.fromstring(response.text))
             self._xml_cache = root
             self._xml_cache_ts = now
             return root
+
 
     def get_exchange_rate(self, currency: str = "USD") -> Decimal:
         """Get current exchange rate for currency against TRY."""

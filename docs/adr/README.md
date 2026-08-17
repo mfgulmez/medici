@@ -28,4 +28,4 @@ What becomes easier or more difficult to do because of this change?
 
 ## Index
 
-_(No ADRs yet — they will be created as architectural decisions are made, especially during `/grill-with-docs` sessions.)_
+- [0001 - Security Hardening, Multi-User IAM, and Ingestion Boundaries](./0001-security-hardening-and-multi-user-iam.md)
