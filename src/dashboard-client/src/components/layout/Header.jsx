@@ -1,10 +1,12 @@
 import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { LogOut, User, LogIn } from 'lucide-react';
+import { LogOut, User, LogIn, Sparkles, Crown, Zap } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { Button } from '../ui/Button';
 import { useModalStore } from '../../stores/useModalStore';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useLogout } from '../../hooks/useAuth';
+import { subscriptionApi } from '../../services/api';
 
 export function Header() {
   const location = useLocation();
@@ -13,12 +15,51 @@ export function Header() {
   const { isAuthenticated, user } = useAuthStore();
   const logoutMutation = useLogout();
 
+  const { data: subscription } = useQuery({
+    queryKey: ['subscriptionStatus'],
+    queryFn: subscriptionApi.getStatus,
+    enabled: Boolean(isAuthenticated),
+    refetchInterval: 30000,
+  });
+
+  const tier = subscription?.tier || user?.tier || 'admin';
+
   return (
     <header className="flex justify-between items-center mb-8 px-6 py-4 rounded-xl bg-[var(--color-card-bg)] backdrop-blur-md border border-[var(--color-card-border)] shadow-[var(--shadow-card)]">
-      <div className="logo">
+      <div className="logo flex items-center gap-3">
         <Link to="/" className="font-['Outfit'] text-2xl font-bold tracking-tight bg-gradient-to-br from-white to-indigo-300 bg-clip-text text-transparent drop-shadow-[0_2px_10px_rgba(255,255,255,0.1)]">
           Medici
         </Link>
+        {isAuthenticated && (
+          <button
+            onClick={() => openModal('upgrade')}
+            className={`hidden sm:flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border transition-all cursor-pointer shadow-sm ${
+              tier === 'admin'
+                ? 'bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25'
+                : tier === 'pro'
+                ? 'bg-indigo-500/20 border-indigo-500/40 text-indigo-300 hover:bg-indigo-500/30'
+                : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/20'
+            }`}
+            title="Üyelik ve Plan Detayları"
+          >
+            {tier === 'admin' ? (
+              <>
+                <Crown className="w-3 h-3 text-amber-400" />
+                <span>Admin</span>
+              </>
+            ) : tier === 'pro' ? (
+              <>
+                <Sparkles className="w-3 h-3 text-indigo-400" />
+                <span>Pro Trader</span>
+              </>
+            ) : (
+              <>
+                <Zap className="w-3 h-3 text-emerald-400" />
+                <span>Free Plan</span>
+              </>
+            )}
+          </button>
+        )}
       </div>
       
       <div className="flex gap-2 items-center">
@@ -32,6 +73,7 @@ export function Header() {
         {location.pathname !== '/login' && location.pathname !== '/register' && (
           <>
             <Button variant="secondary" onClick={() => openModal('sync')} aria-haspopup="dialog" aria-expanded={activeModal === 'sync'}>🔄 İşCep Sync</Button>
+            <Button variant="secondary" onClick={() => openModal('upgrade')} aria-haspopup="dialog" aria-expanded={activeModal === 'upgrade'}>💎 Planlar</Button>
             <Button variant="primary" onClick={() => openModal('trade')} aria-haspopup="dialog" aria-expanded={activeModal === 'trade'}>+ Quick Log Trade</Button>
           </>
         )}
@@ -65,3 +107,4 @@ export function Header() {
     </header>
   );
 }
+

@@ -14,11 +14,15 @@ from .models import (
     PricePoint,
     PriceSnapshot,
     Signal,
+    SubscriptionStatus,
     Trade,
+    User,
+    UserTier,
 )
 
 
 class FundDataPort(Protocol):
+
     """Port for mutual fund data."""
 
     def get_fund_price(self, fund_code: str, date: date | None = None) -> Decimal: ...
@@ -180,6 +184,28 @@ class SyncStoragePort(Protocol):
     def get_sync_logs(self, limit: int = 50) -> list[typing.Any]: ...
 
 
+class UserStoragePort(Protocol):
+    """Port for persisting users and daily quotas."""
+
+    def create_user(self, user: User) -> User: ...
+    def get_user_by_id(self, user_id: str) -> User | None: ...
+    def get_user_by_email(self, email: str) -> User | None: ...
+    def update_user_subscription(
+        self,
+        user_id: str,
+        tier: UserTier,
+        status: SubscriptionStatus,
+        trial_ends_at: datetime | None = None,
+        current_period_ends_at: datetime | None = None,
+    ) -> bool: ...
+    def get_daily_quota_count(
+        self, user_id: str, quota_key: str, usage_date: str
+    ) -> int: ...
+    def increment_daily_quota(
+        self, user_id: str, quota_key: str, usage_date: str, amount: int = 1
+    ) -> int: ...
+
+
 class StoragePort(
     TradeStoragePort,
     HoldingStoragePort,
@@ -190,9 +216,11 @@ class StoragePort(
     KAPStoragePort,
     SettlementStoragePort,
     SyncStoragePort,
+    UserStoragePort,
     Protocol,
 ):
     """Aggregate port for backwards compatibility."""
+
 
 
 class NotificationPort(Protocol):

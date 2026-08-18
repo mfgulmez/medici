@@ -2,14 +2,25 @@ import logging
 import os
 import typing
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from src.backtest.models import BacktestRequest, OptimizeRequest
-from src.dashboard.deps import get_backtest_service, get_backtest_store
+from src.core.entitlements import (
+    EntitlementManager,
+    get_current_user_from_request,
+    require_feature,
+)
+from src.dashboard.deps import (
+    get_backtest_service,
+    get_backtest_store,
+    get_storage,
+)
 
 logger = logging.getLogger(__name__)
+
+
 
 router = APIRouter()
 
@@ -63,16 +74,103 @@ def get_backtest_report(report_name: str) -> typing.Any:
 
 @router.post("/backtest/run")
 def run_backtest(
-    req: BacktestRequest, backtest_service: typing.Any = Depends(get_backtest_service)
+    req: BacktestRequest,
+    request: Request,
+    backtest_service: typing.Any = Depends(get_backtest_service),
+    storage: typing.Any = Depends(get_storage),
 ) -> typing.Any:
+    manager = EntitlementManager(storage)
+    user = get_current_user_from_request(request)
+
+    if req.run_walk_forward and not manager.check_feature_access(user, "walk_forward"):
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "status": "error",
+                "code": "FEATURE_LOCKED",
+                "feature": "walk_forward",
+                "required_tier": "pro",
+                "message": "Walk-Forward Analysis is available on Pro tier.",
+                "upgrade_url": "/billing",
+            },
+        )
+
+    if req.run_monte_carlo and not manager.check_feature_access(user, "monte_carlo"):
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "status": "error",
+                "code": "FEATURE_LOCKED",
+                "feature": "monte_carlo",
+                "required_tier": "pro",
+                "message": "Monte Carlo Stress Testing is available on Pro tier.",
+                "upgrade_url": "/billing",
+            },
+        )
+
+    allowed, count, limit = manager.check_and_increment_quota(
+        user, "daily_backtests", cost=1
+    )
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail={
+                "status": "error",
+                "code": "TIER_QUOTA_EXCEEDED",
+                "quota_key": "daily_backtests",
+                "current_usage": count,
+                "limit": limit,
+                "message": f"Daily limit of {limit} backtests reached on your current tier. Upgrade to Pro for 50 daily runs.",
+                "upgrade_url": "/billing",
+            },
+        )
     return backtest_service.run_backtest(req)
+
 
 
 @router.post("/optimize/run")
 def run_optimize(
-    req: OptimizeRequest, backtest_service: typing.Any = Depends(get_backtest_service)
+    req: OptimizeRequest,
+    request: Request,
+    backtest_service: typing.Any = Depends(get_backtest_service),
+    storage: typing.Any = Depends(get_storage),
 ) -> typing.Any:
+    manager = EntitlementManager(storage)
+    user = get_current_user_from_request(request)
+
+    if req.method in ("optuna", "bayesian"):
+        if not manager.check_feature_access(user, "bayesian_optimization"):
+            raise HTTPException(
+                status_code=403,
+                detail={
+                    "status": "error",
+                    "code": "FEATURE_LOCKED",
+                    "feature": "bayesian_optimization",
+                    "required_tier": "pro",
+                    "message": "Bayesian (Optuna) parameter optimization is available on Pro tier.",
+                    "upgrade_url": "/billing",
+                },
+            )
+
+    allowed, count, limit = manager.check_and_increment_quota(
+        user, "daily_backtests", cost=1
+    )
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail={
+                "status": "error",
+                "code": "TIER_QUOTA_EXCEEDED",
+                "quota_key": "daily_backtests",
+                "current_usage": count,
+                "limit": limit,
+                "message": f"Daily limit of {limit} backtests reached on your current tier. Upgrade to Pro for 50 daily runs.",
+                "upgrade_url": "/billing",
+            },
+        )
+
     return backtest_service.run_optimization(req)
+
 
 
 @router.get("/backtest/history")
@@ -125,8 +223,12 @@ class CSVExportRequest(BaseModel):
     trades: list[dict[typing.Any, typing.Any]]
 
 
-@router.post("/backtest/export/csv")
+@router.post(
+    "/backtest/export/csv",
+    dependencies=[Depends(require_feature("trade_csv_export"))],
+)
 def export_trades_csv(req: CSVExportRequest) -> typing.Any:
+
     """Export trade log as CSV file download."""
     import csv
     import io

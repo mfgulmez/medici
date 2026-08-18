@@ -15,14 +15,18 @@ from src.core.models import (
     PriceSnapshot,
     Signal,
     SignalType,
+    SubscriptionStatus,
     Trade,
     TradeAction,
+    User,
+    UserTier,
 )
 from src.core.ports import StoragePort
 from src.core.resilience import sqlite_retry
 
 
 class SQLiteAdapter(StoragePort):
+
     """
     SQLite implementation of the StoragePort.
     Handles data persistence for the medici tracking system.
@@ -745,3 +749,148 @@ class SQLiteAdapter(StoragePort):
             (Decimal(row["amount"]) for row in cur.fetchall() if row["amount"]),
             Decimal("0"),
         )
+
+    @sqlite_retry()
+    def create_user(self, user: User) -> User:
+        """Persist a new user entity."""
+        with self.conn:
+            self.conn.execute(
+                """
+                INSERT INTO users (
+                    id, email, password_hash, name, tier, subscription_status,
+                    trial_ends_at, current_period_ends_at, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    user.id,
+                    user.email.lower().strip(),
+                    user.password_hash,
+                    user.name,
+                    user.tier.value,
+                    user.subscription_status.value,
+                    user.trial_ends_at.isoformat() if user.trial_ends_at else None,
+                    user.current_period_ends_at.isoformat()
+                    if user.current_period_ends_at
+                    else None,
+                    user.created_at.isoformat(),
+                    user.updated_at.isoformat(),
+                ),
+            )
+        return user
+
+    def get_user_by_id(self, user_id: str) -> User | None:
+        """Fetch user by ID."""
+        cur = self.conn.cursor()
+        cur.execute("SELECT * FROM users WHERE id = ?", (user_id,))
+        row = cur.fetchone()
+        if not row:
+            return None
+        return self._row_to_user(row)
+
+    def get_user_by_email(self, email: str) -> User | None:
+        """Fetch user by email (case-insensitive)."""
+        cur = self.conn.cursor()
+        cur.execute("SELECT * FROM users WHERE email = ?", (email.lower().strip(),))
+        row = cur.fetchone()
+        if not row:
+            return None
+        return self._row_to_user(row)
+
+    @sqlite_retry()
+    def update_user_subscription(
+        self,
+        user_id: str,
+        tier: UserTier,
+        status: SubscriptionStatus,
+        trial_ends_at: datetime | None = None,
+        current_period_ends_at: datetime | None = None,
+    ) -> bool:
+        """Update a user's subscription tier, status, and period timestamps."""
+        with self.conn:
+            cur = self.conn.execute(
+                """
+                UPDATE users SET
+                    tier = ?,
+                    subscription_status = ?,
+                    trial_ends_at = ?,
+                    current_period_ends_at = ?,
+                    updated_at = ?
+                WHERE id = ?
+                """,
+                (
+                    tier.value,
+                    status.value,
+                    trial_ends_at.isoformat() if trial_ends_at else None,
+                    current_period_ends_at.isoformat()
+                    if current_period_ends_at
+                    else None,
+                    datetime.now().isoformat(),
+                    user_id,
+                ),
+            )
+            return bool(cur.rowcount > 0)
+
+    def get_daily_quota_count(
+        self, user_id: str, quota_key: str, usage_date: str
+    ) -> int:
+        """Get daily quota consumption for a user on a given date (YYYY-MM-DD)."""
+        cur = self.conn.cursor()
+        cur.execute(
+            "SELECT count FROM user_daily_quotas WHERE user_id = ? AND quota_key = ? AND usage_date = ?",
+            (user_id, quota_key, usage_date),
+        )
+        row = cur.fetchone()
+        return int(row["count"]) if row else 0
+
+    @sqlite_retry()
+    def increment_daily_quota(
+        self, user_id: str, quota_key: str, usage_date: str, amount: int = 1
+    ) -> int:
+        """Atomically increment and return the daily quota consumption."""
+        now_iso = datetime.now().isoformat()
+        with self.conn:
+            # Ensure the user row exists so the FK on user_daily_quotas is satisfied.
+            self.conn.execute(
+                """
+                INSERT OR IGNORE INTO users (
+                    id, email, password_hash, name, tier,
+                    subscription_status, created_at, updated_at
+                ) VALUES (?, ?, '', ?, 'free', 'active', ?, ?)
+                """,
+                (user_id, f"{user_id}@placeholder", user_id, now_iso, now_iso),
+            )
+            self.conn.execute(
+                """
+                INSERT INTO user_daily_quotas (user_id, quota_key, usage_date, count)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(user_id, quota_key, usage_date)
+                DO UPDATE SET count = count + excluded.count
+                """,
+                (user_id, quota_key, usage_date, amount),
+            )
+            cur = self.conn.execute(
+                "SELECT count FROM user_daily_quotas WHERE user_id = ? AND quota_key = ? AND usage_date = ?",
+                (user_id, quota_key, usage_date),
+            )
+            row = cur.fetchone()
+            return int(row["count"]) if row else amount
+
+
+    def _row_to_user(self, row: sqlite3.Row) -> User:
+        return User(
+            id=str(row["id"]),
+            email=str(row["email"]),
+            password_hash=str(row["password_hash"]),
+            name=str(row["name"]),
+            tier=UserTier(row["tier"]),
+            subscription_status=SubscriptionStatus(row["subscription_status"]),
+            trial_ends_at=datetime.fromisoformat(row["trial_ends_at"])
+            if row["trial_ends_at"]
+            else None,
+            current_period_ends_at=datetime.fromisoformat(row["current_period_ends_at"])
+            if row["current_period_ends_at"]
+            else None,
+            created_at=datetime.fromisoformat(row["created_at"]),
+            updated_at=datetime.fromisoformat(row["updated_at"]),
+        )
+

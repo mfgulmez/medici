@@ -57,6 +57,13 @@ def _get_instance_secret(data_dir: str = "data") -> bytes:
     return _INSTANCE_SECRET
 
 
+def _hash_password(password: str) -> str:
+    if not password:
+        return ""
+    secret = _get_instance_secret()
+    return hmac.new(secret, password.encode(), hashlib.sha256).hexdigest()
+
+
 def _verify_password(provided: str, expected: str) -> bool:
     if not provided or not expected:
         return False
@@ -64,6 +71,7 @@ def _verify_password(provided: str, expected: str) -> bool:
     provided_hmac = hmac.new(secret, provided.encode(), hashlib.sha256).digest()
     expected_hmac = hmac.new(secret, expected.encode(), hashlib.sha256).digest()
     return secrets.compare_digest(provided_hmac, expected_hmac)
+
 
 
 def _prune_session_store() -> None:

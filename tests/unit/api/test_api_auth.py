@@ -29,8 +29,9 @@ def test_auth_login_with_incorrect_password_rejected():
 
         response = client.post("/api/v1/auth/login", json={"password": "WrongPassword!"})
         assert response.status_code == 401
-        assert response.json()["detail"] == "Hatalı şifre"
+        assert "Hatalı şifre" in response.json()["detail"]
         assert "medici_session" not in response.cookies
+
 
 
 def test_auth_login_empty_password_rejected():
@@ -86,3 +87,46 @@ def test_csrf_validation_on_mutating_requests():
         finally:
             if pytest_var is not None:
                 os.environ["PYTEST_CURRENT_TEST"] = pytest_var
+
+
+def test_auth_register_and_login_flow(tmp_path):
+    from src.persistence.adapters.sqlite_adapter import SQLiteAdapter
+
+    db_path = str(tmp_path / "auth_test.db")
+    storage = SQLiteAdapter(db_path)
+
+    with patch.dict(os.environ, {"ALLOW_REGISTRATION": "true", "DASHBOARD_PASSWORD": "AdminPassword!"}):
+        app = create_app(router)
+        app.state.storage = storage
+        client = TestClient(app)
+
+        # 1. Register a new user
+        reg_res = client.post(
+            "/api/v1/auth/register",
+            json={
+                "name": "Jane Quant",
+                "email": "jane@quant.com",
+                "password": "JanePassword123!",
+            },
+        )
+        assert reg_res.status_code == 200
+        reg_data = reg_res.json()
+        assert reg_data["user"]["name"] == "Jane Quant"
+        assert reg_data["user"]["tier"] == "pro"
+        assert reg_data["user"]["subscription_status"] == "trialing"
+
+        # 2. Login with the newly registered user's credentials
+        login_res = client.post(
+            "/api/v1/auth/login",
+            json={
+                "email": "jane@quant.com",
+                "password": "JanePassword123!",
+            },
+        )
+        assert login_res.status_code == 200
+        login_data = login_res.json()
+        assert login_data["user"]["name"] == "Jane Quant"
+        assert login_data["user"]["tier"] == "pro"
+        assert login_data["user"]["subscription_status"] == "trialing"
+
+

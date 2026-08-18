@@ -193,6 +193,36 @@ class MockStorage(StoragePort):
     def get_sync_logs(self, limit: int = 50) -> list[Any]:
         return []
 
+    def create_user(self, user: Any) -> Any:
+        return user
+
+    def get_user_by_id(self, user_id: str) -> Any | None:
+        return None
+
+    def get_user_by_email(self, email: str) -> Any | None:
+        return None
+
+    def update_user_subscription(
+        self,
+        user_id: str,
+        tier: Any,
+        status: Any,
+        trial_ends_at: Any = None,
+        current_period_ends_at: Any = None,
+    ) -> bool:
+        return True
+
+    def get_daily_quota_count(
+        self, user_id: str, quota_key: str, usage_date: str
+    ) -> int:
+        return 0
+
+    def increment_daily_quota(
+        self, user_id: str, quota_key: str, usage_date: str, amount: int = 1
+    ) -> int:
+        return amount
+
+
 
 class MockMarketService(MarketDataService, MarketDataPort):
     """

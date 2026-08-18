@@ -29,3 +29,5 @@ What becomes easier or more difficult to do because of this change?
 ## Index
 
 - [0001 - Security Hardening, Multi-User IAM, and Ingestion Boundaries](./0001-security-hardening-and-multi-user-iam.md)
+- [0002 - Subscription Tier Management and Multi-Tenancy Architecture](./0002-subscription-tier-management-and-multi-tenancy.md)
+

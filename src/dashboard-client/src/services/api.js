@@ -36,5 +36,16 @@ api.interceptors.response.use(
   }
 );
 
+export const subscriptionApi = {
+  getStatus: () => api.get('/subscription/status'),
+  getPlans: () => api.get('/subscription/plans'),
+  upgrade: (plan = 'pro', interval = 'monthly') =>
+    api.post('/subscription/upgrade', { plan, interval }),
+  cancel: () => api.post('/subscription/cancel'),
+  redeem: (voucher_code) =>
+    api.post('/subscription/redeem', { voucher_code }),
+};
+
 export default api;
+
 

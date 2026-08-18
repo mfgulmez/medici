@@ -170,3 +170,32 @@ class KAPDisclosure:
     urgency: str
     is_processed: bool = False
     id: str | None = field(default_factory=lambda: uuid.uuid4().hex)
+
+
+class UserTier(str, Enum):
+    FREE = "free"
+    PRO = "pro"
+    ADMIN = "admin"
+
+
+class SubscriptionStatus(str, Enum):
+    TRIALING = "trialing"
+    ACTIVE = "active"
+    PAST_DUE = "past_due"
+    CANCELED = "canceled"
+    EXPIRED = "expired"
+
+
+@dataclass
+class User:
+    id: str
+    email: str
+    password_hash: str
+    name: str
+    tier: UserTier = UserTier.FREE
+    subscription_status: SubscriptionStatus = SubscriptionStatus.TRIALING
+    trial_ends_at: datetime | None = None
+    current_period_ends_at: datetime | None = None
+    created_at: datetime = field(default_factory=datetime.now)
+    updated_at: datetime = field(default_factory=datetime.now)
+

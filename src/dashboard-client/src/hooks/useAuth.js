@@ -46,7 +46,7 @@ export function useLogin() {
       }
     },
     onSuccess: (data) => {
-      const user = data?.user || { email: data?.email || 'trader@medici.quant' };
+      const user = data?.user || { name: 'Kullanıcı' };
       const token = data?.token || 'session_active';
       setAuth({ user, token });
       queryClient.invalidateQueries({ queryKey: ['auth-user'] });
@@ -69,17 +69,18 @@ export function useRegister() {
       } catch (err) {
         // Fallback demo handling if backend endpoint is not yet mounted
         if (err?.response?.status === 404) {
-          return { status: 'ok', user: { email: userData.email, name: userData.name }, token: 'new_token' };
+          return { status: 'ok', user: { name: userData.name }, token: 'new_token' };
         }
         throw err;
       }
     },
     onSuccess: (data, variables) => {
-      const user = data?.user || { email: variables.email, name: variables.name };
+      const user = data?.user || { name: variables.name };
       const token = data?.token || 'session_active';
       setAuth({ user, token });
       toast.success('Hesabınız başarıyla oluşturuldu!');
     },
+
     onError: (error) => {
       const message = error?.response?.data?.detail || error?.response?.data?.message || 'Kayıt olunurken hata oluştu.';
       toast.error(message);

@@ -4,6 +4,7 @@ import typing
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel
 
+from src.core.entitlements import require_feature
 from src.core.exceptions import (
     InsufficientFundsError,
     InvalidTradeError,
@@ -24,6 +25,7 @@ from src.dashboard.schemas import (
 
 logger = logging.getLogger(__name__)
 
+
 router = APIRouter()
 
 
@@ -40,7 +42,7 @@ class PasteSyncRequest(BaseModel):
     raw_text: str
 
 
-@router.post("/sync/email")
+@router.post("/sync/email", dependencies=[Depends(require_feature("imap_sync"))])
 def run_email_sync(
     coordinator: typing.Any = Depends(get_sync_coordinator),
 ) -> typing.Any:
@@ -98,15 +100,16 @@ def run_email_sync(
         return {
             "status": result.status,
             "timestamp": result.timestamp.isoformat(),
-            "report": report_dict,
+            "summary": result.summary,
             "errors": result.errors,
+            "pending_trades_created": result.pending_trades_created,
+            "report": report_dict,
         }
     except Exception as e:
-        import traceback
-
-        traceback.print_exc()
-        logger.error(f"API Error: {e}")
-        raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
+        logger.error(f"Email Sync Error: {e}")
+        raise HTTPException(
+            status_code=500, detail=f"E-posta eşitlemesi hatası: {str(e)}"
+        )
 
 
 @router.post("/sync/upload")
@@ -176,7 +179,11 @@ async def paste_sync_text(
         )
 
 
-@router.post("/sync/browser")
+
+@router.post(
+    "/sync/browser",
+    dependencies=[Depends(require_feature("live_browser_sync"))],
+)
 async def trigger_browser_sync(
     coordinator: typing.Any = Depends(get_sync_coordinator),
 ) -> typing.Any:

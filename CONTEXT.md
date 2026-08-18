@@ -24,6 +24,10 @@ This document defines the shared vocabulary for the Medici project. Agents and d
 | **Double-Submit CSRF** | Anti-forgery pattern where the server issues a CSRF cookie and the frontend client echoes it via an `X-CSRF-Token` request header. |
 | **Multi-User IAM** | Identity & Access Management supporting role-based access control (RBAC), tenant data isolation, and slow memory-hard password hashing. |
 | **Data Lake** | The staging directory (`data/raw/`) where raw, unparsed external feeds (KAP disclosures, XML confirms) are immutably archived prior to sanitization. |
+| **Reverse Trial** | Onboarding pattern where newly registered users receive 14 days of `Pro` tier benefits without credit card requirements, automatically lapsing to `Free` tier upon expiry. |
+| **Entitlement Manager** | Core subsystem (`src/core/entitlements.py`) that evaluates user tier capabilities, feature gates, and daily usage quotas across API routes. |
+| **Read-Only Grace** | A non-destructive data retention policy where entities exceeding a downgraded tier's quotas remain fully accessible in read-only mode. |
+| **Mock Subscription Provider** | Pluggable billing adapter (`PAYMENT_PROVIDER=mock`) that simulates checkout sessions, plan upgrades, and promo redemption prior to live gateway activation. |
 
 ## Module Boundaries
 
