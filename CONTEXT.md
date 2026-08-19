@@ -28,6 +28,19 @@ This document defines the shared vocabulary for the Medici project. Agents and d
 | **Entitlement Manager** | Core subsystem (`src/core/entitlements.py`) that evaluates user tier capabilities, feature gates, and daily usage quotas across API routes. |
 | **Read-Only Grace** | A non-destructive data retention policy where entities exceeding a downgraded tier's quotas remain fully accessible in read-only mode. |
 | **Mock Subscription Provider** | Pluggable billing adapter (`PAYMENT_PROVIDER=mock`) that simulates checkout sessions, plan upgrades, and promo redemption prior to live gateway activation. |
+| **Optimization Study** | An aggregate parameter search experiment (`src/backtest/`) evaluating multiple indicator thresholds across objective functions (Sharpe, Calmar, Sortino). |
+| **Strategy Parameter Override** | Configurable indicator thresholds (RSI, ATR dip-buy/profit-take) injected into a backtest run directly or derived from an optimization study. |
+| **Proactive Feature Gate** | UI-level entitlement mechanism that visually gates premium features (e.g. Bayesian optimization, Walk-forward) and presents upgrade modals prior to API invocation. |
+| **Survivorship Bias** | Systematic inflation of backtest returns caused by testing strategies only on assets that still exist today, excluding delisted/liquidated assets that were typically the worst performers. |
+| **Look-ahead Bias** | A backtest correctness violation where future data (e.g., tomorrow's price) leaks into trading decisions at time T. Prevented in Medici via `simulation_end_date` guards and sequential date iteration. |
+| **Market Impact Model** | The slippage estimation formula `√(order_value / reference_volume)` used in `src/backtest/simulator.py` to approximate how large orders move the market price. Requires real volume data per asset per day. |
+| **Point-in-Time Universe** | Industry-standard approach to survivorship bias: using the set of assets that existed on *each historical date* rather than today's universe. Ensures backtests include assets that were later delisted. |
+| **Walk-Forward Efficiency (WFE)** | Ratio of average out-of-sample return to average in-sample return across walk-forward windows. WFE > 0.5 indicates a robust strategy; WFE < 0.5 suggests in-sample overfitting. |
+| **Parameter Cliff** | A region in the strategy parameter space where small changes in input values cause dramatic swings in performance metrics, indicating fragile/overfit parameter choices. Detected by `src/backtest/sensitivity.py`. |
+| **EVDS** | TCMB's Electronic Data Delivery System (Elektronik Veri Dağıtım Sistemi) providing official macroeconomic time-series including monthly CPI (TÜFE). |
+| **CPI Index (TÜFE)** | Consumer Price Index time-series representing nominal purchasing power changes. Used to compute accurate cumulative inflation between historical dates. |
+| **Publication Lag** | The chronological delay before official inflation numbers are announced (typically the 3rd of month M+1). Enforced in `HistoricalDataLoader` to prevent look-ahead bias in trading signals. |
+| **Real Return Deflator** | Continuous economic deflation of portfolio value using interpolated CPI index ratios rather than a flat static annual rate. |
 
 ## Module Boundaries
 
@@ -64,3 +77,6 @@ This document defines the shared vocabulary for the Medici project. Agents and d
 | XSS | Cross-Site Scripting |
 | XXE | XML External Entity |
 | DDE | Dynamic Data Exchange (Formula Injection) |
+| EVDS | Elektronik Veri Dağıtım Sistemi (TCMB Statistical System) |
+| CPI | Consumer Price Index (TÜFE) |
+| TÜİK | Türkiye İstatistik Kurumu (Turkish Statistical Institute) |

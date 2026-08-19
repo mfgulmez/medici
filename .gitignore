@@ -47,6 +47,7 @@ data/cache/
 data/raw/
 data/reports/
 scratch/
+.scratch/
 
 # Graphify Output
 graphify-out/
