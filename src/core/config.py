@@ -191,6 +191,7 @@ class MarketConfig:
     tefas_rate_limit: int = 6  # requests per minute
     cache_ttl_market: int = 900  # 15 min in seconds
     cache_ttl_fx: int = 300  # 5 min
+    evds_api_key: str = field(default_factory=lambda: os.getenv("EVDS_API_KEY", ""))
 
 
 @dataclass
