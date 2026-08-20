@@ -51,8 +51,12 @@ class HistoricalDataLoader:
 
         # In-memory storage structure: date_str -> asset_code -> price
         self.price_history: dict[str, dict[str, Decimal]] = {}
+        # In-memory storage structure: date_str -> asset_code -> volume
+        self.volume_history: dict[str, dict[str, float]] = {}
         # In-memory storage for indicators or macro conditions: date_str -> macro_key -> value
         self.macro_history: dict[str, dict[str, Decimal]] = {}
+        # In-memory storage for historical CPI (TÜFE) records
+        self.cpi_history: list[dict[str, typing.Any]] = []
 
         # Look-ahead bias guard: when set, get_price() returns None for dates after this
         self._simulation_end_date: date | None = None
@@ -76,9 +80,16 @@ class HistoricalDataLoader:
                     asset_code TEXT NOT NULL,
                     date TEXT NOT NULL,
                     price TEXT NOT NULL,
+                    volume INTEGER,
                     PRIMARY KEY (asset_code, date)
                 )
             """)
+            # Ensure volume column exists for legacy cache DBs
+            cursor = conn.cursor()
+            cursor.execute("PRAGMA table_info(historical_prices)")
+            columns = [row[1] for row in cursor.fetchall()]
+            if "volume" not in columns:
+                conn.execute("ALTER TABLE historical_prices ADD COLUMN volume INTEGER")
             conn.commit()
 
     def _get_cached_prices(
@@ -89,11 +100,11 @@ class HistoricalDataLoader:
         with sqlite3.connect(self.db_path) as conn:
             cursor = conn.cursor()
             cursor.execute(
-                "SELECT date, price FROM historical_prices WHERE asset_code = ? AND date >= ? AND date <= ? ORDER BY date ASC",
+                "SELECT date, price, volume FROM historical_prices WHERE asset_code = ? AND date >= ? AND date <= ? ORDER BY date ASC",
                 (asset_code, start_str, end_str),
             )
             rows = cursor.fetchall()
-            for r_date, r_price in rows:
+            for r_date, r_price, r_vol in rows:
                 dt = datetime.strptime(r_date, "%Y-%m-%d").date()
                 points.append(
                     PricePoint(
@@ -101,6 +112,7 @@ class HistoricalDataLoader:
                         price=Decimal(r_price),
                         high=Decimal(r_price),
                         low=Decimal(r_price),
+                        volume=int(r_vol) if r_vol is not None else None,
                     )
                 )
         return points
@@ -114,7 +126,7 @@ class HistoricalDataLoader:
             return
         with sqlite3.connect(self.db_path) as conn:
             conn.executemany(
-                "INSERT OR REPLACE INTO historical_prices (asset_code, date, price) VALUES (?, ?, ?)",
+                "INSERT OR REPLACE INTO historical_prices (asset_code, date, price, volume) VALUES (?, ?, ?, ?)",
                 [
                     (
                         asset_code,
@@ -122,6 +134,7 @@ class HistoricalDataLoader:
                         if isinstance(p.date, date)
                         else str(p.date)[:10],
                         str(p.price),
+                        p.volume,
                     )
                     for p in price_points
                 ],
@@ -236,12 +249,31 @@ class HistoricalDataLoader:
                 self.price_history[dt][fund] = entry.price
                 self.price_history[dt][code] = entry.price
 
+                if entry.volume is not None:
+                    if dt not in self.volume_history:
+                        self.volume_history[dt] = {}
+                    vol_float = float(entry.volume)
+                    self.volume_history[dt][fund] = vol_float
+                    self.volume_history[dt][code] = vol_float
+
         # 2. Forward fill missing weekend/holiday dates
         self._forward_fill(start_date, end_date, funds)
+
+        # 3. Load historical CPI series from persistence
+        try:
+            from src.persistence.cpi_repository import CPIHistoryRepository
+
+            cpi_repo = CPIHistoryRepository()
+            self.cpi_history = cpi_repo.get_all_ordered()
+            if self.cpi_history:
+                logger.info(f"Loaded {len(self.cpi_history)} CPI inflation records.")
+        except Exception as e_cpi:
+            logger.debug(f"CPI history loading skipped: {e_cpi}")
+
         logger.info("Finished loading historical data.")
 
     def _forward_fill(self, start_date: date, end_date: date, funds: list[str]) -> None:
-        """Fills missing weekend or holiday data with the last known price.
+        """Fills missing weekend or holiday data with the last known price and volume.
 
         Look-ahead bias protection: if simulation_end_date is set,
         forward fill stops at that date even if end_date is later.
@@ -252,14 +284,18 @@ class HistoricalDataLoader:
 
         current_date = start_date
         last_prices = {}
+        last_volumes = {}
         stale_counts = {}
 
         while current_date <= fill_limit:
             dt_str = current_date.strftime("%Y-%m-%d")
             if dt_str not in self.price_history:
                 self.price_history[dt_str] = {}
+            if dt_str not in self.volume_history:
+                self.volume_history[dt_str] = {}
 
             day_data = self.price_history[dt_str]
+            day_vols = self.volume_history[dt_str]
 
             for fund in funds:
                 code = fund.split(":")[1] if ":" in fund else fund
@@ -276,6 +312,14 @@ class HistoricalDataLoader:
                         logger.warning(
                             f"Asset {code} missing data for > {self.max_forward_fill_days} days. Marking as STALE (stopping forward fill)."
                         )
+
+                # Maintain last volume
+                if fund in day_vols:
+                    last_volumes[fund] = day_vols[fund]
+                    last_volumes[code] = day_vols[fund]
+                elif fund in last_volumes and stale_counts.get(code, 0) <= self.max_forward_fill_days:
+                    day_vols[fund] = last_volumes[fund]
+                    day_vols[code] = last_volumes[code]
 
             current_date += timedelta(days=1)
 
@@ -298,7 +342,63 @@ class HistoricalDataLoader:
         return None
 
     def get_volume(self, asset_code: str, as_of_date: date) -> float:
-        """Get the actual historical volume for slippage modeling."""
-        # For Phase 5.1 implementation, returning a placeholder until DB schema is updated
-        # to include volume data.
+        """Get the actual historical volume for slippage modeling.
+
+        Returns stored volume if available and > 0, otherwise defaults to 1_000_000.0.
+        """
+        if self._simulation_end_date and as_of_date > self._simulation_end_date:
+            return 1_000_000.0
+
+        dt_str = as_of_date.strftime("%Y-%m-%d")
+        if dt_str in self.volume_history:
+            vol = self.volume_history[dt_str].get(asset_code)
+            if vol is not None and vol > 0:
+                return vol
         return 1_000_000.0
+
+    def get_cpi_index(self, as_of_date: date) -> float | None:
+        """Returns linearly interpolated CPI index value for calendar date.
+
+        Used for ex-post real return curve and real CAGR deflation.
+        """
+        if not self.cpi_history:
+            return None
+
+        ym = as_of_date.strftime("%Y-%m")
+
+        target_idx = None
+        for idx, r in enumerate(self.cpi_history):
+            if r.get("year_month") == ym:
+                target_idx = idx
+                break
+
+        if target_idx is None:
+            if ym < str(self.cpi_history[0].get("year_month", "")):
+                return float(self.cpi_history[0]["cpi_index"])
+            return float(self.cpi_history[-1]["cpi_index"])
+
+        current_cpi = float(self.cpi_history[target_idx]["cpi_index"])
+
+        if target_idx + 1 < len(self.cpi_history):
+            next_cpi = float(self.cpi_history[target_idx + 1]["cpi_index"])
+            import calendar
+
+            days_in_month = calendar.monthrange(as_of_date.year, as_of_date.month)[1]
+            progress = (as_of_date.day - 1) / max(1, days_in_month)
+            return current_cpi + progress * (next_cpi - current_cpi)
+
+        return current_cpi
+
+    def get_latest_published_cpi(self, as_of_date: date) -> dict[str, typing.Any] | None:
+        """Zero look-ahead query for trading signals and regime detection.
+
+        Returns the most recently published CPI where release_date <= as_of_date.
+        """
+        dt_str = as_of_date.strftime("%Y-%m-%d")
+        candidate = None
+        for r in self.cpi_history:
+            if str(r.get("release_date", "")) <= dt_str:
+                candidate = r
+            else:
+                break
+        return candidate

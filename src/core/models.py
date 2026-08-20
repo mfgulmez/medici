@@ -70,6 +70,7 @@ class PricePoint:
     price: Decimal
     high: Decimal | None = None
     low: Decimal | None = None
+    volume: int | None = None
 
 
 @dataclass

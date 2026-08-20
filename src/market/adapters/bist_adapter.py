@@ -176,6 +176,7 @@ class BISTAdapter:
             closes = quote.get("close", [])
             highs = quote.get("high", [])
             lows = quote.get("low", [])
+            volumes = quote.get("volume", [])
 
             points = []
             for i, ts in enumerate(timestamps):
@@ -193,6 +194,11 @@ class BISTAdapter:
                     highs[i] if (i < len(highs) and highs[i] is not None) else p_val
                 )
                 low_val = lows[i] if (i < len(lows) and lows[i] is not None) else p_val
+                vol_val = (
+                    int(volumes[i])
+                    if (i < len(volumes) and volumes[i] is not None and volumes[i] > 0)
+                    else None
+                )
 
                 points.append(
                     PricePoint(
@@ -200,6 +206,7 @@ class BISTAdapter:
                         price=Decimal(str(float(p_val))).quantize(Decimal("0.0001")),
                         high=Decimal(str(float(high_val))).quantize(Decimal("0.0001")),
                         low=Decimal(str(float(low_val))).quantize(Decimal("0.0001")),
+                        volume=vol_val,
                     )
                 )
             return points
