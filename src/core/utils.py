@@ -58,10 +58,40 @@ def normalize_rate(value: float | Decimal) -> Decimal:
     return val
 
 
+NUMERIC_PATTERN = re.compile(r"^-?\d+(\.\d+)?([eE][-+]?\d+)?$")
+
+
 def sanitize_csv_cell(val: object) -> object:
-    """Escapes leading formula trigger characters (=, +, -, @, tab, CR) to prevent CSV formula injection (CWE-1236)."""
-    if isinstance(val, str):
-        if val.startswith(("=", "+", "-", "@", "\t", "\r")):
-            return f"'{val}"
-    return val
+    """Escapes leading formula trigger characters (=, +, @, tab, CR, or - followed by non-numeric syntax)
+    to prevent CSV formula injection (CWE-1236) while strictly preserving valid numeric data.
+    """
+    if val is None:
+        return ""
+
+    if isinstance(val, (int, float, Decimal)):
+        return val
+
+    val_str = str(val)
+    if not val_str:
+        return ""
+
+    # Escape dangerous formula triggers (including raw tab / CR)
+    if val_str.startswith(("\t", "\r", "=", "+", "@")):
+        return f"'{val_str}"
+
+    stripped = val_str.strip()
+    if not stripped:
+        return ""
+
+    # Pure numeric strings (e.g. "-1002.42", "0.00", "123") are safe numbers and must not be escaped
+    if NUMERIC_PATTERN.match(stripped):
+        return stripped
+
+    if stripped.startswith("-"):
+        # If starts with '-' but is not purely numeric (e.g. -SUM(A1:B1)), escape it
+        rest = stripped[1:].strip()
+        if not NUMERIC_PATTERN.match(rest):
+            return f"'{stripped}"
+
+    return stripped
 

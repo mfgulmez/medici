@@ -286,6 +286,46 @@ class CSVExportRequest(BaseModel):
     trades: list[dict[typing.Any, typing.Any]]
 
 
+def _format_money(val: typing.Any) -> str:
+    if val is None or val == "":
+        return "0.00"
+    try:
+        from decimal import Decimal
+        dec = Decimal(str(val))
+        return f"{dec:.2f}"
+    except Exception:
+        return "0.00"
+
+
+def _format_qty(val: typing.Any, asset_code: str) -> str:
+    if val is None or val == "":
+        return "0"
+    try:
+        from decimal import Decimal
+        dec = Decimal(str(val))
+        if dec % Decimal("1") == 0:
+            return str(int(dec))
+        return f"{dec:.6f}".rstrip("0").rstrip(".")
+    except Exception:
+        return str(val)
+
+
+def _format_price(val: typing.Any) -> str:
+    if val is None or val == "":
+        return "0.00"
+    try:
+        from decimal import Decimal
+        dec = Decimal(str(val))
+        if dec < Decimal("1.0"):
+            return f"{dec:.6f}".rstrip("0").rstrip(".")
+        elif dec < Decimal("100.0"):
+            return f"{dec:.4f}"
+        else:
+            return f"{dec:.2f}"
+    except Exception:
+        return str(val)
+
+
 @router.post(
     "/backtest/export/csv",
     dependencies=[Depends(require_feature("trade_csv_export"))],
@@ -299,7 +339,6 @@ def export_trades_csv(req: CSVExportRequest) -> typing.Any:
     from fastapi.responses import StreamingResponse
 
     from src.core.utils import sanitize_csv_cell
-
 
     def iter_csv() -> typing.Generator[bytes, None, None]:
         output = io.StringIO()
@@ -323,18 +362,25 @@ def export_trades_csv(req: CSVExportRequest) -> typing.Any:
         output.truncate(0)
 
         for t in req.trades:
+            action = str(t.get("action", "")).upper()
+            code = str(t.get("asset_code", ""))
+            pnl_val = t.get("pnl")
+            pnl_str = _format_money(pnl_val) if (pnl_val is not None and pnl_val != "" and action == "SELL") else "0.00"
+            if action == "BUY":
+                pnl_str = "0.00"
+
             writer.writerow(
                 [
-                    sanitize_csv_cell(t.get("trade_date", "")),
-                    sanitize_csv_cell(t.get("settlement_date", "")),
-                    sanitize_csv_cell(t.get("asset_code", "")),
-                    sanitize_csv_cell(t.get("action", "")),
-                    sanitize_csv_cell(t.get("quantity", 0)),
-                    sanitize_csv_cell(t.get("execution_price", 0)),
-                    sanitize_csv_cell(t.get("commission", 0)),
-                    sanitize_csv_cell(t.get("stopaj", 0)),
-                    sanitize_csv_cell(t.get("net_proceeds", 0)),
-                    sanitize_csv_cell(t.get("pnl", "")),
+                    sanitize_csv_cell(str(t.get("trade_date", ""))[:10]),
+                    sanitize_csv_cell(str(t.get("settlement_date", ""))[:10]),
+                    sanitize_csv_cell(code),
+                    sanitize_csv_cell(action),
+                    sanitize_csv_cell(_format_qty(t.get("quantity", 0), code)),
+                    sanitize_csv_cell(_format_price(t.get("execution_price", 0))),
+                    sanitize_csv_cell(_format_money(t.get("commission", 0))),
+                    sanitize_csv_cell(_format_money(t.get("stopaj", 0))),
+                    sanitize_csv_cell(_format_money(t.get("net_proceeds", 0))),
+                    sanitize_csv_cell(pnl_str),
                 ]
             )
             yield output.getvalue().encode("utf-8")
