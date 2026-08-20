@@ -114,16 +114,24 @@ class GoldAdapter:
             if not gold_map or not usd_map:
                 return []
 
-            common_dates = sorted(set(gold_map.keys()).intersection(usd_map.keys()))
+            # Component-level forward fill across union of dates to handle US/TR market holiday desynchronization
+            all_dates = sorted(set(gold_map.keys()).union(usd_map.keys()))
             points = []
-            for d in common_dates:
-                ons_usd = gold_map[d]
-                usd_try = usd_map[d]
-                gram_gold_tl = (Decimal(str(ons_usd)) / Decimal("31.1035")) * Decimal(
-                    str(usd_try)
-                )
-                price = gram_gold_tl.quantize(Decimal("0.0001"))
-                points.append(PricePoint(date=d, price=price, high=price, low=price))
+            last_ons: float | None = None
+            last_usd: float | None = None
+
+            for d in all_dates:
+                if d in gold_map:
+                    last_ons = gold_map[d]
+                if d in usd_map:
+                    last_usd = usd_map[d]
+
+                if last_ons is not None and last_usd is not None and last_ons > 0 and last_usd > 0:
+                    gram_gold_tl = (Decimal(str(last_ons)) / Decimal("31.1035")) * Decimal(
+                        str(last_usd)
+                    )
+                    price = gram_gold_tl.quantize(Decimal("0.0001"))
+                    points.append(PricePoint(date=d, price=price, high=price, low=price))
 
             return points
         except Exception as e:
