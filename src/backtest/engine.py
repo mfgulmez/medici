@@ -449,8 +449,28 @@ class BacktestEngine:
         ) - 1.0
 
         # Calculate Real Returns (Inflation Adjusted)
-        inflation = self.config.inflation_annual_rate
-        real_final_value = float(final_value) / ((1 + inflation) ** years)
+        cpi_start = (
+            self.data_loader.get_cpi_index(self.config.start_date)
+            if (getattr(self.config, "use_dynamic_inflation", True) and hasattr(self.data_loader, "get_cpi_index"))
+            else None
+        )
+        cpi_end = (
+            self.data_loader.get_cpi_index(self.config.end_date)
+            if (getattr(self.config, "use_dynamic_inflation", True) and hasattr(self.data_loader, "get_cpi_index"))
+            else None
+        )
+
+        if (
+            isinstance(cpi_start, (int, float))
+            and isinstance(cpi_end, (int, float))
+            and cpi_start > 0
+            and cpi_end > 0
+        ):
+            real_final_value = float(final_value) * (float(cpi_start) / float(cpi_end))
+        else:
+            inflation = float(self.config.inflation_annual_rate)
+            real_final_value = float(final_value) / ((1.0 + inflation) ** years)
+
         real_total_return_pct = (
             (real_final_value - float(self.config.initial_capital))
             / float(self.config.initial_capital)

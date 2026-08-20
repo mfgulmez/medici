@@ -88,9 +88,16 @@ class BacktestConfig(BaseModel):
 
     # Inflation rate for Real Return calculations (e.g. 0.50 = 50% annual inflation)
     inflation_annual_rate: float = Field(default_factory=get_default_inflation_rate)
+    use_dynamic_inflation: bool = True
 
     # Rolling calculation window in trading days (~3 months = 63)
     rolling_window: int = 63
+
+    # Strategy parameter overrides (optional, e.g. derived from optimization studies)
+    rsi_oversold: int | None = None
+    dip_buy_atr_multiplier: float | None = None
+    profit_take_atr_multiplier: float | None = None
+    source_optimization_id: str | None = None
 
     @field_validator(
         "risk_free_rate",
@@ -284,8 +291,15 @@ class BacktestRequest(BaseModel):
     run_monte_carlo: bool = False
     mc_simulations: int = 500
     accrue_cash_yield: bool = True
-    cash_yield_rate: float = 0.40
-    inflation_annual_rate: float = 0.50
+    cash_yield_rate: float = Field(default_factory=get_default_cash_yield_rate)
+    inflation_annual_rate: float = Field(default_factory=get_default_inflation_rate)
+    use_dynamic_inflation: bool = True
+    risk_free_rate: float = Field(default_factory=get_default_risk_free_rate)
+    rsi_oversold: int | None = None
+    dip_buy_atr_multiplier: float | None = None
+    profit_take_atr_multiplier: float | None = None
+    source_optimization_id: str | None = None
+    label: str | None = None
 
     @model_validator(mode="after")
     def check_dates(self) -> typing.Any:
@@ -300,16 +314,47 @@ class BacktestRequest(BaseModel):
             raise ValueError(f"Invalid date formats or range: {e}")
         return self
 
-    @field_validator("cash_yield_rate", "inflation_annual_rate", mode="before")
+    @field_validator("cash_yield_rate", mode="before")
     @classmethod
-    def normalize_rate(cls, v: typing.Any) -> typing.Any:
+    def normalize_cash_yield(cls, v: typing.Any) -> typing.Any:
+        if v is None or v == "":
+            return get_default_cash_yield_rate()
         try:
             val = float(v)
-            if val > 1.0:
-                return val / 100.0
-            return val
+            import numpy as np
+            if np.isnan(val):
+                return get_default_cash_yield_rate()
+            return val / 100.0 if val > 1.0 else val
         except (ValueError, TypeError):
-            return v
+            return get_default_cash_yield_rate()
+
+    @field_validator("inflation_annual_rate", mode="before")
+    @classmethod
+    def normalize_inflation(cls, v: typing.Any) -> typing.Any:
+        if v is None or v == "":
+            return get_default_inflation_rate()
+        try:
+            val = float(v)
+            import numpy as np
+            if np.isnan(val):
+                return get_default_inflation_rate()
+            return val / 100.0 if val > 1.0 else val
+        except (ValueError, TypeError):
+            return get_default_inflation_rate()
+
+    @field_validator("risk_free_rate", mode="before")
+    @classmethod
+    def normalize_risk_free_rate(cls, v: typing.Any) -> typing.Any:
+        if v is None or v == "":
+            return get_default_risk_free_rate()
+        try:
+            val = float(v)
+            import numpy as np
+            if np.isnan(val):
+                return get_default_risk_free_rate()
+            return val / 100.0 if val > 1.0 else val
+        except (ValueError, TypeError):
+            return get_default_risk_free_rate()
 
 
 class OptimizeRequest(BaseModel):
@@ -325,8 +370,11 @@ class OptimizeRequest(BaseModel):
     dip_buy_atr_range: list[float] = [1.5, 2.0, 2.5, 3.0]
     profit_take_atr_range: list[float] = [2.5, 3.0, 3.5, 4.0]
     accrue_cash_yield: bool = True
-    cash_yield_rate: float = 0.40
-    inflation_annual_rate: float = 0.50
+    cash_yield_rate: float = Field(default_factory=get_default_cash_yield_rate)
+    inflation_annual_rate: float = Field(default_factory=get_default_inflation_rate)
+    use_dynamic_inflation: bool = True
+    risk_free_rate: float = Field(default_factory=get_default_risk_free_rate)
+    label: str | None = None
 
     @model_validator(mode="after")
     def check_dates(self) -> typing.Any:
@@ -341,13 +389,45 @@ class OptimizeRequest(BaseModel):
             raise ValueError(f"Invalid date formats or range: {e}")
         return self
 
-    @field_validator("cash_yield_rate", "inflation_annual_rate", mode="before")
+    @field_validator("cash_yield_rate", mode="before")
     @classmethod
-    def normalize_rate(cls, v: typing.Any) -> typing.Any:
+    def normalize_cash_yield(cls, v: typing.Any) -> typing.Any:
+        if v is None or v == "":
+            return get_default_cash_yield_rate()
         try:
             val = float(v)
-            if val > 1.0:
-                return val / 100.0
-            return val
+            import numpy as np
+            if np.isnan(val):
+                return get_default_cash_yield_rate()
+            return val / 100.0 if val > 1.0 else val
         except (ValueError, TypeError):
-            return v
+            return get_default_cash_yield_rate()
+
+    @field_validator("inflation_annual_rate", mode="before")
+    @classmethod
+    def normalize_inflation(cls, v: typing.Any) -> typing.Any:
+        if v is None or v == "":
+            return get_default_inflation_rate()
+        try:
+            val = float(v)
+            import numpy as np
+            if np.isnan(val):
+                return get_default_inflation_rate()
+            return val / 100.0 if val > 1.0 else val
+        except (ValueError, TypeError):
+            return get_default_inflation_rate()
+
+    @field_validator("risk_free_rate", mode="before")
+    @classmethod
+    def normalize_risk_free_rate(cls, v: typing.Any) -> typing.Any:
+        if v is None or v == "":
+            return get_default_risk_free_rate()
+        try:
+            val = float(v)
+            import numpy as np
+            if np.isnan(val):
+                return get_default_risk_free_rate()
+            return val / 100.0 if val > 1.0 else val
+        except (ValueError, TypeError):
+            return get_default_risk_free_rate()
+

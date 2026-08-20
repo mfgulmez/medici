@@ -17,7 +17,7 @@ from src.backtest.models import (
 from src.backtest.monte_carlo import MonteCarloValidator
 from src.backtest.optimizer import StrategyOptimizer
 from src.backtest.plotter import generate_html_report
-from src.backtest.result_store import BacktestResultStore
+from src.backtest.result_store import BacktestResultStore, OptimizerResultStore
 from src.backtest.simulator import MockStorage
 from src.backtest.walk_forward import WalkForwardAnalyzer
 from src.core.config import AppConfig
@@ -63,7 +63,7 @@ class BacktestService:
                 initial_capital=Decimal(str(req.initial_capital)),
                 use_kelly=req.use_kelly,
                 use_atr=req.use_atr,
-                risk_free_rate=0.425,
+                risk_free_rate=req.risk_free_rate,
                 benchmark_tickers=list(BENCHMARK_FUNDS.keys()),
                 simulate_valor=True,
                 simulate_stopaj=True,
@@ -72,6 +72,11 @@ class BacktestService:
                 accrue_cash_yield=req.accrue_cash_yield,
                 cash_yield_annual_rate=req.cash_yield_rate,
                 inflation_annual_rate=req.inflation_annual_rate,
+                use_dynamic_inflation=req.use_dynamic_inflation,
+                rsi_oversold=req.rsi_oversold,
+                dip_buy_atr_multiplier=req.dip_buy_atr_multiplier,
+                profit_take_atr_multiplier=req.profit_take_atr_multiplier,
+                source_optimization_id=req.source_optimization_id,
             )
 
             loader = HistoricalDataLoader(
@@ -92,15 +97,27 @@ class BacktestService:
 
             allocator = PortfolioAllocator()
 
+            dip_buy = (
+                req.dip_buy_atr_multiplier
+                if req.dip_buy_atr_multiplier is not None
+                else (config.signals.dip_buy_atr_multiplier if config else 2.0)
+            )
+            profit_take = (
+                req.profit_take_atr_multiplier
+                if req.profit_take_atr_multiplier is not None
+                else (config.signals.profit_take_atr_multiplier if config else 3.0)
+            )
+            rsi_os = (
+                req.rsi_oversold
+                if req.rsi_oversold is not None
+                else (config.signals.rsi_oversold if config else 25)
+            )
+
             bt_rules = StrategyRules(
-                dip_buy_atr_multiplier=config.signals.dip_buy_atr_multiplier
-                if config
-                else 2.0,
-                profit_take_atr_multiplier=config.signals.profit_take_atr_multiplier
-                if config
-                else 3.0,
+                dip_buy_atr_multiplier=dip_buy,
+                profit_take_atr_multiplier=profit_take,
                 profit_take_ratio=config.signals.profit_take_ratio if config else 0.25,
-                rsi_oversold=config.signals.rsi_oversold if config else 25,
+                rsi_oversold=rsi_os,
                 rsi_overbought=config.signals.rsi_overbought if config else 75,
             )
             bt_signal_engine = SignalEngine(
@@ -160,7 +177,7 @@ class BacktestService:
             saved_result_id = None
             try:
                 store = BacktestResultStore()
-                saved_result_id = store.save(result)
+                saved_result_id = store.save(result, label=req.label)
             except Exception as e_save:
                 logger.warning(
                     f"Failed to auto-save backtest result to store: {e_save}"
@@ -282,7 +299,7 @@ class BacktestService:
                 start_date=start,
                 end_date=end,
                 initial_capital=Decimal(str(req.initial_capital)),
-                risk_free_rate=0.425,
+                risk_free_rate=req.risk_free_rate,
                 benchmark_tickers=[],
                 simulate_valor=True,
                 simulate_stopaj=True,
@@ -291,6 +308,7 @@ class BacktestService:
                 accrue_cash_yield=req.accrue_cash_yield,
                 cash_yield_annual_rate=req.cash_yield_rate,
                 inflation_annual_rate=req.inflation_annual_rate,
+                use_dynamic_inflation=req.use_dynamic_inflation,
             )
 
             loader = HistoricalDataLoader(
@@ -350,8 +368,27 @@ class BacktestService:
                 top_n=req.top_n,
             )
 
+            # Auto-save optimization study to persistent JSON store
+            saved_study_id = None
+            try:
+                opt_store = OptimizerResultStore()
+                saved_study_id = opt_store.save(
+                    res,
+                    req_params={
+                        "funds_to_trade": req.funds_to_trade,
+                        "start_date": req.start_date,
+                        "end_date": req.end_date,
+                        "method": req.method,
+                        "objective": req.objective,
+                    },
+                    label=req.label,
+                )
+            except Exception as e_save:
+                logger.warning(f"Failed to auto-save optimization study to store: {e_save}")
+
             return {
                 "status": "success",
+                "id": saved_study_id,
                 "message": f"Optimizasyon {res.total_combinations_tested} kombinasyon üzerinde tamamlandı.",
                 "best_params": res.best_params,
                 "best_score": res.best_score,
