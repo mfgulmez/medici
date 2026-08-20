@@ -1,5 +1,6 @@
 import copy
 import logging
+import typing
 from datetime import date
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any, cast
@@ -165,10 +166,13 @@ class MonteCarloValidator:
             return self.bootstrap_returns(original_result)
         return self.shuffle_trades(original_result)
 
-    def shuffle_trades(self, res: BacktestResult) -> MonteCarloResult:
-        """
-        Permute daily returns without replacement to evaluate sequence luck (impact of trade ordering on Max Drawdown / Sharpe).
-        """
+    def _run_return_sampling_simulation(
+        self,
+        method_name: str,
+        res: BacktestResult,
+        sampling_fn: typing.Callable[[npt.NDArray[Any]], npt.NDArray[Any]],
+    ) -> MonteCarloResult:
+        """Shared simulation loop for trade shuffling and return bootstrapping."""
         daily_returns = self._extract_daily_returns(res)
         orig_ret = float(res.total_return_pct)
         orig_sharpe = float(res.sharpe_ratio)
@@ -176,7 +180,7 @@ class MonteCarloValidator:
 
         if len(daily_returns) == 0:
             return self._compute_result(
-                "trade_shuffling", orig_ret, orig_sharpe, orig_dd, [], [], []
+                method_name, orig_ret, orig_sharpe, orig_dd, [], [], []
             )
 
         v0 = (
@@ -191,11 +195,11 @@ class MonteCarloValidator:
         sim_dds = []
 
         for _ in range(self.n_simulations):
-            permuted_r = self._rng.permutation(daily_returns)
-            e_sim = v0 * np.concatenate(([1.0], np.cumprod(1.0 + permuted_r)))
+            sampled_r = sampling_fn(daily_returns)
+            e_sim = v0 * np.concatenate(([1.0], np.cumprod(1.0 + sampled_r)))
 
             ret_pct = ((e_sim[-1] - v0) / v0) * 100.0
-            sharpe = PerformanceMetrics.sharpe_ratio(permuted_r, rf_rate)
+            sharpe = PerformanceMetrics.sharpe_ratio(sampled_r, rf_rate)
             dd_dict = PerformanceMetrics.max_drawdown(e_sim)
             dd_pct = dd_dict["max_drawdown"] * 100.0
 
@@ -204,62 +208,33 @@ class MonteCarloValidator:
             sim_dds.append(float(dd_pct))
 
         return self._compute_result(
-            "trade_shuffling",
+            method_name,
             orig_ret,
             orig_sharpe,
             orig_dd,
             sim_returns,
             sim_sharpes,
             sim_dds,
+        )
+
+    def shuffle_trades(self, res: BacktestResult) -> MonteCarloResult:
+        """
+        Permute daily returns without replacement to evaluate sequence luck (impact of trade ordering on Max Drawdown / Sharpe).
+        """
+        return self._run_return_sampling_simulation(
+            "trade_shuffling",
+            res,
+            lambda dr: self._rng.permutation(dr),
         )
 
     def bootstrap_returns(self, res: BacktestResult) -> MonteCarloResult:
         """
         Sample daily returns with replacement to generate synthetic equity distributions and confidence intervals.
         """
-        daily_returns = self._extract_daily_returns(res)
-        orig_ret = float(res.total_return_pct)
-        orig_sharpe = float(res.sharpe_ratio)
-        orig_dd = float(res.max_drawdown_pct)
-
-        if len(daily_returns) == 0:
-            return self._compute_result(
-                "bootstrap", orig_ret, orig_sharpe, orig_dd, [], [], []
-            )
-
-        v0 = (
-            float(res.config.initial_capital)
-            if res.config.initial_capital > 0
-            else 10000.0
-        )
-        rf_rate = res.config.risk_free_rate
-        t_len = len(daily_returns)
-
-        sim_returns = []
-        sim_sharpes = []
-        sim_dds = []
-
-        for _ in range(self.n_simulations):
-            boot_r = self._rng.choice(daily_returns, size=t_len, replace=True)
-            e_sim = v0 * np.concatenate(([1.0], np.cumprod(1.0 + boot_r)))
-
-            ret_pct = ((e_sim[-1] - v0) / v0) * 100.0
-            sharpe = PerformanceMetrics.sharpe_ratio(boot_r, rf_rate)
-            dd_dict = PerformanceMetrics.max_drawdown(e_sim)
-            dd_pct = dd_dict["max_drawdown"] * 100.0
-
-            sim_returns.append(float(ret_pct))
-            sim_sharpes.append(float(sharpe))
-            sim_dds.append(float(dd_pct))
-
-        return self._compute_result(
+        return self._run_return_sampling_simulation(
             "bootstrap",
-            orig_ret,
-            orig_sharpe,
-            orig_dd,
-            sim_returns,
-            sim_sharpes,
-            sim_dds,
+            res,
+            lambda dr: self._rng.choice(dr, size=len(dr), replace=True),
         )
 
     def noise_injection(

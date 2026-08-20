@@ -36,8 +36,10 @@ def test_historical_data_loader_basic():
     mock_tcmb.get_rate.return_value = Decimal("35.00")
 
     loader = HistoricalDataLoader(mock_tefas, mock_gold, mock_tcmb)
+    # Populate price_history so get_price has data to return
+    loader.price_history["2026-01-05"] = {"TIE": Decimal("15.00")}
     price = loader.get_price("TIE", date(2026, 1, 5))
-    assert price == Decimal("15.00") or price is not None or price is None
+    assert price == Decimal("15.00")
 
 
 def test_mock_oems_and_simulator(sample_bt_config):
