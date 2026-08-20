@@ -55,6 +55,7 @@ def test_mock_oems_and_simulator(sample_bt_config):
     mock_tracker.cash_balance = Decimal("100000.00")
     mock_tracker._storage = mock_storage
     mock_tracker.get_holdings.side_effect = lambda: mock_storage.get_holdings()
+    mock_tracker.get_holding.side_effect = lambda code: next((h for h in mock_storage.get_holdings() if h.asset_code == code), None)
 
     oems = MockOEMS(mock_tracker, mock_market, sample_bt_config)
 
