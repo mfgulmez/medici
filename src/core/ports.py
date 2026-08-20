@@ -11,6 +11,7 @@ from .models import (
     Order,
     OrderResult,
     PortfolioSnapshot,
+    PriceAnomalyRecord,
     PricePoint,
     PriceSnapshot,
     Signal,
@@ -206,6 +207,15 @@ class UserStoragePort(Protocol):
     ) -> int: ...
 
 
+class PriceAnomalyStoragePort(Protocol):
+    """Port for recording and querying price anomalies."""
+
+    def save_anomalies(self, records: list[PriceAnomalyRecord]) -> None: ...
+    def get_anomalies(
+        self, asset_code: str | None = None, limit: int = 100
+    ) -> list[PriceAnomalyRecord]: ...
+
+
 class StoragePort(
     TradeStoragePort,
     HoldingStoragePort,
@@ -217,6 +227,7 @@ class StoragePort(
     SettlementStoragePort,
     SyncStoragePort,
     UserStoragePort,
+    PriceAnomalyStoragePort,
     Protocol,
 ):
     """Aggregate port for backwards compatibility."""

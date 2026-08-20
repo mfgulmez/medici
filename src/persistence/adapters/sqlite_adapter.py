@@ -8,10 +8,13 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from src.core.models import (
+    AnomalyResolution,
+    AnomalyType,
     AssetType,
     Holding,
     KAPDisclosure,
     PortfolioSnapshot,
+    PriceAnomalyRecord,
     PriceSnapshot,
     Signal,
     SignalType,
@@ -893,4 +896,81 @@ class SQLiteAdapter(StoragePort):
             created_at=datetime.fromisoformat(row["created_at"]),
             updated_at=datetime.fromisoformat(row["updated_at"]),
         )
+
+    @sqlite_retry()
+    def save_anomalies(self, records: list[PriceAnomalyRecord]) -> None:
+        """Save price anomalies to the database."""
+        if not records:
+            return
+        with self.conn:
+            for r in records:
+                self.conn.execute(
+                    """
+                    INSERT OR REPLACE INTO price_anomalies (
+                        id, asset_code, asset_type, anomaly_date, raw_price,
+                        imputed_price, z_score, anomaly_type, resolution, details, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        r.id,
+                        r.asset_code,
+                        r.asset_type.value if hasattr(r.asset_type, "value") else str(r.asset_type),
+                        r.anomaly_date.strftime("%Y-%m-%d") if isinstance(r.anomaly_date, (date, datetime)) else str(r.anomaly_date),
+                        str(r.raw_price),
+                        str(r.imputed_price),
+                        float(r.z_score),
+                        r.anomaly_type.value if hasattr(r.anomaly_type, "value") else str(r.anomaly_type),
+                        r.resolution.value if hasattr(r.resolution, "value") else str(r.resolution),
+                        r.details,
+                        r.created_at.isoformat() if hasattr(r.created_at, "isoformat") else str(r.created_at),
+                    ),
+                )
+
+    @sqlite_retry()
+    def get_anomalies(
+        self, asset_code: str | None = None, limit: int = 100
+    ) -> list[PriceAnomalyRecord]:
+        """Fetch recorded price anomalies."""
+        if asset_code:
+            cur = self.conn.execute(
+                """
+                SELECT id, asset_code, asset_type, anomaly_date, raw_price,
+                       imputed_price, z_score, anomaly_type, resolution, details, created_at
+                FROM price_anomalies
+                WHERE asset_code = ?
+                ORDER BY anomaly_date DESC
+                LIMIT ?
+                """,
+                (asset_code, limit),
+            )
+        else:
+            cur = self.conn.execute(
+                """
+                SELECT id, asset_code, asset_type, anomaly_date, raw_price,
+                       imputed_price, z_score, anomaly_type, resolution, details, created_at
+                FROM price_anomalies
+                ORDER BY anomaly_date DESC
+                LIMIT ?
+                """,
+                (limit,),
+            )
+
+        records: list[PriceAnomalyRecord] = []
+        for row in cur.fetchall():
+            records.append(
+                PriceAnomalyRecord(
+                    id=str(row["id"]),
+                    asset_code=str(row["asset_code"]),
+                    asset_type=AssetType(row["asset_type"]) if row["asset_type"] in [e.value for e in AssetType] else AssetType.EQUITY,
+                    anomaly_date=datetime.strptime(row["anomaly_date"], "%Y-%m-%d").date() if "-" in row["anomaly_date"] else date.today(),
+                    raw_price=Decimal(str(row["raw_price"])),
+                    imputed_price=Decimal(str(row["imputed_price"])),
+                    z_score=float(row["z_score"]),
+                    anomaly_type=AnomalyType(row["anomaly_type"]),
+                    resolution=AnomalyResolution(row["resolution"]),
+                    details=str(row["details"]),
+                    created_at=datetime.fromisoformat(row["created_at"]),
+                )
+            )
+        return records
 
