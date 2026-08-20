@@ -242,6 +242,23 @@ class BacktestEngine:
             self.oems.process_settlements(current_date)
             self.oems.process_pending_orders()
 
+            # Process corporate actions (fund/stock share splits) on effective date
+            from src.backtest.data_loader import KNOWN_FUND_SPLITS
+            for h in list(self.tracker.get_holdings()):
+                code = h.asset_code.split(":")[1] if ":" in h.asset_code else h.asset_code
+                if code in KNOWN_FUND_SPLITS:
+                    for split_date, factor in KNOWN_FUND_SPLITS[code]:
+                        if current_date == split_date:
+                            old_qty = h.quantity
+                            old_cb = h.cost_basis
+                            h.quantity = (h.quantity * factor).quantize(Decimal("0.000001"))
+                            h.cost_basis = (h.cost_basis / factor).quantize(Decimal("0.000001"))
+                            self.mock_storage.save_holding(h)
+                            logger.info(
+                                f"[BacktestEngine] Executed Corporate Action Split on {h.asset_code} "
+                                f"({factor}:1): qty {old_qty} -> {h.quantity}, cost_basis {old_cb} -> {h.cost_basis}"
+                            )
+
             if getattr(
                 self.config, "accrue_cash_yield", True
             ) and self.tracker.cash_balance > Decimal("0"):
@@ -320,13 +337,28 @@ class BacktestEngine:
                             continue
                         p = self.market.get_latest_price(order.asset_code)
                         if p > Decimal("0"):
-                            qty = float(effective_amount / p)
                             a_type = _classify_asset(
                                 order.asset_code,
                                 ctx_map[order.asset_code].asset_type
                                 if order.asset_code in ctx_map
                                 else None,
                             )
+                            # Rebalance deadband: skip small orders under min threshold
+                            min_trade_val = max(Decimal("100.0"), summary.total_value * Decimal("0.001"))
+                            if effective_amount < min_trade_val and order.action == TradeAction.BUY:
+                                continue
+
+                            # Lot Discretization
+                            if a_type == AssetType.EQUITY:
+                                qty_dec = Decimal(int(effective_amount / p))
+                                if qty_dec < Decimal("1.0"):
+                                    continue
+                                qty = float(qty_dec)
+                            elif a_type in (AssetType.TEFAS_FUND, AssetType.BES_FUND):
+                                qty = float((effective_amount / p).quantize(Decimal("0.000001")))
+                            else:
+                                qty = float((effective_amount / p).quantize(Decimal("0.0001")))
+
                             o_type = getattr(order, "order_type", "MARKET")
                             o_type_str = (
                                 o_type.value

@@ -222,6 +222,20 @@ class MockStorage(StoragePort):
     ) -> int:
         return amount
 
+    def save_anomalies(self, records: list[Any]) -> None:
+        if not hasattr(self, "anomalies"):
+            self.anomalies = []
+        self.anomalies.extend(records)
+
+    def get_anomalies(
+        self, asset_code: str | None = None, limit: int = 100
+    ) -> list[Any]:
+        if not hasattr(self, "anomalies"):
+            self.anomalies = []
+        if asset_code:
+            return [a for a in self.anomalies if a.asset_code == asset_code][:limit]
+        return self.anomalies[:limit]
+
 
 
 class MockMarketService(MarketDataService, MarketDataPort):
@@ -300,7 +314,10 @@ class MockMarketService(MarketDataService, MarketDataPort):
             # Explicit look-ahead guard: never return data after current_date
             if d > self.current_date:
                 continue
-            p = self.data_loader.get_price(asset_code, d)
+            if hasattr(self.data_loader, "get_adjusted_price"):
+                p = self.data_loader.get_adjusted_price(asset_code, d, relative_to=self.current_date)
+            else:
+                p = self.data_loader.get_price(asset_code, d)
             if p is not None:
                 history.append(PricePoint(date=d, price=p, high=p, low=p))
         return history
@@ -477,6 +494,27 @@ class MockOEMS:
         actual_asset_type = _classify_asset(asset_code, asset_type)
         is_tefas = _is_tefas_fund(asset_code, actual_asset_type)
 
+        # Enforce discrete integer lot sizing and dust sweep for BIST equities (1 lot = 1 share)
+        if actual_asset_type == AssetType.EQUITY:
+            if action == TradeAction.SELL:
+                existing_h = self.tracker.get_holding(asset_code)
+                if existing_h:
+                    rem_raw = existing_h.quantity - quantity
+                    if rem_raw > Decimal("0") and (rem_raw < Decimal("1.0") or (rem_raw * base_price) < Decimal("100.0")):
+                        quantity = existing_h.quantity
+                    else:
+                        quantity = Decimal(int(quantity))
+                else:
+                    quantity = Decimal(int(quantity))
+            else:
+                quantity = Decimal(int(quantity))
+
+            if quantity < Decimal("1.0"):
+                logger.debug(
+                    f"[BACKTEST] Trade rejected for {asset_code}: quantity {quantity} < 1 integer lot"
+                )
+                return None
+
         # Taban limit down check for SELL orders (-9.90%)
         if action == TradeAction.SELL and not is_tefas:
             prev_price = self.market.data_loader.get_price(
@@ -626,6 +664,13 @@ class MockOEMS:
 
             if existing and existing.quantity > Decimal("0"):
                 sell_qty = min(quantity, existing.quantity)
+                rem_qty = existing.quantity - sell_qty
+                if rem_qty > Decimal("0"):
+                    rem_val = rem_qty * base_price
+                    # If remaining holding value < 100 TL or < 1 share for equities, sweep 100%
+                    if rem_val < Decimal("100.0") or (actual_asset_type == AssetType.EQUITY and rem_qty < Decimal("1.0")):
+                        sell_qty = existing.quantity
+
                 gross_val = exec_price * sell_qty
                 comm = gross_val * comm_pct
                 net_proceeds = gross_val - comm

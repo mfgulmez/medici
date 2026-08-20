@@ -14,6 +14,10 @@ from src.market.adapters.tefas_adapter import TEFASAdapter
 
 logger = logging.getLogger(__name__)
 
+KNOWN_FUND_SPLITS: dict[str, list[tuple[date, Decimal]]] = {
+    "TI3": [(date(2025, 1, 20), Decimal("10000.0"))]
+}
+
 
 class HistoricalDataLoader:
     """
@@ -58,6 +62,10 @@ class HistoricalDataLoader:
         # In-memory storage for historical CPI (TÜFE) records
         self.cpi_history: list[dict[str, typing.Any]] = []
 
+        from src.market.bad_tick_filter import BadTickFilter
+        self.bad_tick_filter = BadTickFilter()
+        self.anomalies_detected: list[typing.Any] = []
+
         # Look-ahead bias guard: when set, get_price() returns None for dates after this
         self._simulation_end_date: date | None = None
 
@@ -90,6 +98,10 @@ class HistoricalDataLoader:
             columns = [row[1] for row in cursor.fetchall()]
             if "volume" not in columns:
                 conn.execute("ALTER TABLE historical_prices ADD COLUMN volume INTEGER")
+            # Purge corrupt sub-lira GLD prices caused by US holiday desynchronization
+            conn.execute(
+                "DELETE FROM historical_prices WHERE asset_code = 'GLD' AND CAST(price AS REAL) < 500.0"
+            )
             conn.commit()
 
     def _get_cached_prices(
@@ -235,6 +247,17 @@ class HistoricalDataLoader:
                     logger.error(f"Failed to fetch history for {code}: {e}")
                     points_to_use = cached_points
 
+            # Run 3-Tier Dynamic & Statistical Bad-Tick Filter
+            if points_to_use:
+                from src.core.taxonomy import TaxonomyRegistry
+
+                asset_type = TaxonomyRegistry.classify(code)
+                points_to_use, detected_anoms = self.bad_tick_filter.clean_series(
+                    code, asset_type, points_to_use
+                )
+                if detected_anoms:
+                    self.anomalies_detected.extend(detected_anoms)
+
             # Store in RAM structure
             for entry in points_to_use:
                 dt = (
@@ -340,6 +363,29 @@ class HistoricalDataLoader:
         if dt_str in self.price_history:
             return self.price_history[dt_str].get(asset_code)
         return None
+
+    def get_adjusted_price(
+        self, asset_code: str, as_of_date: date, relative_to: date | None = None
+    ) -> Decimal | None:
+        """Get the split-adjusted price of an asset on as_of_date relative to reference evaluation date.
+
+        If relative_to >= split_date and as_of_date < split_date:
+        pre-split prices are divided by split_factor so technical indicator calculation windows
+        see a smooth, continuous price curve.
+        """
+        raw_p = self.get_price(asset_code, as_of_date)
+        if raw_p is None:
+            return None
+
+        code = asset_code.split(":")[1] if ":" in asset_code else asset_code
+        ref_date = relative_to or as_of_date
+
+        if code in KNOWN_FUND_SPLITS:
+            for split_date, factor in KNOWN_FUND_SPLITS[code]:
+                if ref_date >= split_date and as_of_date < split_date:
+                    return (raw_p / factor).quantize(Decimal("0.000001"))
+
+        return raw_p
 
     def get_volume(self, asset_code: str, as_of_date: date) -> float:
         """Get the actual historical volume for slippage modeling.

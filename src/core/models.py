@@ -200,3 +200,41 @@ class User:
     created_at: datetime = field(default_factory=datetime.now)
     updated_at: datetime = field(default_factory=datetime.now)
 
+
+@dataclass(frozen=True)
+class CorporateAction:
+    asset_code: str
+    effective_date: date
+    action_type: str  # "SPLIT", "REVERSE_SPLIT", "DIVIDEND"
+    split_factor: Decimal  # e.g. Decimal("10000.0") for 10,000:1 split
+
+
+class AnomalyType(str, Enum):
+    SINGLE_DAY_SPIKE = "SINGLE_DAY_SPIKE"
+    STATUTORY_VIOLATION = "STATUTORY_VIOLATION"
+    MULTI_DAY_ANOMALY = "MULTI_DAY_ANOMALY"
+    UNRECORDED_SPLIT = "UNRECORDED_SPLIT"
+
+
+class AnomalyResolution(str, Enum):
+    AUTO_CORRECTED = "AUTO_CORRECTED"
+    QUARANTINED = "QUARANTINED"
+    CONFIRMED_SPLIT = "CONFIRMED_SPLIT"
+    FEED_HALTED = "FEED_HALTED"
+
+
+@dataclass
+class PriceAnomalyRecord:
+    id: str
+    asset_code: str
+    asset_type: AssetType
+    anomaly_date: date
+    raw_price: Decimal
+    imputed_price: Decimal
+    z_score: float
+    anomaly_type: AnomalyType
+    resolution: AnomalyResolution
+    details: str
+    created_at: datetime = field(default_factory=datetime.now)
+
+
