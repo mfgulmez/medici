@@ -41,6 +41,17 @@ This document defines the shared vocabulary for the Medici project. Agents and d
 | **CPI Index (TÜFE)** | Consumer Price Index time-series representing nominal purchasing power changes. Used to compute accurate cumulative inflation between historical dates. |
 | **Publication Lag** | The chronological delay before official inflation numbers are announced (typically the 3rd of month M+1). Enforced in `HistoricalDataLoader` to prevent look-ahead bias in trading signals. |
 | **Real Return Deflator** | Continuous economic deflation of portfolio value using interpolated CPI index ratios rather than a flat static annual rate. |
+| **Component-Level Forward Fill** | Multi-market synchronization pattern where closed foreign legs (e.g. COMEX on US holidays) carry forward last settlement while open local legs (USD/TRY) update live. |
+| **Bad Tick Filter** | Ingestion validation rule rejecting mathematically/physically impossible price variations (>±25% on BIST or >90% drop on commodities/FX) to guard against corrupt cache records. |
+| **Modified Z-Score (MAD)** | Robust outlier metric using Median Absolute Deviation on rolling log-returns ($0.6745 \cdot |r - \text{Median}| / \text{MAD}$) impervious to outlier variance masking. |
+| **Quarantine Tick** | A live streaming price tick flagged as statistically anomalous that is provisionally forward-filled until confirmed on $T+1$. |
+| **Bidirectional Reversion Check** | A 3-point temporal test ($P_{t-1} \approx P_{t+1}$ with $|P_t - P_{t-1}| \gg \sigma$) isolating transient single-day price spikes from persistent shifts. |
+| **Taxonomy-Adaptive Anomaly Threshold** | Asset-class scaled statistical anomaly bounds (e.g. 3.5 MAD for money market funds, 5.0 MAD for mutual funds, 6.5 MAD for commodities/crypto, ±10% statutory for BIST). |
+| **Step-Function Disambiguation** | Disambiguation logic separating non-reverting structural drops (corporate share splits) from transient bad ticks. |
+| **Unrecorded Split Candidate** | A non-reverting structural price drop matching standard round split ratios ($P_{t-1}/P_t \approx 2, 5, 10, 100, 1000, 10000$) automatically flagged for corporate action adjustment. |
+| **Fund Share Split** | Corporate action where a TEFAS fund divides unit NAV (e.g. 10,000:1) and multiplies share count, requiring historical price adjustment or position multiplier handling. |
+| **Discrete Lot Sizing** | Enforcement of whole integer share execution (1 lot = 1 share) for BIST equities, eliminating unrealistic fractional equity orders in backtesting. |
+| **Dust Order Sweep** | Minimum order threshold (e.g. min 50 TL / 0.1% portfolio value) filtering out negligible micro-rebalancing transactions and execution noise. |
 
 ## Module Boundaries
 
