@@ -136,3 +136,70 @@ class TestBacktestDashboardRoutes:
         content = response.text
         assert "TIE" in content
         assert "BUY" in content
+
+    def test_list_optimize_history(self, client, tmp_path):
+        """GET /api/optimize/history should return saved optimizer studies."""
+        from src.backtest.models import OptimizationResult
+        from src.backtest.result_store import OptimizerResultStore
+        from src.dashboard.deps import get_optimizer_store
+
+        opt_store = OptimizerResultStore(base_dir=str(tmp_path / "opt_results"))
+        res = OptimizationResult(
+            best_params={"rsi_oversold": 25},
+            best_score=2.34,
+            objective="sharpe",
+            method="grid",
+            total_combinations_tested=20,
+            execution_time_seconds=2.5,
+        )
+        study_id = opt_store.save(res, label="test_opt")
+
+        client.app.dependency_overrides[get_optimizer_store] = lambda: opt_store
+        try:
+            response = client.get("/api/optimize/history")
+            assert response.status_code == 200
+            data = response.json()
+            assert data["status"] == "success"
+            assert len(data["results"]) == 1
+            assert data["results"][0]["id"] == study_id
+
+            # Test GET /api/optimize/result/{id}
+            detail_res = client.get(f"/api/optimize/result/{study_id}")
+            assert detail_res.status_code == 200
+            detail_data = detail_res.json()
+            assert detail_data["status"] == "success"
+            assert detail_data["result"]["best_score"] == pytest.approx(2.34, abs=0.01)
+
+            # Test 404
+            not_found = client.get("/api/optimize/result/nonexistent")
+            assert not_found.status_code == 404
+
+            # Test DELETE /api/optimize/result/{id}
+            del_res = client.delete(f"/api/optimize/result/{study_id}")
+            assert del_res.status_code == 200
+            assert del_res.json()["status"] == "success"
+            assert opt_store.load(study_id) is None
+
+            # Test DELETE 404
+            del_404 = client.delete(f"/api/optimize/result/{study_id}")
+            assert del_404.status_code == 404
+        finally:
+            client.app.dependency_overrides.pop(get_optimizer_store, None)
+
+    def test_delete_backtest_result(self, client, monkeypatch, populated_store):
+        """DELETE /api/backtest/result/{id} should remove the backtest."""
+        store, id1, id2 = populated_store
+        monkeypatch.setattr(
+            "src.backtest.result_store.BacktestResultStore", lambda: store
+        )
+
+        response = client.delete(f"/api/backtest/result/{id1}")
+        assert response.status_code == 200
+        assert response.json()["status"] == "success"
+        assert store.load(id1) is None
+
+        # Delete again -> 404
+        del_404 = client.delete(f"/api/backtest/result/{id1}")
+        assert del_404.status_code == 404
+
+

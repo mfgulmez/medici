@@ -15,7 +15,10 @@ export function useTimeframe(initialTimeframe = '1M') {
   const startDate = useMemo(() => {
     const d = new Date();
     d.setDate(d.getDate() - selectedTf.days);
-    return d.toISOString().split('T')[0];
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
   }, [selectedTf.days]);
   
   return { timeframe, setTimeframe, selectedTf, startDate };

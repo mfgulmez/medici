@@ -14,28 +14,41 @@ const backtestSchema = z.object({
     value: z.string(),
     label: z.string()
   })).min(1, "Select at least one fund"),
-  use_kelly: z.boolean(),
-  use_atr: z.boolean(),
-  run_walk_forward: z.boolean(),
-  run_monte_carlo: z.boolean(),
-  accrue_cash_yield: z.boolean(),
-  cash_yield_rate: z.number().min(0).max(1),
-  inflation_annual_rate: z.number().min(0).max(1),
-  method: z.string(),
-  objective: z.string(),
-  max_evals: z.number().min(1).max(500),
-  rsi_oversold_range: z.string(),
-  dip_buy_atr_range: z.string(),
-  profit_take_atr_range: z.string()
+  use_kelly: z.boolean().default(true),
+  use_atr: z.boolean().default(true),
+  run_walk_forward: z.boolean().default(false),
+  run_monte_carlo: z.boolean().default(false),
+  accrue_cash_yield: z.boolean().default(true),
+  cash_yield_rate: z.preprocess(
+    (val) => (val === '' || val === null || val === undefined || isNaN(Number(val)) ? 0.40 : Number(val)),
+    z.number().min(0).max(1)
+  ),
+  inflation_annual_rate: z.preprocess(
+    (val) => (val === '' || val === null || val === undefined || isNaN(Number(val)) ? 0.50 : Number(val)),
+    z.number().min(0).max(1)
+  ),
+  rsi_oversold: z.number().min(5).max(50).optional().nullable(),
+  dip_buy_atr_multiplier: z.number().min(0.5).max(10).optional().nullable(),
+  profit_take_atr_multiplier: z.number().min(0.5).max(10).optional().nullable(),
+  source_optimization_id: z.string().optional().nullable(),
+  label: z.string().max(50).optional().nullable(),
+  method: z.string().default('grid'),
+  objective: z.string().default('sharpe'),
+  max_evals: z.number().min(1).max(500).default(25),
+  rsi_oversold_range: z.string().default('20,25,30,35'),
+  dip_buy_atr_range: z.string().default('1.5,2.0,2.5,3.0'),
+  profit_take_atr_range: z.string().default('2.5,3.0,3.5,4.0')
 }).refine(data => new Date(data.start_date) < new Date(data.end_date), {
   message: "Start date must be before end date",
   path: ["start_date"]
 });
 
-export function BacktestForm({ mode, onSubmit, isLoading }) {
-  const { register, handleSubmit, control, watch, formState: { errors } } = useForm({
+export function BacktestForm({ mode, onSubmit, isLoading, externalParams, onProFeatureClick }) {
+  const [showAdvanced, setShowAdvanced] = React.useState(false);
+  const { register, handleSubmit, control, watch, setValue, reset, formState: { errors } } = useForm({
     resolver: zodResolver(backtestSchema),
     defaultValues: {
+      label: '',
       start_date: '2023-01-01',
       end_date: new Date().toISOString().split('T')[0],
       initial_capital: 100000,
@@ -50,6 +63,10 @@ export function BacktestForm({ mode, onSubmit, isLoading }) {
       accrue_cash_yield: true,
       cash_yield_rate: 0.40,
       inflation_annual_rate: 0.50,
+      rsi_oversold: 30,
+      dip_buy_atr_multiplier: 2.0,
+      profit_take_atr_multiplier: 3.0,
+      source_optimization_id: null,
       method: 'grid',
       objective: 'sharpe',
       max_evals: 25,
@@ -59,9 +76,28 @@ export function BacktestForm({ mode, onSubmit, isLoading }) {
     }
   });
 
+  // Hydrate form when externalParams (from optimizer candidate) are passed
+  React.useEffect(() => {
+    if (externalParams) {
+      if (externalParams.rsi_oversold !== undefined) {
+        setValue('rsi_oversold', Number(externalParams.rsi_oversold));
+      }
+      if (externalParams.dip_buy_atr_multiplier !== undefined) {
+        setValue('dip_buy_atr_multiplier', Number(externalParams.dip_buy_atr_multiplier));
+      }
+      if (externalParams.profit_take_atr_multiplier !== undefined) {
+        setValue('profit_take_atr_multiplier', Number(externalParams.profit_take_atr_multiplier));
+      }
+      if (externalParams.source_optimization_id) {
+        setValue('source_optimization_id', externalParams.source_optimization_id);
+      }
+      setShowAdvanced(true);
+    }
+  }, [externalParams, setValue]);
+
   const loadOptions = async (inputValue) => {
     try {
-      const results = await api.get(`/market/search?q=${inputValue}`);
+      const results = await api.get(`/market/search?q=${encodeURIComponent(inputValue)}`);
       return results || [];
     } catch (err) {
       console.error("Search failed:", err);
@@ -74,6 +110,9 @@ export function BacktestForm({ mode, onSubmit, isLoading }) {
     const config = {
       ...data,
       funds_to_trade: data.funds_to_trade.map(f => f.value).filter(Boolean),
+      cash_yield_rate: data.cash_yield_rate !== undefined && data.cash_yield_rate !== null && !isNaN(Number(data.cash_yield_rate)) ? Number(data.cash_yield_rate) : 0.40,
+      inflation_annual_rate: data.inflation_annual_rate !== undefined && data.inflation_annual_rate !== null && !isNaN(Number(data.inflation_annual_rate)) ? Number(data.inflation_annual_rate) : 0.50,
+      use_dynamic_inflation: true,
     };
 
     if (mode === 'optimize') {
@@ -88,10 +127,23 @@ export function BacktestForm({ mode, onSubmit, isLoading }) {
 
   const end_date = watch("end_date");
   const start_date = watch("start_date");
+  const current_method = watch("method");
 
   return (
     <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4">
       <div className="space-y-3">
+        <div>
+          <label htmlFor="label_input" className="block text-xs text-[var(--color-text-secondary)] uppercase tracking-wider mb-1">
+            Kayıt İsmi / Etiket (Opsiyonel)
+          </label>
+          <input
+            id="label_input"
+            type="text"
+            placeholder={mode === 'optimize' ? "Örn: 2024-Q1 Agresif Grid" : "Örn: BIST-30 Kelly Modeli"}
+            {...register("label")}
+            className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)] focus:outline-none focus:border-[var(--color-primary)] placeholder:text-gray-600"
+          />
+        </div>
         <div>
           <label htmlFor="start_date_input" className="block text-xs text-[var(--color-text-secondary)] uppercase tracking-wider mb-1">Start Date</label>
           <input id="start_date_input" 
@@ -223,37 +275,116 @@ export function BacktestForm({ mode, onSubmit, isLoading }) {
         </div>
         
         {mode === 'backtest' ? (
-          <div className="pt-2 space-y-2 border-t border-white/5">
-            <label htmlFor="use_kelly_input" className="flex items-center gap-2 text-sm text-[var(--color-text-main)] cursor-pointer">
-              <input id="use_kelly_input" type="checkbox" {...register("use_kelly")} className="accent-[var(--color-primary)]" /> Use Kelly Criterion
-            </label>
-            <label htmlFor="use_atr_input" className="flex items-center gap-2 text-sm text-[var(--color-text-main)] cursor-pointer">
-              <input id="use_atr_input" type="checkbox" {...register("use_atr")} className="accent-[var(--color-primary)]" /> Use ATR Risk Mgmt
-            </label>
-            <label htmlFor="run_walk_forward_input" className="flex items-center gap-2 text-sm text-[var(--color-text-main)] cursor-pointer">
-              <input id="run_walk_forward_input" type="checkbox" {...register("run_walk_forward")} className="accent-[var(--color-primary)]" /> Walk Forward Opt.
-            </label>
-            <label htmlFor="run_monte_carlo_input" className="flex items-center gap-2 text-sm text-[var(--color-text-main)] cursor-pointer">
-              <input id="run_monte_carlo_input" type="checkbox" {...register("run_monte_carlo")} className="accent-[var(--color-primary)]" /> Monte Carlo Sim.
-            </label>
-            <label htmlFor="accrue_cash_yield_input" className="flex items-center gap-2 text-sm text-[var(--color-text-main)] cursor-pointer">
-              <input id="accrue_cash_yield_input" type="checkbox" {...register("accrue_cash_yield")} className="accent-[var(--color-primary)]" /> Accrue Cash Yield
-            </label>
+          <div className="pt-2 space-y-3 border-t border-white/5">
+            <div className="space-y-2">
+              <label htmlFor="use_kelly_input" className="flex items-center gap-2 text-sm text-[var(--color-text-main)] cursor-pointer">
+                <input id="use_kelly_input" type="checkbox" {...register("use_kelly")} className="accent-[var(--color-primary)]" /> Use Kelly Criterion
+              </label>
+              <label htmlFor="use_atr_input" className="flex items-center gap-2 text-sm text-[var(--color-text-main)] cursor-pointer">
+                <input id="use_atr_input" type="checkbox" {...register("use_atr")} className="accent-[var(--color-primary)]" /> Use ATR Risk Mgmt
+              </label>
+              <label htmlFor="run_walk_forward_input" className="flex items-center justify-between text-sm text-[var(--color-text-main)] cursor-pointer">
+                <span className="flex items-center gap-2">
+                  <input id="run_walk_forward_input" type="checkbox" {...register("run_walk_forward")} className="accent-[var(--color-primary)]" /> Walk Forward Opt.
+                </span>
+                <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-[var(--color-primary)]/20 text-[var(--color-primary)] border border-[var(--color-primary)]/30">PRO</span>
+              </label>
+              <label htmlFor="run_monte_carlo_input" className="flex items-center justify-between text-sm text-[var(--color-text-main)] cursor-pointer">
+                <span className="flex items-center gap-2">
+                  <input id="run_monte_carlo_input" type="checkbox" {...register("run_monte_carlo")} className="accent-[var(--color-primary)]" /> Monte Carlo Sim.
+                </span>
+                <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-[var(--color-primary)]/20 text-[var(--color-primary)] border border-[var(--color-primary)]/30">PRO</span>
+              </label>
+              <label htmlFor="accrue_cash_yield_input" className="flex items-center gap-2 text-sm text-[var(--color-text-main)] cursor-pointer">
+                <input id="accrue_cash_yield_input" type="checkbox" {...register("accrue_cash_yield")} className="accent-[var(--color-primary)]" /> Accrue Cash Yield
+              </label>
+            </div>
+
+            {/* Advanced Strategy Parameters Accordion */}
+            <div className="border border-white/5 rounded-md overflow-hidden bg-black/20">
+              <button
+                type="button"
+                onClick={() => setShowAdvanced(!showAdvanced)}
+                className="w-full px-3 py-2 text-xs font-semibold text-[var(--color-text-secondary)] hover:text-white flex justify-between items-center transition-colors bg-white/5"
+              >
+                <span>⚙️ Gelişmiş Strateji Parametreleri</span>
+                <span>{showAdvanced ? '▲' : '▼'}</span>
+              </button>
+
+              {showAdvanced && (
+                <div className="p-3 space-y-3 border-t border-white/5">
+                  {watch("source_optimization_id") && (
+                    <div className="p-2 rounded bg-[var(--color-warning)]/10 border border-[var(--color-warning)]/30 text-xs flex justify-between items-center">
+                      <span className="text-[var(--color-warning)] font-medium truncate">
+                        ⚡ Optimizasyon: {watch("source_optimization_id").slice(0, 20)}...
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setValue("source_optimization_id", null)}
+                        className="text-[10px] text-gray-400 hover:text-white ml-2 underline"
+                      >
+                        Sıfırla
+                      </button>
+                    </div>
+                  )}
+
+                  <div>
+                    <label htmlFor="rsi_oversold_input" className="block text-xs text-[var(--color-text-secondary)] mb-1">RSI Oversold (Alım Eşiği)</label>
+                    <input
+                      id="rsi_oversold_input"
+                      type="number"
+                      placeholder="30"
+                      {...register("rsi_oversold", { valueAsNumber: true })}
+                      className="w-full bg-black/30 border border-white/10 rounded px-2.5 py-1.5 text-xs text-[var(--color-text-main)] focus:outline-none focus:border-[var(--color-primary)]"
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="dip_buy_atr_input" className="block text-xs text-[var(--color-text-secondary)] mb-1">Dip-Buy ATR Çarpanı</label>
+                    <input
+                      id="dip_buy_atr_input"
+                      type="number"
+                      step="0.1"
+                      placeholder="2.0"
+                      {...register("dip_buy_atr_multiplier", { valueAsNumber: true })}
+                      className="w-full bg-black/30 border border-white/10 rounded px-2.5 py-1.5 text-xs text-[var(--color-text-main)] focus:outline-none focus:border-[var(--color-primary)]"
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="profit_take_atr_input" className="block text-xs text-[var(--color-text-secondary)] mb-1">Kar Al ATR Çarpanı</label>
+                    <input
+                      id="profit_take_atr_input"
+                      type="number"
+                      step="0.1"
+                      placeholder="3.0"
+                      {...register("profit_take_atr_multiplier", { valueAsNumber: true })}
+                      className="w-full bg-black/30 border border-white/10 rounded px-2.5 py-1.5 text-xs text-[var(--color-text-main)] focus:outline-none focus:border-[var(--color-primary)]"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         ) : (
           <div className="pt-2 space-y-3 border-t border-white/5">
             <div>
-              <label htmlFor="method_input" className="block text-xs text-[var(--color-text-secondary)] uppercase tracking-wider mb-1">Search Method</label>
-          <select id="method_input" {...register("method")} className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]">
-                <option value="grid">Grid Search</option>
+              <div className="flex justify-between items-center mb-1">
+                <label htmlFor="method_input" className="block text-xs text-[var(--color-text-secondary)] uppercase tracking-wider">Search Method</label>
+                {current_method === 'bayesian' && (
+                  <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-[var(--color-primary)]/20 text-[var(--color-primary)] border border-[var(--color-primary)]/30">PRO</span>
+                )}
+              </div>
+              <select id="method_input" {...register("method")} className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]">
+                <option value="grid">Grid Search (Standart)</option>
                 <option value="random">Random Search</option>
-                <option value="bayesian">Bayesian Optimization</option>
+                <option value="bayesian">Bayesian Optimization (Optuna) [PRO]</option>
                 <option value="walk_forward">Walk-Forward Optimization</option>
               </select>
             </div>
             <div>
               <label htmlFor="objective_input" className="block text-xs text-[var(--color-text-secondary)] uppercase tracking-wider mb-1">Objective</label>
-          <select id="objective_input" {...register("objective")} className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]">
+              <select id="objective_input" {...register("objective")} className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]">
                 <option value="sharpe">Sharpe Ratio</option>
                 <option value="return">Total Return</option>
                 <option value="sortino">Sortino Ratio</option>
@@ -275,15 +406,15 @@ export function BacktestForm({ mode, onSubmit, isLoading }) {
             </div>
             <div>
               <label htmlFor="rsi_oversold_range_input" className="block text-xs text-[var(--color-text-secondary)] uppercase tracking-wider mb-1">RSI Oversold Range</label>
-          <input id="rsi_oversold_range_input" type="text" {...register("rsi_oversold_range")} placeholder="20,25,30" className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]" />
+              <input id="rsi_oversold_range_input" type="text" {...register("rsi_oversold_range")} placeholder="20,25,30" className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]" />
             </div>
             <div>
               <label htmlFor="dip_buy_atr_range_input" className="block text-xs text-[var(--color-text-secondary)] uppercase tracking-wider mb-1">Dip Buy ATR Range</label>
-          <input id="dip_buy_atr_range_input" type="text" {...register("dip_buy_atr_range")} placeholder="1.5,2.0,2.5" className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]" />
+              <input id="dip_buy_atr_range_input" type="text" {...register("dip_buy_atr_range")} placeholder="1.5,2.0,2.5" className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]" />
             </div>
             <div>
               <label htmlFor="profit_take_atr_range_input" className="block text-xs text-[var(--color-text-secondary)] uppercase tracking-wider mb-1">Profit Take ATR Range</label>
-          <input id="profit_take_atr_range_input" type="text" {...register("profit_take_atr_range")} placeholder="2.5,3.0,3.5" className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]" />
+              <input id="profit_take_atr_range_input" type="text" {...register("profit_take_atr_range")} placeholder="2.5,3.0,3.5" className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]" />
             </div>
           </div>
         )}

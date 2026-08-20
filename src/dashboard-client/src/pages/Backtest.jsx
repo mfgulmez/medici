@@ -6,8 +6,12 @@ import {
   useBacktestHistory, 
   useRunBacktest, 
   useBacktestResult,
+  useOptimizerHistory,
+  useOptimizerResult,
   useRunOptimizer,
-  useCompareBacktests 
+  useCompareBacktests,
+  useDeleteBacktest,
+  useDeleteOptimizer
 } from '../hooks/useBacktest';
 import { toast } from 'sonner';
 
@@ -16,6 +20,7 @@ import { BacktestHistoryList } from '../components/backtest/BacktestHistoryList'
 import { StandardResults } from '../components/backtest/results/StandardResults';
 import { OptimizerResults } from '../components/backtest/results/OptimizerResults';
 import { ComparisonResults } from '../components/backtest/results/ComparisonResults';
+import { UpgradeModal } from '../components/modals/UpgradeModal';
 import { Skeleton } from '../components/ui/Skeleton';
 
 export default function Backtest() {
@@ -44,43 +49,73 @@ export default function Backtest() {
   
   const [activeResult, setActiveResult] = useState(null);
   const [optResult, setOptResult] = useState(null);
-  
+  const [appliedParams, setAppliedParams] = useState(null);
+  const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
   const [compareIds, setCompareIds] = useState([]);
 
-  const { data: history, isLoading: isHistoryLoading } = useBacktestHistory();
-  const { data: fetchedResult, isLoading: isResultLoading } = useBacktestResult(selectedHistoryId);
+  const { data: btHistory, isLoading: isBtHistoryLoading } = useBacktestHistory();
+  const { data: optHistory, isLoading: isOptHistoryLoading } = useOptimizerHistory();
+  
+  const history = mode === 'optimize' ? optHistory : btHistory;
+  const isHistoryLoading = mode === 'optimize' ? isOptHistoryLoading : isBtHistoryLoading;
+
+  const { data: fetchedBtResult, isLoading: isBtResultLoading } = useBacktestResult(mode !== 'optimize' ? selectedHistoryId : null);
+  const { data: fetchedOptResult, isLoading: isOptResultLoading } = useOptimizerResult(mode === 'optimize' ? selectedHistoryId : null);
   const { data: compareResult, isLoading: isCompareLoading } = useCompareBacktests(compareIds[0], compareIds[1]);
   
   const runMutation = useRunBacktest();
   const optMutation = useRunOptimizer();
+  const deleteBtMutation = useDeleteBacktest();
+  const deleteOptMutation = useDeleteOptimizer();
 
   useEffect(() => {
-    if (mode === 'backtest' && fetchedResult) {
-      setActiveResult(fetchedResult.result || fetchedResult);
+    if (mode === 'backtest' && fetchedBtResult) {
+      setActiveResult(fetchedBtResult.result || fetchedBtResult);
     }
-  }, [fetchedResult, mode]);
+  }, [fetchedBtResult, mode]);
+
+  useEffect(() => {
+    if (mode === 'optimize' && fetchedOptResult) {
+      setOptResult(fetchedOptResult.result || fetchedOptResult);
+    }
+  }, [fetchedOptResult, mode]);
 
   const handleRun = async (config) => {
     try {
       if (mode === 'optimize') {
         const res = await optMutation.mutateAsync(config);
         setOptResult(res);
-        toast.success("Optimization completed successfully.");
+        if (res && res.id) {
+          setSelectedHistoryId(res.id);
+        }
+        toast.success("Optimizasyon başarıyla tamamlandı.");
       } else {
         const res = await runMutation.mutateAsync(config);
         if (res && res.id) {
-           setSelectedHistoryId(res.id);
+          setSelectedHistoryId(res.id);
         } else if (res && res.result_id) {
-           setSelectedHistoryId(res.result_id);
+          setSelectedHistoryId(res.result_id);
         } else {
-           setActiveResult(res.result || res);
+          setActiveResult(res.result || res);
         }
-        toast.success("Backtest completed successfully.");
+        toast.success("Backtest başarıyla tamamlandı.");
       }
     } catch (error) {
-      console.error("Failed to run", error);
-      const errMsg = error.response?.data?.detail || "Execution failed. Check console.";
-      toast.error(`Error: ${errMsg}`);
+      console.error("Failed to run backtest/optimizer:", error);
+      const detail = error.response?.data?.detail;
+
+      if (detail && typeof detail === 'object') {
+        if (detail.code === 'FEATURE_LOCKED' || detail.code === 'TIER_QUOTA_EXCEEDED') {
+          setIsUpgradeModalOpen(true);
+          toast.error(detail.message || "Bu özellik Pro planında mevcuttur.");
+          return;
+        }
+        toast.error(detail.message || JSON.stringify(detail));
+      } else if (typeof detail === 'string') {
+        toast.error(`Hata: ${detail}`);
+      } else {
+        toast.error("İşlem gerçekleştirilemedi. Sunucu yanıtını kontrol edin.");
+      }
     }
   };
 
@@ -92,47 +127,80 @@ export default function Backtest() {
     });
   };
 
-  const applyOptParams = (_params) => {
-    toast.info('Optimized params selected. In a full implementation, this updates the backtest configuration form.');
+  const applyOptParams = (params, studyId) => {
+    setAppliedParams({
+      ...params,
+      source_optimization_id: studyId,
+    });
     setMode('backtest');
+    toast.success("Optimizasyon parametreleri forma aktarıldı. Şimdi Standart Backtest çalıştırabilirsiniz.");
   };
 
+  const handleDelete = async (id) => {
+    try {
+      if (mode === 'optimize') {
+        await deleteOptMutation.mutateAsync(id);
+        if (selectedHistoryId === id) {
+          setSelectedHistoryId(null);
+          setOptResult(null);
+        }
+        toast.success("Optimizasyon kaydı silindi.");
+      } else {
+        await deleteBtMutation.mutateAsync(id);
+        if (selectedHistoryId === id) {
+          setSelectedHistoryId(null);
+          setActiveResult(null);
+        }
+        if (compareIds.includes(id)) {
+          setCompareIds(prev => prev.filter(x => x !== id));
+        }
+        toast.success("Backtest kaydı silindi.");
+      }
+    } catch (error) {
+      console.error("Failed to delete record:", error);
+      toast.error("Kayıt silinirken bir hata oluştu.");
+    }
+  };
+
+  const isResultLoading = isBtResultLoading || isOptResultLoading;
   const isLoading = runMutation.isPending || optMutation.isPending || isResultLoading || isCompareLoading;
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
       {/* Sidebar Configuration & History */}
       <div className="lg:col-span-1 space-y-6">
-        <Card title="Mode">
+        <Card title="Mod">
           <Tabs.Root value={mode} onValueChange={setMode}>
-            <Tabs.List aria-label="Backtest Modes" className="flex bg-[rgba(255,255,255,0.05)] rounded p-1 mb-2">
+            <Tabs.List aria-label="Backtest Modları" className="flex bg-[rgba(255,255,255,0.05)] rounded p-1 mb-2">
               <Tabs.Trigger 
                 value="backtest"
-                className="flex-1 text-xs py-1.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] data-[state=active]:bg-[var(--color-primary)] data-[state=active]:text-white text-[var(--color-text-muted)]"
-              >Standard</Tabs.Trigger>
+                className="flex-1 text-xs py-1.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] data-[state=active]:bg-[var(--color-primary)] data-[state=active]:text-white text-[var(--color-text-muted)] font-medium"
+              >Standart</Tabs.Trigger>
               <Tabs.Trigger 
                 value="optimize"
-                className="flex-1 text-xs py-1.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] data-[state=active]:bg-[var(--color-warning)] data-[state=active]:text-black data-[state=active]:font-bold text-[var(--color-text-muted)]"
+                className="flex-1 text-xs py-1.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] data-[state=active]:bg-[var(--color-warning)] data-[state=active]:text-black data-[state=active]:font-bold text-[var(--color-text-muted)] font-medium"
               >Optimize</Tabs.Trigger>
               <Tabs.Trigger 
                 value="compare"
-                className="flex-1 text-xs py-1.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] data-[state=active]:bg-[var(--color-accent-purple)] data-[state=active]:text-white text-[var(--color-text-muted)]"
-              >Compare</Tabs.Trigger>
+                className="flex-1 text-xs py-1.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] data-[state=active]:bg-[var(--color-accent-purple)] data-[state=active]:text-white text-[var(--color-text-muted)] font-medium"
+              >Karşılaştır</Tabs.Trigger>
             </Tabs.List>
           </Tabs.Root>
         </Card>
 
         {mode !== 'compare' && (
-          <Card title="Configuration">
+          <Card title={mode === 'optimize' ? "Optimizasyon Parametreleri" : "Simülasyon Konfigürasyonu"}>
             <BacktestForm 
               mode={mode} 
               onSubmit={handleRun} 
               isLoading={isLoading} 
+              externalParams={appliedParams}
+              onProFeatureClick={() => setIsUpgradeModalOpen(true)}
             />
           </Card>
         )}
 
-        <Card title={mode === 'compare' ? "Select 2 to Compare" : "History"} className="max-h-[300px] overflow-y-auto">
+        <Card title={mode === 'compare' ? "Karşılaştırmak İçin 2 Test Seçin" : mode === 'optimize' ? "Geçmiş Optimizasyonlar" : "Geçmiş Testler"} className="max-h-[340px] overflow-y-auto">
           <BacktestHistoryList 
             history={history}
             isLoading={isHistoryLoading}
@@ -141,6 +209,7 @@ export default function Backtest() {
             compareIds={compareIds}
             onSelect={setSelectedHistoryId}
             onToggleCompare={toggleCompareId}
+            onDelete={handleDelete}
           />
         </Card>
       </div>
@@ -150,7 +219,8 @@ export default function Backtest() {
         {isLoading ? (
           <div className="space-y-4">
              <Skeleton className="h-[200px] w-full rounded-lg" />
-             <div className="grid grid-cols-3 gap-4">
+             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                 <Skeleton className="h-[100px] w-full rounded-lg" />
                  <Skeleton className="h-[100px] w-full rounded-lg" />
                  <Skeleton className="h-[100px] w-full rounded-lg" />
                  <Skeleton className="h-[100px] w-full rounded-lg" />
@@ -158,23 +228,37 @@ export default function Backtest() {
              <Skeleton className="h-[300px] w-full rounded-lg" />
           </div>
         ) : mode === 'optimize' && optResult ? (
-          <Card title="Optimization Results">
+          <Card title="Optimizasyon Sonuçları & En İyi Parametreler">
             <OptimizerResults optResult={optResult} onApplyOptParams={applyOptParams} />
           </Card>
         ) : mode === 'compare' && compareResult ? (
-          <Card title="Comparison Results">
+          <Card title="Karşılaştırma Analizi">
             <ComparisonResults compareResult={compareResult} />
           </Card>
         ) : !activeResult ? (
           <div className="w-full h-[500px] flex items-center justify-center border border-white/10 rounded-lg bg-[rgba(255,255,255,0.02)]">
-            <div className="text-[var(--color-text-muted)] text-center">
-               <p>{mode === 'compare' ? 'Select exactly 2 backtests to compare.' : 'Run a backtest or select one from history to view results.'}</p>
+            <div className="text-[var(--color-text-muted)] text-center p-6 max-w-md">
+               <span className="text-3xl mb-2 block">📊</span>
+               <p className="font-semibold text-white mb-1">
+                 {mode === 'compare' 
+                   ? 'Karşılaştırma yapmak için geçmişten 2 test seçin.' 
+                   : mode === 'optimize'
+                   ? 'Bir parametre aralığı belirleyip optimizasyonu başlatın veya geçmiş bir çalışmayı seçin.'
+                   : 'Simülasyon parametrelerini ayarlayıp testi çalıştırın veya geçmişten bir sonuç yükleyin.'}
+               </p>
             </div>
           </div>
         ) : (
           <StandardResults activeResult={activeResult} />
         )}
       </div>
+
+      {/* Entitlement / Feature Gating Modal */}
+      <UpgradeModal 
+        isOpen={isUpgradeModalOpen} 
+        onClose={() => setIsUpgradeModalOpen(false)} 
+      />
     </div>
   );
 }
+

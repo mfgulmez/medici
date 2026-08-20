@@ -1,4 +1,4 @@
-import { useQuery, useMutation } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../services/api';
 
 export function useBacktestHistory() {
@@ -16,9 +16,28 @@ export function useBacktestResult(resultId) {
   });
 }
 
+export function useOptimizerHistory() {
+  return useQuery({
+    queryKey: ['optimizer-history'],
+    queryFn: () => api.get('/optimize/history').then(res => res.results || res),
+  });
+}
+
+export function useOptimizerResult(resultId) {
+  return useQuery({
+    queryKey: ['optimizer-result', resultId],
+    queryFn: () => api.get(`/optimize/result/${resultId}`).then(res => res.result || res),
+    enabled: !!resultId,
+  });
+}
+
 export function useRunBacktest() {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (config) => api.post('/backtest/run', config),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['backtest-history'] });
+    },
   });
 }
 
@@ -29,8 +48,12 @@ export function useExportBacktest() {
 }
 
 export function useRunOptimizer() {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (config) => api.post('/optimize/run', config),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['optimizer-history'] });
+    },
   });
 }
 
@@ -41,4 +64,26 @@ export function useCompareBacktests(id1, id2) {
     enabled: !!id1 && !!id2,
   });
 }
+
+export function useDeleteBacktest() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (resultId) => api.delete(`/backtest/result/${resultId}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['backtest-history'] });
+    },
+  });
+}
+
+export function useDeleteOptimizer() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (resultId) => api.delete(`/optimize/result/${resultId}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['optimizer-history'] });
+    },
+  });
+}
+
+
 

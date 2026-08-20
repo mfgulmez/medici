@@ -194,3 +194,41 @@ def test_bayesian_optimization():
     assert res.method == "bayesian"
     assert res.total_combinations_tested == 5
     assert len(res.all_results) == 5
+
+
+def test_optimize_request_rate_defaults_and_null_fallbacks():
+    from src.backtest.models import BacktestRequest, OptimizeRequest
+
+    # 1. OptimizeRequest with omitted rates
+    req1 = OptimizeRequest(
+        start_date="2026-01-01",
+        end_date="2026-06-01",
+        funds_to_trade=["TIE"],
+    )
+    assert req1.inflation_annual_rate == 0.50
+    assert req1.cash_yield_rate == 0.40
+    assert req1.risk_free_rate == 0.425
+    assert req1.use_dynamic_inflation is True
+
+    # 2. OptimizeRequest with None / empty string rates from forms
+    req2 = OptimizeRequest(
+        start_date="2026-01-01",
+        end_date="2026-06-01",
+        funds_to_trade=["TIE"],
+        inflation_annual_rate=None,  # type: ignore
+        cash_yield_rate="",  # type: ignore
+        risk_free_rate=None,  # type: ignore
+    )
+    assert req2.inflation_annual_rate == 0.50
+    assert req2.cash_yield_rate == 0.40
+    assert req2.risk_free_rate == 0.425
+
+    # 3. BacktestRequest with None rates
+    bt_req = BacktestRequest(
+        start_date="2026-01-01",
+        end_date="2026-06-01",
+        funds_to_trade=["TIE"],
+        inflation_annual_rate=None,  # type: ignore
+    )
+    assert bt_req.inflation_annual_rate == 0.50
+

@@ -14,6 +14,14 @@ def test_fund_detail_and_historical(full_api_client):
 
     res_hist = client.get("/api/market/historical?asset_code=TIE&date=2026-01-01")
     assert res_hist.status_code == 200
+    data = res_hist.json()
+    assert "data" in data
+    assert isinstance(data["data"], list)
+
+    # Invalid date format should return 400 Bad Request
+    res_invalid_date = client.get("/api/market/historical?asset_code=TIE&date=invalid-date")
+    assert res_invalid_date.status_code == 400
+    assert "Geçersiz tarih formatı" in res_invalid_date.json()["detail"]
 
 
 def test_market_all(full_api_client):

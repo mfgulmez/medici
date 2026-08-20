@@ -185,3 +185,13 @@ class KapDisclosureResponse(BaseModel):
     summary_tr: str
     urgency: str
     is_processed: bool
+
+
+class HistoricalPricePoint(BaseModel):
+    date: str
+    price: str
+
+
+class HistoricalPriceResponse(BaseModel):
+    data: list[HistoricalPricePoint]
+

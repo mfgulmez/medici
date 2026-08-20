@@ -84,6 +84,12 @@ def get_backtest_store() -> Any:
     return BacktestResultStore()
 
 
+def get_optimizer_store() -> Any:
+    from src.backtest.result_store import OptimizerResultStore
+
+    return OptimizerResultStore()
+
+
 def get_market_query_service(
     market_service: Any = Depends(get_market_service),
 ) -> Any:

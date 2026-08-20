@@ -11,6 +11,7 @@ from src.dashboard.deps import (
 )
 from src.dashboard.schemas import (
     FundDetailResponse,
+    HistoricalPriceResponse,
     MarketResponse,
     MarketSearchItemResponse,
 )
@@ -132,18 +133,25 @@ async def get_bist_stock_data(
         raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
 
 
-@router.get("/market/historical")
+@router.get("/market/historical", response_model=HistoricalPriceResponse)
 async def get_historical_price(
     asset_code: str,
     date: str,
     query_service: typing.Any = Depends(get_market_query_service),
 ) -> typing.Any:
     """Fetch historical price range for a specific asset from the given date to today."""
-    try:
-        from datetime import date as dt_date
-        from datetime import datetime
+    from datetime import date as dt_date
+    from datetime import datetime
 
+    try:
         start_date = datetime.strptime(date, "%Y-%m-%d").date()
+    except ValueError:
+        raise HTTPException(
+            status_code=400,
+            detail="Geçersiz tarih formatı. YYYY-MM-DD formatında olmalıdır.",
+        )
+
+    try:
         end_date = dt_date.today()
         history = query_service.get_historical_price_range(
             asset_code, start_date, end_date
@@ -155,6 +163,8 @@ async def get_historical_price(
         # Fallback to single price
         price = query_service.get_historical_price(asset_code, start_date)
         return {"data": [{"date": start_date.isoformat(), "price": price}]}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"API Error: {e}")
         raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")

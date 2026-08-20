@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -11,12 +11,12 @@ import {
   ShieldCheck,
   Scale
 } from 'lucide-react';
-import { Line } from 'react-chartjs-2';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { Skeleton } from '../ui/Skeleton';
 import { useMarketOverview, useMarketHistorical } from '../../hooks/useDashboardData';
-import { getThemeColor, formatChartLabel, formatChartTooltipTitle } from '../../lib/utils';
+import { useTimeframe, usePriceHistoryStats } from '../../hooks/usePriceHistoryStats';
+import { PriceHistoryChart } from '../dashboard/PriceHistoryChart';
 
 const conversionSchema = z.object({
   amount: z
@@ -25,14 +25,6 @@ const conversionSchema = z.object({
     .refine((val) => !isNaN(parseFloat(val)) && parseFloat(val) > 0, 'Geçerli bir pozitif tutar giriniz'),
   direction: z.enum(['CURRENCY_TO_TRY', 'TRY_TO_CURRENCY']),
 });
-
-const TIMEFRAMES = [
-  { id: '1W', label: '1H', days: 7, title: '1 Haftalık' },
-  { id: '1M', label: '1A', days: 30, title: '1 Aylık' },
-  { id: '3M', label: '3A', days: 90, title: '3 Aylık' },
-  { id: '1Y', label: '1Y', days: 365, title: '1 Yıllık' },
-  { id: 'ALL', label: 'TÜM', days: 1095, title: 'Tüm Zamanlar' },
-];
 
 const CURRENCY_INFO = {
   USD: {
@@ -137,8 +129,7 @@ const CURRENCY_INFO = {
 };
 
 export function CurrencyDetailModal({ isOpen, onClose, currencyCode, onTrade }) {
-  const [timeframe, setTimeframe] = useState('1M');
-  const selectedTf = useMemo(() => TIMEFRAMES.find((t) => t.id === timeframe) || TIMEFRAMES[1], [timeframe]);
+  const { timeframe, setTimeframe, selectedTf, startDate } = useTimeframe('1M');
 
   const rawCode = typeof currencyCode === 'object' && currencyCode !== null 
     ? currencyCode.code 
@@ -158,12 +149,6 @@ export function CurrencyDetailModal({ isOpen, onClose, currencyCode, onTrade }) 
   const CurrencyIcon = info.icon;
 
   const { data: marketData, isLoading: isMarketLoading } = useMarketOverview();
-  
-  const startDate = useMemo(() => {
-    const d = new Date();
-    d.setDate(d.getDate() - selectedTf.days);
-    return d.toISOString().split('T')[0];
-  }, [selectedTf.days]);
 
   const { data: historyData, isLoading: isHistoryLoading } = useMarketHistorical(
     isOpen && codeUpper ? codeUpper : null,
@@ -185,45 +170,11 @@ export function CurrencyDetailModal({ isOpen, onClose, currencyCode, onTrade }) 
     return 0;
   }, [marketData, codeUpper]);
 
-  const rawHistoryPoints = useMemo(() => {
-    const points = historyData?.data || [];
-    if (!points.length) return [];
-    return points
-      .filter((p) => p.date >= startDate)
-      .sort((a, b) => a.date.localeCompare(b.date));
-  }, [historyData, startDate]);
-
-  const normalizedHistory = useMemo(() => {
-    if (!rawHistoryPoints.length) return [];
-    const lastPoint = parseFloat(rawHistoryPoints[rawHistoryPoints.length - 1].price || 0);
-    if (livePrice > 0 && lastPoint > 0 && Math.abs(livePrice - lastPoint) / lastPoint > 0.15) {
-      const factor = livePrice / lastPoint;
-      return rawHistoryPoints.map((p) => ({
-        ...p,
-        price: (parseFloat(p.price) * factor).toString(),
-      }));
-    }
-    return rawHistoryPoints;
-  }, [rawHistoryPoints, livePrice]);
+  const { normalizedHistory, stats } = usePriceHistoryStats(historyData, livePrice, startDate);
 
   const currentPrice = livePrice > 0 
     ? livePrice 
     : (normalizedHistory.length ? parseFloat(normalizedHistory[normalizedHistory.length - 1].price) : 0);
-
-  const stats = useMemo(() => {
-    const prices = normalizedHistory.map((p) => parseFloat(p.price)).filter((p) => p > 0);
-    if (prices.length === 0) {
-      return { min: currentPrice, max: currentPrice, avg: currentPrice, changePct: 0 };
-    }
-    const min = Math.min(...prices);
-    const max = Math.max(...prices);
-    const avg = prices.reduce((a, b) => a + b, 0) / prices.length;
-    const firstPrice = prices[0];
-    const lastPrice = prices[prices.length - 1] || currentPrice;
-    const changePct = firstPrice > 0 ? ((lastPrice - firstPrice) / firstPrice) * 100 : 0;
-
-    return { min, max, avg, changePct };
-  }, [normalizedHistory, currentPrice]);
 
   const {
     register,
@@ -397,101 +348,16 @@ export function CurrencyDetailModal({ isOpen, onClose, currencyCode, onTrade }) 
           </div>
 
           {/* Trend Chart Section with Timeframe Selector */}
-          <div className="bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.05)] rounded-xl p-3">
-            <div className="flex justify-between items-center mb-1.5">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--color-text-secondary)]">
-                {selectedTf.title} Fiyat Trendi
-              </h4>
-              <div className="flex bg-black/40 rounded-lg p-1 border border-white/10 gap-1" role="group" aria-label="Zaman Aralığı">
-                {TIMEFRAMES.map((tf) => (
-                  <button
-                    key={tf.id}
-                    type="button"
-                    onClick={() => setTimeframe(tf.id)}
-                    className={`px-2 py-0.5 text-[10px] font-bold rounded transition-colors ${
-                      timeframe === tf.id
-                        ? 'bg-[var(--color-primary)] text-white shadow'
-                        : 'text-[var(--color-text-muted)] hover:text-white'
-                    }`}
-                  >
-                    {tf.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {isHistoryLoading ? (
-              <div className="flex justify-center items-center h-36">
-                <div className="w-5 h-5 border-2 border-[var(--color-primary)] border-t-transparent rounded-full animate-spin"></div>
-              </div>
-            ) : normalizedHistory.length > 0 ? (
-              <div className="h-36">
-                <Line
-                  data={{
-                    labels: normalizedHistory.map((d) => formatChartLabel(d.date, timeframe)),
-                    datasets: [
-                      {
-                        label: `${info.badge} Kuru`,
-                        data: normalizedHistory.map((d) => parseFloat(d.price)),
-                        borderColor: info.color || getThemeColor('--color-primary', '#3B82F6'),
-                        backgroundColor: `${info.color || '#3B82F6'}15`,
-                        fill: true,
-                        tension: 0.35,
-                        borderWidth: 2,
-                        pointRadius: 0,
-                        pointHoverRadius: 4,
-                      },
-                    ],
-                  }}
-                  options={{
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                      legend: { display: false },
-                      tooltip: {
-                        mode: 'index',
-                        intersect: false,
-                        callbacks: {
-                          title: (tooltipItems) => {
-                            if (!tooltipItems.length) return '';
-                            const rawDate = normalizedHistory[tooltipItems[0].dataIndex]?.date;
-                            return formatChartTooltipTitle(rawDate);
-                          },
-                          label: (context) => `Kur: ₺${parseFloat(context.raw).toFixed(4)}`,
-                        },
-                      },
-                    },
-                    interaction: { mode: 'nearest', axis: 'x', intersect: false },
-                    scales: {
-                      y: {
-                        ticks: {
-                          color: getThemeColor('--color-text-muted', '#8896AB'),
-                          font: { size: 10 },
-                          callback: (val) => `₺${val}`,
-                        },
-                        grid: { color: getThemeColor('--color-chart-grid', 'rgba(255,255,255,0.05)') },
-                      },
-                      x: {
-                        ticks: {
-                          display: true,
-                          color: getThemeColor('--color-text-muted', '#8896AB'),
-                          font: { size: 10 },
-                          maxTicksLimit: 6,
-                          maxRotation: 0,
-                          autoSkip: true,
-                        },
-                        grid: { color: getThemeColor('--color-chart-grid', 'rgba(255,255,255,0.03)') },
-                      },
-                    },
-                  }}
-                />
-              </div>
-            ) : (
-              <div className="flex justify-center items-center h-36 text-xs text-[var(--color-text-muted)]">
-                Geçmiş trend verisi bulunamadı.
-              </div>
-            )}
-          </div>
+          <PriceHistoryChart 
+            timeframe={timeframe} 
+            setTimeframe={setTimeframe} 
+            selectedTf={selectedTf} 
+            isHistoryLoading={isHistoryLoading} 
+            normalizedHistory={normalizedHistory}
+            dataLabel="Kur"
+            colorVar="--color-primary"
+            fallbackColor={info.color || '#3B82F6'}
+          />
 
           <Button
             variant="primary"

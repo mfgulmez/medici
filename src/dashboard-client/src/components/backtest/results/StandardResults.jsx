@@ -62,8 +62,8 @@ export function StandardResults({ activeResult }) {
         </motion.div>
         <motion.div variants={item}>
           <Card title="Real Return (Inflation Adj)">
-            <CardValue className={(activeResult.real_total_return_pct) >= 0 ? 'text-[var(--color-success)]' : 'text-[var(--color-danger)]'}>
-              {(activeResult.real_total_return_pct) >= 0 ? '+' : ''}{(activeResult.real_total_return_pct ?? 0).toFixed(2)}%
+            <CardValue className={(activeResult.real_total_return_pct ?? 0) >= 0 ? 'text-[var(--color-success)]' : 'text-[var(--color-danger)]'}>
+              {(activeResult.real_total_return_pct ?? 0) >= 0 ? '+' : ''}{(activeResult.real_total_return_pct ?? 0).toFixed(2)}%
             </CardValue>
           </Card>
         </motion.div>

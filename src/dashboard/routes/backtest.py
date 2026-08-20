@@ -15,6 +15,7 @@ from src.core.entitlements import (
 from src.dashboard.deps import (
     get_backtest_service,
     get_backtest_store,
+    get_optimizer_store,
     get_storage,
 )
 
@@ -172,6 +173,50 @@ def run_optimize(
     return backtest_service.run_optimization(req)
 
 
+@router.get("/optimize/history")
+def list_optimizer_history(
+    limit: int = 20,
+    store: typing.Any = Depends(get_optimizer_store),
+) -> typing.Any:
+    """List saved optimization studies from JSON store."""
+    from src.backtest.result_store import _sanitize_floats
+
+    return _sanitize_floats(
+        {"status": "success", "results": store.list_results(limit=limit)}
+    )
+
+
+@router.get("/optimize/result/{result_id}")
+def get_optimizer_result(
+    result_id: str,
+    store: typing.Any = Depends(get_optimizer_store),
+) -> typing.Any:
+    """Get full details of a saved optimization study."""
+    from src.backtest.result_store import _sanitize_floats
+
+    result = store.load(result_id)
+    if not result:
+        raise HTTPException(status_code=404, detail="Optimizasyon sonucu bulunamadı.")
+    return _sanitize_floats({"status": "success", "result": result})
+
+
+@router.delete("/optimize/result/{result_id}")
+def delete_optimizer_result(
+    result_id: str,
+    store: typing.Any = Depends(get_optimizer_store),
+) -> typing.Any:
+    """Delete a saved optimization study."""
+    deleted = store.delete(result_id)
+    if not deleted:
+        raise HTTPException(
+            status_code=404, detail="Silinecek optimizasyon sonucu bulunamadı."
+        )
+    return {
+        "status": "success",
+        "message": "Optimizasyon kaydı silindi.",
+        "id": result_id,
+    }
+
 
 @router.get("/backtest/history")
 def list_backtest_history(
@@ -200,6 +245,24 @@ def get_backtest_result(
     return _sanitize_floats(
         {"status": "success", "result": result.model_dump(mode="json")}
     )
+
+
+@router.delete("/backtest/result/{result_id}")
+def delete_backtest_result(
+    result_id: str,
+    store: typing.Any = Depends(get_backtest_store),
+) -> typing.Any:
+    """Delete a saved backtest result."""
+    deleted = store.delete(result_id)
+    if not deleted:
+        raise HTTPException(
+            status_code=404, detail="Silinecek backtest sonucu bulunamadı."
+        )
+    return {
+        "status": "success",
+        "message": "Backtest kaydı silindi.",
+        "id": result_id,
+    }
 
 
 @router.get("/backtest/compare")
