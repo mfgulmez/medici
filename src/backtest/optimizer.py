@@ -79,31 +79,26 @@ class StrategyOptimizer:
                 setattr(new_app_config.signals, k, v)
 
         # Rebuild rules and signal engine with updated indicator/rule parameters
-        # Use _strategy_rules if stored, otherwise fall back to defaults
+        # Use get_tunable_params() from _strategy_rules if available, otherwise StrategyRules defaults
         base_rules = getattr(self.base_engine.signal_engine, "_strategy_rules", None)
-        rule_kwargs = {
-            "dip_buy_atr_multiplier": getattr(base_rules, "dip_buy_atr_multiplier", 2.0)
-            if base_rules
-            else 2.0,
-            "profit_take_atr_multiplier": getattr(
-                base_rules, "profit_take_atr_multiplier", 3.0
-            )
-            if base_rules
-            else 3.0,
-            "profit_take_ratio": getattr(base_rules, "profit_take_ratio", 0.25)
-            if base_rules
-            else 0.25,
-            "rsi_oversold": getattr(base_rules, "rsi_oversold", 25)
-            if base_rules
-            else 25,
-            "rsi_overbought": getattr(base_rules, "rsi_overbought", 75)
-            if base_rules
-            else 75,
-            "sma_short": getattr(base_rules, "sma_short", 20) if base_rules else 20,
-            "sma_long": getattr(base_rules, "sma_long", 50) if base_rules else 50,
-            "rsi_period": getattr(base_rules, "rsi_period", 14) if base_rules else 14,
-            "atr_period": getattr(base_rules, "atr_period", 14) if base_rules else 14,
-        }
+        if base_rules and hasattr(base_rules, "get_tunable_params"):
+            rule_kwargs = base_rules.get_tunable_params()
+        elif base_rules:
+            rule_kwargs = {
+                "dip_buy_atr_multiplier": getattr(base_rules, "dip_buy_atr_multiplier", 2.0),
+                "profit_take_atr_multiplier": getattr(base_rules, "profit_take_atr_multiplier", 3.0),
+                "profit_take_ratio": getattr(base_rules, "profit_take_ratio", 0.25),
+                "rsi_oversold": getattr(base_rules, "rsi_oversold", 25),
+                "rsi_overbought": getattr(base_rules, "rsi_overbought", 75),
+                "sma_short": getattr(base_rules, "sma_short", 20),
+                "sma_long": getattr(base_rules, "sma_long", 50),
+                "rsi_period": getattr(base_rules, "rsi_period", 14),
+                "atr_period": getattr(base_rules, "atr_period", 14),
+            }
+        else:
+            from src.signals.rules import StrategyRules
+            rule_kwargs = StrategyRules().get_tunable_params()
+
         for k, v in param_dict.items():
             if k in rule_kwargs:
                 rule_kwargs[k] = v

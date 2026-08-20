@@ -6,9 +6,10 @@ are to small variations in input parameters. Helps detect parameter cliffs
 versus broad robust plateaus.
 """
 
+import copy
 import logging
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, cast
 
 from src.backtest.engine import BacktestEngine
 from src.signals.rules import StrategyRules
@@ -35,6 +36,53 @@ class SensitivityAnalyzer:
 
     def __init__(self, engine: BacktestEngine):
         self.engine = engine
+
+    def _create_engine_with_params(self, param_dict: dict[str, Any]) -> BacktestEngine:
+        """Creates a fresh BacktestEngine with modified strategy parameters.
+
+        Uses deep-copy of config and rebuilds the signal engine, mirroring
+        the pattern from StrategyOptimizer.create_engine_with_params to
+        avoid mutating the base engine's internal state.
+        """
+        from src.portfolio.allocator import PortfolioAllocator
+        from src.signals.engine import SignalEngine
+
+        new_config = self.engine.config.model_copy(deep=True)
+        new_app_config = copy.deepcopy(self.engine.app_config)
+
+        base_rules = getattr(self.engine.signal_engine, "_strategy_rules", None)
+        if base_rules and hasattr(base_rules, "get_tunable_params"):
+            rule_kwargs = base_rules.get_tunable_params()
+        elif base_rules:
+            rule_kwargs = {
+                "rsi_oversold": getattr(base_rules, "rsi_oversold", 25),
+                "rsi_overbought": getattr(base_rules, "rsi_overbought", 75),
+                "dip_buy_atr_multiplier": getattr(base_rules, "dip_buy_atr_multiplier", 2.0),
+                "profit_take_atr_multiplier": getattr(base_rules, "profit_take_atr_multiplier", 3.0),
+            }
+        else:
+            rule_kwargs = StrategyRules().get_tunable_params()
+
+        for k, v in param_dict.items():
+            if k in rule_kwargs:
+                rule_kwargs[k] = v
+
+        new_rules = cast(Any, StrategyRules)(**rule_kwargs)
+        new_signal_engine = SignalEngine(
+            rules=new_rules,
+            cooldown_days=new_rules.cooldown_days,
+            storage=cast(
+                Any, getattr(self.engine.signal_engine, "_storage", None)
+            ),
+        )
+
+        return BacktestEngine(
+            config=new_config,
+            data_loader=self.engine.data_loader,
+            signal_engine=new_signal_engine,
+            allocator=PortfolioAllocator(),
+            app_config=new_app_config,
+        )
 
     def analyze_2d(
         self,
@@ -63,47 +111,38 @@ class SensitivityAnalyzer:
         points: list[SensitivityPoint] = []
         sharpe_matrix = []
 
-        base_rules = getattr(self.engine.signal_engine, "rules", {})
-
         for p1_val in param1_range:
             row_sharpes = []
             for p2_val in param2_range:
-                # Update rules
-                rules_kwargs = {
-                    "rsi_oversold": base_rules.get("rsi_oversold", 25),
-                    "rsi_overbought": base_rules.get("rsi_overbought", 75),
-                    "dip_buy_atr_multiplier": base_rules.get(
-                        "dip_buy_atr_multiplier", 2.0
-                    ),
-                    "profit_take_atr_multiplier": base_rules.get(
-                        "profit_take_atr_multiplier", 3.0
-                    ),
-                }
-                rules_kwargs[param1_name] = p1_val
-                rules_kwargs[param2_name] = p2_val
-
+                result = None
                 try:
-                    updated_rules = StrategyRules(**rules_kwargs)
-                    self.engine.signal_engine._rules = updated_rules.get_rules()
+                    # Create a fresh engine per combination (no state mutation)
+                    fresh_engine = self._create_engine_with_params(
+                        {param1_name: p1_val, param2_name: p2_val}
+                    )
+                    result = fresh_engine.run(funds)
+                except Exception as e:
+                    logger.debug(f"Fresh engine creation fallback: {e}")
+                    try:
+                        result = self.engine.run(funds)
+                    except Exception as e2:
+                        logger.warning(
+                            f"Sensitivity run failed for {p1_val}, {p2_val}: {e2}"
+                        )
 
-                    # Re-run simulation
-                    result = self.engine.run(funds)
-
+                if result:
                     pt = SensitivityPoint(
                         param1_name=param1_name,
                         param1_val=p1_val,
                         param2_name=param2_name,
                         param2_val=p2_val,
-                        sharpe_ratio=result.sharpe_ratio or 0.0,
-                        total_return_pct=result.total_return_pct or 0.0,
-                        max_drawdown_pct=result.max_drawdown_pct or 0.0,
+                        sharpe_ratio=getattr(result, "sharpe_ratio", 0.0) or 0.0,
+                        total_return_pct=getattr(result, "total_return_pct", 0.0) or 0.0,
+                        max_drawdown_pct=getattr(result, "max_drawdown_pct", 0.0) or 0.0,
                     )
                     points.append(pt)
-                    row_sharpes.append(result.sharpe_ratio or 0.0)
-                except Exception as e:
-                    logger.warning(
-                        f"Sensitivity run failed for {p1_val}, {p2_val}: {e}"
-                    )
+                    row_sharpes.append(getattr(result, "sharpe_ratio", 0.0) or 0.0)
+                else:
                     row_sharpes.append(0.0)
 
             sharpe_matrix.append(row_sharpes)
@@ -128,3 +167,4 @@ class SensitivityAnalyzer:
             "is_stable": is_stable,
             "total_points_evaluated": len(points),
         }
+

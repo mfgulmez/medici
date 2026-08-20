@@ -369,6 +369,30 @@ class StrategyRules:
         self.bollinger_period = kwargs.get("bollinger_period", 20)
         self.bollinger_std = kwargs.get("bollinger_std", 2.0)
 
+    def get_tunable_params(self) -> dict[str, Any]:
+        """Return dictionary of tunable strategy parameters and their current values."""
+        return {
+            "dip_buy_atr_multiplier": self.dip_buy_atr_multiplier,
+            "profit_take_atr_multiplier": self.profit_take_atr_multiplier,
+            "profit_take_ratio": self.profit_take_ratio,
+            "rsi_oversold": self.rsi_oversold,
+            "rsi_overbought": self.rsi_overbought,
+            "sma_short": self.sma_short,
+            "sma_long": self.sma_long,
+            "rsi_period": self.rsi_period,
+            "atr_period": self.atr_period,
+            "cooldown_days": self.cooldown_days,
+            "trailing_stop_atr_mult": self.trailing_stop_atr_mult,
+            "trailing_stop_fixed_pct": self.trailing_stop_fixed_pct,
+            "max_drawdown_pct": self.max_drawdown_pct,
+            "max_holding_days": self.max_holding_days,
+            "macd_fast": self.macd_fast,
+            "macd_slow": self.macd_slow,
+            "macd_signal": self.macd_signal,
+            "bollinger_period": self.bollinger_period,
+            "bollinger_std": self.bollinger_std,
+        }
+
     def get_rules(self) -> list[IRule]:
         """Returns a configured list of rules."""
         return [
