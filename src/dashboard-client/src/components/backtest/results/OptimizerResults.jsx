@@ -19,6 +19,31 @@ export function OptimizerResults({ optResult, onApplyOptParams }) {
           {optResult.is_statistically_significant ? '🟢 Anlamlı Sonuç' : '🟡 Olasılık Faktörü'} (p={optResult.p_value?.toFixed(4) || 'N/A'})
         </span>
       </div>
+
+      {optResult.optimal_weights && (
+        <div className="mb-6 p-4 rounded-lg bg-black/30 border border-white/10">
+          <h4 className="text-sm font-semibold text-white mb-3 flex items-center gap-2">
+            <span>⚖️</span> HRP Optimal Portföy Ağırlıkları (Hierarchical Risk Parity)
+          </h4>
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+            {Object.entries(optResult.optimal_weights).map(([asset, weight]) => (
+              <div key={asset} className="p-2.5 rounded bg-white/5 border border-white/5 flex flex-col justify-between">
+                <div className="flex justify-between items-center text-xs mb-1.5">
+                  <span className="font-bold text-white font-mono">{asset}</span>
+                  <span className="text-[var(--color-primary)] font-bold font-mono">%{(weight * 100).toFixed(1)}</span>
+                </div>
+                <div className="w-full bg-black/40 rounded-full h-1.5 overflow-hidden">
+                  <div
+                    className="bg-[var(--color-primary)] h-1.5 rounded-full"
+                    style={{ width: `${Math.min(100, Math.max(0, weight * 100))}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="overflow-x-auto">
         <table className="w-full text-sm text-left">
           <thead className="text-xs text-[var(--color-text-secondary)] uppercase bg-black/20">

@@ -18,7 +18,7 @@ const backtestSchema = z.object({
   use_atr: z.boolean().default(true),
   run_walk_forward: z.boolean().default(false),
   run_monte_carlo: z.boolean().default(false),
-  accrue_cash_yield: z.boolean().default(true),
+  accrue_cash_yield: z.boolean().default(false),
   cash_yield_rate: z.preprocess(
     (val) => (val === '' || val === null || val === undefined || isNaN(Number(val)) ? 0.40 : Number(val)),
     z.number().min(0).max(1)
@@ -32,6 +32,7 @@ const backtestSchema = z.object({
   profit_take_atr_multiplier: z.number().min(0.5).max(10).optional().nullable(),
   source_optimization_id: z.string().optional().nullable(),
   label: z.string().max(50).optional().nullable(),
+  optimization_type: z.string().default('strategy_params'),
   method: z.string().default('grid'),
   objective: z.string().default('sharpe'),
   max_evals: z.number().min(1).max(500).default(25),
@@ -43,9 +44,26 @@ const backtestSchema = z.object({
   path: ["start_date"]
 });
 
-export function BacktestForm({ mode, onSubmit, isLoading, externalParams, onProFeatureClick }) {
+export function BacktestForm({ mode, onSubmit, isLoading, externalParams, onProFeatureClick: _onProFeatureClick }) {
   const [showAdvanced, setShowAdvanced] = React.useState(false);
-  const { register, handleSubmit, control, watch, setValue, reset, formState: { errors } } = useForm({
+  const [isUniverseExpanded, setIsUniverseExpanded] = React.useState(false);
+  const [universes, setUniverses] = React.useState([]);
+
+  React.useEffect(() => {
+    async function fetchUniverses() {
+      try {
+        const res = await api.get('/market/universes');
+        if (Array.isArray(res)) {
+          setUniverses(res);
+        }
+      } catch (err) {
+        console.error("Failed to load universes:", err);
+      }
+    }
+    fetchUniverses();
+  }, []);
+
+  const { register, handleSubmit, control, watch, setValue, formState: { errors } } = useForm({
     resolver: zodResolver(backtestSchema),
     defaultValues: {
       label: '',
@@ -53,20 +71,21 @@ export function BacktestForm({ mode, onSubmit, isLoading, externalParams, onProF
       end_date: new Date().toISOString().split('T')[0],
       initial_capital: 100000,
       funds_to_trade: [
-        { value: 'MAC', label: 'MAC - Marmara Capital' },
-        { value: 'TCD', label: 'TCD - Tacirler Portföy' }
+        { value: 'MAC', label: 'MAC' },
+        { value: 'TCD', label: 'TCD' }
       ],
       use_kelly: true,
       use_atr: true,
       run_walk_forward: false,
       run_monte_carlo: false,
-      accrue_cash_yield: true,
+      accrue_cash_yield: false,
       cash_yield_rate: 0.40,
       inflation_annual_rate: 0.50,
       rsi_oversold: 30,
       dip_buy_atr_multiplier: 2.0,
       profit_take_atr_multiplier: 3.0,
       source_optimization_id: null,
+      optimization_type: 'strategy_params',
       method: 'grid',
       objective: 'sharpe',
       max_evals: 25,
@@ -75,6 +94,26 @@ export function BacktestForm({ mode, onSubmit, isLoading, externalParams, onProF
       profit_take_atr_range: '2.5,3.0,3.5,4.0'
     }
   });
+
+  const watchedFunds = watch("funds_to_trade") || [];
+
+  const dynamicDefaultOptions = React.useMemo(() => {
+    if (!universes || universes.length === 0) return [];
+    return universes.map((u) => ({
+      label: `${u.name} (${u.asset_count})`,
+      options: u.assets.map((sym) => ({ value: sym, label: sym }))
+    }));
+  }, [universes]);
+
+  const handleSelectUniverse = (u) => {
+    setValue(
+      'funds_to_trade',
+      u.assets.map(sym => ({ value: sym, label: sym })),
+      { shouldValidate: true, shouldDirty: true }
+    );
+  };
+
+
 
   // Hydrate form when externalParams (from optimizer candidate) are passed
   React.useEffect(() => {
@@ -181,7 +220,66 @@ export function BacktestForm({ mode, onSubmit, isLoading, externalParams, onProF
           {errors.initial_capital && <span id="initial_capital_error" role="alert" className="text-[var(--color-danger)] text-xs">{errors.initial_capital.message}</span>}
         </div>
         <div>
-          <label className="block text-xs text-[var(--color-text-secondary)] uppercase tracking-wider mb-1" htmlFor="funds_to_trade_input">Funds</label>
+          <div className="flex justify-between items-center mb-1.5">
+            <div className="flex items-center gap-2">
+              <label className="block text-xs text-[var(--color-text-secondary)] uppercase tracking-wider" htmlFor="funds_to_trade_input">
+                Varlık Havuzu
+              </label>
+              {watchedFunds.length > 0 && (
+                <span className="text-[10px] bg-[var(--color-primary)]/20 text-[var(--color-primary)] border border-[var(--color-primary)]/30 px-1.5 py-0.5 rounded font-mono font-semibold">
+                  {watchedFunds.length} seçili
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              {watchedFunds.length > 4 && (
+                <button
+                  type="button"
+                  onClick={() => setIsUniverseExpanded(!isUniverseExpanded)}
+                  className="text-[11px] text-[var(--color-primary)] hover:underline flex items-center gap-0.5 cursor-pointer font-medium"
+                >
+                  {isUniverseExpanded ? '▲ Daralt' : '▼ Tümünü Gör'}
+                </button>
+              )}
+              {watchedFunds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setValue('funds_to_trade', [], { shouldValidate: true })}
+                  className="text-[11px] text-[var(--color-danger)] hover:underline cursor-pointer ml-1"
+                >
+                  Temizle
+                </button>
+              )}
+            </div>
+          </div>
+
+          {universes.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 mb-2.5">
+              {universes.map((u) => {
+                const isSelected =
+                  u.assets.length === watchedFunds.length &&
+                  u.assets.every(sym => watchedFunds.some(f => f.value === sym));
+                return (
+                  <button
+                    key={u.id}
+                    type="button"
+                    onClick={() => handleSelectUniverse(u)}
+                    className={`text-[11px] px-2 py-1 rounded transition-colors flex items-center gap-1 cursor-pointer border ${
+                      isSelected
+                        ? 'bg-[var(--color-primary)] text-white border-[var(--color-primary)] font-semibold shadow-sm'
+                        : 'bg-white/5 hover:bg-white/10 text-[var(--color-text-secondary)] hover:text-white border-white/10'
+                    }`}
+                    title={u.description}
+                  >
+                    <span>🎯</span>
+                    <span>{u.name}</span>
+                    <span className={`text-[10px] font-mono ${isSelected ? 'text-white/80' : 'text-gray-500'}`}>({u.asset_count})</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           <Controller
             name="funds_to_trade"
             control={control}
@@ -193,86 +291,85 @@ export function BacktestForm({ mode, onSubmit, isLoading, externalParams, onProF
                 aria-invalid={!!errors.funds_to_trade}
                 aria-describedby={errors.funds_to_trade ? "funds_to_trade_error" : undefined}
                 cacheOptions
-                defaultOptions={[
-                  {
-                    label: 'Commodities & FX',
-                    options: [
-                      { value: 'GLD', label: 'GLD - Gram Gold (TRY)' },
-                      { value: 'USD', label: 'USD - US Dollar (TRY)' },
-                      { value: 'EUR', label: 'EUR - Euro (TRY)' }
-                    ]
-                  },
-                  {
-                    label: 'BIST Equities (Popular)',
-                    options: [
-                      { value: 'THYAO', label: 'THYAO - Türk Hava Yolları' },
-                      { value: 'TUPRS', label: 'TUPRS - Tüpraş' },
-                      { value: 'GARAN', label: 'GARAN - Garanti BBVA' },
-                      { value: 'FROTO', label: 'FROTO - Ford Otosan' },
-                      { value: 'KCHOL', label: 'KCHOL - Koç Holding' }
-                    ]
-                  },
-                  {
-                    label: 'TEFAS Funds',
-                    options: [
-                      { value: 'MAC', label: 'MAC - Marmara Capital' },
-                      { value: 'TCD', label: 'TCD - Tacirler Portföy' },
-                      { value: 'TIE', label: 'TIE - İş Portföy' },
-                      { value: 'YAS', label: 'YAS - Yapı Kredi Portföy' },
-                      { value: 'IPB', label: 'IPB - İstanbul Portföy' },
-                      { value: 'TIV', label: 'TIV - İş Portföy Para Piyasası' },
-                      { value: 'TI3', label: 'TI3 - İş Portföy İş Bankası İştirakleri' }
-                    ]
-                  }
-                ]}
+                defaultOptions={dynamicDefaultOptions}
                 loadOptions={loadOptions}
                 className="text-sm"
                 classNamePrefix="select"
-                placeholder="Type to search funds, stocks..."
+                placeholder="Varlık veya fon ara / ekle..."
                 styles={{
                   control: (base) => ({
                     ...base,
-                    backgroundColor: 'rgba(0,0,0,0.2)',
-                    borderColor: 'rgba(255,255,255,0.05)',
+                    backgroundColor: 'rgba(0,0,0,0.25)',
+                    borderColor: 'rgba(255,255,255,0.08)',
+                    minHeight: '38px',
+                    borderRadius: '6px',
                     color: 'var(--color-text-main)',
+                  }),
+                  valueContainer: (base) => ({
+                    ...base,
+                    maxHeight: isUniverseExpanded ? '240px' : '76px',
+                    overflowY: 'auto',
+                    padding: '2px 4px',
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: '2px',
                   }),
                   menu: (base) => ({
                     ...base,
                     backgroundColor: 'var(--color-bg-color)',
-                    color: 'var(--color-text-main)'
+                    borderColor: 'rgba(255,255,255,0.1)',
+                    color: 'var(--color-text-main)',
+                    zIndex: 50,
+                  }),
+                  groupHeading: (base) => ({
+                    ...base,
+                    color: 'var(--color-text-secondary)',
+                    fontSize: '11px',
+                    fontWeight: '700',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.05em',
                   }),
                   option: (base, state) => ({
                     ...base,
                     backgroundColor: state.isFocused ? 'var(--color-primary)' : 'transparent',
                     color: state.isFocused ? '#fff' : 'var(--color-text-main)',
-                    cursor: 'pointer'
+                    cursor: 'pointer',
+                    fontSize: '13px',
                   }),
                   multiValue: (base) => ({
                     ...base,
-                    backgroundColor: 'var(--color-primary)',
+                    backgroundColor: 'rgba(59, 130, 246, 0.25)',
+                    border: '1px solid rgba(59, 130, 246, 0.4)',
+                    borderRadius: '4px',
+                    margin: '1px',
                   }),
                   multiValueLabel: (base) => ({
                     ...base,
                     color: '#fff',
+                    fontSize: '11px',
+                    fontWeight: '600',
+                    padding: '1px 5px',
                   }),
                   multiValueRemove: (base) => ({
                     ...base,
-                    color: '#fff',
+                    color: 'rgba(255,255,255,0.7)',
+                    cursor: 'pointer',
                     ':hover': {
-                      backgroundColor: 'rgba(0,0,0,0.2)',
+                      backgroundColor: 'rgba(239, 68, 68, 0.5)',
                       color: '#fff',
                     },
                   }),
                   input: (base) => ({
                     ...base,
                     color: 'var(--color-text-main)',
-                  })
+                  }),
                 }}
               />
             )}
           />
           {errors.funds_to_trade && <span id="funds_to_trade_error" role="alert" className="text-[var(--color-danger)] text-xs">{errors.funds_to_trade.message}</span>}
         </div>
+
         
         {mode === 'backtest' ? (
           <div className="pt-2 space-y-3 border-t border-white/5">
@@ -295,9 +392,14 @@ export function BacktestForm({ mode, onSubmit, isLoading, externalParams, onProF
                 </span>
                 <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-[var(--color-primary)]/20 text-[var(--color-primary)] border border-[var(--color-primary)]/30">PRO</span>
               </label>
-              <label htmlFor="accrue_cash_yield_input" className="flex items-center gap-2 text-sm text-[var(--color-text-main)] cursor-pointer">
-                <input id="accrue_cash_yield_input" type="checkbox" {...register("accrue_cash_yield")} className="accent-[var(--color-primary)]" /> Accrue Cash Yield
-              </label>
+              <div className="space-y-1">
+                <label htmlFor="accrue_cash_yield_input" className="flex items-center gap-2 text-sm text-[var(--color-text-main)] cursor-pointer">
+                  <input id="accrue_cash_yield_input" type="checkbox" {...register("accrue_cash_yield")} className="accent-[var(--color-primary)]" /> Nakit Getiri Ekle (Repo / PPF Nemalandırma)
+                </label>
+                <p className="text-[11px] text-[var(--color-text-secondary)] pl-5">
+                  Boşta kalan nakdin gecelik repo veya para piyasası fonunda (PPF) nemalanmasını simüle eder. Saf sinyal getirisini (Pure Alpha) ölçmek için kapalı tutunuz.
+                </p>
+              </div>
             </div>
 
             {/* Advanced Strategy Parameters Accordion */}
@@ -369,19 +471,34 @@ export function BacktestForm({ mode, onSubmit, isLoading, externalParams, onProF
         ) : (
           <div className="pt-2 space-y-3 border-t border-white/5">
             <div>
-              <div className="flex justify-between items-center mb-1">
-                <label htmlFor="method_input" className="block text-xs text-[var(--color-text-secondary)] uppercase tracking-wider">Search Method</label>
-                {current_method === 'bayesian' && (
-                  <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-[var(--color-primary)]/20 text-[var(--color-primary)] border border-[var(--color-primary)]/30">PRO</span>
-                )}
-              </div>
-              <select id="method_input" {...register("method")} className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]">
-                <option value="grid">Grid Search (Standart)</option>
-                <option value="random">Random Search</option>
-                <option value="bayesian">Bayesian Optimization (Optuna) [PRO]</option>
-                <option value="walk_forward">Walk-Forward Optimization</option>
+              <label htmlFor="optimization_type_input" className="block text-xs text-[var(--color-text-secondary)] uppercase tracking-wider mb-1">
+                Optimizasyon Türü
+              </label>
+              <select
+                id="optimization_type_input"
+                {...register("optimization_type")}
+                className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]"
+              >
+                <option value="strategy_params">Strateji Sinyal Parametreleri (Grid/Bayesian)</option>
+                <option value="portfolio_weights">Portföy Ağırlık Optimizasyonu (Hierarchical Risk Parity - HRP)</option>
               </select>
             </div>
+            {watch("optimization_type") !== "portfolio_weights" && (
+              <div>
+                <div className="flex justify-between items-center mb-1">
+                  <label htmlFor="method_input" className="block text-xs text-[var(--color-text-secondary)] uppercase tracking-wider">Search Method</label>
+                  {current_method === 'bayesian' && (
+                    <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-[var(--color-primary)]/20 text-[var(--color-primary)] border border-[var(--color-primary)]/30">PRO</span>
+                  )}
+                </div>
+                <select id="method_input" {...register("method")} className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]">
+                  <option value="grid">Grid Search (Standart)</option>
+                  <option value="random">Random Search</option>
+                  <option value="bayesian">Bayesian Optimization (Optuna) [PRO]</option>
+                  <option value="walk_forward">Walk-Forward Optimization</option>
+                </select>
+              </div>
+            )}
             <div>
               <label htmlFor="objective_input" className="block text-xs text-[var(--color-text-secondary)] uppercase tracking-wider mb-1">Objective</label>
               <select id="objective_input" {...register("objective")} className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]">
@@ -391,6 +508,7 @@ export function BacktestForm({ mode, onSubmit, isLoading, externalParams, onProF
                 <option value="calmar">Calmar Ratio</option>
               </select>
             </div>
+
             <div>
               <label htmlFor="max_evals_input" className="block text-xs text-[var(--color-text-secondary)] uppercase tracking-wider mb-1">Max Evaluations</label>
               <input id="max_evals_input" aria-describedby="max_evals_error" type="number" {...register("max_evals", { valueAsNumber: true })} className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]" />
@@ -404,20 +522,25 @@ export function BacktestForm({ mode, onSubmit, isLoading, externalParams, onProF
               <label htmlFor="inflation_rate_input" className="text-sm text-[var(--color-text-secondary)] mb-1">Inflation Rate (Annual)</label>
               <input id="inflation_rate_input" type="number" step="0.01" {...register("inflation_annual_rate", { valueAsNumber: true })} className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]" />
             </div>
-            <div>
-              <label htmlFor="rsi_oversold_range_input" className="block text-xs text-[var(--color-text-secondary)] uppercase tracking-wider mb-1">RSI Oversold Range</label>
-              <input id="rsi_oversold_range_input" type="text" {...register("rsi_oversold_range")} placeholder="20,25,30" className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]" />
-            </div>
-            <div>
-              <label htmlFor="dip_buy_atr_range_input" className="block text-xs text-[var(--color-text-secondary)] uppercase tracking-wider mb-1">Dip Buy ATR Range</label>
-              <input id="dip_buy_atr_range_input" type="text" {...register("dip_buy_atr_range")} placeholder="1.5,2.0,2.5" className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]" />
-            </div>
-            <div>
-              <label htmlFor="profit_take_atr_range_input" className="block text-xs text-[var(--color-text-secondary)] uppercase tracking-wider mb-1">Profit Take ATR Range</label>
-              <input id="profit_take_atr_range_input" type="text" {...register("profit_take_atr_range")} placeholder="2.5,3.0,3.5" className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]" />
-            </div>
+            {watch("optimization_type") !== "portfolio_weights" && (
+              <>
+                <div>
+                  <label htmlFor="rsi_oversold_range_input" className="block text-xs text-[var(--color-text-secondary)] uppercase tracking-wider mb-1">RSI Oversold Range</label>
+                  <input id="rsi_oversold_range_input" type="text" {...register("rsi_oversold_range")} placeholder="20,25,30" className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]" />
+                </div>
+                <div>
+                  <label htmlFor="dip_buy_atr_range_input" className="block text-xs text-[var(--color-text-secondary)] uppercase tracking-wider mb-1">Dip Buy ATR Range</label>
+                  <input id="dip_buy_atr_range_input" type="text" {...register("dip_buy_atr_range")} placeholder="1.5,2.0,2.5" className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]" />
+                </div>
+                <div>
+                  <label htmlFor="profit_take_atr_range_input" className="block text-xs text-[var(--color-text-secondary)] uppercase tracking-wider mb-1">Profit Take ATR Range</label>
+                  <input id="profit_take_atr_range_input" type="text" {...register("profit_take_atr_range")} placeholder="2.5,3.0,3.5" className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]" />
+                </div>
+              </>
+            )}
           </div>
         )}
+
       </div>
       
       <Button type="submit" variant={mode === 'optimize' ? 'warning' : 'primary'} className="w-full" disabled={isLoading}>

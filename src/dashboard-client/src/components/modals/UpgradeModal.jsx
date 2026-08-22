@@ -10,7 +10,7 @@ export function UpgradeModal({ isOpen, onClose }) {
   const [redeemError, setRedeemError] = useState('');
   const [redeemSuccess, setRedeemSuccess] = useState('');
 
-  const { data: statusData, isLoading: isStatusLoading } = useQuery({
+  const { data: statusData } = useQuery({
     queryKey: ['subscriptionStatus'],
     queryFn: subscriptionApi.getStatus,
     enabled: isOpen,

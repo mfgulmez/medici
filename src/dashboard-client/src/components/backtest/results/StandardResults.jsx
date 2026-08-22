@@ -79,8 +79,40 @@ export function StandardResults({ activeResult }) {
             <CardValue className="text-[var(--color-danger)]">{((activeResult.max_dd_pct ?? activeResult.max_drawdown_pct ?? 0)).toFixed(2)}%</CardValue>
           </Card>
         </motion.div>
-        <motion.div variants={item} className="col-span-2 md:col-span-4 lg:col-span-1 hidden">
-          {/* Sharpe Ratio card was here but didn't fit neatly in a 4 col layout with 5 items. We can append it or leave it. */}
+      </div>
+
+      {/* Performance Attribution & Friction Row (Ticket 13 / ADR 0011) */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <motion.div variants={item}>
+          <Card title="Strateji Alfası (Pure Trading)">
+            <CardValue className={(activeResult.pure_trading_return_pct ?? activeResult.return_pct ?? 0) >= 0 ? 'text-[var(--color-success)]' : 'text-[var(--color-danger)]'}>
+              {(activeResult.pure_trading_return_pct ?? activeResult.return_pct ?? 0) >= 0 ? '+' : ''}{(activeResult.pure_trading_return_pct ?? activeResult.return_pct ?? 0).toFixed(2)}%
+            </CardValue>
+          </Card>
+        </motion.div>
+        <motion.div variants={item}>
+          <Card title="Nakit Neması (PPF Overlay)">
+            <CardValue className={(activeResult.cash_yield_return_pct ?? 0) >= 0 ? 'text-blue-400' : 'text-amber-400'}>
+              {(activeResult.cash_yield_return_pct ?? 0) >= 0 ? '+' : ''}{(activeResult.cash_yield_return_pct ?? 0).toFixed(2)}%
+            </CardValue>
+          </Card>
+        </motion.div>
+        <motion.div variants={item}>
+          <Card title="Vergi Yükü (Stopaj Drag)">
+            <CardValue 
+              subtitle={activeResult.total_stopaj_paid ? `Ödenen Stopaj: ${formatMoney(activeResult.total_stopaj_paid)}` : 'Stopaj Kesintisi Yok'}
+              className="text-amber-400"
+            >
+              {activeResult.tax_drag_pct !== null && activeResult.tax_drag_pct !== undefined ? `${activeResult.tax_drag_pct.toFixed(2)}%` : '0.00%'}
+            </CardValue>
+          </Card>
+        </motion.div>
+        <motion.div variants={item}>
+          <Card title="Toplam Komisyon">
+            <CardValue className="text-gray-300">
+              {formatMoney(activeResult.total_commissions_paid ?? 0)}
+            </CardValue>
+          </Card>
         </motion.div>
       </div>
 
