@@ -238,3 +238,15 @@ class PriceAnomalyRecord:
     created_at: datetime = field(default_factory=datetime.now)
 
 
+@dataclass
+class MarketUniverseItem:
+    id: str
+    name: str
+    category: str  # "BIST_EQUITY" | "TEFAS_FUND" | "COMMODITY_FX" | "MIXED"
+    description: str
+    asset_count: int
+    assets: list[str]
+    default_rebalance_frequency: str = "monthly"
+
+
+

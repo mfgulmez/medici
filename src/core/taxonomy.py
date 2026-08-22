@@ -79,6 +79,7 @@ class AssetTaxonomy:
     market_proxy: str | None = None
     tefas_cutoff_time: time | None = None
     industry_sector: str = "GENERAL"
+    is_high_beta_variable: bool = False
 
 
 class TaxonomyRegistry:
@@ -90,7 +91,9 @@ class TaxonomyRegistry:
             Decimal("0.10"),
             tefas_cutoff_time=time(13, 30),
             industry_sector="FUNDS",
+            is_high_beta_variable=False,
         ),
+
         AssetType.BES_FUND: AssetTaxonomy(
             AssetType.BES_FUND,
             1,
@@ -212,10 +215,70 @@ class TaxonomyRegistry:
         ),
     }
 
+    _dynamic_cache: dict[str, AssetTaxonomy] = {}
+
+    _TEFAS_CATEGORY_PATTERNS = [
+        ("YABANCI", (AssetType.FOREIGN_EQUITY, 1, 3, Decimal("0.10"), "FOREIGN_EQUITY", False)),
+        ("EUROBOND", (AssetType.FIXED_INCOME, 1, 3, Decimal("0.10"), "FOREIGN_FIXED", False)),
+        ("FON SEPETİ", (AssetType.TEFAS_FUND, 1, 3, Decimal("0.10"), "FUNDS", False)),
+        ("FON SEPETI", (AssetType.TEFAS_FUND, 1, 3, Decimal("0.10"), "FUNDS", False)),
+        ("DEĞİŞKEN", (AssetType.TEFAS_FUND, 1, 2, Decimal("0.10"), "VARIABLE", True)),
+        ("DEGISKEN", (AssetType.TEFAS_FUND, 1, 2, Decimal("0.10"), "VARIABLE", True)),
+        ("SERBEST", (AssetType.TEFAS_FUND, 1, 2, Decimal("0.10"), "VARIABLE", True)),
+        ("PARA PİYASASI", (AssetType.MONEY_MARKET, 0, 0, Decimal("0.10"), "DEFENSIVE", False)),
+        ("PARA PIYASASI", (AssetType.MONEY_MARKET, 0, 0, Decimal("0.10"), "DEFENSIVE", False)),
+        ("KIYMETLİ MADENLER", (AssetType.GOLD, 1, 1, Decimal("0.10"), "COMMODITY", False)),
+        ("KIYMETLI MADENLER", (AssetType.GOLD, 1, 1, Decimal("0.10"), "COMMODITY", False)),
+        ("BORÇLANMA", (AssetType.FIXED_INCOME, 1, 1, Decimal("0.10"), "FIXED_INCOME", False)),
+        ("BORCLANMA", (AssetType.FIXED_INCOME, 1, 1, Decimal("0.10"), "FIXED_INCOME", False)),
+        ("KATILIM", (AssetType.TEFAS_FUND, 1, 2, Decimal("0.00"), "ISLAMIC", False)),
+        ("HİSSE SENEDİ", (AssetType.EQUITY, 1, 2, Decimal("0.00"), "EQUITY", False)),
+        ("HISSE SENEDI", (AssetType.EQUITY, 1, 2, Decimal("0.00"), "EQUITY", False)),
+    ]
+
+
+    @classmethod
+    def resolve_tefas_metadata(
+        cls, fund_code: str, fund_title: str = "", fund_type: str = ""
+    ) -> AssetTaxonomy:
+        """Dynamically builds and caches taxonomy from TEFAS fund title / type string."""
+        upper_code = fund_code.upper().strip()
+        upper_text = f"{fund_title} {fund_type}".upper()
+
+        for pattern, (a_type, buy_v, sell_v, stopaj, sector, is_var) in cls._TEFAS_CATEGORY_PATTERNS:
+            if pattern in upper_text:
+                tax = AssetTaxonomy(
+                    asset_type=a_type,
+                    valor_buy_days=buy_v,
+                    valor_sell_days=sell_v,
+                    stopaj_rate=stopaj,
+                    tefas_cutoff_time=time(13, 30),
+                    industry_sector=sector,
+                    is_high_beta_variable=is_var,
+                )
+                cls._dynamic_cache[upper_code] = tax
+                return tax
+
+        # Default TEFAS fund fallback
+        default_tax = AssetTaxonomy(
+            asset_type=AssetType.TEFAS_FUND,
+            valor_buy_days=1,
+            valor_sell_days=2,
+            stopaj_rate=Decimal("0.10"),
+            tefas_cutoff_time=time(13, 30),
+            industry_sector="FUNDS",
+            is_high_beta_variable=False,
+        )
+        cls._dynamic_cache[upper_code] = default_tax
+        return default_tax
+
     @classmethod
     def get_taxonomy(cls, asset_type: AssetType, asset_code: str = "") -> AssetTaxonomy:
-        if asset_code in cls._asset_overrides:
-            return cls._asset_overrides[asset_code]
+        code_upper = asset_code.upper().strip()
+        if code_upper in cls._dynamic_cache:
+            return cls._dynamic_cache[code_upper]
+        if code_upper in cls._asset_overrides:
+            return cls._asset_overrides[code_upper]
         return cls._registry.get(
             asset_type, AssetTaxonomy(asset_type, 1, 2, Decimal("0.10"))
         )
@@ -224,6 +287,8 @@ class TaxonomyRegistry:
     def classify(cls, code: str) -> AssetType:
         code = code.upper().strip()
         base_code = code.split("/")[0]
+        if code in cls._dynamic_cache:
+            return cls._dynamic_cache[code].asset_type
         if code in GOLD_CODES or base_code in GOLD_CODES:
             return AssetType.GOLD
         if (
@@ -240,13 +305,20 @@ class TaxonomyRegistry:
 
     @classmethod
     def get(cls, asset_code: str) -> AssetTaxonomy:
-        asset_type = cls.classify(asset_code)
-        return cls.get_taxonomy(asset_type, asset_code)
+        code_upper = asset_code.upper().strip()
+        if code_upper in cls._dynamic_cache:
+            return cls._dynamic_cache[code_upper]
+        if code_upper in cls._asset_overrides:
+            return cls._asset_overrides[code_upper]
+        asset_type = cls.classify(code_upper)
+        return cls.get_taxonomy(asset_type, code_upper)
 
     @classmethod
     def get_fund_asset_type(cls, code: str) -> AssetType:
         """Classify a fund code to its AssetType based on known prefix/suffix patterns."""
         code = code.upper().strip()
+        if code in cls._dynamic_cache:
+            return cls._dynamic_cache[code].asset_type
         if code in ("TIE", "TTE", "AYA", "YAS", "HKH", "MAC"):
             return AssetType.EQUITY
         elif code in ("TIV", "IPB", "PPF", "TI1", "801", "802", "803"):
@@ -260,3 +332,4 @@ class TaxonomyRegistry:
         elif code in GOLD_CODES:
             return AssetType.GOLD
         return AssetType.TEFAS_FUND
+

@@ -14,6 +14,7 @@ from src.dashboard.schemas import (
     HistoricalPriceResponse,
     MarketResponse,
     MarketSearchItemResponse,
+    MarketUniverseResponse,
 )
 
 logger = logging.getLogger(__name__)
@@ -219,3 +220,23 @@ async def search_market(
     except Exception as e:
         logger.error(f"API Error in search: {e}")
         raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
+
+
+@router.get("/market/universes", response_model=list[MarketSearchItemResponse | MarketUniverseResponse | typing.Any])
+async def list_market_universes() -> typing.Any:
+    """Retrieve pre-curated market universe baskets (BIST-30, TEFAS categories, Defensive)."""
+    from src.market.universes import MarketUniverseProvider
+
+    return [
+        {
+            "id": u.id,
+            "name": u.name,
+            "category": u.category,
+            "description": u.description,
+            "asset_count": u.asset_count,
+            "assets": u.assets,
+            "default_rebalance_frequency": u.default_rebalance_frequency,
+        }
+        for u in MarketUniverseProvider.get_all_universes()
+    ]
+

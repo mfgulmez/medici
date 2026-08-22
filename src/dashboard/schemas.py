@@ -195,3 +195,14 @@ class HistoricalPricePoint(BaseModel):
 class HistoricalPriceResponse(BaseModel):
     data: list[HistoricalPricePoint]
 
+
+class MarketUniverseResponse(BaseModel):
+    id: str
+    name: str
+    category: str
+    description: str
+    asset_count: int
+    assets: list[str]
+    default_rebalance_frequency: str = "monthly"
+
+
