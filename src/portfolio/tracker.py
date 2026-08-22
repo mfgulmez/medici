@@ -230,3 +230,25 @@ class PortfolioTracker:
             )
         self._storage.save_holding(holding)
         return holding
+
+    def apply_split(self, asset_code: str, factor: Decimal) -> bool:
+        """
+        Adjusts holding quantity and unit cost basis in response to a stock/fund split (ADR 0008).
+        Maintains total invested capital invariance: Q_new = Q_old * factor, Cost_new = Cost_old / factor.
+        """
+        if factor <= Decimal("0"):
+            raise ValueError(f"Invalid split factor: {factor}")
+
+        holding = self._storage.get_holding(asset_code)
+        if not holding or holding.quantity <= Decimal("0"):
+            return False
+
+        old_qty = holding.quantity
+        old_cost = holding.cost_basis
+
+        # Scale quantity and inverse-scale cost basis
+        holding.quantity = (old_qty * factor).quantize(Decimal("0.000001"))
+        holding.cost_basis = (old_cost / factor).quantize(Decimal("0.000001"))
+
+        self._storage.save_holding(holding)
+        return True

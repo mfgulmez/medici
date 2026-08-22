@@ -1,10 +1,19 @@
 from collections import defaultdict
+from dataclasses import dataclass
 from decimal import Decimal
 from typing import Protocol
 
-from src.core.models import MarketRegime, Order, TradeAction
+from src.core.models import AssetType, MarketRegime, Order, TradeAction
 from src.core.taxonomy import TaxonomyRegistry
 from src.portfolio.models import PortfolioSummary
+
+
+@dataclass
+class StopLossCheckResult:
+    should_exit: bool
+    exit_type: str  # "TRAILING_STOP", "HARD_STOP", "EMA_BREAKDOWN", "NONE"
+    stop_price: Decimal
+    current_loss_pct: float
 
 
 class RiskContext:
@@ -266,3 +275,62 @@ class RiskManager:
                 context.update_order_acceptance(order.asset_code, order.amount)
 
         return filtered_orders
+
+    def evaluate_exit_guardrails(
+        self,
+        asset_code: str,
+        current_price: Decimal,
+        entry_price: Decimal,
+        peak_price: Decimal,
+        atr: Decimal | None = None,
+    ) -> StopLossCheckResult:
+        """
+        Evaluates taxonomy-adaptive stop-loss rules (ADR 0009 / Ticket 03).
+        - Variable TEFAS funds (TI3, TCD, IPB, TTE): 3.5% Trailing Stop from peak.
+        - BIST spot equities: Hard stop at min(2.0 * ATR, 5.0%) from entry price.
+        """
+        if current_price <= Decimal("0"):
+            return StopLossCheckResult(False, "NONE", Decimal("0"), 0.0)
+
+        # 1. Variable / High-Beta TEFAS Funds: 3.5% Trailing Stop from Peak
+        try:
+            taxonomy = TaxonomyRegistry.get(asset_code)
+            is_var_fund = getattr(taxonomy, "is_high_beta_variable", False) or taxonomy.industry_sector in (
+                "VARIABLE",
+                "TECHNOLOGY",
+            ) or asset_code in ("TI3", "TCD", "IPB", "TTE")
+            is_equity = taxonomy.asset_type == AssetType.EQUITY
+        except Exception:
+            is_var_fund = asset_code in ("TI3", "TCD", "IPB", "TTE")
+            is_equity = False
+
+        if is_var_fund:
+            if peak_price > Decimal("0") and current_price < peak_price:
+                drawdown_from_peak = float((peak_price - current_price) / peak_price)
+                if drawdown_from_peak >= 0.035:
+                    return StopLossCheckResult(
+                        should_exit=True,
+                        exit_type="TRAILING_STOP",
+                        stop_price=peak_price * Decimal("0.965"),
+                        current_loss_pct=drawdown_from_peak * 100,
+                    )
+
+        # 2. BIST Equities: Dynamic ATR or 5% Hard Stop from Entry
+
+
+        if is_equity:
+            if entry_price > Decimal("0") and current_price < entry_price:
+                loss_from_entry = float((entry_price - current_price) / entry_price)
+                hard_limit = 0.05
+                if atr and atr > Decimal("0"):
+                    atr_limit = float((Decimal("2.0") * atr) / entry_price)
+                    hard_limit = min(hard_limit, atr_limit)
+                if loss_from_entry >= hard_limit:
+                    return StopLossCheckResult(
+                        should_exit=True,
+                        exit_type="HARD_STOP",
+                        stop_price=entry_price * Decimal(str(1 - hard_limit)),
+                        current_loss_pct=loss_from_entry * 100,
+                    )
+
+        return StopLossCheckResult(False, "NONE", Decimal("0"), 0.0)
