@@ -1,5 +1,6 @@
 import logging
-from datetime import UTC
+import uuid
+from datetime import UTC, date, datetime
 from typing import Any
 
 from src.core.models import (
@@ -42,6 +43,7 @@ class SignalEngine:
         rules: list[IRule],
         storage: StoragePort,
         cooldown_days: int = 5,
+        signal_ttl_days: int = 5,
         confluence_weights: dict[SignalType, float] | None = None,
     ):
         # Support receiving either a StrategyRules factory or a pre-built list of IRule instances
@@ -55,6 +57,7 @@ class SignalEngine:
             self._rules = rules
         self._storage = storage
         self.cooldown_days = cooldown_days
+        self.signal_ttl_days = signal_ttl_days
         self.confluence_weights = (
             confluence_weights
             if confluence_weights is not None
@@ -92,11 +95,28 @@ class SignalEngine:
         return 0 <= days_diff < self.cooldown_days
 
     def evaluate(
-        self, contexts: list[SignalContext], market_regime: MarketRegime | None = None
+        self,
+        contexts: list[SignalContext],
+        market_regime: MarketRegime | None = None,
+        as_of_date: Any | None = None,
     ) -> list[Signal]:
         """Run all rules against all asset contexts."""
+        effective_date = as_of_date
+        if effective_date is None and contexts:
+            for ctx in contexts:
+                if ctx.price_history:
+                    last_p = ctx.price_history[-1].date
+                    effective_date = (
+                        last_p.date()
+                        if hasattr(last_p, "date") and callable(last_p.date)
+                        else last_p
+                    )
+                    if isinstance(effective_date, datetime):
+                        effective_date = effective_date.date()
+                    break
+
         new_signals = []
-        active_signals = self.get_active_signals()
+        active_signals = self.get_active_signals(as_of_date=effective_date)
 
         # Build set of (asset_code, signal_type) for currently active signals
         active_pairs = {(s.asset_code, s.signal_type) for s in active_signals}
@@ -193,8 +213,11 @@ class SignalEngine:
 
                     final_confidence = min(100, int(base_confidence + boost))
 
-                    import uuid
-                    from datetime import datetime
+                    sig_dt = (
+                        datetime.combine(ctx.price_history[-1].date, datetime.min.time(), tzinfo=UTC)
+                        if ctx.price_history
+                        else datetime.now(UTC)
+                    )
 
                     confluenced_signal = Signal(
                         signal_type=best_sig.signal_type,
@@ -202,10 +225,11 @@ class SignalEngine:
                         action=best_sig.action,
                         confidence=final_confidence,
                         message="Confluence: " + " | ".join(messages),
-                        created_at=datetime.now(UTC),
+                        created_at=sig_dt,
                         is_active=True,
                         id=str(uuid.uuid4()),
                     )
+
 
                     new_signals.append(confluenced_signal)
                     active_pairs.add(
@@ -282,11 +306,41 @@ class SignalEngine:
             signal.is_active = False
             self._storage.save_signal(signal)
 
-    def get_active_signals(self) -> list[Signal]:
-        """Get all currently active signals."""
-        if getattr(self._storage, "get_signals", None):
-            return self._storage.get_signals(active_only=True)
-        return []
+    def get_active_signals(
+        self, as_of_date: Any | None = None, max_age_days: int | None = None
+    ) -> list[Signal]:
+        """Get all currently active signals, expiring signals older than TTL."""
+        if not getattr(self._storage, "get_signals", None):
+            return []
+
+        raw_signals = self._storage.get_signals(active_only=True)
+        ttl = max_age_days if max_age_days is not None else self.signal_ttl_days
+        if ttl <= 0 or not raw_signals:
+            return raw_signals
+
+        target_date: date = as_of_date or datetime.now(UTC).date()
+        valid_active: list[Signal] = []
+
+        for s in raw_signals:
+            s_dt = s.created_at
+            s_date = s_dt.date() if hasattr(s_dt, "date") and callable(s_dt.date) else s_dt
+            if isinstance(s_date, datetime):
+                s_date = s_date.date()
+
+            # Point-in-time TTL check: only expire if target_date >= s_date and days_old > ttl
+            if isinstance(s_date, date) and target_date >= s_date:
+                days_old = (target_date - s_date).days
+                if days_old > ttl:
+                    s.is_active = False
+                    if s.id:
+                        try:
+                            self.deactivate_signal(s.id)
+                        except Exception:
+                            pass
+                    continue
+            valid_active.append(s)
+
+        return valid_active
 
     def evaluate_market_regime(self) -> MarketRegime:
         """Determine the current market regime based on active macro and trend signals."""
@@ -371,8 +425,6 @@ class SignalEngine:
                     continue
 
                 publish_date_str = d.get("publishDate") or ""
-                from datetime import datetime
-
                 try:
                     if " " in publish_date_str:
                         pub_dt = datetime.strptime(
@@ -382,8 +434,6 @@ class SignalEngine:
                         pub_dt = datetime.fromisoformat(publish_date_str)
                 except Exception:
                     pub_dt = datetime.now()
-
-                import uuid
 
                 disc = KAPDisclosure(
                     id=str(uuid.uuid4())[:12],

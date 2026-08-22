@@ -101,8 +101,9 @@ def test_kap_analyzer_retry_exhausted(mock_post, mock_sleep):
     assert mock_post.call_count == 3
 
 
+@patch("time.sleep", return_value=None)
 @patch.object(httpx.Client, "post")
-def test_kap_analyzer_http_error_status(mock_post):
+def test_kap_analyzer_http_error_status(mock_post, mock_sleep):
     analyzer = KAPAnalyzer(api_key="secret-key")
     mock_response = MagicMock()
     mock_response.status_code = 500
