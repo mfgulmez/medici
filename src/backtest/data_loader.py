@@ -53,7 +53,16 @@ class HistoricalDataLoader:
         self.db_path = os.path.join(self.cache_dir, "historical_prices.db")
         self._init_db()
 
+        from src.persistence.corporate_action_repository import (
+            CorporateActionRepository,
+        )
+        self.corp_repo = CorporateActionRepository(db_path=os.path.join(self.cache_dir, "medici.db"))
+        self._splits: dict[str, list[tuple[date, Decimal]]] = self.corp_repo.get_all_splits()
+        if not self._splits:
+            self._splits = dict(KNOWN_FUND_SPLITS)
+
         # In-memory storage structure: date_str -> asset_code -> price
+
         self.price_history: dict[str, dict[str, Decimal]] = {}
         # In-memory storage structure: date_str -> asset_code -> volume
         self.volume_history: dict[str, dict[str, float]] = {}
@@ -359,9 +368,10 @@ class HistoricalDataLoader:
             )
             return None
 
-        dt_str = as_of_date.strftime("%Y-%m-%d")
-        if dt_str in self.price_history:
-            return self.price_history[dt_str].get(asset_code)
+        dt_str = as_of_date.isoformat() if isinstance(as_of_date, date) else str(as_of_date)[:10]
+        day_dict = self.price_history.get(dt_str)
+        if day_dict is not None:
+            return day_dict.get(asset_code)
         return None
 
     def get_adjusted_price(
@@ -379,13 +389,15 @@ class HistoricalDataLoader:
 
         code = asset_code.split(":")[1] if ":" in asset_code else asset_code
         ref_date = relative_to or as_of_date
-
-        if code in KNOWN_FUND_SPLITS:
-            for split_date, factor in KNOWN_FUND_SPLITS[code]:
+        splits_dict = getattr(self, "_splits", None) or KNOWN_FUND_SPLITS
+        if code in splits_dict:
+            for split_date, factor in splits_dict[code]:
                 if ref_date >= split_date and as_of_date < split_date:
                     return (raw_p / factor).quantize(Decimal("0.000001"))
 
         return raw_p
+
+
 
     def get_volume(self, asset_code: str, as_of_date: date) -> float:
         """Get the actual historical volume for slippage modeling.
