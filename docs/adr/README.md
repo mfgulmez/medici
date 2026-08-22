@@ -30,4 +30,15 @@ What becomes easier or more difficult to do because of this change?
 
 - [0001 - Security Hardening, Multi-User IAM, and Ingestion Boundaries](./0001-security-hardening-and-multi-user-iam.md)
 - [0002 - Subscription Tier Management and Multi-Tenancy Architecture](./0002-subscription-tier-management-and-multi-tenancy.md)
+- [0003 - Optimizer Persistence and Parameter Provenance](./0003-optimizer-persistence-and-parameter-provenance.md)
+- [0004 - Backtest System Hardening — Industry Standards Compliance](./0004-backtest-system-hardening-industry-standards.md)
+- [0005 - Dynamic Inflation Fetching and Macroeconomic Deflation](./0005-dynamic-inflation-fetching-and-cpi-deflation.md)
+- [0006 - Backtest Data Hygiene and Execution Integrity](./0006-backtest-data-hygiene-and-execution-integrity.md)
+- [0007 - Dynamic Statistical Bad Tick Filter](./0007-dynamic-statistical-bad-tick-filter.md)
+- [0008 - Corporate Action Execution and Settlement Integrity](./0008-corporate-action-execution-and-settlement-integrity.md)
+- [0009 - TEFAS Forward Pricing and Stop-Loss Gap Slippage](./0009-tefas-forward-pricing-and-stop-loss-gap-slippage.md)
+- [0010 - Cash Overlay Attribution and Dynamic Sweep Indexing](./0010-cash-overlay-attribution-and-dynamic-sweep-indexing.md)
+- [0011 - Frontend Performance Attribution and Auditability](./0011-frontend-performance-attribution-and-auditability.md)
+- [0012 - Dynamic Universe Selection, Metadata-Driven Taxonomy, and Hierarchical Risk Parity (HRP)](./0012-dynamic-universe-selection-and-portfolio-weight-optimization.md)
+
 

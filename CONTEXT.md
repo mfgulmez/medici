@@ -52,6 +52,34 @@ This document defines the shared vocabulary for the Medici project. Agents and d
 | **Fund Share Split** | Corporate action where a TEFAS fund divides unit NAV (e.g. 10,000:1) and multiplies share count, requiring historical price adjustment or position multiplier handling. |
 | **Discrete Lot Sizing** | Enforcement of whole integer share execution (1 lot = 1 share) for BIST equities, eliminating unrealistic fractional equity orders in backtesting. |
 | **Dust Order Sweep** | Minimum order threshold (e.g. min 50 TL / 0.1% portfolio value) filtering out negligible micro-rebalancing transactions and execution noise. |
+| **Ex-Date Order Purge** | Automatic cancellation of open unexecuted limit and stop orders upon an asset reaching its ex-corporate action date to prevent inadvertent fills at pre-split prices. |
+| **Valör Cash Immutability** | Institutional clearing principle where settled cash receivables locked at trade date $T$ remain strictly immutable regardless of corporate actions occurring prior to $T+N$ value date. |
+| **Inventory Lot Subdivision** | Proportional scaling of individual FIFO cost basis lots ($Q \times F, P / F$) across ex-split boundaries ensuring total invested capital invariance. |
+| **Forward NAV Execution (İleri Fiyatlama)** | Simulation of mutual fund order executions at the next published NAV cycle ($T+1$) rather than synthetic intraday barrier fills, realistically modeling overnight gap risk and redemption delays. |
+| **Stop-Loss Gap Slippage** | The difference between a triggered stop-loss price threshold and the actual next-cycle execution NAV resulting from overnight market movements. |
+| **Cash Overlay Attribution** | Formal performance decomposition separating pure algorithmic trading alpha from passive overnight money market cash sweep accrual. |
+| **Dynamic Cash Sweep Indexing** | Variable overnight interest accrual indexed dynamically against historical TCMB policy/repo time-series rather than flat static annual rates. |
+| **Tax Drag (Vergi Yükü)** | The percentage reduction in gross investment returns attributable to capital gains withholding tax (Stopaj): $(\text{Stopaj} / \text{Gross Profit}) \times 100\%$. |
+| **Pure Signal Alpha (Strateji Alfası)** | Algorithmic trading strategy returns derived solely from market timing, selection, and trade P&L, strictly excluding uninvested cash repo accruals. |
+| **Valör Timeline Tagging** | Explicit presentation of trade clearing lags ($T+0$ to $T+3$) identifying the exact accounting value date when cash receivables become available for reinvestment. |
+| **Hysteresis Buffer (Tampon Bölge)** | Banding mechanism in dynamic universe selection (e.g. $K+B$ rank retention) preventing portfolio churning and friction costs caused by marginal rank fluctuations. |
+| **Universe Screener (Evren Eleme Motoru)** | Point-in-time ranking engine (`src/backtest/universe_screener.py`) filtering candidate asset pools on rolling statistical metrics without look-ahead bias. |
+| **Hierarchical Risk Parity (HRP)** | Tree-clustering portfolio weight allocation algorithm (López de Prado) grouping correlated assets and allocating inverse cluster variance without matrix inversion singularity. |
+| **Valör-Synchronized Order Queue** | Execution pipeline in `MockOEMS` queuing rotation buy orders until preceding sell trade receivables settle on their designated accounting value dates. |
+| **Cash Earmarking (Takas Nakit Tahsisi)** | Forward allocation reserving anticipated clearing receivables for designated rebalance buy orders on future settlement dates. |
+| **Ledoit-Wolf Covariance Shrinkage** | Regularization technique pulling sample covariance towards a structured target to eliminate ill-conditioned and singular covariance matrices in portfolio optimization. |
+| **Capped HRP (Ağırlık Kısıtlı HRP)** | Iterative weight truncation and proportional redistribution algorithm enforcing regulatory (SPK) maximum single-asset bounds ($\le 25\%$) on Hierarchical Risk Parity portfolios. |
+| **Alpha Starvation (Alfa Boğulması)** | A failure mode in signal engines where un-expired stale signals permanently occupy active state slots, blocking 100% of subsequent alpha evaluations. |
+| **Point-in-Time Signal TTL** | Explicit bar-dated expiration boundary ($t - t_{\text{created}} \le \text{TTL}$) purging aged signals relative to simulation date without look-ahead bias. |
+| **Execution Fill Parity** | The architectural equivalence principle requiring simulated order execution (`MockOEMS`) to trigger identical downstream state transitions (e.g. signal deactivation) as live order management (`PortfolioTracker`). |
+| **Confluence Horizon Extension** | The practice of extending the active validity window ($t_{\text{confluence}} + \text{TTL}$) when a new reinforcing technical indicator triggers in the same directional thesis. |
+| **Order-Signal State Binding** | The lifecycle coupling where an active signal transitions to `ROUTED` upon order placement and `CONSUMED` upon execution fill, preventing duplicate order placement. |
+| **Target Weight Consumption** | Execution policy where a partial order fill fulfilling available capital/risk caps marks the triggering signal as consumed, delegating residual sizing to future rebalance cycles. |
+| **Ephemeral Simulation Scope** | Memory isolation architecture where optimization iterations execute inside transient in-memory storage containers that are garbage collected upon completion. |
+| **Generational Signal Pruning** | Periodic in-memory garbage collection discarding non-active signals older than the maximum lookback evaluation window to maintain $O(1)$ memory consumption. |
+
+
+
 
 ## Module Boundaries
 
