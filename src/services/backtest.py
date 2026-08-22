@@ -12,6 +12,7 @@ from src.backtest.models import (
     BENCHMARK_FUNDS,
     BacktestConfig,
     BacktestRequest,
+    OptimizationRequest,
     OptimizeRequest,
 )
 from src.backtest.monte_carlo import MonteCarloValidator
@@ -27,6 +28,7 @@ from src.signals.engine import SignalEngine
 from src.signals.rules import StrategyRules
 
 logger = logging.getLogger(__name__)
+
 
 
 def _sanitize_json_floats(obj: typing.Any) -> typing.Any:
@@ -225,6 +227,7 @@ class BacktestService:
                             else None,
                             "asset_code": t.asset_code,
                             "action": t.action,
+                            "reason": getattr(t, "reason", None),
                             "quantity": float(t.quantity),
                             "execution_price": float(t.execution_price),
                             "commission": float(t.commission),
@@ -242,6 +245,13 @@ class BacktestService:
                 "message": "Backtest completed.",
                 "result_id": saved_result_id,
                 "return_pct": result.total_return_pct,
+                # Performance Attribution (Ticket 11 / ADR 0010 / ADR 0011)
+                "pure_trading_return_pct": result.pure_trading_return_pct,
+                "cash_yield_return_pct": result.cash_yield_return_pct,
+                "pure_trading_sharpe": result.pure_trading_sharpe,
+                "total_stopaj_paid": float(result.total_stopaj_paid),
+                "total_commissions_paid": float(result.total_commissions_paid),
+                "tax_drag_pct": result.tax_drag_pct,
                 "max_dd_pct": result.max_drawdown_pct,
                 "sharpe_ratio": result.sharpe_ratio,
                 "sortino_ratio": result.sortino_ratio
@@ -359,14 +369,29 @@ class BacktestService:
                 ),
             }
 
-            res = optimizer.optimize(
-                funds=req.funds_to_trade,
-                param_grid=param_grid,
-                method=req.method,
-                objective=req.objective,
-                max_evals=req.max_evals,
-                top_n=req.top_n,
-            )
+            if getattr(req, "optimization_type", "strategy_params") == "portfolio_weights":
+                res = optimizer.optimize_portfolio_weights(
+                    OptimizationRequest(
+                        funds_to_trade=req.funds_to_trade,
+                        start_date=start,
+                        end_date=end,
+                        initial_capital=req.initial_capital,
+                        optimization_type="portfolio_weights",
+                        method=req.method,
+                        objective=req.objective,
+                        max_evals=req.max_evals,
+                        max_asset_weight=getattr(req, "max_asset_weight", 0.25),
+                    )
+                )
+            else:
+                res = optimizer.optimize(
+                    funds=req.funds_to_trade,
+                    param_grid=param_grid,
+                    method=req.method,
+                    objective=req.objective,
+                    max_evals=req.max_evals,
+                    top_n=req.top_n,
+                )
 
             # Auto-save optimization study to persistent JSON store
             saved_study_id = None
@@ -400,7 +425,9 @@ class BacktestService:
                 "p_value": res.p_value,
                 "is_statistically_significant": res.is_statistically_significant,
                 "stability_score": res.stability_score,
+                "optimal_weights": res.optimal_weights,
             }
+
 
         except Exception as e:
             logger.error(f"Optimize Failed: {e}")

@@ -120,6 +120,8 @@ class BacktestEngine:
         self.events: queue.Queue[Any] = queue.Queue()
         self._current_funds: list[str] = []
         self._last_accrual_date: date | None = None
+        self.peak_prices: dict[str, Decimal] = {}
+        self._total_cash_interest_earned: Decimal = Decimal("0")
 
     def run(self, funds_to_trade: list[str]) -> BacktestResult:
         """Run the full backtest simulation."""
@@ -242,25 +244,18 @@ class BacktestEngine:
             self.oems.process_settlements(current_date)
             self.oems.process_pending_orders()
 
-            # Process corporate actions (fund/stock share splits) on effective date
+            # Process corporate actions (fund/stock share splits) on effective date (ADR 0008 / Ticket 01)
             from src.backtest.data_loader import KNOWN_FUND_SPLITS
             for h in list(self.tracker.get_holdings()):
                 code = h.asset_code.split(":")[1] if ":" in h.asset_code else h.asset_code
                 if code in KNOWN_FUND_SPLITS:
                     for split_date, factor in KNOWN_FUND_SPLITS[code]:
                         if current_date == split_date:
-                            old_qty = h.quantity
-                            old_cb = h.cost_basis
-                            h.quantity = (h.quantity * factor).quantize(Decimal("0.000001"))
-                            h.cost_basis = (h.cost_basis / factor).quantize(Decimal("0.000001"))
-                            self.mock_storage.save_holding(h)
-                            logger.info(
-                                f"[BacktestEngine] Executed Corporate Action Split on {h.asset_code} "
-                                f"({factor}:1): qty {old_qty} -> {h.quantity}, cost_basis {old_cb} -> {h.cost_basis}"
-                            )
+                            self.tracker.apply_split(code, factor)
+                            self.oems.purge_orders_for_asset(code)
 
             if getattr(
-                self.config, "accrue_cash_yield", True
+                self.config, "accrue_cash_yield", False
             ) and self.tracker.cash_balance > Decimal("0"):
                 days_elapsed = (
                     (current_date - self._last_accrual_date).days
@@ -277,6 +272,7 @@ class BacktestEngine:
                 ) - Decimal("1.0")
                 interest_earned = self.tracker.cash_balance * daily_factor
                 self.tracker.cash_balance += interest_earned
+                self._total_cash_interest_earned += interest_earned
             elif getattr(
                 self.config, "allow_margin", False
             ) and self.tracker.cash_balance < Decimal("0"):
@@ -294,6 +290,32 @@ class BacktestEngine:
                 )
                 self.tracker.cash_balance -= interest_charged
             self._last_accrual_date = current_date
+
+            # Evaluate Adaptive Stop-Loss Guardrails (ADR 0009 / Ticket 03)
+            if self.risk_manager:
+                for h in list(self.tracker.get_holdings()):
+                    p = self.market.get_latest_price(h.asset_code)
+                    if p > Decimal("0"):
+                        prev_peak = self.peak_prices.get(h.asset_code, h.cost_basis)
+                        current_peak = max(prev_peak, p)
+                        self.peak_prices[h.asset_code] = current_peak
+
+                        stop_res = self.risk_manager.evaluate_exit_guardrails(
+                            h.asset_code, p, h.cost_basis, current_peak
+                        )
+                        if stop_res.should_exit and h.quantity > Decimal("0"):
+                            logger.info(
+                                f"[RiskManager] Triggered {stop_res.exit_type} exit on {h.asset_code} "
+                                f"@ {p:.4f} (Drawdown: {stop_res.current_loss_pct:.2f}%)"
+                            )
+                            self.oems.execute_trade(
+                                asset_code=h.asset_code,
+                                asset_type=h.asset_type,
+                                action=TradeAction.SELL,
+                                quantity=h.quantity,
+                            )
+                            if h.asset_code in self.peak_prices:
+                                del self.peak_prices[h.asset_code]
 
             self._update_regime(current_date, self._current_funds)
 
@@ -319,7 +341,9 @@ class BacktestEngine:
                     )
                     contexts.append(ctx)
 
-            new_signals = self.signal_engine.evaluate(contexts)
+            new_signals = self.signal_engine.evaluate(
+                contexts, as_of_date=current_date
+            )
             if new_signals:
                 summary = self.valuator.get_portfolio_summary()
                 try:
@@ -705,6 +729,17 @@ class BacktestEngine:
         except Exception:
             dataset_hash = None
 
+        # Performance Attribution (Ticket 04 / ADR 0010)
+        total_cash_interest = float(getattr(self, "_total_cash_interest_earned", Decimal("0")))
+        trade_records = getattr(self.oems, "trade_records", [])
+        attr = PerformanceMetrics.performance_attribution(
+            initial_capital=float(self.config.initial_capital),
+            final_value=float(final_value),
+            trades=trade_records,
+            daily_snapshots=self.snapshots,
+            total_cash_interest=total_cash_interest,
+        )
+
         return BacktestResult(
             config=self.config,
             final_value=final_value,
@@ -740,6 +775,13 @@ class BacktestEngine:
             benchmark_metrics=benchmark_metrics,
             benchmark_curves=benchmark_curves,
             trade_log=getattr(self.oems, "trade_records", []),
+            # Performance Attribution Decomposition (Ticket 04 / ADR 0010)
+            pure_trading_return_pct=attr["pure_trading_return_pct"],
+            cash_yield_return_pct=attr["cash_yield_return_pct"],
+            pure_trading_sharpe=float(sharpe) if not self.config.accrue_cash_yield else None,
+            total_stopaj_paid=Decimal(str(round(attr["total_stopaj_paid"], 2))),
+            total_commissions_paid=Decimal(str(round(attr["total_commissions_paid"], 2))),
+            tax_drag_pct=attr["tax_drag_pct"],
             # Faz 2 analytics
             rolling_sharpe=rolling_sharpe_list,
             rolling_drawdown=rolling_dd_list,

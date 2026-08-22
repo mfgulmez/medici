@@ -82,8 +82,8 @@ class BacktestConfig(BaseModel):
     allow_margin: bool = False
     margin_interest_rate: float = 0.60  # 60% annual margin interest
 
-    # Cash Yield / PPF Accrual integration (40% annual net PPF return by default)
-    accrue_cash_yield: bool = True
+    # Cash Yield / PPF Accrual integration (Defaults to False for pure alpha evaluation, ADR 0010)
+    accrue_cash_yield: bool = False
     cash_yield_annual_rate: float = Field(default_factory=get_default_cash_yield_rate)
 
     # Inflation rate for Real Return calculations (e.g. 0.50 = 50% annual inflation)
@@ -98,6 +98,14 @@ class BacktestConfig(BaseModel):
     dip_buy_atr_multiplier: float | None = None
     profit_take_atr_multiplier: float | None = None
     source_optimization_id: str | None = None
+
+    # Dynamic universe screening & periodic rotation
+    enable_universe_rotation: bool = False
+    rotation_frequency: str = "monthly"  # "monthly" | "quarterly"
+    rotation_metric: str = "sharpe"  # "sharpe" | "momentum" | "inverse_vol"
+    rotation_top_k: int = 5
+    candidate_pool: list[str] = Field(default_factory=list)
+
 
     @field_validator(
         "risk_free_rate",
@@ -186,6 +194,16 @@ class BacktestResult(BaseModel):
     # Trade details
     trade_log: list[TradeRecord] = Field(default_factory=list)
 
+    # Performance Attribution Decomposition (Ticket 04 / ADR 0010)
+    pure_trading_return_pct: float | None = None
+    cash_yield_return_pct: float | None = None
+    pure_trading_sharpe: float | None = None
+    total_stopaj_paid: Decimal = Decimal("0")
+    total_commissions_paid: Decimal = Decimal("0")
+    tax_drag_pct: float = 0.0
+    pure_trading_nav_series: list[float] = Field(default_factory=list)
+    total_swept_nav_series: list[float] = Field(default_factory=list)
+
     # Time-series rolling metrics & advanced analytics (Faz 2)
     rolling_sharpe: list[float] = Field(default_factory=list)
     rolling_drawdown: list[float] = Field(default_factory=list)
@@ -239,7 +257,7 @@ class OptimizationResult(BaseModel):
     best_params: dict[str, Any]
     best_score: float
     objective: str  # sharpe, sortino, calmar, return
-    method: str  # grid, walk_forward, random_search
+    method: str  # grid, walk_forward, random_search, hrp
     total_combinations_tested: int
     execution_time_seconds: float
     all_results: list[dict[str, Any]] = Field(default_factory=list)
@@ -248,6 +266,8 @@ class OptimizationResult(BaseModel):
     p_value: float | None = None
     is_statistically_significant: bool | None = None
     top_candidates: list[dict[str, Any]] = Field(default_factory=list)
+    optimal_weights: dict[str, float] | None = None
+
 
 
 class StabilityReport(BaseModel):
@@ -300,6 +320,12 @@ class BacktestRequest(BaseModel):
     profit_take_atr_multiplier: float | None = None
     source_optimization_id: str | None = None
     label: str | None = None
+    enable_universe_rotation: bool = False
+    rotation_frequency: str = "monthly"
+    rotation_metric: str = "sharpe"
+    rotation_top_k: int = 5
+    candidate_pool: list[str] = Field(default_factory=list)
+
 
     @model_validator(mode="after")
     def check_dates(self) -> typing.Any:
@@ -357,15 +383,30 @@ class BacktestRequest(BaseModel):
             return get_default_risk_free_rate()
 
 
+class OptimizationRequest(BaseModel):
+    funds_to_trade: list[str]
+    start_date: Any
+    end_date: Any
+    initial_capital: float = 100000.0
+    optimization_type: str = "portfolio_weights"  # "portfolio_weights" | "strategy_params" | "joint"
+    method: str = "hrp"  # "hrp" | "random_search" | "grid"
+    objective: str = "sharpe"
+    max_evals: int = 30
+    max_asset_weight: float = 0.25
+    optimal_weights: dict[str, float] | None = None
+
+
 class OptimizeRequest(BaseModel):
     start_date: str
     end_date: str
     initial_capital: float = 100000.0
     funds_to_trade: list[str]
+    optimization_type: str = "strategy_params"
     method: str = "random_search"
     objective: str = "sharpe"
     max_evals: int = 30
     top_n: int = 5
+    max_asset_weight: float = 0.25
     rsi_oversold_range: list[int] = [20, 25, 30, 35]
     dip_buy_atr_range: list[float] = [1.5, 2.0, 2.5, 3.0]
     profit_take_atr_range: list[float] = [2.5, 3.0, 3.5, 4.0]
@@ -375,6 +416,7 @@ class OptimizeRequest(BaseModel):
     use_dynamic_inflation: bool = True
     risk_free_rate: float = Field(default_factory=get_default_risk_free_rate)
     label: str | None = None
+
 
     @model_validator(mode="after")
     def check_dates(self) -> typing.Any:

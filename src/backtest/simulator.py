@@ -21,7 +21,11 @@ from src.core.taxonomy import TaxonomyRegistry
 class MockStorage(StoragePort):
     def __init__(self) -> None:
         self.holdings: list[Any] = []
+        self._holdings_by_code: dict[str, Any] = {}
         self.signals: list[Any] = []
+        self._signals_by_id: dict[str, Any] = {}
+        self._active_signals: dict[str, Any] = {}
+        self._latest_signal_dates: dict[tuple[str, str], datetime] = {}
         self.pending_trades: list[Any] = []
         self.pending_settlements: list[dict[str, Any]] = []
         self.cash_balance: Decimal = Decimal("0")
@@ -30,26 +34,27 @@ class MockStorage(StoragePort):
         return self.holdings
 
     def save_holding(self, holding: Any) -> None:
-        for h in self.holdings:
-            if h.asset_code == holding.asset_code:
-                h.quantity = holding.quantity
-                if hasattr(holding, "cost_basis"):
-                    h.cost_basis = holding.cost_basis
-                if hasattr(holding, "asset_type"):
-                    h.asset_type = holding.asset_type
-                if hasattr(holding, "purchase_date"):
-                    h.purchase_date = holding.purchase_date
-                return
+        code = getattr(holding, "asset_code", None)
+        if code and code in self._holdings_by_code:
+            h = self._holdings_by_code[code]
+            h.quantity = holding.quantity
+            if hasattr(holding, "cost_basis"):
+                h.cost_basis = holding.cost_basis
+            if hasattr(holding, "asset_type"):
+                h.asset_type = holding.asset_type
+            if hasattr(holding, "purchase_date"):
+                h.purchase_date = holding.purchase_date
+            return
         self.holdings.append(holding)
+        if code:
+            self._holdings_by_code[code] = holding
 
     def delete_holding(self, asset_code: str) -> None:
         self.holdings = [h for h in self.holdings if h.asset_code != asset_code]
+        self._holdings_by_code.pop(asset_code, None)
 
     def get_holding(self, asset_code: str) -> Any | None:
-        for h in self.holdings:
-            if h.asset_code == asset_code:
-                return h
-        return None
+        return self._holdings_by_code.get(asset_code)
 
     def get_cash_balance(self) -> Decimal:
         return self.cash_balance
@@ -58,22 +63,61 @@ class MockStorage(StoragePort):
         self.cash_balance = value
 
     def save_signal(self, signal: Any) -> None:
-        self.signals.append(signal)
+        sig_id = getattr(signal, "id", None)
+        if sig_id and sig_id in self._signals_by_id:
+            # Update existing signal
+            self._signals_by_id[sig_id] = signal
+            if getattr(signal, "is_active", True):
+                self._active_signals[sig_id] = signal
+            else:
+                self._active_signals.pop(sig_id, None)
+        else:
+            self.signals.append(signal)
+            if sig_id:
+                self._signals_by_id[sig_id] = signal
+                if getattr(signal, "is_active", True):
+                    self._active_signals[sig_id] = signal
+
+        # Track latest date per (asset_code, action)
+        asset_code = getattr(signal, "asset_code", None)
+        action = getattr(signal, "action", None)
+        created_at = getattr(signal, "created_at", None)
+        if asset_code and action and created_at:
+            action_str = action.value if hasattr(action, "value") else str(action)
+            if isinstance(created_at, str):
+                dt = datetime.fromisoformat(created_at)
+            else:
+                dt = created_at
+            key = (asset_code, action_str)
+            prev_dt = self._latest_signal_dates.get(key)
+            if prev_dt is None or dt > prev_dt:
+                self._latest_signal_dates[key] = dt
 
     def get_latest_signal_date(self, asset_code: str, action: Any) -> datetime | None:
+        action_str = action.value if hasattr(action, "value") else str(action)
+        key = (asset_code, action_str)
+        if key in self._latest_signal_dates:
+            return self._latest_signal_dates[key]
         if not self.signals:
             return None
         relevant = [
-            s for s in self.signals if s.asset_code == asset_code and s.action == action
+            s
+            for s in self.signals
+            if getattr(s, "asset_code", None) == asset_code
+            and (
+                (s.action.value if hasattr(s.action, "value") else str(s.action))
+                == action_str
+            )
         ]
         if not relevant:
             return None
         max_date = max(s.created_at for s in relevant)
         if isinstance(max_date, str):
-            return datetime.fromisoformat(max_date)
-        from typing import cast
-
-        return cast(datetime, max_date)
+            dt = datetime.fromisoformat(max_date)
+        else:
+            dt = max_date
+        self._latest_signal_dates[key] = dt
+        return dt
 
     def get_pending_cash(self) -> Decimal:
         total = Decimal("0")
@@ -120,10 +164,14 @@ class MockStorage(StoragePort):
 
     def get_signals(self, active_only: bool = True) -> list[Any]:
         if active_only:
+            if self._active_signals:
+                return list(self._active_signals.values())
             return [s for s in self.signals if getattr(s, "is_active", True)]
         return self.signals
 
     def get_signal(self, signal_id: str) -> Any | None:
+        if signal_id in self._signals_by_id:
+            return self._signals_by_id[signal_id]
         for s in self.signals:
             if getattr(s, "id", None) == signal_id:
                 return s
@@ -131,12 +179,17 @@ class MockStorage(StoragePort):
 
     def delete_signal(self, signal_id: str) -> None:
         self.signals = [s for s in self.signals if getattr(s, "id", None) != signal_id]
+        self._signals_by_id.pop(signal_id, None)
+        self._active_signals.pop(signal_id, None)
 
     def deactivate_signals_for_asset(self, asset_code: str) -> None:
-        for s in self.signals:
+        for s in list(self._active_signals.values()):
             if getattr(s, "asset_code", None) == asset_code:
                 if hasattr(s, "is_active"):
                     s.is_active = False
+                sig_id = getattr(s, "id", None)
+                if sig_id:
+                    self._active_signals.pop(sig_id, None)
 
     def save_portfolio_snapshot(self, snapshot: Any) -> None:
         pass
@@ -272,9 +325,12 @@ class MockMarketService(MarketDataService, MarketDataPort):
         self.gold = None
         self.ipo = None
         self.bist = None
+        self._price_history_cache: dict[tuple[str, int], list[PricePoint]] = {}
 
     def set_date(self, new_date: date) -> None:
-        self.current_date = new_date
+        if new_date != self.current_date:
+            self.current_date = new_date
+            self._price_history_cache.clear()
 
     def get_latest_price(self, asset_code: str) -> Decimal:
         price = self.data_loader.get_price(asset_code, self.current_date)
@@ -307,19 +363,26 @@ class MockMarketService(MarketDataService, MarketDataPort):
         return {}
 
     def get_price_history(self, asset_code: str, limit: int = 30) -> list[PricePoint]:
+        cache_key = (asset_code, limit)
+        if cache_key in self._price_history_cache:
+            return self._price_history_cache[cache_key]
+
         history: list[PricePoint] = []
         # Go backwards from current_date up to limit days
+        get_adjusted = getattr(self.data_loader, "get_adjusted_price", None)
+        curr_d = self.current_date
         for i in range(limit - 1, -1, -1):
-            d = self.current_date - timedelta(days=i)
+            d = curr_d - timedelta(days=i)
             # Explicit look-ahead guard: never return data after current_date
-            if d > self.current_date:
+            if d > curr_d:
                 continue
-            if hasattr(self.data_loader, "get_adjusted_price"):
-                p = self.data_loader.get_adjusted_price(asset_code, d, relative_to=self.current_date)
+            if get_adjusted is not None:
+                p = get_adjusted(asset_code, d, relative_to=curr_d)
             else:
                 p = self.data_loader.get_price(asset_code, d)
             if p is not None:
                 history.append(PricePoint(date=d, price=p, high=p, low=p))
+        self._price_history_cache[cache_key] = history
         return history
 
     def get_fund_history(
@@ -397,6 +460,53 @@ class MockOEMS:
         self.pending_settlements: list[dict[typing.Any, typing.Any]] = []
         # Pending orders for limit/stop execution
         self.pending_orders: list[dict[typing.Any, typing.Any]] = []
+
+    MAX_SETTLEMENT_BUSINESS_DAYS = 5
+
+    def purge_orders_for_asset(self, asset_code: str) -> int:
+        """Purge all pending unexecuted limit/stop orders for an asset on its ex-split date (ADR 0008)."""
+        initial_len = len(self.pending_orders)
+        self.pending_orders = [
+            order for order in self.pending_orders if order["asset_code"] != asset_code
+        ]
+        purged = initial_len - len(self.pending_orders)
+        if purged > 0:
+            logger.info(
+                f"[CORPORATE_ACTION] Ex-Date Order Purge: Cancelled {purged} pending orders for {asset_code}"
+            )
+        return purged
+
+    def calculate_settlement_date(
+        self,
+        trade_date: date,
+        asset_code: str,
+        asset_type: AssetType | None = None,
+    ) -> date:
+        """
+        Calculates settlement date based on asset taxonomy and strictly bounds it
+        to prevent calendar overflow anomalies (ADR 0008 / Ticket 02).
+        """
+        actual_type = _classify_asset(asset_code, asset_type)
+        taxonomy = TaxonomyRegistry.get_taxonomy(actual_type, asset_code)
+        valor_days = taxonomy.valor_sell_days
+
+        if valor_days <= 0:
+            return trade_date
+
+        settlement_date = _add_business_days(trade_date, valor_days)
+
+        # Sanity Bounds Check: Max 5 business days forward
+        max_allowed_date = _add_business_days(
+            trade_date, self.MAX_SETTLEMENT_BUSINESS_DAYS
+        )
+        if settlement_date > max_allowed_date or settlement_date < trade_date:
+            logger.error(
+                f"[SETTLEMENT_ERROR] Anomaly detected for {asset_code} on {trade_date}: "
+                f"Computed {settlement_date}, clamping to max {max_allowed_date}"
+            )
+            settlement_date = max_allowed_date
+
+        return settlement_date
 
     def process_settlements(self, current_date: date) -> None:
         """Credit cash from settled trades."""
@@ -689,14 +799,10 @@ class MockOEMS:
                 # --- Valör (Settlement Delay) ---
                 settlement_date = self.market.current_date
                 if self.simulate_valor:
-                    taxonomy = TaxonomyRegistry.get_taxonomy(
-                        actual_asset_type, asset_code
+                    settlement_date = self.calculate_settlement_date(
+                        self.market.current_date, asset_code, actual_asset_type
                     )
-                    valor_days = taxonomy.valor_sell_days
-                    if valor_days > 0:
-                        settlement_date = _add_business_days(
-                            self.market.current_date, valor_days
-                        )
+                    if settlement_date > self.market.current_date:
                         self.pending_settlements.append(
                             {
                                 "settlement_date": settlement_date,
@@ -708,7 +814,7 @@ class MockOEMS:
                         logger.debug(
                             f"[BACKTEST] SELL {sell_qty} {asset_code} @ {exec_price} "
                             f"(comm={comm}, stopaj={stopaj_amount}, "
-                            f"settlement T+{valor_days} on {settlement_date})"
+                            f"settlement on {settlement_date})"
                         )
                     else:
                         # T+0 settlement: immediate cash credit
@@ -760,6 +866,14 @@ class MockOEMS:
                         pnl=net_pnl,
                         pnl_pct=pnl_pct,
                     )
+                )
+
+        if trade in self.executed_trades:
+            try:
+                self.tracker._storage.deactivate_signals_for_asset(asset_code)
+            except Exception as _e_deact:
+                logger.debug(
+                    f"[BACKTEST] Deactivate signals failed for {asset_code}: {_e_deact}"
                 )
 
         return trade

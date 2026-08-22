@@ -172,7 +172,9 @@ class PerformanceMetrics:
         daily_alpha = np.mean(y) - beta * np.mean(x)
         annual_alpha = daily_alpha * periods
 
-        correlation = np.corrcoef(x, y)[0, 1]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            corr_mat = np.corrcoef(x, y)
+            correlation = corr_mat[0, 1] if corr_mat.shape == (2, 2) else np.nan
         r_squared = correlation**2 if not np.isnan(correlation) else 0.0
 
         return {
@@ -596,4 +598,51 @@ class PerformanceMetrics:
                 equity_curve
             ).tolist(),
             "return_distribution": PerformanceMetrics.return_distribution(returns),
+        }
+
+    @staticmethod
+    def performance_attribution(
+        initial_capital: float,
+        final_value: float,
+        trades: list[Any],
+        daily_snapshots: list[Any],
+        total_cash_interest: float = 0.0,
+    ) -> dict[str, Any]:
+        """
+        Decomposes total portfolio return into:
+        1. Pure Trading Return (Realized P&L + Unrealized MTM gains)
+        2. Cash Yield Return (Overnight sweep interest)
+        3. Tax Drag (Stopaj withholding tax vs gross trading profit)
+        (ADR 0010 / Ticket 04)
+        """
+        total_realized_pnl = sum(
+            float(getattr(t, "pnl", 0) or 0)
+            for t in trades
+            if getattr(t, "action", "") == "SELL" or getattr(t, "action", "") == "TradeAction.SELL"
+        )
+        total_stopaj = sum(float(getattr(t, "stopaj", 0) or 0) for t in trades)
+        total_commission = sum(float(getattr(t, "commission", 0) or 0) for t in trades)
+
+        gross_profit = total_realized_pnl + total_stopaj + total_commission
+        tax_drag_pct = (
+            (total_stopaj / gross_profit * 100.0) if gross_profit > 0 else 0.0
+        )
+
+        pure_trading_return_pct = (
+            ((final_value - initial_capital - total_cash_interest) / initial_capital * 100.0)
+            if initial_capital > 0
+            else 0.0
+        )
+        cash_yield_return_pct = (
+            (total_cash_interest / initial_capital * 100.0)
+            if initial_capital > 0
+            else 0.0
+        )
+
+        return {
+            "pure_trading_return_pct": pure_trading_return_pct,
+            "cash_yield_return_pct": cash_yield_return_pct,
+            "total_stopaj_paid": total_stopaj,
+            "total_commissions_paid": total_commission,
+            "tax_drag_pct": tax_drag_pct,
         }

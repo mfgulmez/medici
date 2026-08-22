@@ -145,6 +145,8 @@ class BacktestResultStore:
             "initial_capital": safe_float(result.config.initial_capital),
             "final_value": safe_float(result.final_value),
             "total_return_pct": safe_float(result.total_return_pct),
+            "pure_trading_return_pct": safe_float(result.pure_trading_return_pct),
+            "cash_yield_return_pct": safe_float(result.cash_yield_return_pct),
             "sharpe_ratio": safe_float(result.sharpe_ratio),
             "sortino_ratio": safe_float(result.sortino_ratio),
             "max_drawdown_pct": safe_float(result.max_drawdown_pct),
