@@ -49,23 +49,36 @@ export function OptimizerResults({ optResult, onApplyOptParams }) {
           <thead className="text-xs text-[var(--color-text-secondary)] uppercase bg-black/20">
             <tr>
               <th className="px-4 py-2">Sıra</th>
-              <th className="px-4 py-2">RSI / Dip ATR / Kar Al ATR</th>
+              <th className="px-4 py-2">Strateji Parametreleri</th>
               <th className="px-4 py-2">Getiri</th>
-              <th className="px-4 py-2">Sharpe</th>
+              <th className="px-4 py-2">Hedef Skor ({optResult.objective || 'Sharpe'})</th>
               <th className="px-4 py-2">Maks DD</th>
+              <th className="px-4 py-2">İşlem Sayısı</th>
               <th className="px-4 py-2">İşlem</th>
             </tr>
           </thead>
           <tbody>
             {optResult.top_candidates?.map((cand, idx) => {
               const p = cand.params || {};
+              const scoreVal = cand.score !== undefined ? cand.score : (cand.sharpe_ratio ?? cand.sharpe ?? 0);
+              const returnVal = cand.return_pct ?? 0;
+              const maxDdVal = cand.max_drawdown_pct ?? cand.max_dd_pct ?? 0;
+              const tradesVal = cand.total_trades ?? cand.total_trades_executed ?? cand.trades_count ?? '-';
               return (
                 <tr key={idx} className="border-b border-white/5 hover:bg-white/5">
                   <td className="px-4 py-2 font-bold text-[var(--color-success)]">#{idx + 1}</td>
-                  <td className="px-4 py-2 text-white">{p.rsi_oversold || 25} / {p.dip_buy_atr_multiplier || 2.0}x / {p.profit_take_atr_multiplier || 3.0}x</td>
-                  <td className="px-4 py-2 text-[var(--color-success)] font-bold">%{(cand.return_pct || 0).toFixed(1)}</td>
-                  <td className="px-4 py-2 text-[var(--color-primary)] font-bold">{(cand.sharpe_ratio || cand.sharpe || 0).toFixed(2)}</td>
-                  <td className="px-4 py-2 text-[var(--color-danger)]">%{(cand.max_drawdown_pct || cand.max_dd_pct || 0).toFixed(1)}</td>
+                  <td className="px-4 py-2 text-white">
+                    <div className="flex flex-col text-xs font-mono">
+                      <span>RSI: {p.rsi_oversold ?? 30} | Dip: {p.dip_buy_atr_multiplier ?? 2.0}x | Kar: {p.profit_take_atr_multiplier ?? 3.0}x</span>
+                      <span className="text-gray-400 text-[11px]">
+                        Kar Oranı: %{((p.profit_take_ratio ?? 0.50) * 100).toFixed(0)} | Bekleme: {p.cooldown_days ?? 3}g | Trend: {p.enable_trend_filter !== false ? 'Açık' : 'Kapalı'}
+                      </span>
+                    </div>
+                  </td>
+                  <td className="px-4 py-2 text-[var(--color-success)] font-bold">%{returnVal.toFixed(1)}</td>
+                  <td className="px-4 py-2 text-[var(--color-primary)] font-bold">{Number(scoreVal).toFixed(2)}</td>
+                  <td className="px-4 py-2 text-[var(--color-danger)]">%{maxDdVal.toFixed(1)}</td>
+                  <td className="px-4 py-2 text-gray-300 font-mono">{tradesVal}</td>
                   <td className="px-4 py-2">
                     <Button
                       size="sm"

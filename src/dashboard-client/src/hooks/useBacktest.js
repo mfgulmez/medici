@@ -75,6 +75,19 @@ export function useDeleteBacktest() {
   });
 }
 
+export function useRenameBacktest() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ resultId, label }) => api.patch(`/backtest/result/${resultId}/rename`, { label }),
+    onSuccess: (data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['backtest-history'] });
+      if (variables?.resultId) {
+        queryClient.invalidateQueries({ queryKey: ['backtest-result', variables.resultId] });
+      }
+    },
+  });
+}
+
 export function useDeleteOptimizer() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -84,6 +97,20 @@ export function useDeleteOptimizer() {
     },
   });
 }
+
+export function useRenameOptimizer() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ resultId, label }) => api.patch(`/optimize/result/${resultId}/rename`, { label }),
+    onSuccess: (data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['optimizer-history'] });
+      if (variables?.resultId) {
+        queryClient.invalidateQueries({ queryKey: ['optimizer-result', variables.resultId] });
+      }
+    },
+  });
+}
+
 
 
 

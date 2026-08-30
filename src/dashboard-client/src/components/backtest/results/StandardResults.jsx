@@ -52,6 +52,65 @@ export function StandardResults({ activeResult }) {
 
   return (
     <motion.div variants={container} initial="hidden" animate="show" className="space-y-6">
+      {activeResult.config && (
+        <motion.div variants={item} className="p-3 rounded-lg bg-black/30 border border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-gray-400 font-medium">Strateji:</span>
+            {activeResult.config.rsi_oversold && (
+              <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-white font-mono">
+                RSI: {activeResult.config.rsi_oversold}
+              </span>
+            )}
+            {activeResult.config.dip_buy_atr_multiplier && (
+              <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-white font-mono">
+                Dip ATR: {activeResult.config.dip_buy_atr_multiplier}x
+              </span>
+            )}
+            {activeResult.config.profit_take_atr_multiplier && (
+              <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-white font-mono">
+                Kâr ATR: {activeResult.config.profit_take_atr_multiplier}x
+              </span>
+            )}
+            {activeResult.config.enable_trend_filter && (
+              <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-white font-mono">
+                SMA: {activeResult.config.sma_short ?? 50}/{activeResult.config.sma_long ?? 200}
+              </span>
+            )}
+            {activeResult.config.enable_trailing_stop && (
+              <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-white font-mono">
+                İzleyen Stop: {activeResult.config.trailing_stop_atr_multiplier ?? 2.5}x
+              </span>
+            )}
+            {activeResult.config.profit_take_ratio !== null && activeResult.config.profit_take_ratio !== undefined && (
+              <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-white font-mono">
+                Kâr Oranı: %{(activeResult.config.profit_take_ratio * 100).toFixed(0)}
+              </span>
+            )}
+            {activeResult.config.cooldown_days && (
+              <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-white font-mono">
+                Bekleme: {activeResult.config.cooldown_days}g
+              </span>
+            )}
+            {activeResult.config.risk_free_rate !== null && activeResult.config.risk_free_rate !== undefined && (
+              <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-white font-mono">
+                Faiz: %{(Number(activeResult.config.risk_free_rate) * 100).toFixed(1)} (Dinamik TCMB)
+              </span>
+            )}
+            {activeResult.config.inflation_annual_rate !== null && activeResult.config.inflation_annual_rate !== undefined && (
+              <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-white font-mono">
+                Enflasyon: %{(Number(activeResult.config.inflation_annual_rate) * 100).toFixed(1)}
+              </span>
+            )}
+          </div>
+          {activeResult.config.source_optimization_id && (
+            <span className="px-2.5 py-1 rounded bg-[var(--color-warning)]/15 border border-[var(--color-warning)]/30 text-[var(--color-warning)] font-mono font-medium flex items-center gap-1.5">
+              <span>⚡</span>
+              <span>Kaynak Optimizasyon: {activeResult.config.source_optimization_id}</span>
+            </span>
+          )}
+        </motion.div>
+      )}
+
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <motion.div variants={item}>
           <Card title="Total Return (Nominal)">
@@ -111,6 +170,52 @@ export function StandardResults({ activeResult }) {
           <Card title="Toplam Komisyon">
             <CardValue className="text-gray-300">
               {formatMoney(activeResult.total_commissions_paid ?? 0)}
+            </CardValue>
+          </Card>
+        </motion.div>
+      </div>
+
+      {/* Quantitative Risk Metrics & Performance Ratios Row */}
+      <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
+        <motion.div variants={item}>
+          <Card title="Sharpe">
+            <CardValue className="text-[var(--color-primary)] font-bold text-base">
+              {(activeResult.sharpe_ratio ?? 0).toFixed(2)}
+            </CardValue>
+          </Card>
+        </motion.div>
+        <motion.div variants={item}>
+          <Card title="Sortino">
+            <CardValue className="text-emerald-400 font-bold text-base">
+              {(activeResult.sortino_ratio ?? 0).toFixed(2)}
+            </CardValue>
+          </Card>
+        </motion.div>
+        <motion.div variants={item}>
+          <Card title="Calmar">
+            <CardValue className="text-cyan-400 font-bold text-base">
+              {(activeResult.calmar_ratio ?? 0).toFixed(2)}
+            </CardValue>
+          </Card>
+        </motion.div>
+        <motion.div variants={item}>
+          <Card title="Profit Factor">
+            <CardValue className="text-purple-400 font-bold text-base">
+              {(activeResult.profit_factor ?? 0).toFixed(2)}
+            </CardValue>
+          </Card>
+        </motion.div>
+        <motion.div variants={item}>
+          <Card title="Kazanma Oranı">
+            <CardValue className="text-amber-400 font-bold text-base">
+              %{((activeResult.win_rate ?? 0) * 100).toFixed(1)}
+            </CardValue>
+          </Card>
+        </motion.div>
+        <motion.div variants={item}>
+          <Card title="Toplam İşlem">
+            <CardValue className="text-white font-mono text-base">
+              {activeResult.total_trades ?? activeResult.total_trades_executed ?? '-'}
             </CardValue>
           </Card>
         </motion.div>

@@ -65,7 +65,7 @@ ignore_missing_imports = true
 testpaths = ["tests"]
 pythonpath = ["."]
 asyncio_mode = "auto"
-addopts = "-v -n auto --dist=loadfile --tb=short --cov-fail-under=68"
+addopts = "-v -n auto --dist=loadfile --tb=short --cov-fail-under=68 --durations=10"
 markers = [
     "unit: Quick unit tests for individual functions and classes",
     "integration: Multi-component workflow and database tests",

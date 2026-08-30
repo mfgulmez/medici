@@ -5,6 +5,7 @@ import { z } from 'zod';
 import AsyncCreatableSelect from 'react-select/async-creatable';
 import { Button } from '../ui/Button';
 import api from '../../services/api';
+import { useMarketOverview } from '../../hooks/useDashboardData';
 
 const backtestSchema = z.object({
   start_date: z.string().min(1, "Start date is required"),
@@ -19,14 +20,25 @@ const backtestSchema = z.object({
   run_walk_forward: z.boolean().default(false),
   run_monte_carlo: z.boolean().default(false),
   accrue_cash_yield: z.boolean().default(false),
+  risk_free_rate: z.preprocess(
+    (val) => (val === '' || val === null || val === undefined || isNaN(Number(val)) ? 50.0 : Number(val)),
+    z.number().min(0).max(100)
+  ),
   cash_yield_rate: z.preprocess(
     (val) => (val === '' || val === null || val === undefined || isNaN(Number(val)) ? 0.40 : Number(val)),
-    z.number().min(0).max(1)
+    z.number().min(0).max(100)
   ),
   inflation_annual_rate: z.preprocess(
     (val) => (val === '' || val === null || val === undefined || isNaN(Number(val)) ? 0.50 : Number(val)),
-    z.number().min(0).max(1)
+    z.number().min(0).max(100)
   ),
+  enable_trend_filter: z.boolean().default(true),
+  sma_short: z.number().min(5).max(100).optional().nullable(),
+  sma_long: z.number().min(20).max(300).optional().nullable(),
+  profit_take_ratio: z.number().min(0.1).max(1.0).default(0.50),
+  enable_trailing_stop: z.boolean().default(true),
+  trailing_stop_atr_multiplier: z.number().min(1.0).max(6.0).default(2.5),
+  cooldown_days: z.number().min(0).max(30).default(3),
   rsi_oversold: z.number().min(5).max(50).optional().nullable(),
   dip_buy_atr_multiplier: z.number().min(0.5).max(10).optional().nullable(),
   profit_take_atr_multiplier: z.number().min(0.5).max(10).optional().nullable(),
@@ -38,16 +50,25 @@ const backtestSchema = z.object({
   max_evals: z.number().min(1).max(500).default(25),
   rsi_oversold_range: z.string().default('20,25,30,35'),
   dip_buy_atr_range: z.string().default('1.5,2.0,2.5,3.0'),
-  profit_take_atr_range: z.string().default('2.5,3.0,3.5,4.0')
+  profit_take_atr_range: z.string().default('2.5,3.0,3.5,4.0'),
+  sma_short_range: z.string().default('20,50,100'),
+  sma_long_range: z.string().default('100,150,200'),
+  profit_take_ratio_range: z.string().default('0.25,0.50,0.75,1.0'),
+  cooldown_days_range: z.string().default('1,3,5,10'),
+  trailing_stop_atr_range: z.string().default('1.5,2.0,2.5,3.0')
 }).refine(data => new Date(data.start_date) < new Date(data.end_date), {
   message: "Start date must be before end date",
   path: ["start_date"]
+}).refine(data => !data.enable_trend_filter || data.sma_short === null || data.sma_short === undefined || data.sma_long === null || data.sma_long === undefined || Number(data.sma_short) < Number(data.sma_long), {
+  message: "Hızlı SMA periyodu yavaş SMA periyodundan küçük olmalıdır.",
+  path: ["sma_short"]
 });
 
 export function BacktestForm({ mode, onSubmit, isLoading, externalParams, onProFeatureClick: _onProFeatureClick }) {
   const [showAdvanced, setShowAdvanced] = React.useState(false);
   const [isUniverseExpanded, setIsUniverseExpanded] = React.useState(false);
   const [universes, setUniverses] = React.useState([]);
+  const { data: marketData } = useMarketOverview();
 
   React.useEffect(() => {
     async function fetchUniverses() {
@@ -79,8 +100,16 @@ export function BacktestForm({ mode, onSubmit, isLoading, externalParams, onProF
       run_walk_forward: false,
       run_monte_carlo: false,
       accrue_cash_yield: false,
+      risk_free_rate: 50.0,
       cash_yield_rate: 0.40,
-      inflation_annual_rate: 0.50,
+      inflation_annual_rate: 50.0,
+      enable_trend_filter: true,
+      sma_short: 50,
+      sma_long: 200,
+      profit_take_ratio: 0.50,
+      enable_trailing_stop: true,
+      trailing_stop_atr_multiplier: 2.5,
+      cooldown_days: 3,
       rsi_oversold: 30,
       dip_buy_atr_multiplier: 2.0,
       profit_take_atr_multiplier: 3.0,
@@ -91,9 +120,26 @@ export function BacktestForm({ mode, onSubmit, isLoading, externalParams, onProF
       max_evals: 25,
       rsi_oversold_range: '20,25,30,35',
       dip_buy_atr_range: '1.5,2.0,2.5,3.0',
-      profit_take_atr_range: '2.5,3.0,3.5,4.0'
+      profit_take_atr_range: '2.5,3.0,3.5,4.0',
+      sma_short_range: '20,50,100',
+      sma_long_range: '100,150,200',
+      profit_take_ratio_range: '0.25,0.50,0.75,1.0',
+      cooldown_days_range: '1,3,5,10',
+      trailing_stop_atr_range: '1.5,2.0,2.5,3.0'
     }
   });
+
+  // Auto-hydrate rates from live market API when available and no externalParams override
+  React.useEffect(() => {
+    if (marketData?.policy_rate && !externalParams) {
+      const rawRate = Number(marketData.policy_rate);
+      if (!isNaN(rawRate) && rawRate > 0) {
+        const pctRate = rawRate <= 1.0 ? rawRate * 100 : rawRate;
+        setValue('risk_free_rate', pctRate, { shouldValidate: true });
+        setValue('cash_yield_rate', pctRate / 100, { shouldValidate: true });
+      }
+    }
+  }, [marketData, externalParams, setValue]);
 
   const watchedFunds = watch("funds_to_trade") || [];
 
@@ -113,8 +159,6 @@ export function BacktestForm({ mode, onSubmit, isLoading, externalParams, onProF
     );
   };
 
-
-
   // Hydrate form when externalParams (from optimizer candidate) are passed
   React.useEffect(() => {
     if (externalParams) {
@@ -126,6 +170,28 @@ export function BacktestForm({ mode, onSubmit, isLoading, externalParams, onProF
       }
       if (externalParams.profit_take_atr_multiplier !== undefined) {
         setValue('profit_take_atr_multiplier', Number(externalParams.profit_take_atr_multiplier));
+      }
+      if (externalParams.enable_trend_filter !== undefined) {
+        setValue('enable_trend_filter', Boolean(externalParams.enable_trend_filter));
+      }
+      if (externalParams.profit_take_ratio !== undefined) {
+        setValue('profit_take_ratio', Number(externalParams.profit_take_ratio));
+      }
+      if (externalParams.cooldown_days !== undefined) {
+        setValue('cooldown_days', Number(externalParams.cooldown_days));
+      }
+      if (externalParams.trailing_stop_atr_multiplier !== undefined) {
+        setValue('trailing_stop_atr_multiplier', Number(externalParams.trailing_stop_atr_multiplier));
+      }
+      if (externalParams.sma_long !== undefined) {
+        setValue('sma_long', Math.round(Number(externalParams.sma_long)));
+      }
+      if (externalParams.sma_short !== undefined) {
+        setValue('sma_short', Math.round(Number(externalParams.sma_short)));
+      }
+      if (externalParams.risk_free_rate !== undefined && externalParams.risk_free_rate !== null) {
+        const rf = Number(externalParams.risk_free_rate);
+        setValue('risk_free_rate', rf <= 1.0 ? rf * 100 : rf);
       }
       if (externalParams.source_optimization_id) {
         setValue('source_optimization_id', externalParams.source_optimization_id);
@@ -146,18 +212,37 @@ export function BacktestForm({ mode, onSubmit, isLoading, externalParams, onProF
 
   const handleFormSubmit = (data) => {
     // Transform data for API
+    let rfRate = data.risk_free_rate !== undefined && data.risk_free_rate !== null && !isNaN(Number(data.risk_free_rate)) ? Number(data.risk_free_rate) : null;
+    if (rfRate !== null && rfRate > 1.0) {
+      rfRate = rfRate / 100.0;
+    }
+
+    // Cash yield rate inherits the unified risk_free_rate
+    let cashRate = rfRate;
+
+    let infRate = data.inflation_annual_rate !== undefined && data.inflation_annual_rate !== null && !isNaN(Number(data.inflation_annual_rate)) ? Number(data.inflation_annual_rate) : 0.50;
+    if (infRate > 1.0) {
+      infRate = infRate / 100.0;
+    }
+
     const config = {
       ...data,
       funds_to_trade: data.funds_to_trade.map(f => f.value).filter(Boolean),
-      cash_yield_rate: data.cash_yield_rate !== undefined && data.cash_yield_rate !== null && !isNaN(Number(data.cash_yield_rate)) ? Number(data.cash_yield_rate) : 0.40,
-      inflation_annual_rate: data.inflation_annual_rate !== undefined && data.inflation_annual_rate !== null && !isNaN(Number(data.inflation_annual_rate)) ? Number(data.inflation_annual_rate) : 0.50,
+      risk_free_rate: rfRate,
+      cash_yield_rate: cashRate,
+      inflation_annual_rate: infRate,
       use_dynamic_inflation: true,
     };
 
     if (mode === 'optimize') {
-      config.rsi_oversold_range = data.rsi_oversold_range.split(',').map(Number).filter(n => !isNaN(n));
-      config.dip_buy_atr_range = data.dip_buy_atr_range.split(',').map(Number).filter(n => !isNaN(n));
-      config.profit_take_atr_range = data.profit_take_atr_range.split(',').map(Number).filter(n => !isNaN(n));
+      config.rsi_oversold_range = (data.rsi_oversold_range || '').split(',').map(Number).filter(n => !isNaN(n));
+      config.dip_buy_atr_range = (data.dip_buy_atr_range || '').split(',').map(Number).filter(n => !isNaN(n));
+      config.profit_take_atr_range = (data.profit_take_atr_range || '').split(',').map(Number).filter(n => !isNaN(n));
+      if (data.sma_short_range) config.sma_short_range = data.sma_short_range.split(',').map(Number).filter(n => !isNaN(n));
+      if (data.sma_long_range) config.sma_long_range = data.sma_long_range.split(',').map(Number).filter(n => !isNaN(n));
+      if (data.profit_take_ratio_range) config.profit_take_ratio_range = data.profit_take_ratio_range.split(',').map(Number).filter(n => !isNaN(n));
+      if (data.cooldown_days_range) config.cooldown_days_range = data.cooldown_days_range.split(',').map(Number).filter(n => !isNaN(n));
+      if (data.trailing_stop_atr_range) config.trailing_stop_atr_range = data.trailing_stop_atr_range.split(',').map(Number).filter(n => !isNaN(n));
       config.top_n = 5;
     }
 
@@ -400,6 +485,52 @@ export function BacktestForm({ mode, onSubmit, isLoading, externalParams, onProF
                   Boşta kalan nakdin gecelik repo veya para piyasası fonunda (PPF) nemalanmasını simüle eder. Saf sinyal getirisini (Pure Alpha) ölçmek için kapalı tutunuz.
                 </p>
               </div>
+
+              <div className="pt-1">
+                <div className="flex items-center justify-between mb-1">
+                  <label htmlFor="risk_free_rate_input" className="text-xs font-semibold text-[var(--color-text-secondary)]">
+                    Risksiz Getiri Oranı / TCMB Faizi (% Yıllık)
+                  </label>
+                  {marketData?.policy_rate && (
+                    <span className="text-[10px] text-[var(--color-primary)] font-mono">
+                      ⚡ Canlı TCMB: %{Number(marketData.policy_rate).toFixed(1)}
+                    </span>
+                  )}
+                </div>
+                <input
+                  id="risk_free_rate_input"
+                  type="number"
+                  step="0.5"
+                  placeholder={marketData?.policy_rate ? String(marketData.policy_rate) : "50.0"}
+                  {...register("risk_free_rate", { valueAsNumber: true })}
+                  className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-1.5 text-sm text-[var(--color-text-main)] focus:outline-none focus:border-[var(--color-primary)]"
+                />
+                <p className="text-[10px] text-[var(--color-text-muted)] mt-1">
+                  Sharpe ve Sortino oranları için baz alınan yıllık faiz eşiği (Boş bırakılırsa canlı TCMB faizi kullanılır).
+                </p>
+              </div>
+
+              <div className="pt-1">
+                <div className="flex items-center justify-between mb-1">
+                  <label htmlFor="inflation_rate_input" className="text-xs font-semibold text-[var(--color-text-secondary)]">
+                    Yıllık Enflasyon / TÜFE Oranı (%)
+                  </label>
+                  <span className="text-[10px] text-gray-400 font-mono">
+                    📊 EVDS TÜİK Serisi Aktif
+                  </span>
+                </div>
+                <input
+                  id="inflation_rate_input"
+                  type="number"
+                  step="0.5"
+                  placeholder="50.0"
+                  {...register("inflation_annual_rate", { valueAsNumber: true })}
+                  className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-1.5 text-sm text-[var(--color-text-main)] focus:outline-none focus:border-[var(--color-primary)]"
+                />
+                <p className="text-[10px] text-[var(--color-text-muted)] mt-1">
+                  Reel getiri hesaplamasında baz alınır (Veri mevcutsa tarihsel aylık EVDS TÜFE endeksi önceliklidir).
+                </p>
+              </div>
             </div>
 
             {/* Advanced Strategy Parameters Accordion */}
@@ -429,6 +560,65 @@ export function BacktestForm({ mode, onSubmit, isLoading, externalParams, onProF
                       </button>
                     </div>
                   )}
+
+                  <div className="space-y-2 pb-2 border-b border-white/5">
+                    <label htmlFor="enable_trend_filter_input" className="flex items-center gap-2 text-xs text-[var(--color-text-main)] cursor-pointer">
+                      <input id="enable_trend_filter_input" type="checkbox" {...register("enable_trend_filter")} className="accent-[var(--color-primary)]" /> 
+                      <span>Trend Filtresi (Fiyat ≥ SMA Trend Gating)</span>
+                    </label>
+                    <p className="text-[10px] text-[var(--color-text-secondary)] pl-5">
+                      Düşen bıçakları engeller. Fiyat hareketli ortalamanın altındayken dip alım sinyallerini baskılar.
+                    </p>
+                    {watch("enable_trend_filter") && (
+                      <div className="grid grid-cols-2 gap-2 pl-5 pt-1">
+                        <div>
+                          <label htmlFor="sma_short_input" className="block text-[11px] text-[var(--color-text-secondary)] mb-1">Hızlı SMA Periyot</label>
+                          <input
+                            id="sma_short_input"
+                            type="number"
+                            placeholder="50"
+                            {...register("sma_short", { valueAsNumber: true })}
+                            className="w-full bg-black/30 border border-white/10 rounded px-2.5 py-1 text-xs text-[var(--color-text-main)] focus:outline-none focus:border-[var(--color-primary)]"
+                          />
+                          {errors.sma_short && <span className="text-[var(--color-danger)] text-[10px] block mt-0.5">{errors.sma_short.message}</span>}
+                        </div>
+                        <div>
+                          <label htmlFor="sma_long_input" className="block text-[11px] text-[var(--color-text-secondary)] mb-1">Yavaş SMA Periyot</label>
+                          <input
+                            id="sma_long_input"
+                            type="number"
+                            placeholder="200"
+                            {...register("sma_long", { valueAsNumber: true })}
+                            className="w-full bg-black/30 border border-white/10 rounded px-2.5 py-1 text-xs text-[var(--color-text-main)] focus:outline-none focus:border-[var(--color-primary)]"
+                          />
+                          {errors.sma_long && <span className="text-[var(--color-danger)] text-[10px] block mt-0.5">{errors.sma_long.message}</span>}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-2 pb-2 border-b border-white/5">
+                    <label htmlFor="enable_trailing_stop_input" className="flex items-center gap-2 text-xs text-[var(--color-text-main)] cursor-pointer">
+                      <input id="enable_trailing_stop_input" type="checkbox" {...register("enable_trailing_stop")} className="accent-[var(--color-primary)]" /> 
+                      <span>İzleyen Zarar Kes (Trailing Stop Loss)</span>
+                    </label>
+                    <p className="text-[10px] text-[var(--color-text-secondary)] pl-5">
+                      Kârı korumak için zirve fiyattan belirlenen ATR çarpanı kadar gerileyince pozisyonu kapatır.
+                    </p>
+                    {watch("enable_trailing_stop") && (
+                      <div className="pl-5 pt-1">
+                        <label htmlFor="trailing_stop_atr_input" className="block text-[11px] text-[var(--color-text-secondary)] mb-1">İzleyen Stop ATR Çarpanı</label>
+                        <input
+                          id="trailing_stop_atr_input"
+                          type="number"
+                          step="0.1"
+                          placeholder="2.5"
+                          {...register("trailing_stop_atr_multiplier", { valueAsNumber: true })}
+                          className="w-full bg-black/30 border border-white/10 rounded px-2.5 py-1 text-xs text-[var(--color-text-main)] focus:outline-none focus:border-[var(--color-primary)]"
+                        />
+                      </div>
+                    )}
+                  </div>
 
                   <div>
                     <label htmlFor="rsi_oversold_input" className="block text-xs text-[var(--color-text-secondary)] mb-1">RSI Oversold (Alım Eşiği)</label>
@@ -461,6 +651,32 @@ export function BacktestForm({ mode, onSubmit, isLoading, externalParams, onProF
                       step="0.1"
                       placeholder="3.0"
                       {...register("profit_take_atr_multiplier", { valueAsNumber: true })}
+                      className="w-full bg-black/30 border border-white/10 rounded px-2.5 py-1.5 text-xs text-[var(--color-text-main)] focus:outline-none focus:border-[var(--color-primary)]"
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="profit_take_ratio_input" className="block text-xs text-[var(--color-text-secondary)] mb-1">Kısmi Kar Alım Oranı (Payoff Scaling)</label>
+                    <input
+                      id="profit_take_ratio_input"
+                      type="number"
+                      step="0.05"
+                      min="0.10"
+                      max="1.00"
+                      placeholder="0.50"
+                      {...register("profit_take_ratio", { valueAsNumber: true })}
+                      className="w-full bg-black/30 border border-white/10 rounded px-2.5 py-1.5 text-xs text-[var(--color-text-main)] focus:outline-none focus:border-[var(--color-primary)]"
+                    />
+                    <p className="text-[10px] text-[var(--color-text-secondary)] mt-0.5">Örn: 0.50 = Pozisyonun %50'sini kapatır, kalanını trailing stop ile koşturur.</p>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label htmlFor="cooldown_days_input" className="block text-xs text-[var(--color-text-secondary)] mb-1">İşlem Sonrası Bekleme (Gün)</label>
+                    <input
+                      id="cooldown_days_input"
+                      type="number"
+                      placeholder="3"
+                      {...register("cooldown_days", { valueAsNumber: true })}
                       className="w-full bg-black/30 border border-white/10 rounded px-2.5 py-1.5 text-xs text-[var(--color-text-main)] focus:outline-none focus:border-[var(--color-primary)]"
                     />
                   </div>
@@ -503,9 +719,13 @@ export function BacktestForm({ mode, onSubmit, isLoading, externalParams, onProF
               <label htmlFor="objective_input" className="block text-xs text-[var(--color-text-secondary)] uppercase tracking-wider mb-1">Objective</label>
               <select id="objective_input" {...register("objective")} className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]">
                 <option value="sharpe">Sharpe Ratio</option>
-                <option value="return">Total Return</option>
-                <option value="sortino">Sortino Ratio</option>
-                <option value="calmar">Calmar Ratio</option>
+                <option value="sortino">Sortino Ratio (Downside Deviation)</option>
+                <option value="calmar">Calmar Ratio (CAGR / Max DD)</option>
+                <option value="profit_factor">Profit Factor (Brüt Kar / Brüt Zarar)</option>
+                <option value="pure_alpha">Pure Alpha (Saf Sinyal Getirisi %)</option>
+                <option value="real_return">Reel Getiri (TÜFE Arındırılmış %)</option>
+                <option value="real_cagr">Reel CAGR (% Yıllık Bileşik Reel Getiri)</option>
+                <option value="return">Total Return (%)</option>
               </select>
             </div>
 
@@ -515,12 +735,24 @@ export function BacktestForm({ mode, onSubmit, isLoading, externalParams, onProF
               {errors.max_evals && <span id="max_evals_error" role="alert" className="text-[var(--color-danger)] text-xs">{errors.max_evals.message}</span>}
             </div>
             <div className="flex flex-col">
-              <label htmlFor="cash_yield_input" className="text-sm text-[var(--color-text-secondary)] mb-1">Cash Yield Rate (Annual)</label>
-              <input id="cash_yield_input" type="number" step="0.01" {...register("cash_yield_rate", { valueAsNumber: true })} className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]" />
+              <div className="flex items-center justify-between mb-1">
+                <label htmlFor="opt_risk_free_rate_input" className="text-sm text-[var(--color-text-secondary)]">Risksiz Faiz Oranı (% Yıllık)</label>
+                {marketData?.policy_rate && (
+                  <span className="text-[10px] text-[var(--color-primary)] font-mono">
+                    ⚡ Canlı TCMB: %{Number(marketData.policy_rate).toFixed(1)}
+                  </span>
+                )}
+              </div>
+              <input id="opt_risk_free_rate_input" type="number" step="0.5" placeholder={marketData?.policy_rate ? String(marketData.policy_rate) : "50.0"} {...register("risk_free_rate", { valueAsNumber: true })} className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]" />
             </div>
             <div className="flex flex-col">
-              <label htmlFor="inflation_rate_input" className="text-sm text-[var(--color-text-secondary)] mb-1">Inflation Rate (Annual)</label>
-              <input id="inflation_rate_input" type="number" step="0.01" {...register("inflation_annual_rate", { valueAsNumber: true })} className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]" />
+              <div className="flex items-center justify-between mb-1">
+                <label htmlFor="inflation_rate_input" className="text-sm text-[var(--color-text-secondary)]">Yıllık Enflasyon / TÜFE Oranı (%)</label>
+                <span className="text-[10px] text-gray-400 font-mono">
+                  📊 EVDS TÜİK Serisi Aktif
+                </span>
+              </div>
+              <input id="inflation_rate_input" type="number" step="0.5" placeholder="50.0" {...register("inflation_annual_rate", { valueAsNumber: true })} className="w-full bg-black/20 border border-white/5 rounded-md px-3 py-2 text-sm text-[var(--color-text-main)]" />
             </div>
             {watch("optimization_type") !== "portfolio_weights" && (
               <>

@@ -11,7 +11,9 @@ import {
   useRunOptimizer,
   useCompareBacktests,
   useDeleteBacktest,
-  useDeleteOptimizer
+  useDeleteOptimizer,
+  useRenameBacktest,
+  useRenameOptimizer
 } from '../hooks/useBacktest';
 import { toast } from 'sonner';
 
@@ -67,6 +69,8 @@ export default function Backtest() {
   const optMutation = useRunOptimizer();
   const deleteBtMutation = useDeleteBacktest();
   const deleteOptMutation = useDeleteOptimizer();
+  const renameBtMutation = useRenameBacktest();
+  const renameOptMutation = useRenameOptimizer();
 
   useEffect(() => {
     if (mode === 'backtest' && fetchedBtResult) {
@@ -162,6 +166,20 @@ export default function Backtest() {
     }
   };
 
+  const handleRename = async (id, newLabel) => {
+    try {
+      if (mode === 'optimize') {
+        await renameOptMutation.mutateAsync({ resultId: id, label: newLabel });
+      } else {
+        await renameBtMutation.mutateAsync({ resultId: id, label: newLabel });
+      }
+      toast.success("Kayıt yeniden adlandırıldı.");
+    } catch (error) {
+      console.error("Failed to rename record:", error);
+      toast.error("Kayıt yeniden adlandırılırken bir hata oluştu.");
+    }
+  };
+
   const isResultLoading = isBtResultLoading || isOptResultLoading;
   const isLoading = runMutation.isPending || optMutation.isPending || isResultLoading || isCompareLoading;
 
@@ -210,6 +228,7 @@ export default function Backtest() {
             onSelect={setSelectedHistoryId}
             onToggleCompare={toggleCompareId}
             onDelete={handleDelete}
+            onRename={handleRename}
           />
         </Card>
       </div>
