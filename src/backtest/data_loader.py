@@ -66,10 +66,15 @@ class HistoricalDataLoader:
         self.price_history: dict[str, dict[str, Decimal]] = {}
         # In-memory storage structure: date_str -> asset_code -> volume
         self.volume_history: dict[str, dict[str, float]] = {}
+        # Pre-sorted chronological index for fast O(log N) window slicing
+        self._asset_dates: dict[str, list[date]] = {}
+        self._asset_points: dict[str, list[PricePoint]] = {}
         # In-memory storage for indicators or macro conditions: date_str -> macro_key -> value
         self.macro_history: dict[str, dict[str, Decimal]] = {}
         # In-memory storage for historical CPI (TÜFE) records
         self.cpi_history: list[dict[str, typing.Any]] = []
+        # In-memory storage for historical policy rate (date -> float decimal rate e.g. 0.50)
+        self.policy_rate_history: list[tuple[date, float]] = []
 
         from src.market.bad_tick_filter import BadTickFilter
         self.bad_tick_filter = BadTickFilter()
@@ -295,14 +300,116 @@ class HistoricalDataLoader:
         try:
             from src.persistence.cpi_repository import CPIHistoryRepository
 
-            cpi_repo = CPIHistoryRepository()
+            cpi_repo = CPIHistoryRepository(db_path=os.path.join(self.cache_dir, "medici.db"))
             self.cpi_history = cpi_repo.get_all_ordered()
             if self.cpi_history:
                 logger.info(f"Loaded {len(self.cpi_history)} CPI inflation records.")
         except Exception as e_cpi:
             logger.debug(f"CPI history loading skipped: {e_cpi}")
 
+        # 3b. Load historical policy rate series from persistence
+        try:
+            from src.persistence.policy_rate_repository import PolicyRateRepository
+
+            policy_repo = getattr(self, "policy_repo", None) or PolicyRateRepository(
+                db_path=os.path.join(self.cache_dir, "medici.db")
+            )
+            records = policy_repo.get_all_ordered()
+            self.policy_rate_history = [
+                (
+                    datetime.strptime(str(r["date"])[:10], "%Y-%m-%d").date()
+                    if isinstance(r["date"], str)
+                    else r["date"],
+                    float(r["policy_rate"]) / 100.0,
+                )
+                for r in records
+                if r.get("policy_rate") is not None
+            ]
+            if self.policy_rate_history:
+                logger.info(f"Loaded {len(self.policy_rate_history)} policy rate records.")
+        except Exception as e_pr:
+            logger.debug(f"Policy rate history loading skipped: {e_pr}")
+
+        # 4. Build chronological pre-sorted series for O(log N) window slicing
+        self._build_asset_series()
+
         logger.info("Finished loading historical data.")
+
+    def _build_asset_series(self) -> None:
+        """Builds sorted date and PricePoint lists per asset for fast O(log N) lookups."""
+        self._asset_dates = {}
+        self._asset_points = {}
+
+        sorted_dt_strs = sorted(self.price_history.keys())
+        for dt_str in sorted_dt_strs:
+            d = datetime.strptime(dt_str, "%Y-%m-%d").date()
+            day_prices = self.price_history[dt_str]
+            day_vols = self.volume_history.get(dt_str, {})
+            for code, price in day_prices.items():
+                if code not in self._asset_dates:
+                    self._asset_dates[code] = []
+                    self._asset_points[code] = []
+                vol = day_vols.get(code)
+                self._asset_dates[code].append(d)
+                self._asset_points[code].append(
+                    PricePoint(
+                        date=d,
+                        price=price,
+                        high=price,
+                        low=price,
+                        volume=int(vol) if vol is not None else None,
+                    )
+                )
+
+    def get_price_history_window(
+        self, asset_code: str, end_date: date, limit: int = 30
+    ) -> list[PricePoint]:
+        """Fast O(log N) price history window retrieval using binary search on pre-sorted dates."""
+        code = asset_code.split(":")[1] if ":" in asset_code else asset_code
+        dates = self._asset_dates.get(asset_code) or self._asset_dates.get(code)
+        points = self._asset_points.get(asset_code) or self._asset_points.get(code)
+        if not dates or not points:
+            return []
+
+        # Effective max date respecting Look-ahead Bias guard
+        effective_end = end_date
+        if self._simulation_end_date and self._simulation_end_date < effective_end:
+            effective_end = self._simulation_end_date
+
+        import bisect
+
+        idx = bisect.bisect_right(dates, effective_end)
+        if idx == 0:
+            return []
+
+        start_idx = max(0, idx - limit)
+        sub_points = points[start_idx:idx]
+
+        # Apply split adjustment if needed relative to effective_end
+        splits_dict = getattr(self, "_splits", None) or KNOWN_FUND_SPLITS
+        if code in splits_dict:
+            splits_for_asset = splits_dict[code]
+            adjusted_points = []
+            for pt in sub_points:
+                p = pt.price
+                for split_date, factor in splits_for_asset:
+                    if effective_end >= split_date and pt.date < split_date:
+                        p = (p / factor).quantize(Decimal("0.000001"))
+                if p != pt.price:
+                    adjusted_points.append(
+                        PricePoint(
+                            date=pt.date,
+                            price=p,
+                            high=p,
+                            low=p,
+                            volume=pt.volume,
+                        )
+                    )
+                else:
+                    adjusted_points.append(pt)
+            return adjusted_points
+
+        return list(sub_points)
 
     def _forward_fill(self, start_date: date, end_date: date, funds: list[str]) -> None:
         """Fills missing weekend or holiday data with the last known price and volume.
@@ -460,3 +567,104 @@ class HistoricalDataLoader:
             else:
                 break
         return candidate
+
+    def get_policy_rate(self, as_of_date: date, default_rate: float = 0.425) -> float:
+        """Returns the prevailing annualized risk-free policy rate on as_of_date (as decimal, e.g. 0.50).
+
+        Zero look-ahead protection: respects simulation_end_date and only looks up dates <= effective_date.
+        """
+        effective_date = as_of_date
+        if self._simulation_end_date and effective_date > self._simulation_end_date:
+            effective_date = self._simulation_end_date
+
+        if not self.policy_rate_history:
+            return default_rate
+
+        import bisect
+
+        dates = [item[0] for item in self.policy_rate_history]
+        idx = bisect.bisect_right(dates, effective_date)
+        if idx == 0:
+            return self.policy_rate_history[0][1]
+        return self.policy_rate_history[idx - 1][1]
+
+    def get_aligned_policy_rates(
+        self, dates: list[date], default_rate: float = 0.425
+    ) -> typing.Any:
+        """Returns 1D numpy array of annualized risk-free rates corresponding to each trading date."""
+        import numpy as np
+
+        return np.array(
+            [self.get_policy_rate(d, default_rate=default_rate) for d in dates],
+            dtype=float,
+        )
+
+
+from dataclasses import dataclass
+
+
+@dataclass
+class PreFlightReport:
+    is_valid: bool
+    total_assets_requested: int
+    valid_assets_count: int
+    missing_assets: list[str]
+    coverage_details: dict[str, dict[str, typing.Any]]
+    error_message: str | None = None
+
+
+class PreFlightValidator:
+    """Validates historical data completeness and integrity before backtest/optimization runs."""
+
+    @staticmethod
+    def validate_cache(
+        data_loader: HistoricalDataLoader,
+        assets: list[str],
+        start_date: date,
+        end_date: date,
+        min_required_bars: int = 10,
+    ) -> PreFlightReport:
+        missing: list[str] = []
+        coverage: dict[str, dict[str, typing.Any]] = {}
+
+        for sym in assets:
+            code = sym.split(":")[1] if ":" in sym else sym
+            count = 0
+            if os.path.exists(data_loader.db_path):
+                try:
+                    with sqlite3.connect(data_loader.db_path) as conn:
+                        cur = conn.cursor()
+                        cur.execute(
+                            "SELECT COUNT(*) FROM historical_prices WHERE asset_code = ? AND date >= ? AND date <= ?",
+                            (code, start_date.isoformat(), end_date.isoformat()),
+                        )
+                        row = cur.fetchone()
+                        if row:
+                            count = row[0]
+                except Exception as e:
+                    logger.warning(f"Error checking cache for {code}: {e}")
+
+            coverage[code] = {
+                "bar_count": count,
+                "is_sufficient": count >= min_required_bars,
+            }
+            if count < min_required_bars:
+                missing.append(code)
+
+        is_valid = len(missing) == 0
+        error_msg = (
+            f"Pre-flight cache check failed: {len(missing)} asset(s) have insufficient historical data: {missing}. "
+            "Please sync historical prices before running backtests or optimizations."
+            if not is_valid
+            else None
+        )
+
+        return PreFlightReport(
+            is_valid=is_valid,
+            total_assets_requested=len(assets),
+            valid_assets_count=len(assets) - len(missing),
+            missing_assets=missing,
+            coverage_details=coverage,
+            error_message=error_msg,
+        )
+

@@ -164,9 +164,7 @@ class MockStorage(StoragePort):
 
     def get_signals(self, active_only: bool = True) -> list[Any]:
         if active_only:
-            if self._active_signals:
-                return list(self._active_signals.values())
-            return [s for s in self.signals if getattr(s, "is_active", True)]
+            return list(self._active_signals.values())
         return self.signals
 
     def get_signal(self, signal_id: str) -> Any | None:
@@ -368,6 +366,13 @@ class MockMarketService(MarketDataService, MarketDataPort):
             return self._price_history_cache[cache_key]
 
         history: list[PricePoint] = []
+        if hasattr(self.data_loader, "get_price_history_window"):
+            history = self.data_loader.get_price_history_window(
+                asset_code, self.current_date, limit=limit
+            )
+            self._price_history_cache[cache_key] = history
+            return history
+
         # Go backwards from current_date up to limit days
         get_adjusted = getattr(self.data_loader, "get_adjusted_price", None)
         curr_d = self.current_date

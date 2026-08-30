@@ -182,9 +182,12 @@ class BacktestEngine:
         # Build market data
         from typing import Any
 
+        current_policy_rate = Decimal(
+            str(round(self.data_loader.get_policy_rate(current_date) * 100.0, 2))
+        )
         market_data: dict[str, Any] = {
             "price_histories": {},
-            "policy_rate": Decimal("50.0"),
+            "policy_rate": current_policy_rate,
             "usd_try_rate": [],
         }
         for fund in funds_to_trade:
@@ -262,9 +265,17 @@ class BacktestEngine:
                     if hasattr(self, "_last_accrual_date") and self._last_accrual_date
                     else 1
                 )
-                rate_to_use = getattr(
-                    self.config, "cash_yield_annual_rate", self.config.risk_free_rate
-                )
+                if hasattr(self.data_loader, "get_policy_rate") and getattr(
+                    self.data_loader, "policy_rate_history", None
+                ):
+                    dyn_rf = self.data_loader.get_policy_rate(
+                        current_date, default_rate=self.config.risk_free_rate
+                    )
+                    rate_to_use = dyn_rf
+                else:
+                    rate_to_use = getattr(
+                        self.config, "cash_yield_annual_rate", self.config.risk_free_rate
+                    )
                 if rate_to_use > 1.0:
                     rate_to_use = rate_to_use / 100.0
                 daily_factor = (Decimal("1.0") + Decimal(str(rate_to_use))) ** (
@@ -319,6 +330,13 @@ class BacktestEngine:
 
             self._update_regime(current_date, self._current_funds)
 
+            lookback_needed = 350
+            sr = getattr(self.signal_engine, "_strategy_rules", None)
+            if sr is not None:
+                sma_long_val = getattr(sr, "sma_long", None)
+                if isinstance(sma_long_val, (int, float)):
+                    lookback_needed = max(lookback_needed, int(sma_long_val) * 2)
+
             contexts = []
             for fund in self._current_funds:
                 parts = fund.split(":")
@@ -326,7 +344,7 @@ class BacktestEngine:
                 asset_type = _classify_asset(asset_code)
                 price = self.market.get_latest_price(asset_code)
                 if price and price > 0:
-                    history = self.market.get_price_history(asset_code, 60)
+                    history = self.market.get_price_history(asset_code, lookback_needed)
                     cb = Decimal("0.0")
                     for h in self.tracker.get_holdings():
                         if h.asset_code == asset_code:
@@ -372,11 +390,18 @@ class BacktestEngine:
                             if effective_amount < min_trade_val and order.action == TradeAction.BUY:
                                 continue
 
-                            # Lot Discretization
+                            # Lot Discretization & Atomic Divisibility Rule
                             if a_type == AssetType.EQUITY:
                                 qty_dec = Decimal(int(effective_amount / p))
                                 if qty_dec < Decimal("1.0"):
-                                    continue
+                                    curr_h = next(
+                                        (h for h in self.tracker.get_holdings() if h.asset_code == order.asset_code),
+                                        None,
+                                    )
+                                    if order.action == TradeAction.SELL and curr_h and curr_h.quantity == Decimal("1.0"):
+                                        qty_dec = Decimal("1.0")
+                                    else:
+                                        continue
                                 qty = float(qty_dec)
                             elif a_type in (AssetType.TEFAS_FUND, AssetType.BES_FUND):
                                 qty = float((effective_amount / p).quantize(Decimal("0.000001")))
@@ -544,9 +569,22 @@ class BacktestEngine:
                 if prev > 0:
                     daily_returns.append((curr - prev) / prev)
 
-        # --- Core metrics using risk_free_rate from config (single source of truth) ---
-        rf_annual = self.config.risk_free_rate
-        rf_daily = rf_annual / 252.0
+        # --- Core metrics using risk_free_rate from config (single source of truth / dynamic series) ---
+        snapshot_dates = [
+            datetime.strptime(s.date, "%Y-%m-%d").date() for s in self.snapshots[1:]
+        ]
+        if (
+            hasattr(self.data_loader, "get_aligned_policy_rates")
+            and getattr(self.data_loader, "policy_rate_history", None)
+            and len(snapshot_dates) > 0
+        ):
+            rf_annual = self.data_loader.get_aligned_policy_rates(
+                snapshot_dates, default_rate=self.config.risk_free_rate
+            )
+            rf_daily = float(np.mean(rf_annual)) / 252.0
+        else:
+            rf_annual = self.config.risk_free_rate
+            rf_daily = float(rf_annual) / 252.0
 
         # Max Drawdown
         equity_curve = (

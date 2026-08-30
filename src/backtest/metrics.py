@@ -13,22 +13,42 @@ class PerformanceMetrics:
     """
 
     @staticmethod
-    def _to_daily_rate(annual_rate: float, periods: int = 252) -> float:
-        """Convert annual rate to daily rate using compounding."""
-        return float((1.0 + annual_rate) ** (1.0 / periods) - 1.0)
+    def _to_daily_rate(
+        annual_rate: float | npt.NDArray[Any] | list[float], periods: int = 252
+    ) -> Any:
+        """Convert annual rate to daily rate using compounding (supports scalar or 1D array)."""
+        if isinstance(annual_rate, (np.ndarray, list)):
+            arr = np.asarray(annual_rate, dtype=float)
+            return (1.0 + arr) ** (1.0 / periods) - 1.0
+        return float((1.0 + float(annual_rate)) ** (1.0 / periods) - 1.0)
 
     @staticmethod
     def sharpe_ratio(
-        returns: npt.NDArray[Any], risk_free_rate: float, periods: int = 252
+        returns: npt.NDArray[Any] | list[float],
+        risk_free_rate: float | npt.NDArray[Any] | list[float] = 0.0,
+        periods: int = 252,
     ) -> float:
         """
         Annualized Sharpe Ratio: (mean(excess_returns) / std(excess_returns)) * sqrt(periods)
+        Supports scalar risk_free_rate or aligned 1D array/series.
         """
-        if returns.size < 2 or np.all(np.isnan(returns)):
+        arr_returns = np.asarray(returns, dtype=float)
+        if arr_returns.size < 2 or np.all(np.isnan(arr_returns)):
             return 0.0
 
-        clean_returns = returns[~np.isnan(returns)]
-        daily_rfr = PerformanceMetrics._to_daily_rate(risk_free_rate, periods)
+        clean_mask = ~np.isnan(arr_returns)
+        clean_returns = arr_returns[clean_mask]
+
+        if isinstance(risk_free_rate, (np.ndarray, list)):
+            arr_rf = np.asarray(risk_free_rate, dtype=float)
+            if arr_rf.size == arr_returns.size:
+                clean_rf = arr_rf[clean_mask]
+            else:
+                clean_rf = arr_rf
+            daily_rfr = PerformanceMetrics._to_daily_rate(clean_rf, periods)
+        else:
+            daily_rfr = PerformanceMetrics._to_daily_rate(risk_free_rate, periods)
+
         excess_returns = clean_returns - daily_rfr
 
         std = np.std(excess_returns, ddof=1)
@@ -39,16 +59,31 @@ class PerformanceMetrics:
 
     @staticmethod
     def sortino_ratio(
-        returns: npt.NDArray[Any], risk_free_rate: float, periods: int = 252
+        returns: npt.NDArray[Any] | list[float],
+        risk_free_rate: float | npt.NDArray[Any] | list[float] = 0.0,
+        periods: int = 252,
     ) -> float:
         """
         Annualized Sortino Ratio: Uses downside deviation only.
+        Supports scalar risk_free_rate or aligned 1D array/series.
         """
-        if returns.size < 2 or np.all(np.isnan(returns)):
+        arr_returns = np.asarray(returns, dtype=float)
+        if arr_returns.size < 2 or np.all(np.isnan(arr_returns)):
             return 0.0
 
-        clean_returns = returns[~np.isnan(returns)]
-        daily_rfr = PerformanceMetrics._to_daily_rate(risk_free_rate, periods)
+        clean_mask = ~np.isnan(arr_returns)
+        clean_returns = arr_returns[clean_mask]
+
+        if isinstance(risk_free_rate, (np.ndarray, list)):
+            arr_rf = np.asarray(risk_free_rate, dtype=float)
+            if arr_rf.size == arr_returns.size:
+                clean_rf = arr_rf[clean_mask]
+            else:
+                clean_rf = arr_rf
+            daily_rfr = PerformanceMetrics._to_daily_rate(clean_rf, periods)
+        else:
+            daily_rfr = PerformanceMetrics._to_daily_rate(risk_free_rate, periods)
+
         excess_returns = clean_returns - daily_rfr
 
         downside = np.minimum(0.0, excess_returns)
@@ -140,7 +175,7 @@ class PerformanceMetrics:
     def alpha_beta(
         returns: npt.NDArray[Any],
         benchmark_returns: npt.NDArray[Any],
-        risk_free_rate: float,
+        risk_free_rate: float | npt.NDArray[Any] | list[float] = 0.0,
         periods: int = 252,
     ) -> dict[typing.Any, typing.Any]:
         """
@@ -160,7 +195,16 @@ class PerformanceMetrics:
         if clean_ret.size < 2:
             return {"alpha": 0.0, "beta": 0.0, "r_squared": 0.0}
 
-        daily_rfr = PerformanceMetrics._to_daily_rate(risk_free_rate, periods)
+        if isinstance(risk_free_rate, (np.ndarray, list)):
+            arr_rf = np.asarray(risk_free_rate, dtype=float)
+            if arr_rf.size == returns.size:
+                clean_rf = arr_rf[mask]
+            else:
+                clean_rf = arr_rf
+            daily_rfr = PerformanceMetrics._to_daily_rate(clean_rf, periods)
+        else:
+            daily_rfr = PerformanceMetrics._to_daily_rate(risk_free_rate, periods)
+
         y = clean_ret - daily_rfr
         x = clean_bench - daily_rfr
 
@@ -398,8 +442,8 @@ class PerformanceMetrics:
 
     @staticmethod
     def rolling_sharpe(
-        returns: npt.NDArray[Any],
-        risk_free_rate: float = 0.425,
+        returns: npt.NDArray[Any] | list[float],
+        risk_free_rate: float | npt.NDArray[Any] | list[float] = 0.425,
         window: int = 63,
         periods: int = 252,
     ) -> npt.NDArray[Any]:
@@ -407,14 +451,25 @@ class PerformanceMetrics:
         Calculate rolling annualized Sharpe ratio series.
         Window defaults to 63 trading days (~3 months).
         """
-        if returns.size < window:
-            return np.zeros_like(returns)
+        arr_returns = np.asarray(returns, dtype=float)
+        if arr_returns.size < window:
+            return np.zeros_like(arr_returns)
 
-        daily_rfr = PerformanceMetrics._to_daily_rate(risk_free_rate, periods)
-        excess = np.where(np.isnan(returns), 0.0, returns) - daily_rfr
+        if isinstance(risk_free_rate, (np.ndarray, list)):
+            arr_rf = np.asarray(risk_free_rate, dtype=float)
+            if arr_rf.size == arr_returns.size:
+                daily_rfr = PerformanceMetrics._to_daily_rate(arr_rf, periods)
+            else:
+                daily_rfr = PerformanceMetrics._to_daily_rate(
+                    arr_rf[: len(arr_returns)], periods
+                )
+        else:
+            daily_rfr = PerformanceMetrics._to_daily_rate(risk_free_rate, periods)
 
-        rolling_res = np.zeros(len(returns))
-        for i in range(window - 1, len(returns)):
+        excess = np.where(np.isnan(arr_returns), 0.0, arr_returns) - daily_rfr
+
+        rolling_res = np.zeros(len(arr_returns))
+        for i in range(window - 1, len(arr_returns)):
             slice_r = excess[i - window + 1 : i + 1]
             std = np.std(slice_r, ddof=1)
             if std > 1e-8:

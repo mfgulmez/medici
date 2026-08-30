@@ -97,6 +97,14 @@ class BacktestConfig(BaseModel):
     rsi_oversold: int | None = None
     dip_buy_atr_multiplier: float | None = None
     profit_take_atr_multiplier: float | None = None
+    enable_trend_filter: bool = True
+    sma_short: int | None = 50
+    sma_long: int | None = 200
+    profit_take_ratio: float | None = 0.50
+    enable_trailing_stop: bool = True
+    trailing_stop_atr_multiplier: float | None = 2.5
+    cooldown_days: int | None = 3
+    min_holding_bars: int | None = 2
     source_optimization_id: str | None = None
 
     # Dynamic universe screening & periodic rotation
@@ -256,8 +264,8 @@ class WalkForwardResult(BaseModel):
 class OptimizationResult(BaseModel):
     best_params: dict[str, Any]
     best_score: float
-    objective: str  # sharpe, sortino, calmar, return
-    method: str  # grid, walk_forward, random_search, hrp
+    objective: str  # sharpe, sortino, calmar, return, pure_alpha, real_return, real_cagr
+    method: str  # grid, walk_forward, random_search, hrp, bayesian
     total_combinations_tested: int
     execution_time_seconds: float
     all_results: list[dict[str, Any]] = Field(default_factory=list)
@@ -311,13 +319,21 @@ class BacktestRequest(BaseModel):
     run_monte_carlo: bool = False
     mc_simulations: int = 500
     accrue_cash_yield: bool = True
-    cash_yield_rate: float = Field(default_factory=get_default_cash_yield_rate)
+    cash_yield_rate: float | None = None
     inflation_annual_rate: float = Field(default_factory=get_default_inflation_rate)
     use_dynamic_inflation: bool = True
-    risk_free_rate: float = Field(default_factory=get_default_risk_free_rate)
+    risk_free_rate: float | None = None
     rsi_oversold: int | None = None
     dip_buy_atr_multiplier: float | None = None
     profit_take_atr_multiplier: float | None = None
+    enable_trend_filter: bool = True
+    sma_short: int | None = None
+    sma_long: int | None = None
+    profit_take_ratio: float | None = None
+    enable_trailing_stop: bool = True
+    trailing_stop_atr_multiplier: float | None = None
+    cooldown_days: int | None = None
+    min_holding_bars: int | None = None
     source_optimization_id: str | None = None
     label: str | None = None
     enable_universe_rotation: bool = False
@@ -340,19 +356,42 @@ class BacktestRequest(BaseModel):
             raise ValueError(f"Invalid date formats or range: {e}")
         return self
 
+    @model_validator(mode="after")
+    def validate_sma_periods(self) -> "BacktestRequest":
+        if (
+            self.enable_trend_filter
+            and self.sma_short is not None
+            and self.sma_long is not None
+        ):
+            if self.sma_short >= self.sma_long:
+                raise ValueError(
+                    f"sma_short ({self.sma_short}) must be strictly less than sma_long ({self.sma_long})"
+                )
+        return self
+
+    @field_validator("sma_short", "sma_long", mode="before")
+    @classmethod
+    def coerce_int_sma(cls, v: typing.Any) -> int | None:
+        if v is None or v == "":
+            return None
+        try:
+            return int(round(float(v)))
+        except (ValueError, TypeError):
+            return None
+
     @field_validator("cash_yield_rate", mode="before")
     @classmethod
     def normalize_cash_yield(cls, v: typing.Any) -> typing.Any:
         if v is None or v == "":
-            return get_default_cash_yield_rate()
+            return None
         try:
             val = float(v)
             import numpy as np
             if np.isnan(val):
-                return get_default_cash_yield_rate()
+                return None
             return val / 100.0 if val > 1.0 else val
         except (ValueError, TypeError):
-            return get_default_cash_yield_rate()
+            return None
 
     @field_validator("inflation_annual_rate", mode="before")
     @classmethod
@@ -372,15 +411,15 @@ class BacktestRequest(BaseModel):
     @classmethod
     def normalize_risk_free_rate(cls, v: typing.Any) -> typing.Any:
         if v is None or v == "":
-            return get_default_risk_free_rate()
+            return None
         try:
             val = float(v)
             import numpy as np
             if np.isnan(val):
-                return get_default_risk_free_rate()
+                return None
             return val / 100.0 if val > 1.0 else val
         except (ValueError, TypeError):
-            return get_default_risk_free_rate()
+            return None
 
 
 class OptimizationRequest(BaseModel):
@@ -410,11 +449,16 @@ class OptimizeRequest(BaseModel):
     rsi_oversold_range: list[int] = [20, 25, 30, 35]
     dip_buy_atr_range: list[float] = [1.5, 2.0, 2.5, 3.0]
     profit_take_atr_range: list[float] = [2.5, 3.0, 3.5, 4.0]
+    sma_short_range: list[int] = [20, 50, 100]
+    sma_long_range: list[int] = [100, 150, 200]
+    profit_take_ratio_range: list[float] = [0.25, 0.50, 0.75, 1.0]
+    cooldown_days_range: list[int] = [1, 3, 5, 10]
+    trailing_stop_atr_range: list[float] = [1.5, 2.0, 2.5, 3.0]
     accrue_cash_yield: bool = True
-    cash_yield_rate: float = Field(default_factory=get_default_cash_yield_rate)
+    cash_yield_rate: float | None = None
     inflation_annual_rate: float = Field(default_factory=get_default_inflation_rate)
     use_dynamic_inflation: bool = True
-    risk_free_rate: float = Field(default_factory=get_default_risk_free_rate)
+    risk_free_rate: float | None = None
     label: str | None = None
 
 
@@ -435,15 +479,15 @@ class OptimizeRequest(BaseModel):
     @classmethod
     def normalize_cash_yield(cls, v: typing.Any) -> typing.Any:
         if v is None or v == "":
-            return get_default_cash_yield_rate()
+            return None
         try:
             val = float(v)
             import numpy as np
             if np.isnan(val):
-                return get_default_cash_yield_rate()
+                return None
             return val / 100.0 if val > 1.0 else val
         except (ValueError, TypeError):
-            return get_default_cash_yield_rate()
+            return None
 
     @field_validator("inflation_annual_rate", mode="before")
     @classmethod
@@ -463,13 +507,13 @@ class OptimizeRequest(BaseModel):
     @classmethod
     def normalize_risk_free_rate(cls, v: typing.Any) -> typing.Any:
         if v is None or v == "":
-            return get_default_risk_free_rate()
+            return None
         try:
             val = float(v)
             import numpy as np
             if np.isnan(val):
-                return get_default_risk_free_rate()
+                return None
             return val / 100.0 if val > 1.0 else val
         except (ValueError, TypeError):
-            return get_default_risk_free_rate()
+            return None
 
