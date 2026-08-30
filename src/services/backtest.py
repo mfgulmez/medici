@@ -51,6 +51,55 @@ class BacktestService:
         self.config = config
         self.market_service = market_service
 
+    def _resolve_risk_free_rate(self, requested_rate: float | None) -> float:
+        """Resolve risk_free_rate using 3-tier hierarchy: request > live TCMB API > fallback."""
+        if requested_rate is not None:
+            return (
+                float(requested_rate) / 100.0
+                if requested_rate > 1.0
+                else float(requested_rate)
+            )
+
+        try:
+            if self.market_service and hasattr(self.market_service, "get_policy_rate"):
+                live_rate = self.market_service.get_policy_rate()
+                if live_rate is not None:
+                    val = float(live_rate)
+                    return val / 100.0 if val > 1.0 else val
+        except Exception as e:
+            logger.warning(f"Failed to fetch live policy rate for backtest: {e}")
+
+        from src.backtest.models import get_default_risk_free_rate
+
+        return get_default_risk_free_rate()
+
+    def _resolve_cash_yield_rate(
+        self, requested_rate: float | None, resolved_rf: float | None = None
+    ) -> float:
+        """Resolve cash_yield_rate using hierarchy: request > resolved_rf > live TCMB API > fallback."""
+        if requested_rate is not None:
+            return (
+                float(requested_rate) / 100.0
+                if requested_rate > 1.0
+                else float(requested_rate)
+            )
+
+        if resolved_rf is not None:
+            return resolved_rf
+
+        try:
+            if self.market_service and hasattr(self.market_service, "get_policy_rate"):
+                live_rate = self.market_service.get_policy_rate()
+                if live_rate is not None:
+                    val = float(live_rate)
+                    return val / 100.0 if val > 1.0 else val
+        except Exception as e:
+            logger.warning(f"Failed to fetch live cash yield rate for backtest: {e}")
+
+        from src.backtest.models import get_default_cash_yield_rate
+
+        return get_default_cash_yield_rate()
+
     def run_backtest(self, req: BacktestRequest) -> dict[str, typing.Any]:
         config = self.config
         market_service = self.market_service
@@ -59,25 +108,89 @@ class BacktestService:
             start = datetime.strptime(req.start_date, "%Y-%m-%d").date()
             end = datetime.strptime(req.end_date, "%Y-%m-%d").date()
 
+            resolved_rf = self._resolve_risk_free_rate(req.risk_free_rate)
+            resolved_cash_yield = self._resolve_cash_yield_rate(
+                req.cash_yield_rate, resolved_rf
+            )
+
+            # Resolve strategy parameters with hierarchy: req override -> config setting -> system default
+            dip_buy = (
+                req.dip_buy_atr_multiplier
+                if req.dip_buy_atr_multiplier is not None
+                else (config.signals.dip_buy_atr_multiplier if config else 2.0)
+            )
+            profit_take = (
+                req.profit_take_atr_multiplier
+                if req.profit_take_atr_multiplier is not None
+                else (config.signals.profit_take_atr_multiplier if config else 3.0)
+            )
+            rsi_os = (
+                req.rsi_oversold
+                if req.rsi_oversold is not None
+                else (config.signals.rsi_oversold if config else 25)
+            )
+            sma_short = (
+                int(round(req.sma_short))
+                if req.sma_short is not None
+                else (config.signals.sma_short if config else 50)
+            )
+            sma_long = (
+                int(round(req.sma_long))
+                if req.sma_long is not None
+                else (config.signals.sma_long if config else 200)
+            )
+            profit_take_ratio = (
+                float(req.profit_take_ratio)
+                if req.profit_take_ratio is not None
+                else (config.signals.profit_take_ratio if config else 0.50)
+            )
+            trailing_stop_atr = (
+                float(req.trailing_stop_atr_multiplier)
+                if req.trailing_stop_atr_multiplier is not None
+                else (
+                    getattr(config.signals, "trailing_stop_atr_multiplier", 2.5)
+                    if config
+                    else 2.5
+                )
+            )
+            cooldown = (
+                int(req.cooldown_days)
+                if req.cooldown_days is not None
+                else (getattr(config.signals, "cooldown_days", 3) if config else 3)
+            )
+            min_holding_bars = (
+                int(req.min_holding_bars)
+                if req.min_holding_bars is not None
+                else (getattr(config.signals, "min_holding_bars", 2) if config else 2)
+            )
+
             cfg = BacktestConfig(
                 start_date=start,
                 end_date=end,
                 initial_capital=Decimal(str(req.initial_capital)),
                 use_kelly=req.use_kelly,
                 use_atr=req.use_atr,
-                risk_free_rate=req.risk_free_rate,
+                risk_free_rate=resolved_rf,
                 benchmark_tickers=list(BENCHMARK_FUNDS.keys()),
                 simulate_valor=True,
                 simulate_stopaj=True,
                 enable_risk_manager=True,
                 max_asset_weight=0.15,
                 accrue_cash_yield=req.accrue_cash_yield,
-                cash_yield_annual_rate=req.cash_yield_rate,
+                cash_yield_annual_rate=resolved_cash_yield,
                 inflation_annual_rate=req.inflation_annual_rate,
                 use_dynamic_inflation=req.use_dynamic_inflation,
-                rsi_oversold=req.rsi_oversold,
-                dip_buy_atr_multiplier=req.dip_buy_atr_multiplier,
-                profit_take_atr_multiplier=req.profit_take_atr_multiplier,
+                rsi_oversold=rsi_os,
+                dip_buy_atr_multiplier=dip_buy,
+                profit_take_atr_multiplier=profit_take,
+                enable_trend_filter=req.enable_trend_filter,
+                sma_short=sma_short,
+                sma_long=sma_long,
+                profit_take_ratio=profit_take_ratio,
+                enable_trailing_stop=req.enable_trailing_stop,
+                trailing_stop_atr_multiplier=trailing_stop_atr,
+                cooldown_days=cooldown,
+                min_holding_bars=min_holding_bars,
                 source_optimization_id=req.source_optimization_id,
             )
 
@@ -99,31 +212,22 @@ class BacktestService:
 
             allocator = PortfolioAllocator()
 
-            dip_buy = (
-                req.dip_buy_atr_multiplier
-                if req.dip_buy_atr_multiplier is not None
-                else (config.signals.dip_buy_atr_multiplier if config else 2.0)
-            )
-            profit_take = (
-                req.profit_take_atr_multiplier
-                if req.profit_take_atr_multiplier is not None
-                else (config.signals.profit_take_atr_multiplier if config else 3.0)
-            )
-            rsi_os = (
-                req.rsi_oversold
-                if req.rsi_oversold is not None
-                else (config.signals.rsi_oversold if config else 25)
-            )
-
             bt_rules = StrategyRules(
+                enable_trend_filter=req.enable_trend_filter,
+                sma_short=sma_short,
+                sma_long=sma_long,
+                profit_take_ratio=profit_take_ratio,
+                enable_trailing_stop=req.enable_trailing_stop,
+                trailing_stop_atr_multiplier=trailing_stop_atr,
+                cooldown_days=cooldown,
+                min_holding_bars=min_holding_bars,
                 dip_buy_atr_multiplier=dip_buy,
                 profit_take_atr_multiplier=profit_take,
-                profit_take_ratio=config.signals.profit_take_ratio if config else 0.25,
                 rsi_oversold=rsi_os,
-                rsi_overbought=config.signals.rsi_overbought if config else 75,
+                rsi_overbought=config.signals.rsi_overbought if config else 70,
             )
             bt_signal_engine = SignalEngine(
-                rules=bt_rules.get_rules(),
+                rules=bt_rules,
                 cooldown_days=bt_rules.cooldown_days,
                 storage=MockStorage(),
             )
@@ -305,18 +409,23 @@ class BacktestService:
             start = datetime.strptime(req.start_date, "%Y-%m-%d").date()
             end = datetime.strptime(req.end_date, "%Y-%m-%d").date()
 
+            resolved_rf = self._resolve_risk_free_rate(req.risk_free_rate)
+            resolved_cash_yield = self._resolve_cash_yield_rate(
+                req.cash_yield_rate, resolved_rf
+            )
+
             cfg = BacktestConfig(
                 start_date=start,
                 end_date=end,
                 initial_capital=Decimal(str(req.initial_capital)),
-                risk_free_rate=req.risk_free_rate,
+                risk_free_rate=resolved_rf,
                 benchmark_tickers=[],
                 simulate_valor=True,
                 simulate_stopaj=True,
                 enable_risk_manager=True,
                 max_asset_weight=0.15,
                 accrue_cash_yield=req.accrue_cash_yield,
-                cash_yield_annual_rate=req.cash_yield_rate,
+                cash_yield_annual_rate=resolved_cash_yield,
                 inflation_annual_rate=req.inflation_annual_rate,
                 use_dynamic_inflation=req.use_dynamic_inflation,
             )
@@ -344,7 +453,7 @@ class BacktestService:
                 rsi_overbought=config.signals.rsi_overbought if config else 70,
             )
             bt_signal_engine = SignalEngine(
-                rules=bt_rules.get_rules(),
+                rules=bt_rules,
                 cooldown_days=bt_rules.cooldown_days,
                 storage=MockStorage(),
             )
@@ -366,6 +475,15 @@ class BacktestService:
                 ),
                 "profit_take_atr_multiplier": typing.cast(
                     list[typing.Any], req.profit_take_atr_range
+                ),
+                "sma_short": typing.cast(list[typing.Any], req.sma_short_range),
+                "sma_long": typing.cast(list[typing.Any], req.sma_long_range),
+                "profit_take_ratio": typing.cast(
+                    list[typing.Any], req.profit_take_ratio_range
+                ),
+                "cooldown_days": typing.cast(list[typing.Any], req.cooldown_days_range),
+                "trailing_stop_atr_multiplier": typing.cast(
+                    list[typing.Any], req.trailing_stop_atr_range
                 ),
             }
 

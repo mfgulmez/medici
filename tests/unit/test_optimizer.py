@@ -108,6 +108,9 @@ def test_grid_search_optimization():
     assert res.best_params == {"rsi_oversold": 30}
     assert res.best_score == 2.0
     assert len(res.all_results) == 2
+    assert res.all_results[0]["total_trades"] == 10
+    assert len(res.top_candidates) == 2
+    assert res.top_candidates[0]["total_trades"] == 10
 
 
 def test_parameter_stability():
@@ -194,6 +197,9 @@ def test_bayesian_optimization():
     assert res.method == "bayesian"
     assert res.total_combinations_tested == 5
     assert len(res.all_results) == 5
+    assert res.all_results[0]["total_trades"] == 10
+    assert len(res.top_candidates) == 5
+    assert res.top_candidates[0]["total_trades"] == 10
 
 
 def test_optimize_request_rate_defaults_and_null_fallbacks():
@@ -206,8 +212,8 @@ def test_optimize_request_rate_defaults_and_null_fallbacks():
         funds_to_trade=["TIE"],
     )
     assert req1.inflation_annual_rate == 0.50
-    assert req1.cash_yield_rate == 0.40
-    assert req1.risk_free_rate == 0.425
+    assert req1.cash_yield_rate is None
+    assert req1.risk_free_rate is None
     assert req1.use_dynamic_inflation is True
 
     # 2. OptimizeRequest with None / empty string rates from forms
@@ -220,8 +226,8 @@ def test_optimize_request_rate_defaults_and_null_fallbacks():
         risk_free_rate=None,  # type: ignore
     )
     assert req2.inflation_annual_rate == 0.50
-    assert req2.cash_yield_rate == 0.40
-    assert req2.risk_free_rate == 0.425
+    assert req2.cash_yield_rate is None
+    assert req2.risk_free_rate is None
 
     # 3. BacktestRequest with None rates
     bt_req = BacktestRequest(

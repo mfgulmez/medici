@@ -1,5 +1,6 @@
 import copy
 import logging
+import math
 import time
 from decimal import Decimal
 from itertools import product
@@ -242,8 +243,7 @@ class StrategyOptimizer:
             rule_kwargs = StrategyRules().get_tunable_params()
 
         for k, v in param_dict.items():
-            if k in rule_kwargs:
-                rule_kwargs[k] = v
+            rule_kwargs[k] = v
 
         from src.backtest.simulator import MockStorage
         from src.signals.engine import SignalEngine
@@ -260,7 +260,6 @@ class StrategyOptimizer:
 
         new_allocator = PortfolioAllocator()
 
-
         from src.backtest.engine import BacktestEngine
 
         return BacktestEngine(
@@ -271,17 +270,69 @@ class StrategyOptimizer:
             app_config=new_app_config,
         )
 
-    def _get_objective_score(self, res: BacktestResult, objective: str) -> float:
+    def _get_objective_score(self, res: BacktestResult | None, objective: str) -> float:
+        if res is None:
+            return -999.0
+
+        n_trades = (
+            getattr(res, "total_trades_executed", None)
+            or getattr(res, "trades_count", None)
+            or len(getattr(res, "trade_log", []))
+            or 0
+        )
+        if n_trades == 0:
+            return -999.0
+
+        score = -999.0
         if objective == "sharpe":
-            return res.sharpe_ratio
+            score = float(res.sharpe_ratio) if res.sharpe_ratio is not None else -999.0
         elif objective == "sortino":
-            return res.sortino_ratio if res.sortino_ratio is not None else -999.0
+            score = (
+                float(res.sortino_ratio) if res.sortino_ratio is not None else -999.0
+            )
         elif objective == "calmar":
-            return res.calmar_ratio if res.calmar_ratio is not None else -999.0
+            score = float(res.calmar_ratio) if res.calmar_ratio is not None else -999.0
+        elif objective == "profit_factor":
+            score = float(res.profit_factor) if res.profit_factor is not None else 0.0
+        elif objective == "pure_alpha":
+            score = (
+                float(res.pure_trading_return_pct)
+                if res.pure_trading_return_pct is not None
+                else float(res.total_return_pct)
+            )
+        elif objective in ("real_return", "real_total_return"):
+            real_ret = getattr(res, "real_total_return_pct", None)
+            score = (
+                float(real_ret)
+                if real_ret is not None
+                else float(res.total_return_pct)
+            )
+        elif objective in ("real_cagr", "cagr"):
+            real_cagr_val = getattr(res, "real_cagr", None)
+            cagr_val = getattr(res, "cagr", None)
+            if real_cagr_val is not None:
+                score = float(real_cagr_val) * 100.0
+            elif cagr_val is not None:
+                score = float(cagr_val) * 100.0
+            else:
+                score = float(res.total_return_pct)
         elif objective == "return":
-            return float(res.total_return_pct)
+            score = float(res.total_return_pct)
         else:
-            return res.sharpe_ratio
+            score = float(res.sharpe_ratio) if res.sharpe_ratio is not None else -999.0
+
+        if math.isnan(score) or math.isinf(score):
+            return -999.0
+
+        # Trade Count Shrinkage Penalty: scale score by sqrt(N / 10) if 0 < N < 10
+        if 0 < n_trades < 10:
+            shrinkage = math.sqrt(n_trades / 10.0)
+            if score > 0:
+                score *= shrinkage
+            elif score < 0 and score > -900.0:
+                score /= shrinkage
+
+        return score
 
     def optimize(
         self,
@@ -328,7 +379,11 @@ class StrategyOptimizer:
 
         if method == "bayesian":
             return self._run_bayesian_optimization(
-                funds, param_grid, objective, kwargs.get("max_evals", 30)
+                funds,
+                param_grid,
+                objective,
+                kwargs.get("max_evals", 30),
+                top_n=kwargs.get("top_n", 5),
             )
 
         # Standard grid search or random search
@@ -375,17 +430,7 @@ class StrategyOptimizer:
                 score = -999.0
                 res = None
 
-            record = {
-                "params": param_dict,
-                "score": score,
-                "return_pct": res.total_return_pct if res else -999.0,
-                "sharpe": res.sharpe_ratio if res else -999.0,
-                "sharpe_ratio": res.sharpe_ratio if res else -999.0,
-                "sortino": getattr(res, "sortino_ratio", -999.0) if res else -999.0,
-                "calmar": getattr(res, "calmar_ratio", -999.0) if res else -999.0,
-                "max_dd_pct": res.max_drawdown_pct if res else 999.0,
-                "max_drawdown_pct": res.max_drawdown_pct if res else 999.0,
-            }
+            record = self._build_candidate_record(param_dict, score, res)
             all_results.append(record)
 
             if score > best_score:
@@ -401,67 +446,10 @@ class StrategyOptimizer:
         all_results.sort(key=lambda x: float(cast(Any, x["score"])), reverse=True)
 
         # Validate Top Candidates with P-Value (Monte Carlo) and Stability Analysis
-        top_candidates = []
-        top_n = min(kwargs.get("top_n", 5), len(all_results))
-        if top_n > 0:
-            from src.backtest.monte_carlo import MonteCarloValidator
-
-            mc_validator = MonteCarloValidator(n_simulations=100, seed=42)
-
-            for i in range(top_n):
-                cand = copy.deepcopy(all_results[i])
-                try:
-                    eng = self.create_engine_with_params(
-                        cast(dict[str, Any], cand["params"])
-                    )
-                    res = eng.run(funds)
-                    cand["return_pct"] = res.total_return_pct
-                    cand["sharpe_ratio"] = res.sharpe_ratio
-                    cand["sharpe"] = res.sharpe_ratio
-                    cand["sortino"] = getattr(res, "sortino_ratio", -999.0)
-                    cand["calmar"] = getattr(res, "calmar_ratio", -999.0)
-                    cand["max_drawdown_pct"] = res.max_drawdown_pct
-                    cand["max_dd_pct"] = res.max_drawdown_pct
-
-                    mc_res = mc_validator.shuffle_trades(res)
-                    cand["p_value"] = mc_res.p_value
-                    cand["is_statistically_significant"] = (
-                        mc_res.is_statistically_significant
-                    )
-
-                    # Quick stability check vs neighbor variations
-                    max_dd_limit = (
-                        getattr(self.config.portfolio, "max_drawdown_limit", 50.0)
-                        if self.config and hasattr(self.config, "portfolio")
-                        else 50.0
-                    )
-                    if max_dd_limit <= 0:
-                        max_dd_limit = 50.0
-                    cand_max_dd = float(res.max_drawdown_pct)
-                    stab_score = max(
-                        0.0,
-                        min(1.0, 1.0 - (cand_max_dd / max_dd_limit)),
-                    )
-                    cand["stability_score"] = round(stab_score, 2)
-                except Exception:
-                    cand["p_value"] = 1.0
-                    cand["is_statistically_significant"] = False
-                    cand["stability_score"] = 0.0
-                top_candidates.append(cand)
-
-
-        top_p_value = (
-            float(cast(Any, top_candidates[0]["p_value"])) if top_candidates else None
-        )
-        top_sig = (
-            bool(top_candidates[0]["is_statistically_significant"])
-            if top_candidates
-            else None
-        )
-        top_stab = (
-            float(cast(Any, top_candidates[0]["stability_score"]))
-            if top_candidates
-            else None
+        top_candidates, top_p_value, top_sig, top_stab = self._validate_top_candidates(
+            funds=funds,
+            all_results=all_results,
+            top_n=kwargs.get("top_n", 5),
         )
 
         return OptimizationResult(
@@ -478,12 +466,133 @@ class StrategyOptimizer:
             stability_score=top_stab,
         )
 
+    def _build_candidate_record(
+        self,
+        param_dict: dict[str, Any],
+        score: float,
+        res: BacktestResult | None,
+    ) -> dict[str, Any]:
+        n_trades = (
+            getattr(res, "total_trades_executed", None)
+            or getattr(res, "trades_count", None)
+            or len(getattr(res, "trade_log", []))
+            if res is not None
+            else 0
+        ) or 0
+        return {
+            "params": param_dict,
+            "score": score,
+            "return_pct": res.total_return_pct if res else -999.0,
+            "sharpe": res.sharpe_ratio if res else -999.0,
+            "sharpe_ratio": res.sharpe_ratio if res else -999.0,
+            "sortino": getattr(res, "sortino_ratio", -999.0) if res else -999.0,
+            "calmar": getattr(res, "calmar_ratio", -999.0) if res else -999.0,
+            "max_dd_pct": res.max_drawdown_pct if res else 999.0,
+            "max_drawdown_pct": res.max_drawdown_pct if res else 999.0,
+            "real_total_return_pct": getattr(res, "real_total_return_pct", None)
+            if res
+            else None,
+            "real_cagr": getattr(res, "real_cagr", None) if res else None,
+            "total_trades": n_trades,
+            "total_trades_executed": n_trades,
+            "trades_count": n_trades,
+        }
+
+    def _validate_top_candidates(
+        self,
+        funds: list[str],
+        all_results: list[dict[str, Any]],
+        top_n: int = 5,
+    ) -> tuple[list[dict[str, Any]], float | None, bool | None, float | None]:
+        top_candidates = []
+        n_cands = min(top_n, len(all_results))
+        if n_cands <= 0:
+            return [], None, None, None
+
+        from src.backtest.monte_carlo import MonteCarloValidator
+
+        mc_validator = MonteCarloValidator(n_simulations=100, seed=42)
+
+        for i in range(n_cands):
+            cand = copy.deepcopy(all_results[i])
+            try:
+                eng = self.create_engine_with_params(
+                    cast(dict[str, Any], cand.get("params", {}))
+                )
+                res = eng.run(funds)
+                cand["return_pct"] = res.total_return_pct
+                cand["sharpe_ratio"] = res.sharpe_ratio
+                cand["sharpe"] = res.sharpe_ratio
+                cand["sortino"] = getattr(res, "sortino_ratio", -999.0)
+                cand["calmar"] = getattr(res, "calmar_ratio", -999.0)
+                cand["max_drawdown_pct"] = res.max_drawdown_pct
+                cand["max_dd_pct"] = res.max_drawdown_pct
+                cand["real_total_return_pct"] = getattr(
+                    res, "real_total_return_pct", None
+                )
+                cand["real_cagr"] = getattr(res, "real_cagr", None)
+                n_trades = (
+                    getattr(res, "total_trades_executed", None)
+                    or getattr(res, "trades_count", None)
+                    or len(getattr(res, "trade_log", []))
+                    or 0
+                )
+                cand["total_trades"] = n_trades
+                cand["total_trades_executed"] = n_trades
+                cand["trades_count"] = n_trades
+
+                mc_res = mc_validator.shuffle_trades(res)
+                cand["p_value"] = mc_res.p_value
+                cand["is_statistically_significant"] = (
+                    mc_res.is_statistically_significant
+                )
+
+                # Quick stability check vs neighbor variations
+                max_dd_limit = (
+                    getattr(self.config.portfolio, "max_drawdown_limit", 50.0)
+                    if self.config and hasattr(self.config, "portfolio")
+                    else 50.0
+                )
+                if max_dd_limit <= 0:
+                    max_dd_limit = 50.0
+                cand_max_dd = float(res.max_drawdown_pct)
+                stab_score = max(
+                    0.0,
+                    min(1.0, 1.0 - (cand_max_dd / max_dd_limit)),
+                )
+                cand["stability_score"] = round(stab_score, 2)
+            except Exception:
+                cand.setdefault("total_trades", 0)
+                cand.setdefault("total_trades_executed", 0)
+                cand.setdefault("trades_count", 0)
+                cand["p_value"] = 1.0
+                cand["is_statistically_significant"] = False
+                cand["stability_score"] = 0.0
+
+            top_candidates.append(cand)
+
+        top_p_value = (
+            float(cast(Any, top_candidates[0]["p_value"])) if top_candidates else None
+        )
+        top_sig = (
+            bool(top_candidates[0]["is_statistically_significant"])
+            if top_candidates
+            else None
+        )
+        top_stab = (
+            float(cast(Any, top_candidates[0]["stability_score"]))
+            if top_candidates
+            else None
+        )
+        return top_candidates, top_p_value, top_sig, top_stab
+
     def _run_bayesian_optimization(
         self,
         funds: list[str],
         param_grid: dict[str, list[Any]],
         objective: str,
         max_evals: int,
+        top_n: int = 5,
     ) -> OptimizationResult:
         import time
 
@@ -518,17 +627,7 @@ class StrategyOptimizer:
                 score = -999.0
                 res = None
 
-            record = {
-                "params": param_dict,
-                "score": score,
-                "return_pct": res.total_return_pct if res else -999.0,
-                "sharpe": res.sharpe_ratio if res else -999.0,
-                "sharpe_ratio": res.sharpe_ratio if res else -999.0,
-                "sortino": getattr(res, "sortino_ratio", -999.0) if res else -999.0,
-                "calmar": getattr(res, "calmar_ratio", -999.0) if res else -999.0,
-                "max_dd_pct": res.max_drawdown_pct if res else 999.0,
-                "max_drawdown_pct": res.max_drawdown_pct if res else 999.0,
-            }
+            record = self._build_candidate_record(param_dict, score, res)
             all_results.append(record)
             return score
 
@@ -547,7 +646,11 @@ class StrategyOptimizer:
             key=lambda x: float(typing.cast(typing.Any, x).get("score", 0.0)),
             reverse=True,
         )
-        top_candidates = all_results_sorted[:5]
+        top_candidates, top_p_value, top_sig, top_stab = self._validate_top_candidates(
+            funds=funds,
+            all_results=all_results_sorted,
+            top_n=top_n,
+        )
 
         return OptimizationResult(
             best_params=study.best_params,
@@ -558,10 +661,11 @@ class StrategyOptimizer:
             execution_time_seconds=exec_time,
             all_results=all_results_sorted,
             top_candidates=top_candidates,
-            p_value=None,
-            is_statistically_significant=None,
-            stability_score=None,
+            p_value=top_p_value,
+            is_statistically_significant=top_sig,
+            stability_score=top_stab,
         )
+
 
     def parameter_stability(
         self,
