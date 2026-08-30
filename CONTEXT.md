@@ -77,6 +77,14 @@ This document defines the shared vocabulary for the Medici project. Agents and d
 | **Target Weight Consumption** | Execution policy where a partial order fill fulfilling available capital/risk caps marks the triggering signal as consumed, delegating residual sizing to future rebalance cycles. |
 | **Ephemeral Simulation Scope** | Memory isolation architecture where optimization iterations execute inside transient in-memory storage containers that are garbage collected upon completion. |
 | **Generational Signal Pruning** | Periodic in-memory garbage collection discarding non-active signals older than the maximum lookback evaluation window to maintain $O(1)$ memory consumption. |
+| **Unseasoned IPO Seasoning Window (Halka Arz Olgunlaşma Süresi)** | Minimum historical bar gate ($\ge 50$ bars) required before statistical models generate trading signals, preventing distorted price-discovery volatility. |
+| **Adaptive Trend Proxy (Uyarlanabilir Trend Vekili)** | Dynamic moving average fallback ($\text{SMA}_{50}$) when asset history is between 50 and 200 bars, transitioning to $\text{SMA}_{200}$ upon maturity. |
+| **Convex Payoff Scaling (Konveks Getiri Ölçekleme)** | Dual-stage exit architecture liquidating initial target lots ($\lfloor Q \times \text{ratio} \rfloor$) and trailing residual runner lots with dynamic ATR stops to eliminate right-tail profit truncation. |
+| **Atomic Position Divisibility Rule (Bölünemez Pozisyon Kuralı)** | Execution policy liquidating $N=1$ atomic shares upon reaching primary take-profit target to prevent round-tripping into drawdowns. |
+| **Post-Exit Cooldown Lockout (İşlem Sonrası Bekleme Kilidi)** | Time-based lockout ($t - t_{\text{exit}} \ge \text{Cooldown}$) suppressing immediate re-entries and reducing fee churn. |
+| **Asymmetric Lockout Window (Asimetrik Bekleme Penceresi)** | Post-trade lockout policy applying extended cooling periods ($2\times \text{cooldown}$) after stop-loss exits vs baseline cooling ($\text{cooldown}$) after take-profit exits. |
+| **Trade Count Shrinkage Penalty (İşlem Sayısı Büzülme Cezası)** | Objective score penalization ($\times \sqrt{N/N_{\min}}$) for optimization trials executing fewer than minimum statistically viable trades, preventing 1-trade anomaly overfitting. |
+| **Self-Healing Universe Hydrator (Kendi Kendini Onaran Evren Yükleyici)** | Dual-mode data hydration architecture providing structured diagnostic 422 with 1-click auto-sync in interactive UI and transparent idempotent backfill in automated worker batch pipelines. |
 
 
 
