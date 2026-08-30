@@ -18,12 +18,13 @@ def test_gold_adapter_wiremock_fallback():
     mock_tcmb.get_exchange_rate.return_value = Decimal("32.50")
     adapter = GoldAdapter(tcmb_adapter=mock_tcmb)
 
-    with patch("urllib.request.urlopen") as mock_urlopen:
+    with patch("httpx.Client.get") as mock_get:
         mock_res = MagicMock()
-        mock_res.read.return_value = (
-            b'{"chart": {"result": [{"meta": {"regularMarketPrice": 2500.0}}]}}'
-        )
-        mock_urlopen.return_value = mock_res
+        mock_res.json.return_value = {
+            "chart": {"result": [{"meta": {"regularMarketPrice": 2500.0}}]}
+        }
+        mock_res.raise_for_status.return_value = None
+        mock_get.return_value = mock_res
 
         price = adapter.get_gold_price()
         assert isinstance(price, Decimal)

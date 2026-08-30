@@ -27,4 +27,6 @@ def test_get_all_exchange_rates():
 
 def test_get_policy_rate():
     adapter = TCMBAdapter()
-    assert adapter.get_policy_rate() == Decimal("37.00")
+    rate = adapter.get_policy_rate()
+    assert isinstance(rate, Decimal)
+    assert rate > Decimal("0")

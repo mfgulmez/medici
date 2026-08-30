@@ -104,8 +104,26 @@ class TCMBAdapter:
             raise DataFetchError(f"Failed to fetch TCMB exchange rates: {e}") from e
 
     def get_policy_rate(self) -> Decimal:
-        """Get current TCMB policy rate."""
-        return Decimal("37.00")
+        """Get current TCMB policy rate from repository with graceful fallback."""
+        try:
+            from src.persistence.policy_rate_repository import PolicyRateRepository
+
+            repo = PolicyRateRepository()
+            rate = repo.get_latest_rate()
+            if rate is not None:
+                return Decimal(str(rate))
+        except Exception as e:
+            logger.debug(f"Failed to load latest policy rate from repository: {e}")
+
+        import os
+        fallback_val = os.getenv("MEDICI_RISK_FREE_RATE", "42.50")
+        try:
+            f_rate = float(fallback_val)
+            if f_rate < 1.0:
+                f_rate = f_rate * 100.0
+            return Decimal(str(f_rate))
+        except Exception:
+            return Decimal("42.50")
 
     def _fetch_yahoo_series(
         self, symbol: str, ts_start: int, ts_end: int
