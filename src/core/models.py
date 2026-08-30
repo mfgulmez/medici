@@ -111,6 +111,7 @@ class Signal:
     created_at: datetime
     is_active: bool = True
     id: str | None = field(default_factory=lambda: uuid.uuid4().hex)
+    quantity_ratio: Decimal = Decimal("1.0")
 
 
 @dataclass

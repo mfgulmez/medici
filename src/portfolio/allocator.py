@@ -108,11 +108,11 @@ class PortfolioAllocator:
         buy_assets_volatilities: dict[str, float] = {}
 
         for sig in signals:
-            ctx = contexts.get(sig.asset_code)
-            if not ctx or not ctx.price_history:
-                continue
+            ctx = contexts.get(sig.asset_code) if contexts else None
 
             if sig.action == TradeAction.BUY:
+                if not ctx or not ctx.price_history:
+                    continue
                 if self.use_kelly:
                     target_budget_pct = self._kelly_fraction(sig, ctx.price_history)
                 else:
@@ -174,8 +174,10 @@ class PortfolioAllocator:
                     continue
 
                 sell_ratio = Decimal("1.0")
-                if sig.signal_type.name == "PROFIT_TAKE":
-                    sell_ratio = Decimal("0.25")
+                if hasattr(sig, "quantity_ratio") and sig.quantity_ratio is not None:
+                    sell_ratio = Decimal(str(sig.quantity_ratio))
+                elif sig.signal_type.name == "PROFIT_TAKE":
+                    sell_ratio = Decimal("0.50")
 
                 amount = holding.current_value * sell_ratio
 

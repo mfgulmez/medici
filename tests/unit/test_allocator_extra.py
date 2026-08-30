@@ -46,6 +46,7 @@ def test_allocator_buy_and_sell_branches():
         confidence=80,
         message="Profit take triggered",
         created_at=datetime.now(),
+        quantity_ratio=Decimal("0.25"),
     )
 
     sig_buy = Signal(

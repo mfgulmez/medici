@@ -51,6 +51,7 @@ def test_record_trade_buy_insufficient_cash():
             Decimal("100"),
             Decimal("10.00"),
         )
+    mock_storage.save_trade.assert_not_called()
 
 
 def test_record_trade_buy_new_holding():
@@ -118,6 +119,7 @@ def test_record_trade_sell_insufficient_holding():
             Decimal("100"),
             Decimal("12.00"),
         )
+    mock_storage.save_trade.assert_not_called()
 
 
 def test_record_trade_sell_no_holding():
@@ -133,6 +135,7 @@ def test_record_trade_sell_no_holding():
             Decimal("100"),
             Decimal("12.00"),
         )
+    mock_storage.save_trade.assert_not_called()
 
 
 def test_record_trade_sell_with_valor():

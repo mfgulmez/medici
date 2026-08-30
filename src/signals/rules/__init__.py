@@ -23,12 +23,41 @@ from src.signals.rules.stop_loss_rule import (
 class DipBuyRule(IRule):
     suppress_on_high_volatility = True
 
-    def __init__(self, atr_multiplier: float = 2.0, atr_period: int = 14):
+    def __init__(
+        self,
+        atr_multiplier: float = 2.0,
+        atr_period: int = 14,
+        enable_trend_filter: bool = False,
+        sma_long: int = 200,
+        sma_short: int = 50,
+    ):
         self.atr_multiplier = atr_multiplier
         self.atr_period = atr_period
+        self.enable_trend_filter = enable_trend_filter
+        self.sma_long = sma_long
+        self.sma_short = sma_short
 
     def evaluate(self, ctx: SignalContext) -> Signal | None:
         prices = [p.price for p in ctx.price_history]
+        if not prices:
+            return None
+
+        # 1. Seasoning Gate & Adaptive Trend Filter
+        if self.enable_trend_filter:
+            # Unseasoned IPO gate: require at least 50 bars
+            if len(prices) < 50:
+                return None
+
+            # Adaptive trend proxy: SMA50 if 50 <= len < sma_long, else SMA_long
+            lookback = (
+                self.sma_long
+                if len(prices) >= self.sma_long
+                else min(len(prices), self.sma_short)
+            )
+            trend_sma = sum(prices[-lookback:]) / Decimal(str(lookback))
+            if ctx.current_price < trend_sma:
+                return None
+
         highs = [p.high if p.high is not None else p.price for p in ctx.price_history]
         lows = [p.low if p.low is not None else p.price for p in ctx.price_history]
 
@@ -70,7 +99,7 @@ class ProfitTakeRule(IRule):
         self,
         atr_multiplier: float = 3.0,
         atr_period: int = 14,
-        profit_take_ratio: float = 0.25,
+        profit_take_ratio: float = 0.50,
     ):
         self.atr_multiplier = atr_multiplier
         self.atr_period = atr_period
@@ -106,6 +135,7 @@ class ProfitTakeRule(IRule):
                 created_at=datetime.now(UTC),
                 is_active=True,
                 id=str(uuid.uuid4()),
+                quantity_ratio=Decimal(str(self.profit_take_ratio)),
             )
         return None
 
@@ -334,6 +364,11 @@ class StrategyRules:
     """Factory for generating rule instances based on strategy parameters."""
 
     def __init__(self, **kwargs: Any) -> None:
+        # Trend Gating
+        self.enable_trend_filter = kwargs.get("enable_trend_filter", True)
+        self.sma_short = int(kwargs.get("sma_short", 50))
+        self.sma_long = int(kwargs.get("sma_long", 200))
+
         # Support both old threshold-based config and new ATR-based config
         self.dip_buy_atr_multiplier = kwargs.get(
             "dip_buy_atr_multiplier", kwargs.get("dip_buy_threshold", 2.0)
@@ -350,16 +385,23 @@ class StrategyRules:
             )
             or 3.0
         )
-        self.profit_take_ratio = kwargs.get("profit_take_ratio", 0.25)
+        self.profit_take_ratio = float(kwargs.get("profit_take_ratio", 0.50))
+        self.enable_trailing_stop = kwargs.get("enable_trailing_stop", True)
+        self.trailing_stop_atr_multiplier = float(
+            kwargs.get(
+                "trailing_stop_atr_multiplier",
+                kwargs.get("trailing_stop_atr_mult", 2.5),
+            )
+        )
+        self.cooldown_days = int(kwargs.get("cooldown_days", 3))
+        self.min_holding_bars = int(kwargs.get("min_holding_bars", 2))
+
         self.rsi_oversold = kwargs.get("rsi_oversold", 30)
         self.rsi_overbought = kwargs.get("rsi_overbought", 70)
-        self.sma_short = kwargs.get("sma_short", 20)
-        self.sma_long = kwargs.get("sma_long", 50)
         self.rsi_period = kwargs.get("rsi_period", 14)
         self.atr_period = kwargs.get("atr_period", 14)
-        self.cooldown_days = kwargs.get("cooldown_days", 5)
 
-        self.trailing_stop_atr_mult = kwargs.get("trailing_stop_atr_mult", 2.0)
+        self.trailing_stop_atr_mult = self.trailing_stop_atr_multiplier
         self.trailing_stop_fixed_pct = kwargs.get("trailing_stop_fixed_pct", 0.08)
         self.max_drawdown_pct = kwargs.get("max_drawdown_pct", 0.15)
         self.max_holding_days = kwargs.get("max_holding_days", 60)
@@ -372,16 +414,20 @@ class StrategyRules:
     def get_tunable_params(self) -> dict[str, Any]:
         """Return dictionary of tunable strategy parameters and their current values."""
         return {
+            "enable_trend_filter": self.enable_trend_filter,
+            "sma_short": self.sma_short,
+            "sma_long": self.sma_long,
             "dip_buy_atr_multiplier": self.dip_buy_atr_multiplier,
             "profit_take_atr_multiplier": self.profit_take_atr_multiplier,
             "profit_take_ratio": self.profit_take_ratio,
+            "enable_trailing_stop": self.enable_trailing_stop,
+            "trailing_stop_atr_multiplier": self.trailing_stop_atr_multiplier,
             "rsi_oversold": self.rsi_oversold,
             "rsi_overbought": self.rsi_overbought,
-            "sma_short": self.sma_short,
-            "sma_long": self.sma_long,
             "rsi_period": self.rsi_period,
             "atr_period": self.atr_period,
             "cooldown_days": self.cooldown_days,
+            "min_holding_bars": self.min_holding_bars,
             "trailing_stop_atr_mult": self.trailing_stop_atr_mult,
             "trailing_stop_fixed_pct": self.trailing_stop_fixed_pct,
             "max_drawdown_pct": self.max_drawdown_pct,
@@ -397,7 +443,11 @@ class StrategyRules:
         """Returns a configured list of rules."""
         return [
             DipBuyRule(
-                atr_multiplier=self.dip_buy_atr_multiplier, atr_period=self.atr_period
+                atr_multiplier=self.dip_buy_atr_multiplier,
+                atr_period=self.atr_period,
+                enable_trend_filter=self.enable_trend_filter,
+                sma_long=self.sma_long,
+                sma_short=self.sma_short,
             ),
             ProfitTakeRule(
                 atr_multiplier=self.profit_take_atr_multiplier,

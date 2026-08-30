@@ -93,7 +93,6 @@ class PortfolioTracker:
             date=trade_time,
             notes=notes,
         )
-        self._storage.save_trade(trade)
 
         holding = self._storage.get_holding(asset_code)
         trade_cost = quantity * price
@@ -139,9 +138,10 @@ class PortfolioTracker:
                 if holding.quantity < quantity and (
                     holding.quantity - quantity
                 ) < Decimal("-0.0001"):
-                    raise InvalidTradeError(
-                        f"Insufficient quantity to sell {quantity} of {asset_code}. Current holding: {holding.quantity}"
-                    )
+                    if not is_sync:
+                        raise InvalidTradeError(
+                            f"Insufficient quantity to sell {quantity} of {asset_code}. Current holding: {holding.quantity}"
+                        )
 
                 if not is_sync:
                     taxonomy = TaxonomyRegistry.get_taxonomy(asset_type, asset_code)
@@ -181,8 +181,10 @@ class PortfolioTracker:
                 else:
                     self._storage.save_holding(holding)
             else:
-                raise ValueError(f"Cannot sell {asset_code}: Holding not found")
+                if not is_sync:
+                    raise ValueError(f"Cannot sell {asset_code}: Holding not found")
 
+        self._storage.save_trade(trade)
         return trade
 
     def get_holdings(self) -> list[Holding]:

@@ -13,12 +13,12 @@ class TechnicalIndicators:
         if len(prices) <= period or period < 2:
             return None
 
-        recent_prices = prices[-(period + 1) :]
+        recent_prices = [float(p) for p in prices[-(period + 1) :]]
         daily_returns = []
         for i in range(1, len(recent_prices)):
             prev = recent_prices[i - 1]
-            if prev > Decimal("0"):
-                daily_returns.append(float((recent_prices[i] - prev) / prev))
+            if prev > 0.0:
+                daily_returns.append((recent_prices[i] - prev) / prev)
 
         if len(daily_returns) < 2:
             return None
@@ -42,12 +42,32 @@ class TechnicalIndicators:
         if len(prices) <= period or period < 1:
             return None
 
+        max_bars = period * 4
+        if len(prices) > max_bars:
+            prices = prices[-max_bars:]
+            if highs and len(highs) >= max_bars:
+                highs = highs[-max_bars:]
+            if lows and len(lows) >= max_bars:
+                lows = lows[-max_bars:]
+
+        p_floats = [float(p) for p in prices]
+        h_floats = (
+            [float(h) if h is not None else None for h in highs]
+            if highs
+            else None
+        )
+        l_floats = (
+            [float(low_val) if low_val is not None else None for low_val in lows]
+            if lows
+            else None
+        )
+
         true_ranges = []
-        for i in range(1, len(prices)):
-            prev_close = prices[i - 1]
-            curr_close = prices[i]
-            curr_high = highs[i] if highs and len(highs) > i else None
-            curr_low = lows[i] if lows and len(lows) > i else None
+        for i in range(1, len(p_floats)):
+            prev_close = p_floats[i - 1]
+            curr_close = p_floats[i]
+            curr_high = h_floats[i] if h_floats and len(h_floats) > i else None
+            curr_low = l_floats[i] if l_floats and len(l_floats) > i else None
 
             if curr_high is not None and curr_low is not None:
                 tr1 = abs(curr_high - curr_low)
@@ -57,7 +77,7 @@ class TechnicalIndicators:
             else:
                 tr = abs(curr_close - prev_close)
 
-            true_ranges.append(float(tr))
+            true_ranges.append(tr)
 
         if len(true_ranges) < period:
             return None
@@ -69,7 +89,7 @@ class TechnicalIndicators:
         for tr_val in true_ranges[period:]:
             atr_val = (atr_val * float(period - 1) + tr_val) / float(period)
 
-        return atr_val
+        return float(atr_val)
 
     @staticmethod
     def sma(prices: list[Decimal], period: int) -> Decimal | None:
@@ -84,32 +104,35 @@ class TechnicalIndicators:
         if len(prices) <= period or period <= 0:
             return None
 
-        deltas = []
-        for i in range(1, len(prices)):
-            deltas.append(prices[i] - prices[i - 1])
+        max_bars = period * 5
+        if len(prices) > max_bars:
+            prices = prices[-max_bars:]
+
+        p_floats = [float(p) for p in prices]
+        deltas = [p_floats[i] - p_floats[i - 1] for i in range(1, len(p_floats))]
 
         if len(deltas) < period:
             return None
 
-        gains = [d if d > 0 else Decimal("0") for d in deltas[:period]]
-        losses = [abs(d) if d < 0 else Decimal("0") for d in deltas[:period]]
+        gains = [d if d > 0.0 else 0.0 for d in deltas[:period]]
+        losses = [-d if d < 0.0 else 0.0 for d in deltas[:period]]
 
-        avg_gain = sum(gains) / Decimal(period)
-        avg_loss = sum(losses) / Decimal(period)
+        avg_gain = sum(gains) / period
+        avg_loss = sum(losses) / period
 
         # Apply Wilder's smoothing for remaining deltas
         for d in deltas[period:]:
-            gain = d if d > 0 else Decimal("0")
-            loss = abs(d) if d < 0 else Decimal("0")
-            avg_gain = (avg_gain * Decimal(period - 1) + gain) / Decimal(period)
-            avg_loss = (avg_loss * Decimal(period - 1) + loss) / Decimal(period)
+            gain = d if d > 0.0 else 0.0
+            loss = -d if d < 0.0 else 0.0
+            avg_gain = (avg_gain * (period - 1) + gain) / period
+            avg_loss = (avg_loss * (period - 1) + loss) / period
 
-        if avg_loss == Decimal("0"):
-            return 100.0 if avg_gain > Decimal("0") else 50.0
+        if avg_loss == 0.0:
+            return 100.0 if avg_gain > 0.0 else 50.0
 
-        rs = float(avg_gain / avg_loss)
+        rs = avg_gain / avg_loss
         rsi_val = 100.0 - (100.0 / (1.0 + rs))
-        return rsi_val
+        return float(rsi_val)
 
     @staticmethod
     def price_change_pct(current: Decimal, reference: Decimal) -> float:
@@ -167,29 +190,30 @@ class TechnicalIndicators:
         if len(prices) < period or period <= 0:
             return None
 
-        sma = sum(prices[:period]) / Decimal(period)
-        multiplier = Decimal(2) / Decimal(period + 1)
+        p_floats = [float(p) for p in prices]
+        sma = sum(p_floats[:period]) / period
+        multiplier = 2.0 / (period + 1)
+        one_minus_mult = 1.0 - multiplier
 
         current_ema = sma
-        for price in prices[period:]:
-            current_ema = (price * multiplier) + (
-                current_ema * (Decimal(1) - multiplier)
-            )
+        for price in p_floats[period:]:
+            current_ema = (price * multiplier) + (current_ema * one_minus_mult)
 
-        return current_ema
+        return Decimal(str(current_ema))
 
     @staticmethod
     def _ema_series(prices: list[Decimal], period: int) -> list[Decimal]:
         if len(prices) < period or period <= 0:
             return []
-        sma = sum(prices[:period]) / Decimal(period)
-        multiplier = Decimal(2) / Decimal(period + 1)
-        one_minus_mult = Decimal(1) - multiplier
-        series = [sma]
+        p_floats = [float(p) for p in prices]
+        sma = sum(p_floats[:period]) / period
+        multiplier = 2.0 / (period + 1)
+        one_minus_mult = 1.0 - multiplier
+        series = [Decimal(str(sma))]
         curr_ema = sma
-        for price in prices[period:]:
+        for price in p_floats[period:]:
             curr_ema = (price * multiplier) + (curr_ema * one_minus_mult)
-            series.append(curr_ema)
+            series.append(Decimal(str(curr_ema)))
         return series
 
     @staticmethod
@@ -199,8 +223,27 @@ class TechnicalIndicators:
         if len(prices) < slow + signal or slow <= 0 or signal <= 0 or fast <= 0:
             return None
 
-        fast_series = TechnicalIndicators._ema_series(prices, fast)
-        slow_series = TechnicalIndicators._ema_series(prices, slow)
+        max_bars = slow + signal * 5
+        if len(prices) > max_bars:
+            prices = prices[-max_bars:]
+
+        p_floats = [float(p) for p in prices]
+
+        def _fast_ema(arr: list[float], per: int) -> list[float]:
+            if len(arr) < per or per <= 0:
+                return []
+            sma_val = sum(arr[:per]) / per
+            mult = 2.0 / (per + 1)
+            one_m = 1.0 - mult
+            res = [sma_val]
+            c_val = sma_val
+            for x in arr[per:]:
+                c_val = (x * mult) + (c_val * one_m)
+                res.append(c_val)
+            return res
+
+        fast_series = _fast_ema(p_floats, fast)
+        slow_series = _fast_ema(p_floats, slow)
 
         if not fast_series or not slow_series:
             return None
@@ -216,7 +259,7 @@ class TechnicalIndicators:
         if len(macd_lines) < signal:
             return None
 
-        signal_series = TechnicalIndicators._ema_series(macd_lines, signal)
+        signal_series = _fast_ema(macd_lines, signal)
         if not signal_series:
             return None
 

@@ -100,3 +100,28 @@ def test_portfolio_full_lifecycle(db_adapter):
     assert len(pending) == 1
     assert Decimal(str(pending[0]["amount"])) == Decimal("12000.00")
     assert pending[0]["asset_code"] == "TIE"
+
+
+def test_portfolio_sync_trade_with_low_cash(db_adapter):
+    """Verify that is_sync=True allows recording trades when cash is lower than trade cost."""
+    db_adapter.set_cash_balance(Decimal("50.00"))
+    tracker = PortfolioTracker(db_adapter)
+
+    # Buy 10 shares @ 100.00 = 1000.00 total cost with only 50.00 cash
+    trade = tracker.record_trade(
+        asset_code="TI1",
+        asset_type=AssetType.MONEY_MARKET,
+        action=TradeAction.BUY,
+        quantity=Decimal("10"),
+        price=Decimal("100.00"),
+        notes="Approved sync: browser",
+        is_sync=True,
+    )
+
+    assert trade.asset_code == "TI1"
+    # Cash balance remains unchanged because sync handles cash independently
+    assert db_adapter.get_cash_balance() == Decimal("50.00")
+    holding = db_adapter.get_holding("TI1")
+    assert holding is not None
+    assert holding.quantity == Decimal("10")
+    assert holding.cost_basis == Decimal("100.00")

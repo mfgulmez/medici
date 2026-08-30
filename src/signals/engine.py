@@ -40,7 +40,7 @@ class SignalEngine:
 
     def __init__(
         self,
-        rules: list[IRule],
+        rules: list[IRule] | Any,
         storage: StoragePort,
         cooldown_days: int = 5,
         signal_ttl_days: int = 5,
