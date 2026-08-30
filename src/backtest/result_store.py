@@ -162,11 +162,40 @@ class BacktestResultStore:
         logger.info(f"Saved backtest result: {result_id} ({meta['file_size_kb']}KB)")
         return result_id
 
+    def _clean_id(self, result_id: str) -> str:
+        """Strip file extension and path components to get clean ID."""
+        if not result_id or not isinstance(result_id, str):
+            return ""
+        name = os.path.basename(result_id).strip()
+        if name.endswith(".json"):
+            name = name[:-5]
+        return name
+
     def list_results(self, limit: int = 20) -> list[dict[typing.Any, typing.Any]]:
         """
-        List saved results with summary metadata.
-        Returns most recent first.
+        List saved results with summary metadata, newest first.
+        Self-healing: prunes orphaned entries whose JSON files no longer exist.
         """
+        with FileLock(self._lock_path):
+            self._index = self._load_index()
+            valid_index = []
+            has_orphans = False
+
+            for r in self._index:
+                rid = r.get("id")
+                if not rid:
+                    has_orphans = True
+                    continue
+                filepath = self._resolve_safe_path(rid)
+                if filepath and os.path.exists(filepath):
+                    valid_index.append(r)
+                else:
+                    has_orphans = True
+
+            if has_orphans:
+                self._index = valid_index
+                self._save_index()
+
         sorted_results = sorted(
             self._index, key=lambda x: x.get("saved_at", ""), reverse=True
         )
@@ -179,10 +208,8 @@ class BacktestResultStore:
         import re
         from pathlib import Path
 
-        if not result_id or not isinstance(result_id, str):
-            return None
-        cleaned_id = os.path.basename(result_id).strip()
-        if not re.match(r"^bt_[A-Za-z0-9_\-\.]+$", cleaned_id):
+        cleaned_id = self._clean_id(result_id)
+        if not cleaned_id or not re.match(r"^bt_[A-Za-z0-9_\-\.]+$", cleaned_id):
             return None
         target_path = Path(self.base_dir) / f"{cleaned_id}.json"
         try:
@@ -290,19 +317,77 @@ class BacktestResultStore:
         }
 
     def delete(self, result_id: str) -> bool:
-        """Delete a saved result by ID."""
-        filepath = self._resolve_safe_path(result_id)
+        """
+        Delete a saved result by ID.
+        Deletes the file if present and removes the entry from the index.
+        Returns True if either the file or the index entry was removed.
+        """
+        cleaned_id = self._clean_id(result_id)
+        if not cleaned_id:
+            return False
+
+        filepath = self._resolve_safe_path(cleaned_id)
+        file_deleted = False
         if filepath and os.path.exists(filepath):
-            os.remove(filepath)
-            with FileLock(self._lock_path):
-                self._index = self._load_index()
-                self._index = [
-                    r for r in self._index if r["id"] != os.path.basename(result_id)
-                ]
+            try:
+                os.remove(filepath)
+                file_deleted = True
+            except OSError as e:
+                logger.error(f"Failed to remove backtest file {filepath}: {e}")
+
+        index_deleted = False
+        with FileLock(self._lock_path):
+            self._index = self._load_index()
+            before_count = len(self._index)
+            self._index = [
+                r for r in self._index if self._clean_id(r.get("id", "")) != cleaned_id
+            ]
+            if len(self._index) < before_count:
+                index_deleted = True
                 self._save_index()
-            logger.info(f"Deleted backtest result: {result_id}")
+
+        if file_deleted or index_deleted:
+            logger.info(f"Deleted backtest result: {cleaned_id}")
             return True
         return False
+
+    def rename(self, result_id: str, new_label: str) -> bool:
+        """
+        Update label of a saved backtest result in both the file and index.
+        """
+        cleaned_id = self._clean_id(result_id)
+        if not cleaned_id:
+            return False
+
+        filepath = self._resolve_safe_path(cleaned_id)
+        label_str = new_label.strip() if new_label is not None else ""
+
+        file_updated = False
+        if filepath and os.path.exists(filepath):
+            try:
+                with open(filepath, encoding="utf-8") as f:
+                    data = json.load(f)
+                data["label"] = label_str
+                sanitized = _sanitize_floats(data)
+                temp_path = filepath + f".tmp.{uuid.uuid4().hex}"
+                with open(temp_path, "w", encoding="utf-8") as f:
+                    json.dump(sanitized, f, cls=_DecimalEncoder, indent=2, ensure_ascii=False)
+                os.replace(temp_path, filepath)
+                file_updated = True
+            except Exception as e:
+                logger.error(f"Failed to update label in backtest file {filepath}: {e}")
+
+        index_updated = False
+        with FileLock(self._lock_path):
+            self._index = self._load_index()
+            for r in self._index:
+                if self._clean_id(r.get("id", "")) == cleaned_id:
+                    r["label"] = label_str
+                    index_updated = True
+            if index_updated:
+                self._save_index()
+
+        return file_updated or index_updated
 
 
 class OptimizerResultStore:
@@ -513,8 +598,40 @@ class OptimizerResultStore:
         logger.info(f"Saved optimizer result: {result_id} ({meta['file_size_kb']}KB)")
         return result_id
 
+    def _clean_id(self, result_id: str) -> str:
+        """Strip file extension and path components to get clean ID."""
+        if not result_id or not isinstance(result_id, str):
+            return ""
+        name = os.path.basename(result_id).strip()
+        if name.endswith(".json"):
+            name = name[:-5]
+        return name
+
     def list_results(self, limit: int = 20) -> list[dict[typing.Any, typing.Any]]:
-        """List saved optimizer studies with summary metadata, newest first."""
+        """
+        List saved optimizer studies with summary metadata, newest first.
+        Self-healing: prunes orphaned entries whose JSON files no longer exist.
+        """
+        with FileLock(self._lock_path):
+            self._index = self._load_index()
+            valid_index = []
+            has_orphans = False
+
+            for r in self._index:
+                rid = r.get("id")
+                if not rid:
+                    has_orphans = True
+                    continue
+                filepath = self._resolve_safe_path(rid)
+                if filepath and os.path.exists(filepath):
+                    valid_index.append(r)
+                else:
+                    has_orphans = True
+
+            if has_orphans:
+                self._index = valid_index
+                self._save_index()
+
         sorted_results = sorted(
             self._index, key=lambda x: x.get("saved_at", ""), reverse=True
         )
@@ -527,10 +644,8 @@ class OptimizerResultStore:
         import re
         from pathlib import Path
 
-        if not result_id or not isinstance(result_id, str):
-            return None
-        cleaned_id = os.path.basename(result_id).strip()
-        if not re.match(r"^opt_[A-Za-z0-9_\-\.]+$", cleaned_id):
+        cleaned_id = self._clean_id(result_id)
+        if not cleaned_id or not re.match(r"^opt_[A-Za-z0-9_\-\.]+$", cleaned_id):
             return None
         target_path = Path(self.base_dir) / f"{cleaned_id}.json"
         try:
@@ -558,18 +673,76 @@ class OptimizerResultStore:
             return None
 
     def delete(self, result_id: str) -> bool:
-        """Delete a saved optimizer result by ID."""
-        filepath = self._resolve_safe_path(result_id)
+        """
+        Delete a saved optimizer result by ID.
+        Deletes the file if present and removes the entry from the index.
+        Returns True if either the file or the index entry was removed.
+        """
+        cleaned_id = self._clean_id(result_id)
+        if not cleaned_id:
+            return False
+
+        filepath = self._resolve_safe_path(cleaned_id)
+        file_deleted = False
         if filepath and os.path.exists(filepath):
-            os.remove(filepath)
-            with FileLock(self._lock_path):
-                self._index = self._load_index()
-                self._index = [
-                    r for r in self._index if r["id"] != os.path.basename(result_id)
-                ]
+            try:
+                os.remove(filepath)
+                file_deleted = True
+            except OSError as e:
+                logger.error(f"Failed to remove optimizer file {filepath}: {e}")
+
+        index_deleted = False
+        with FileLock(self._lock_path):
+            self._index = self._load_index()
+            before_count = len(self._index)
+            self._index = [
+                r for r in self._index if self._clean_id(r.get("id", "")) != cleaned_id
+            ]
+            if len(self._index) < before_count:
+                index_deleted = True
                 self._save_index()
-            logger.info(f"Deleted optimizer result: {result_id}")
+
+        if file_deleted or index_deleted:
+            logger.info(f"Deleted optimizer result: {cleaned_id}")
             return True
         return False
+
+    def rename(self, result_id: str, new_label: str) -> bool:
+        """
+        Update label of a saved optimization study in both the file and index.
+        """
+        cleaned_id = self._clean_id(result_id)
+        if not cleaned_id:
+            return False
+
+        filepath = self._resolve_safe_path(cleaned_id)
+        label_str = new_label.strip() if new_label is not None else ""
+
+        file_updated = False
+        if filepath and os.path.exists(filepath):
+            try:
+                with open(filepath, encoding="utf-8") as f:
+                    data = json.load(f)
+                data["label"] = label_str
+                sanitized = _sanitize_floats(data)
+                temp_path = filepath + f".tmp.{uuid.uuid4().hex}"
+                with open(temp_path, "w", encoding="utf-8") as f:
+                    json.dump(sanitized, f, cls=_DecimalEncoder, indent=2, ensure_ascii=False)
+                os.replace(temp_path, filepath)
+                file_updated = True
+            except Exception as e:
+                logger.error(f"Failed to update label in optimizer file {filepath}: {e}")
+
+        index_updated = False
+        with FileLock(self._lock_path):
+            self._index = self._load_index()
+            for r in self._index:
+                if self._clean_id(r.get("id", "")) == cleaned_id:
+                    r["label"] = label_str
+                    index_updated = True
+            if index_updated:
+                self._save_index()
+
+        return file_updated or index_updated
 
 

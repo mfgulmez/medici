@@ -202,4 +202,75 @@ class TestBacktestDashboardRoutes:
         del_404 = client.delete(f"/api/backtest/result/{id1}")
         assert del_404.status_code == 404
 
+    def test_rename_backtest_result(self, client, monkeypatch, populated_store):
+        """PATCH /api/backtest/result/{id}/rename should update the label."""
+        store, id1, id2 = populated_store
+        monkeypatch.setattr(
+            "src.backtest.result_store.BacktestResultStore", lambda: store
+        )
+
+        response = client.patch(
+            f"/api/backtest/result/{id1}/rename",
+            json={"label": "renamed_run1"},
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["status"] == "success"
+        assert data["label"] == "renamed_run1"
+
+        # Verify through list
+        list_res = client.get("/api/backtest/history")
+        results = list_res.json()["results"]
+        matching = next(r for r in results if r["id"] == id1)
+        assert matching["label"] == "renamed_run1"
+
+        # Nonexistent -> 404
+        bad_res = client.patch(
+            "/api/backtest/result/nonexistent/rename",
+            json={"label": "bad"},
+        )
+        assert bad_res.status_code == 404
+
+    def test_rename_optimizer_result(self, client, tmp_path):
+        """PATCH /api/optimize/result/{id}/rename should update optimizer label."""
+        from src.backtest.models import OptimizationResult
+        from src.backtest.result_store import OptimizerResultStore
+        from src.dashboard.deps import get_optimizer_store
+
+        opt_store = OptimizerResultStore(base_dir=str(tmp_path / "opt_results"))
+        res = OptimizationResult(
+            best_params={"rsi_oversold": 25},
+            best_score=2.34,
+            objective="sharpe",
+            method="grid",
+            total_combinations_tested=20,
+            execution_time_seconds=2.5,
+        )
+        study_id = opt_store.save(res, label="initial_name")
+
+        client.app.dependency_overrides[get_optimizer_store] = lambda: opt_store
+        try:
+            response = client.patch(
+                f"/api/optimize/result/{study_id}/rename",
+                json={"label": "new_opt_name"},
+            )
+            assert response.status_code == 200
+            data = response.json()
+            assert data["status"] == "success"
+            assert data["label"] == "new_opt_name"
+
+            # Check list
+            list_res = client.get("/api/optimize/history")
+            assert list_res.json()["results"][0]["label"] == "new_opt_name"
+
+            # 404 on nonexistent
+            bad_res = client.patch(
+                "/api/optimize/result/nonexistent/rename",
+                json={"label": "bad"},
+            )
+            assert bad_res.status_code == 404
+        finally:
+            client.app.dependency_overrides.pop(get_optimizer_store, None)
+
+
 

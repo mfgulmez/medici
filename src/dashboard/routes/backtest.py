@@ -200,6 +200,10 @@ def get_optimizer_result(
     return _sanitize_floats({"status": "success", "result": result})
 
 
+class RenameResultRequest(BaseModel):
+    label: str = ""
+
+
 @router.delete("/optimize/result/{result_id}")
 def delete_optimizer_result(
     result_id: str,
@@ -215,6 +219,27 @@ def delete_optimizer_result(
         "status": "success",
         "message": "Optimizasyon kaydı silindi.",
         "id": result_id,
+    }
+
+
+@router.patch("/optimize/result/{result_id}/rename")
+@router.put("/optimize/result/{result_id}/rename")
+def rename_optimizer_result(
+    result_id: str,
+    req: RenameResultRequest,
+    store: typing.Any = Depends(get_optimizer_store),
+) -> typing.Any:
+    """Rename a saved optimization study."""
+    renamed = store.rename(result_id, req.label)
+    if not renamed:
+        raise HTTPException(
+            status_code=404, detail="Yeniden adlandırılacak optimizasyon sonucu bulunamadı."
+        )
+    return {
+        "status": "success",
+        "message": "Optimizasyon kaydı yeniden adlandırıldı.",
+        "id": result_id,
+        "label": req.label,
     }
 
 
@@ -262,6 +287,27 @@ def delete_backtest_result(
         "status": "success",
         "message": "Backtest kaydı silindi.",
         "id": result_id,
+    }
+
+
+@router.patch("/backtest/result/{result_id}/rename")
+@router.put("/backtest/result/{result_id}/rename")
+def rename_backtest_result(
+    result_id: str,
+    req: RenameResultRequest,
+    store: typing.Any = Depends(get_backtest_store),
+) -> typing.Any:
+    """Rename a saved backtest result."""
+    renamed = store.rename(result_id, req.label)
+    if not renamed:
+        raise HTTPException(
+            status_code=404, detail="Yeniden adlandırılacak backtest sonucu bulunamadı."
+        )
+    return {
+        "status": "success",
+        "message": "Backtest kaydı yeniden adlandırıldı.",
+        "id": result_id,
+        "label": req.label,
     }
 
 

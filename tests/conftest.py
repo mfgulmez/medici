@@ -1,3 +1,4 @@
+import socket
 from datetime import datetime
 from decimal import Decimal
 
@@ -15,6 +16,30 @@ from src.core.models import (
     TradeAction,
 )
 from src.signals.models import SignalContext
+
+_orig_socket_connect = socket.socket.connect
+
+
+def _guarded_socket_connect(self, address):
+    host = address[0] if isinstance(address, (tuple, list)) else address
+    host_str = str(host)
+    if (
+        host in ("127.0.0.1", "localhost", "::1", "0.0.0.0", None)
+        or host_str.startswith("127.")
+    ):
+        return _orig_socket_connect(self, address)
+    raise RuntimeError(
+        f"External network connection to {address} is blocked during tests. "
+        f"Ensure all network adapters and HTTP clients are properly mocked."
+    )
+
+
+@pytest.fixture(autouse=True, scope="session")
+def block_external_sockets():
+    """Autouse fixture ensuring unit tests never make live outbound network requests."""
+    socket.socket.connect = _guarded_socket_connect
+    yield
+    socket.socket.connect = _orig_socket_connect
 
 
 @pytest.fixture

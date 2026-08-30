@@ -121,3 +121,55 @@ class TestOptimizerResultStore:
 
         results = opt_store.list_results(limit=100)
         assert len(results) == 5
+
+    def test_rename_optimizer(self, opt_store):
+        """Renaming an optimizer study should update label in file and index."""
+        import json
+        import os
+        result = _make_opt_result()
+        study_id = opt_store.save(result, label="old_opt_name")
+
+        assert opt_store.rename(study_id, "new_opt_name") is True
+
+        listed = opt_store.list_results()
+        assert len(listed) == 1
+        assert listed[0]["label"] == "new_opt_name"
+
+        filepath = os.path.join(opt_store.base_dir, f"{study_id}.json")
+        with open(filepath, encoding="utf-8") as f:
+            data = json.load(f)
+        assert data.get("label") == "new_opt_name"
+
+    def test_delete_when_file_already_deleted(self, opt_store):
+        """Deleting should succeed and clean index even if file was already removed from disk."""
+        import os
+        result = _make_opt_result()
+        study_id = opt_store.save(result, label="to_delete")
+
+        filepath = os.path.join(opt_store.base_dir, f"{study_id}.json")
+        os.remove(filepath)
+        assert not os.path.exists(filepath)
+
+        assert opt_store.delete(study_id) is True
+        assert len(opt_store._load_index()) == 0
+
+    def test_list_results_self_healing_prunes_missing_files(self, opt_store):
+        """list_results should automatically prune orphaned entries whose files were deleted."""
+        import os
+        r1 = _make_opt_result(best_score=1.5)
+        r2 = _make_opt_result(best_score=2.5)
+
+        id1 = opt_store.save(r1, label="surviving")
+        id2 = opt_store.save(r2, label="manually_deleted")
+
+        filepath2 = os.path.join(opt_store.base_dir, f"{id2}.json")
+        os.remove(filepath2)
+
+        results = opt_store.list_results()
+        assert len(results) == 1
+        assert results[0]["id"] == id1
+
+        index_data = opt_store._load_index()
+        assert len(index_data) == 1
+        assert index_data[0]["id"] == id1
+

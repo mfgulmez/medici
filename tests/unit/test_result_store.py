@@ -166,3 +166,59 @@ class TestBacktestResultStore:
         assert store.delete("../../etc/passwd") is False
         assert store.compare("../../id1", "../../id2") is None
 
+    def test_rename_backtest(self, store):
+        """Renaming a backtest should update label in file and index."""
+        result = _make_result()
+        result_id = store.save(result, label="old_name")
+
+        assert store.rename(result_id, "new_name") is True
+
+        # Check in index
+        listed = store.list_results()
+        assert len(listed) == 1
+        assert listed[0]["label"] == "new_name"
+
+        # Check in loaded json file
+        filepath = os.path.join(store.base_dir, f"{result_id}.json")
+        with open(filepath, encoding="utf-8") as f:
+            data = json.load(f)
+        assert data.get("label") == "new_name"
+
+    def test_delete_when_file_already_deleted(self, store):
+        """Deleting should succeed and clean index even if file was already removed from disk."""
+        result = _make_result()
+        result_id = store.save(result, label="to_delete")
+
+        # Manually remove file from disk simulating external deletion
+        filepath = os.path.join(store.base_dir, f"{result_id}.json")
+        os.remove(filepath)
+        assert not os.path.exists(filepath)
+
+        # delete should clean index and return True
+        assert store.delete(result_id) is True
+        # Index should be empty
+        assert len(store._load_index()) == 0
+
+    def test_list_results_self_healing_prunes_missing_files(self, store):
+        """list_results should automatically prune orphaned entries whose files were deleted."""
+        r1 = _make_result(sharpe=1.0)
+        r2 = _make_result(sharpe=2.0)
+
+        id1 = store.save(r1, label="surviving")
+        id2 = store.save(r2, label="manually_deleted")
+
+        # Manually delete id2's file
+        filepath2 = os.path.join(store.base_dir, f"{id2}.json")
+        os.remove(filepath2)
+
+        # list_results should only return id1 and prune id2 from index
+        results = store.list_results()
+        assert len(results) == 1
+        assert results[0]["id"] == id1
+
+        # Re-check raw index on disk
+        index_data = store._load_index()
+        assert len(index_data) == 1
+        assert index_data[0]["id"] == id1
+
+

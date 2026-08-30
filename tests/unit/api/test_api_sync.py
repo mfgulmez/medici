@@ -50,7 +50,16 @@ def test_sync_endpoints(full_api_client):
     res_app = client.post("/api/sync/pending/pt1/approve")
     assert res_app.status_code == 200
     assert res_app.json()["status"] == "success"
-    mocks["tracker"].record_trade.assert_called_once()
+    mocks["tracker"].record_trade.assert_called_once_with(
+        asset_code="TIE",
+        asset_type=AssetType.EQUITY,
+        action=TradeAction.BUY,
+        quantity=Decimal("100"),
+        price=Decimal("10.00"),
+        notes="Approved sync: email",
+        timestamp=pt.date,
+        is_sync=True,
+    )
 
     # Reject pending
     res_rej = client.post("/api/sync/pending/pt1/reject")

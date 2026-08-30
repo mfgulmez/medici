@@ -352,7 +352,7 @@ async def approve_pending_trade(
             price=pending.price,
             notes=f"Approved sync: {pending.source}",
             timestamp=pending.date,
-            is_sync=False,
+            is_sync=True,
         )
 
         storage.update_pending_trade_status(trade_id, "approved")
