@@ -219,6 +219,7 @@ async def get_sync_status(
         if logs:
             log_item = logs[0]
             last_run = {
+                "id": log_item.id,
                 "source": log_item.source,
                 "status": log_item.status,
                 "started_at": log_item.started_at.isoformat(),
@@ -227,6 +228,7 @@ async def get_sync_status(
                 else None,
                 "summary": log_item.summary,
                 "error_detail": log_item.error_detail,
+                "timestamp": log_item.started_at.isoformat(),
             }
 
         return {
@@ -285,6 +287,7 @@ async def get_sync_history(
                 else None,
                 "summary": log_item.summary,
                 "error_detail": log_item.error_detail,
+                "timestamp": log_item.started_at.isoformat(),
             }
             for log_item in paginated_logs
         ]

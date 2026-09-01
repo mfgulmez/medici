@@ -150,6 +150,7 @@ class SyncLogResponse(BaseModel):
     completed_at: str | None = None
     summary: str
     error_detail: str | None = None
+    timestamp: str | None = None
 
 
 class SyncStatusResponse(BaseModel):

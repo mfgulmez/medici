@@ -41,6 +41,9 @@ def test_sync_endpoints(full_api_client):
     res_hist = client.get("/api/sync/history")
     assert res_hist.status_code == 200
     assert len(res_hist.json()) == 1
+    assert "started_at" in res_hist.json()[0]
+    assert "timestamp" in res_hist.json()[0]
+    assert res_hist.json()[0]["started_at"] == res_hist.json()[0]["timestamp"]
 
     res_pend = client.get("/api/sync/pending")
     assert res_pend.status_code == 200
