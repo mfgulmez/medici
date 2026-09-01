@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import { useTimeframe, usePriceHistoryStats, TIMEFRAMES } from '../usePriceHistoryStats';
+import { useTimeframe, usePriceHistoryStats } from '../usePriceHistoryStats';
 
 describe('usePriceHistoryStats & useTimeframe hooks', () => {
   it('useTimeframe initializes with default timeframe and computes startDate', () => {

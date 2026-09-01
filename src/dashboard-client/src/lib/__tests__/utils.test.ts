@@ -4,7 +4,8 @@ import { cn, getThemeColor, formatChartLabel, formatChartTooltipTitle } from '..
 describe('lib/utils functions', () => {
   it('cn should merge class names correctly with tailwind-merge', () => {
     expect(cn('px-2 py-1', 'bg-red-500', 'px-4')).toBe('py-1 bg-red-500 px-4');
-    expect(cn('font-bold', undefined, null, false && 'hidden', 'text-white')).toBe(
+    const isHidden = false;
+    expect(cn('font-bold', undefined, null, isHidden && 'hidden', 'text-white')).toBe(
       'font-bold text-white'
     );
   });
