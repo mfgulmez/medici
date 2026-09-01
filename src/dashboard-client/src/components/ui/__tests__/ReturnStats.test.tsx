@@ -1,0 +1,34 @@
+import React from 'react';
+import { render, screen } from '@testing-library/react';
+import { describe, it, expect } from 'vitest';
+import { ReturnStats } from '../ReturnStats';
+
+describe('ReturnStats Component', () => {
+  it('renders empty fallback when data is null', () => {
+    render(<ReturnStats data={null} />);
+    expect(screen.getByText('Veri bulunamadı.')).toBeInTheDocument();
+  });
+
+  it('renders all 6 statistical metrics correctly', () => {
+    render(
+      <ReturnStats
+        data={{
+          mean: 0.0125,
+          std: 0.021,
+          skewness: -0.45,
+          kurtosis: 3.12,
+          p5: -0.035,
+          p95: 0.045,
+        }}
+      />
+    );
+
+    expect(screen.getByText('Ortalama Getiri (Günlük)')).toBeInTheDocument();
+    expect(screen.getByText('1.25%')).toBeInTheDocument();
+    expect(screen.getByText('2.10%')).toBeInTheDocument();
+    expect(screen.getByText('-0.45')).toBeInTheDocument();
+    expect(screen.getByText('3.12')).toBeInTheDocument();
+    expect(screen.getByText('-3.50%')).toBeInTheDocument();
+    expect(screen.getByText('4.50%')).toBeInTheDocument();
+  });
+});

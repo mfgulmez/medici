@@ -1,35 +1,35 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 @theme {
-  --color-bg-color: #0A0E17;
+  --color-bg-color: #0a0e17;
   --color-card-bg: rgba(17, 24, 39, 0.4);
   --color-card-bg-hover: rgba(31, 41, 55, 0.6);
   --color-card-border: rgba(255, 255, 255, 0.08);
   --color-card-border-hover: rgba(255, 255, 255, 0.15);
-  
-  --color-text-main: #F8FAFC;
-  --color-text-secondary: #CBD5E1;
-  --color-text-muted: #8896AB;
-  
-  --color-chart-text: #CBD5E1;
+
+  --color-text-main: #f8fafc;
+  --color-text-secondary: #cbd5e1;
+  --color-text-muted: #8896ab;
+
+  --color-chart-text: #cbd5e1;
   --color-chart-grid: rgba(255, 255, 255, 0.05);
-  
+
   --color-accent-purple: #9333ea;
-  
-  --color-primary: #3B82F6;
-  --color-primary-hover: #2563EB;
-  
-  --color-accent-blue: #3B82F6;
-  --color-accent-blue-hover: #2563EB;
-  --color-accent-blue-muted: rgba(59, 130, 246, 0.15);
-  --color-accent-neon: #2DD4BF;
-  
-  --color-success: #10B981;
+
+  --color-primary: #2563eb;
+  --color-primary-hover: #1d4ed8;
+
+  --color-accent-blue: #2563eb;
+  --color-accent-blue-hover: #1d4ed8;
+  --color-accent-blue-muted: rgba(37, 99, 235, 0.15);
+  --color-accent-neon: #2dd4bf;
+
+  --color-success: #10b981;
   --color-success-muted: rgba(16, 185, 129, 0.15);
-  --color-danger: #EF4444;
+  --color-danger: #ef4444;
   --color-danger-muted: rgba(239, 68, 68, 0.15);
-  --color-warning: #F59E0B;
-  
+  --color-warning: #f59e0b;
+
   --font-heading: 'Outfit', sans-serif;
   --font-main: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
 }
@@ -37,12 +37,16 @@
 @layer base {
   body {
     background-color: var(--color-bg-color);
-    background-image: 
-        radial-gradient(circle at 10% 20%, rgba(59, 130, 246, 0.05) 0%, transparent 40%),
-        radial-gradient(circle at 90% 80%, rgba(16, 185, 129, 0.05) 0%, transparent 40%),
-        linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
-    background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+    background-image:
+      radial-gradient(circle at 10% 20%, rgba(59, 130, 246, 0.05) 0%, transparent 40%),
+      radial-gradient(circle at 90% 80%, rgba(16, 185, 129, 0.05) 0%, transparent 40%),
+      linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+    background-size:
+      100% 100%,
+      100% 100%,
+      40px 40px,
+      40px 40px;
     background-attachment: fixed;
     color: var(--color-text-main);
     font-family: var(--font-main);
@@ -56,7 +60,9 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after {
+    *,
+    *::before,
+    *::after {
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
@@ -64,15 +70,30 @@
     }
   }
 
-  ::-webkit-scrollbar { width: 6px; height: 6px; }
-  ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
-  ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.2); }
-  ::-webkit-scrollbar-corner { background: transparent; }
-  ::-webkit-resizer { background: transparent; }
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 4px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.2);
+  }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  ::-webkit-resizer {
+    background: transparent;
+  }
 }
 
 /* Hide TradingView Attribution Logo */
-#tv-attr-logo, a[href*="tradingview.com"] {
+#tv-attr-logo,
+a[href*='tradingview.com'] {
   display: none !important;
 }
