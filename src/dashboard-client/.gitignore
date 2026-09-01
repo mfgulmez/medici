@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Test & Build Output
+coverage/
+storybook-static/
+test-results/
