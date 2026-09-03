@@ -2,7 +2,8 @@ import logging
 import typing
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel
 
 from src.dashboard.deps import get_portfolio_valuator, get_storage
 from src.dashboard.schemas import (
@@ -202,3 +203,57 @@ async def get_trades_list(
     except Exception as e:
         logger.error(f"API Error: {e}")
         raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
+
+
+class KillSwitchRequest(BaseModel):
+    tripped: bool
+    reason: str | None = None
+    tripped_by: str | None = None
+
+
+from src.portfolio.kill_switch import KillSwitchManager
+
+_global_kill_switch = KillSwitchManager()
+
+
+def _get_kill_switch(request: Request) -> KillSwitchManager:
+    ks = getattr(request.app.state, "kill_switch", None)
+    if isinstance(ks, KillSwitchManager):
+        return ks
+    return _global_kill_switch
+
+
+
+@router.get("/portfolio/kill-switch")
+async def get_kill_switch_status(request: Request) -> dict[str, typing.Any]:
+    """Get current emergency kill-switch status."""
+    ks = _get_kill_switch(request)
+    state = ks.get_state()
+    return {
+        "is_tripped": state.is_tripped,
+        "tripped_at": (state.tripped_at.isoformat() if state.tripped_at else None),
+        "tripped_by": state.tripped_by,
+        "reason": state.reason,
+    }
+
+
+@router.post("/portfolio/kill-switch")
+async def set_kill_switch_status(
+    req: KillSwitchRequest, request: Request
+) -> dict[str, typing.Any]:
+    """Trip or reset the emergency kill-switch."""
+    ks = _get_kill_switch(request)
+    if req.tripped:
+        state = ks.trip(
+            reason=req.reason or "Emergency Trip", tripped_by=req.tripped_by
+        )
+    else:
+        state = ks.reset()
+
+    return {
+        "status": "success",
+        "is_tripped": state.is_tripped,
+        "tripped_at": (state.tripped_at.isoformat() if state.tripped_at else None),
+        "tripped_by": state.tripped_by,
+        "reason": state.reason,
+    }

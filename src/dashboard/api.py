@@ -5,7 +5,9 @@ from src.dashboard.routes.backtest import router as backtest_router
 from src.dashboard.routes.kap import router as kap_router
 from src.dashboard.routes.market import router as market_router
 from src.dashboard.routes.portfolio import router as portfolio_router
+from src.dashboard.routes.shadow import router as shadow_router
 from src.dashboard.routes.signals import router as signals_router
+from src.dashboard.routes.strategies import router as strategies_router
 from src.dashboard.routes.subscription import router as subscription_router
 from src.dashboard.routes.sync import router as sync_router
 
@@ -19,4 +21,5 @@ router.include_router(market_router, tags=["Market"])
 router.include_router(sync_router, tags=["Sync"])
 router.include_router(kap_router, tags=["KAP"])
 router.include_router(backtest_router, tags=["Backtest"])
-
+router.include_router(strategies_router, tags=["Strategies"])
+router.include_router(shadow_router, tags=["Shadow"])

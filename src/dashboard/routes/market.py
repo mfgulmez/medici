@@ -66,11 +66,7 @@ async def get_market_all(
         raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
 
 
-@router.get("/market/fund_detail", response_model=FundDetailResponse)
-async def get_fund_detail(
-    code: str, market_service: typing.Any = Depends(get_market_service)
-) -> typing.Any:
-    """Fetch fund or stock detail specifications by ticker code."""
+async def _fetch_fund_detail(code: str, market_service: typing.Any) -> typing.Any:
     try:
         code_upper = code.upper()
         from src.core.taxonomy import TaxonomyRegistry
@@ -111,6 +107,23 @@ async def get_fund_detail(
     except Exception as e:
         logger.error(f"API Error: {e}")
         raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
+
+
+@router.get("/market/funds/{code}", response_model=FundDetailResponse)
+@router.get("/market/fund/{code}", response_model=FundDetailResponse)
+async def get_fund_detail_by_path(
+    code: str, market_service: typing.Any = Depends(get_market_service)
+) -> typing.Any:
+    """Fetch fund or stock detail specifications by ticker code path parameter."""
+    return await _fetch_fund_detail(code, market_service)
+
+
+@router.get("/market/fund_detail", response_model=FundDetailResponse)
+async def get_fund_detail(
+    code: str, market_service: typing.Any = Depends(get_market_service)
+) -> typing.Any:
+    """Fetch fund or stock detail specifications by ticker code query parameter."""
+    return await _fetch_fund_detail(code, market_service)
 
 
 @router.get("/market/bist/{symbol}")
@@ -222,7 +235,10 @@ async def search_market(
         raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
 
 
-@router.get("/market/universes", response_model=list[MarketSearchItemResponse | MarketUniverseResponse | typing.Any])
+@router.get(
+    "/market/universes",
+    response_model=list[MarketSearchItemResponse | MarketUniverseResponse | typing.Any],
+)
 async def list_market_universes() -> typing.Any:
     """Retrieve pre-curated market universe baskets (BIST-30, TEFAS categories, Defensive)."""
     from src.market.universes import MarketUniverseProvider
@@ -240,3 +256,27 @@ async def list_market_universes() -> typing.Any:
         for u in MarketUniverseProvider.get_all_universes()
     ]
 
+
+@router.get("/market/taxonomy-presets")
+async def list_taxonomy_presets() -> typing.Any:
+    """Retrieve industry-standard, plateau-calibrated strategy presets by asset taxonomy."""
+    from src.market.universes import MarketUniverseProvider
+
+    return [
+        {
+            "taxonomy": p.taxonomy.value,
+            "name": p.name,
+            "description": p.description,
+            "rsi_oversold": p.rsi_oversold,
+            "dip_buy_atr_multiplier": p.dip_buy_atr_multiplier,
+            "profit_take_atr_multiplier": p.profit_take_atr_multiplier,
+            "profit_take_ratio": p.profit_take_ratio,
+            "trailing_stop_atr_multiplier": p.trailing_stop_atr_multiplier,
+            "sma_short": p.sma_short,
+            "sma_long": p.sma_long,
+            "cooldown_days": p.cooldown_days,
+            "execution_model": p.execution_model,
+            "settlement_lag_days": p.settlement_lag_days,
+        }
+        for p in MarketUniverseProvider.get_taxonomy_presets()
+    ]

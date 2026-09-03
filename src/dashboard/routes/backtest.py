@@ -22,7 +22,6 @@ from src.dashboard.deps import (
 logger = logging.getLogger(__name__)
 
 
-
 router = APIRouter()
 
 
@@ -70,7 +69,6 @@ def get_backtest_report(report_name: str) -> typing.Any:
             raise HTTPException(status_code=404, detail="Rapor bulunamadı.")
 
     return FileResponse(file_path, media_type="text/html")
-
 
 
 @router.post("/backtest/run")
@@ -126,7 +124,6 @@ def run_backtest(
             },
         )
     return backtest_service.run_backtest(req)
-
 
 
 @router.post("/optimize/run")
@@ -233,7 +230,8 @@ def rename_optimizer_result(
     renamed = store.rename(result_id, req.label)
     if not renamed:
         raise HTTPException(
-            status_code=404, detail="Yeniden adlandırılacak optimizasyon sonucu bulunamadı."
+            status_code=404,
+            detail="Yeniden adlandırılacak optimizasyon sonucu bulunamadı.",
         )
     return {
         "status": "success",
@@ -337,6 +335,7 @@ def _format_money(val: typing.Any) -> str:
         return "0.00"
     try:
         from decimal import Decimal
+
         dec = Decimal(str(val))
         return f"{dec:.2f}"
     except Exception:
@@ -348,6 +347,7 @@ def _format_qty(val: typing.Any, asset_code: str) -> str:
         return "0"
     try:
         from decimal import Decimal
+
         dec = Decimal(str(val))
         if dec % Decimal("1") == 0:
             return str(int(dec))
@@ -361,6 +361,7 @@ def _format_price(val: typing.Any) -> str:
         return "0.00"
     try:
         from decimal import Decimal
+
         dec = Decimal(str(val))
         if dec < Decimal("1.0"):
             return f"{dec:.6f}".rstrip("0").rstrip(".")
@@ -377,7 +378,6 @@ def _format_price(val: typing.Any) -> str:
     dependencies=[Depends(require_feature("trade_csv_export"))],
 )
 def export_trades_csv(req: CSVExportRequest) -> typing.Any:
-
     """Export trade log as CSV file download."""
     import csv
     import io
@@ -411,7 +411,11 @@ def export_trades_csv(req: CSVExportRequest) -> typing.Any:
             action = str(t.get("action", "")).upper()
             code = str(t.get("asset_code", ""))
             pnl_val = t.get("pnl")
-            pnl_str = _format_money(pnl_val) if (pnl_val is not None and pnl_val != "" and action == "SELL") else "0.00"
+            pnl_str = (
+                _format_money(pnl_val)
+                if (pnl_val is not None and pnl_val != "" and action == "SELL")
+                else "0.00"
+            )
             if action == "BUY":
                 pnl_str = "0.00"
 
@@ -433,9 +437,30 @@ def export_trades_csv(req: CSVExportRequest) -> typing.Any:
             output.seek(0)
             output.truncate(0)
 
-
     return StreamingResponse(
         iter_csv(),
         media_type="text/csv",
         headers={"Content-Disposition": "attachment; filename=backtest_trades.csv"},
     )
+
+
+@router.get("/backtest/production-gate/{study_id}")
+async def get_production_gate_report(study_id: str) -> typing.Any:
+    """Evaluate 4-Gate institutional production readiness on an optimization study."""
+    from src.services.backtest import BacktestService
+
+    report = await BacktestService.evaluate_production_gate(study_id)
+    return {
+        "is_production_ready": report.is_production_ready,
+        "dsr_p_value": report.dsr_p_value,
+        "dsr_passed": report.dsr_passed,
+        "wfe": report.wfe,
+        "wfe_passed": report.wfe_passed,
+        "plateau_breadth": report.plateau_breadth,
+        "plateau_passed": report.plateau_passed,
+        "cliff_risk": report.cliff_risk,
+        "cliff_passed": report.cliff_passed,
+        "trade_count": report.trade_count,
+        "trade_count_passed": report.trade_count_passed,
+        "rejection_reasons": report.rejection_reasons,
+    }

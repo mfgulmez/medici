@@ -30,7 +30,6 @@ from src.signals.rules import StrategyRules
 logger = logging.getLogger(__name__)
 
 
-
 def _sanitize_json_floats(obj: typing.Any) -> typing.Any:
     """Recursively replace NaN, Inf, and -Inf with None for JSON compliance."""
     import math
@@ -487,7 +486,10 @@ class BacktestService:
                 ),
             }
 
-            if getattr(req, "optimization_type", "strategy_params") == "portfolio_weights":
+            if (
+                getattr(req, "optimization_type", "strategy_params")
+                == "portfolio_weights"
+            ):
                 res = optimizer.optimize_portfolio_weights(
                     OptimizationRequest(
                         funds_to_trade=req.funds_to_trade,
@@ -527,7 +529,9 @@ class BacktestService:
                     label=req.label,
                 )
             except Exception as e_save:
-                logger.warning(f"Failed to auto-save optimization study to store: {e_save}")
+                logger.warning(
+                    f"Failed to auto-save optimization study to store: {e_save}"
+                )
 
             return {
                 "status": "success",
@@ -546,9 +550,48 @@ class BacktestService:
                 "optimal_weights": res.optimal_weights,
             }
 
-
         except Exception as e:
             logger.error(f"Optimize Failed: {e}")
             raise HTTPException(
                 status_code=500, detail=f"Optimizasyon başarısız: {str(e)}"
             )
+
+    @classmethod
+    async def evaluate_production_gate(cls, study_id: str) -> typing.Any:
+        from src.backtest.metrics import PerformanceMetrics
+        from src.backtest.result_store import OptimizerResultStore
+
+        opt_store = OptimizerResultStore()
+        study_data = opt_store.load(study_id)
+        if not study_data:
+            raise HTTPException(
+                status_code=404,
+                detail=f"Optimization study '{study_id}' not found.",
+            )
+
+        dsr_p_val = study_data.get("dsr_p_value")
+        pb = study_data.get("plateau_breadth")
+        cr = study_data.get("cliff_risk")
+        wf = study_data.get("walk_forward_result")
+        wfe = None
+        if wf and isinstance(wf, dict):
+            in_s = wf.get("in_sample_sharpe")
+            out_s = wf.get("out_of_sample_sharpe")
+            if in_s is not None and in_s > 0 and out_s is not None:
+                wfe = round(float(out_s / in_s), 2)
+
+        all_res = study_data.get("all_results", [])
+        trades_count = 0
+        if all_res:
+            best_res = all_res[0]
+            trades_count = int(
+                best_res.get("trades_count", best_res.get("total_trades", 0))
+            )
+
+        return PerformanceMetrics.evaluate_production_gate(
+            dsr_p_value=dsr_p_val,
+            wfe=wfe,
+            plateau_breadth=pb,
+            cliff_risk=cr,
+            trade_count=trades_count,
+        )

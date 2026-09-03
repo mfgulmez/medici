@@ -20,8 +20,15 @@ def test_setup(tmp_path):
     mock_bt.run_optimization.return_value = {"status": "success"}
 
     mock_sync = MagicMock()
-    mock_sync.run_email_sync.return_value = MagicMock(status="success", report=None, errors=[], pending_trades_created=0, summary="")
-    mock_sync.run_browser_sync.return_value = MagicMock(status="success", errors=[], pending_trades_created=0, timestamp=MagicMock(isoformat=lambda: "2026-08-18T00:00:00Z"))
+    mock_sync.run_email_sync.return_value = MagicMock(
+        status="success", report=None, errors=[], pending_trades_created=0, summary=""
+    )
+    mock_sync.run_browser_sync.return_value = MagicMock(
+        status="success",
+        errors=[],
+        pending_trades_created=0,
+        timestamp=MagicMock(isoformat=lambda: "2026-08-18T00:00:00Z"),
+    )
 
     app = FastAPI()
     app.state.storage = storage
@@ -53,23 +60,29 @@ def test_free_user_strict_feature_gating(test_setup):
         return await call_next(request)
 
     # 1. Walk-Forward blocked on Free tier
-    res_wf = client.post("/api/v1/backtest/run", json={
-        "start_date": "2024-01-01",
-        "end_date": "2024-06-01",
-        "funds_to_trade": ["TI2"],
-        "run_walk_forward": True,
-    })
+    res_wf = client.post(
+        "/api/v1/backtest/run",
+        json={
+            "start_date": "2024-01-01",
+            "end_date": "2024-06-01",
+            "funds_to_trade": ["TI2"],
+            "run_walk_forward": True,
+        },
+    )
     assert res_wf.status_code == 403
     assert res_wf.json()["detail"]["code"] == "FEATURE_LOCKED"
     assert res_wf.json()["detail"]["feature"] == "walk_forward"
 
     # 2. Monte Carlo blocked on Free tier
-    res_mc = client.post("/api/v1/backtest/run", json={
-        "start_date": "2024-01-01",
-        "end_date": "2024-06-01",
-        "funds_to_trade": ["TI2"],
-        "run_monte_carlo": True,
-    })
+    res_mc = client.post(
+        "/api/v1/backtest/run",
+        json={
+            "start_date": "2024-01-01",
+            "end_date": "2024-06-01",
+            "funds_to_trade": ["TI2"],
+            "run_monte_carlo": True,
+        },
+    )
     assert res_mc.status_code == 403
     assert res_mc.json()["detail"]["code"] == "FEATURE_LOCKED"
     assert res_mc.json()["detail"]["feature"] == "monte_carlo"
@@ -106,21 +119,27 @@ def test_pro_user_allowed_features(test_setup):
         return await call_next(request)
 
     # 1. Walk-Forward allowed
-    res_wf = client.post("/api/v1/backtest/run", json={
-        "start_date": "2024-01-01",
-        "end_date": "2024-06-01",
-        "funds_to_trade": ["TI2"],
-        "run_walk_forward": True,
-    })
+    res_wf = client.post(
+        "/api/v1/backtest/run",
+        json={
+            "start_date": "2024-01-01",
+            "end_date": "2024-06-01",
+            "funds_to_trade": ["TI2"],
+            "run_walk_forward": True,
+        },
+    )
     assert res_wf.status_code == 200
 
     # 2. Monte Carlo allowed
-    res_mc = client.post("/api/v1/backtest/run", json={
-        "start_date": "2024-01-01",
-        "end_date": "2024-06-01",
-        "funds_to_trade": ["TI2"],
-        "run_monte_carlo": True,
-    })
+    res_mc = client.post(
+        "/api/v1/backtest/run",
+        json={
+            "start_date": "2024-01-01",
+            "end_date": "2024-06-01",
+            "funds_to_trade": ["TI2"],
+            "run_monte_carlo": True,
+        },
+    )
     assert res_mc.status_code == 200
 
     # 3. IMAP sync allowed

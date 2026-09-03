@@ -121,4 +121,3 @@ class RedisRateLimiter:
             return True
         self._local_limits[local_key].append(now)
         return False
-

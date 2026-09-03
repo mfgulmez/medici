@@ -8,7 +8,6 @@ from src.persistence.adapters.sqlite_adapter import SQLiteAdapter
 
 
 @pytest.fixture
-
 def client_and_storage(tmp_path):
     db_file = str(tmp_path / "test_api_sub.db")
     storage = SQLiteAdapter(db_file)
@@ -48,7 +47,9 @@ def test_mock_upgrade_and_cancel(client_and_storage):
     client, storage = client_and_storage
 
     # 1. Upgrade
-    res_up = client.post("/api/v1/subscription/upgrade", json={"plan": "pro", "interval": "monthly"})
+    res_up = client.post(
+        "/api/v1/subscription/upgrade", json={"plan": "pro", "interval": "monthly"}
+    )
     assert res_up.status_code == 200
     assert res_up.json()["tier"] == "pro"
 
@@ -66,11 +67,15 @@ def test_redeem_voucher_valid_and_invalid(client_and_storage):
     client, storage = client_and_storage
 
     # 1. Invalid code -> 400
-    res_inv = client.post("/api/v1/subscription/redeem", json={"voucher_code": "INVALID_CODE"})
+    res_inv = client.post(
+        "/api/v1/subscription/redeem", json={"voucher_code": "INVALID_CODE"}
+    )
     assert res_inv.status_code == 400
 
     # 2. Valid code -> 200
-    res_val = client.post("/api/v1/subscription/redeem", json={"voucher_code": "BETA_PRO_2026"})
+    res_val = client.post(
+        "/api/v1/subscription/redeem", json={"voucher_code": "BETA_PRO_2026"}
+    )
     assert res_val.status_code == 200
     assert res_val.json()["tier"] == "pro"
     assert res_val.json()["days_granted"] == 90

@@ -11,14 +11,16 @@ from src.persistence.adapters.sqlite_adapter import SQLiteAdapter
 
 
 @pytest.fixture
-
 def client_and_storage(tmp_path):
     db_file = str(tmp_path / "test_gating.db")
     storage = SQLiteAdapter(db_file)
 
     mock_bt_service = MagicMock()
     mock_bt_service.run_backtest.return_value = {"status": "success", "result": {}}
-    mock_bt_service.run_optimization.return_value = {"status": "success", "best_params": {}}
+    mock_bt_service.run_optimization.return_value = {
+        "status": "success",
+        "best_params": {},
+    }
 
     app = FastAPI()
     app.include_router(router, prefix="/api/v1")
@@ -93,7 +95,6 @@ def test_free_user_bayesian_optimization_blocked(client_and_storage):
         "funds_to_trade": ["TI2"],
         "method": "optuna",
     }
-
 
     res = client.post("/api/v1/optimize/run", json=opt_payload)
     assert res.status_code == 403

@@ -179,7 +179,6 @@ async def paste_sync_text(
         )
 
 
-
 @router.post(
     "/sync/browser",
     dependencies=[Depends(require_feature("live_browser_sync"))],

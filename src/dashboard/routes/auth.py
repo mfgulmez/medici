@@ -153,8 +153,9 @@ async def auth_login(data: LoginData, request: Request) -> Any:
 
 @router.post("/register")
 async def auth_register(data: RegisterData, request: Request) -> Any:
-    allow_registration = (
-        os.environ.get("ALLOW_REGISTRATION", "").lower() in ("true", "1")
+    allow_registration = os.environ.get("ALLOW_REGISTRATION", "").lower() in (
+        "true",
+        "1",
     )
     if not allow_registration:
         return JSONResponse(
@@ -275,5 +276,3 @@ async def auth_me(request: Request) -> Any:
         },
         "token": token,
     }
-
-

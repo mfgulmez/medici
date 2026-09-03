@@ -31,4 +31,3 @@ def test_sanitize_csv_cell():
     assert sanitize_csv_cell("\tTAB_INJECT") == "'\tTAB_INJECT"
     assert sanitize_csv_cell("Normal Trade Note") == "Normal Trade Note"
     assert sanitize_csv_cell(1234.56) == 1234.56
-

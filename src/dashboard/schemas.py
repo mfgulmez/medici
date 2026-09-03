@@ -205,5 +205,3 @@ class MarketUniverseResponse(BaseModel):
     asset_count: int
     assets: list[str]
     default_rebalance_frequency: str = "monthly"
-
-

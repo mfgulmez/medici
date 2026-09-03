@@ -73,7 +73,6 @@ def _verify_password(provided: str, expected: str) -> bool:
     return secrets.compare_digest(provided_hmac, expected_hmac)
 
 
-
 def _prune_session_store() -> None:
     now = time.time()
     expired = [
@@ -152,7 +151,6 @@ def _record_login_attempt(client_ip: str) -> None:
     if client_ip not in _LOGIN_ATTEMPTS:
         _LOGIN_ATTEMPTS[client_ip] = []
     _LOGIN_ATTEMPTS[client_ip].append(now)
-
 
 
 SECURITY_HEADERS = {
@@ -387,8 +385,14 @@ def create_app(
                 is_csrf_valid = bool(
                     csrf_header
                     and (
-                        (expected_csrf and secrets.compare_digest(csrf_header, expected_csrf))
-                        or (csrf_cookie and secrets.compare_digest(csrf_header, csrf_cookie))
+                        (
+                            expected_csrf
+                            and secrets.compare_digest(csrf_header, expected_csrf)
+                        )
+                        or (
+                            csrf_cookie
+                            and secrets.compare_digest(csrf_header, csrf_cookie)
+                        )
                     )
                 )
                 if not is_csrf_valid and not allow_unauthenticated:

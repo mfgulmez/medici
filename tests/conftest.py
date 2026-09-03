@@ -23,10 +23,13 @@ _orig_socket_connect = socket.socket.connect
 def _guarded_socket_connect(self, address):
     host = address[0] if isinstance(address, (tuple, list)) else address
     host_str = str(host)
-    if (
-        host in ("127.0.0.1", "localhost", "::1", "0.0.0.0", None)
-        or host_str.startswith("127.")
-    ):
+    if host in (
+        "127.0.0.1",
+        "localhost",
+        "::1",
+        "0.0.0.0",
+        None,
+    ) or host_str.startswith("127."):
         return _orig_socket_connect(self, address)
     raise RuntimeError(
         f"External network connection to {address} is blocked during tests. "
