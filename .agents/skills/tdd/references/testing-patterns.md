@@ -33,12 +33,12 @@ Only mock external boundaries.
 @pytest.mark.integration
 def test_fetch_market_data_uses_yfinance_api(mocker):
     # Mocking the external boundary (yfinance)
-    mock_download = mocker.patch('yfinance.download')
+    mock_download = mocker.patch("yfinance.download")
     mock_download.return_value = create_mock_dataframe()
-    
+
     service = MarketDataService()
     result = service.fetch_data("AAPL")
-    
+
     mock_download.assert_called_once_with("AAPL")
     assert not result.empty
 ```
@@ -48,6 +48,7 @@ Use `@pytest.mark.asyncio` for coroutines.
 
 ```python
 import pytest
+
 
 @pytest.mark.asyncio
 async def test_async_database_query_returns_expected_record():
@@ -62,6 +63,7 @@ Define shared setup in `tests/conftest.py` or locally. Keep them modular.
 ```python
 import pytest
 
+
 @pytest.fixture
 def mock_db_session():
     session = create_test_session()
@@ -75,12 +77,12 @@ Use `@pytest.mark.parametrize` for running the same test across multiple scenari
 ```python
 import pytest
 
+
 @pytest.mark.unit
-@pytest.mark.parametrize("prices, window, expected", [
-    ([10, 20, 30], 3, 20.0),
-    ([1, 1, 1], 3, 1.0),
-    ([100, 200], 2, 150.0)
-])
+@pytest.mark.parametrize(
+    "prices, window, expected",
+    [([10, 20, 30], 3, 20.0), ([1, 1, 1], 3, 1.0), ([100, 200], 2, 150.0)],
+)
 def test_moving_average_various_windows(prices, window, expected):
     strategy = Strategy()
     assert strategy.calculate_moving_average(prices, window) == expected
