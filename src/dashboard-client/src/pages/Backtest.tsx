@@ -23,6 +23,8 @@ import { OptimizerResults } from '../components/backtest/results/OptimizerResult
 import { ComparisonResults } from '../components/backtest/results/ComparisonResults';
 import { UpgradeModal } from '../components/modals/UpgradeModal';
 import { Skeleton } from '../components/ui/Skeleton';
+import { Tabs } from '../components/ui/Tabs';
+import { StateView } from '../components/ui/StateView';
 
 export default function Backtest() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -39,6 +41,7 @@ export default function Backtest() {
     setSearchParams(
       (prev) => {
         prev.set('mode', newMode);
+        prev.delete('historyId');
         return prev;
       },
       { replace: true }
@@ -150,6 +153,7 @@ export default function Backtest() {
       ...params,
       source_optimization_id: studyId,
     });
+    setActiveResult(null);
     setMode('backtest');
     toast.success(
       'Optimizasyon parametreleri forma aktarıldı. Şimdi Standart Backtest çalıştırabilirsiniz.'
@@ -200,53 +204,23 @@ export default function Backtest() {
   const isLoading =
     runMutation.isPending || optMutation.isPending || isResultLoading || isCompareLoading;
 
+  const modeTabs = [
+    { id: 'backtest', label: 'Standart' },
+    { id: 'optimize', label: 'Optimize' },
+    { id: 'compare', label: 'Karşılaştır' },
+  ];
+
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-4">
       {/* Sidebar Configuration & History */}
       <div className="space-y-6 lg:col-span-1">
         <Card title="Mod">
-          <div
-            role="group"
-            aria-label="Backtest Modları"
-            className="mb-2 flex rounded bg-[rgba(255,255,255,0.05)] p-1"
-          >
-            <button
-              type="button"
-              aria-pressed={mode === 'backtest'}
-              onClick={() => setMode('backtest')}
-              className={`focus-visible:ring-primary flex-1 rounded py-1.5 text-xs font-medium transition-all focus-visible:ring-2 focus-visible:outline-none ${
-                mode === 'backtest'
-                  ? 'bg-primary font-semibold text-white'
-                  : 'text-text-muted hover:text-white'
-              }`}
-            >
-              Standart
-            </button>
-            <button
-              type="button"
-              aria-pressed={mode === 'optimize'}
-              onClick={() => setMode('optimize')}
-              className={`focus-visible:ring-primary flex-1 rounded py-1.5 text-xs font-medium transition-all focus-visible:ring-2 focus-visible:outline-none ${
-                mode === 'optimize'
-                  ? 'bg-warning font-bold text-black'
-                  : 'text-text-muted hover:text-white'
-              }`}
-            >
-              Optimize
-            </button>
-            <button
-              type="button"
-              aria-pressed={mode === 'compare'}
-              onClick={() => setMode('compare')}
-              className={`focus-visible:ring-primary flex-1 rounded py-1.5 text-xs font-medium transition-all focus-visible:ring-2 focus-visible:outline-none ${
-                mode === 'compare'
-                  ? 'bg-accent-purple font-semibold text-white'
-                  : 'text-text-muted hover:text-white'
-              }`}
-            >
-              Karşılaştır
-            </button>
-          </div>
+          <Tabs
+            value={mode}
+            onValueChange={setMode}
+            tabs={modeTabs}
+            ariaLabel="Backtest Modları"
+          />
         </Card>
 
         {mode !== 'compare' && (
@@ -290,37 +264,56 @@ export default function Backtest() {
       {/* Main Results */}
       <div className="space-y-6 lg:col-span-3">
         {isLoading ? (
-          <div className="space-y-4">
-            <Skeleton className="h-[200px] w-full rounded-lg" />
+          <div className="space-y-4" aria-busy="true">
+            <Skeleton variant="card" height="200px" />
             <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-              <Skeleton className="h-[100px] w-full rounded-lg" />
-              <Skeleton className="h-[100px] w-full rounded-lg" />
-              <Skeleton className="h-[100px] w-full rounded-lg" />
-              <Skeleton className="h-[100px] w-full rounded-lg" />
+              <Skeleton variant="card" height="100px" />
+              <Skeleton variant="card" height="100px" />
+              <Skeleton variant="card" height="100px" />
+              <Skeleton variant="card" height="100px" />
             </div>
-            <Skeleton className="h-[300px] w-full rounded-lg" />
+            <Skeleton variant="card" height="300px" />
           </div>
         ) : mode === 'optimize' && optResult ? (
           <Card title="Optimizasyon Sonuçları & En İyi Parametreler">
-            <OptimizerResults optResult={optResult} onApplyOptParams={applyOptParams} />
+            <OptimizerResults
+              optResult={{
+                ...optResult,
+                id:
+                  optResult.id ||
+                  optResult.study_id ||
+                  selectedHistoryId ||
+                  (typeof window !== 'undefined'
+                    ? new URLSearchParams(window.location.search).get('historyId')
+                    : null),
+              }}
+              onApplyOptParams={applyOptParams}
+            />
           </Card>
         ) : mode === 'compare' && compareResult ? (
           <Card title="Karşılaştırma Analizi">
             <ComparisonResults compareResult={compareResult} />
           </Card>
         ) : !activeResult ? (
-          <div className="flex h-[500px] w-full items-center justify-center rounded-lg border border-white/10 bg-[rgba(255,255,255,0.02)]">
-            <div className="text-text-muted max-w-md p-6 text-center">
-              <span className="mb-2 block text-3xl">📊</span>
-              <p className="mb-1 font-semibold text-white">
-                {mode === 'compare'
-                  ? 'Karşılaştırma yapmak için geçmişten 2 test seçin.'
-                  : mode === 'optimize'
-                    ? 'Bir parametre aralığı belirleyip optimizasyonu başlatın veya geçmiş bir çalışmayı seçin.'
-                    : 'Simülasyon parametrelerini ayarlayıp testi çalıştırın veya geçmişten bir sonuç yükleyin.'}
-              </p>
-            </div>
-          </div>
+          <StateView
+            isEmpty
+            emptyTitle={
+              mode === 'compare'
+                ? 'Karşılaştırma Bekleniyor'
+                : mode === 'optimize'
+                  ? 'Optimizasyon Bekleniyor'
+                  : 'Backtest Bekleniyor'
+            }
+            emptyMessage={
+              mode === 'compare'
+                ? 'Karşılaştırma yapmak için geçmişten 2 test seçin.'
+                : mode === 'optimize'
+                  ? 'Bir parametre aralığı belirleyip optimizasyonu başlatın veya geçmiş bir çalışmayı seçin.'
+                  : 'Simülasyon parametrelerini ayarlayıp testi çalıştırın veya geçmişten bir sonuç yükleyin.'
+            }
+          >
+            <div />
+          </StateView>
         ) : (
           <StandardResults activeResult={activeResult} />
         )}

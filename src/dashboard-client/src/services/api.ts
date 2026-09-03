@@ -45,4 +45,44 @@ export const subscriptionApi = {
   redeem: (voucher_code: string) => api.post('/subscription/redeem', { voucher_code }),
 };
 
+export const strategyApi = {
+  promoteStudy: (
+    studyId: string,
+    name: string,
+    taxonomy: string,
+    params?: Record<string, any>,
+    dsr_p_value?: number | null,
+    plateau_breadth?: number | null,
+    cliff_risk?: number | null
+  ) =>
+    api.post(`/strategies/promote/${studyId}`, {
+      name,
+      taxonomy,
+      params,
+      dsr_p_value,
+      plateau_breadth,
+      cliff_risk,
+    }),
+  getProfiles: (taxonomy?: string, status?: string) =>
+    api.get('/strategies/profiles', { params: { taxonomy, status } }),
+  activateProfile: (profileId: string) =>
+    api.post(`/strategies/activate/${profileId}`),
+  rollbackProfile: (taxonomy: string) =>
+    api.post(`/strategies/rollback/${taxonomy}`),
+};
+
+
+export const shadowApi = {
+  getTelemetry: (profileId: string) =>
+    api.get(`/shadow/telemetry/${profileId}`),
+  runCycle: () => api.post('/shadow/cycle'),
+};
+
+export const portfolioApi = {
+  getKillSwitch: () => api.get('/portfolio/kill-switch'),
+  setKillSwitch: (tripped: boolean, reason?: string, trippedBy?: string) =>
+    api.post('/portfolio/kill-switch', { tripped, reason, tripped_by: trippedBy }),
+};
+
 export default api;
+

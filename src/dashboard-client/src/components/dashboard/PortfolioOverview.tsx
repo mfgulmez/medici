@@ -1,9 +1,11 @@
 import React from 'react';
 import { Line, Doughnut } from 'react-chartjs-2';
+import { Clock } from 'lucide-react';
 import { Card, CardValue } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Skeleton } from '../ui/Skeleton';
-import { getThemeColor } from '../../lib/utils';
+import { StateView } from '../ui/StateView';
+import { useChartTheme } from '../../hooks/useChartTheme';
 import type { PortfolioData } from '../../types/portfolio';
 
 export interface PortfolioOverviewProps {
@@ -11,6 +13,12 @@ export interface PortfolioOverviewProps {
   performance?: any[] | null;
   isPortfolioLoading?: boolean;
   isPerfLoading?: boolean;
+  isPortfolioError?: boolean;
+  isPerfError?: boolean;
+  portfolioError?: Error | string | null;
+  perfError?: Error | string | null;
+  onRetryPortfolio?: () => void;
+  onRetryPerf?: () => void;
   onActionClick?: () => void;
 }
 
@@ -19,44 +27,61 @@ export function PortfolioOverview({
   performance,
   isPortfolioLoading = false,
   isPerfLoading = false,
+  isPortfolioError = false,
+  isPerfError = false,
+  portfolioError = null,
+  perfError = null,
+  onRetryPortfolio,
+  onRetryPerf,
   onActionClick,
 }: PortfolioOverviewProps) {
+  const chartTheme = useChartTheme();
   const takasHolding = portfolio?.holdings?.find((h: any) => h.asset_code === 'TAKAS');
   const takasTutar = takasHolding ? parseFloat((takasHolding as any).current_value || '0') : 0;
 
   return (
     <>
       <Card title="Total Value">
-        {isPortfolioLoading ? (
-          <Skeleton variant="line" width="128px" height="32px" />
-        ) : (
+        <StateView
+          isLoading={isPortfolioLoading}
+          loadingSkeleton={<Skeleton variant="line" width="128px" height="32px" />}
+          isError={isPortfolioError}
+          error={portfolioError}
+          onRetry={onRetryPortfolio}
+        >
           <CardValue>
             {parseFloat(portfolio?.total_value || '0').toLocaleString('tr-TR', {
               style: 'currency',
               currency: 'TRY',
             })}
           </CardValue>
-        )}
+        </StateView>
       </Card>
 
       <Card title="Total Return">
-        {isPortfolioLoading ? (
-          <Skeleton variant="line" width="128px" height="32px" />
-        ) : (
+        <StateView
+          isLoading={isPortfolioLoading}
+          loadingSkeleton={<Skeleton variant="line" width="128px" height="32px" />}
+          isError={isPortfolioError}
+          error={portfolioError}
+          onRetry={onRetryPortfolio}
+        >
           <CardValue
-            subtitle={`${parseFloat(portfolio?.total_return || '0') > 0 ? '+' : ''}${parseFloat(portfolio?.total_return || '0').toLocaleString('tr-TR', { style: 'currency', currency: 'TRY' })}`}
+            subtitle={`${parseFloat(portfolio?.total_return || '0') > 0 ? '+' : ''}${parseFloat(
+              portfolio?.total_return || '0'
+            ).toLocaleString('tr-TR', { style: 'currency', currency: 'TRY' })}`}
             className={
               (portfolio?.total_return_pct ?? 0) > 0
                 ? 'text-success'
                 : (portfolio?.total_return_pct ?? 0) < 0
                   ? 'text-danger'
-                  : ''
+                  : 'text-text-muted'
             }
           >
             {(portfolio?.total_return_pct ?? 0) > 0 ? '+' : ''}
             {portfolio?.total_return_pct?.toFixed(2) || '0.00'}%
           </CardValue>
-        )}
+        </StateView>
       </Card>
 
       <Card
@@ -67,9 +92,13 @@ export function PortfolioOverview({
           </Button>
         }
       >
-        {isPortfolioLoading ? (
-          <Skeleton variant="line" width="128px" height="32px" />
-        ) : (
+        <StateView
+          isLoading={isPortfolioLoading}
+          loadingSkeleton={<Skeleton variant="line" width="128px" height="32px" />}
+          isError={isPortfolioError}
+          error={portfolioError}
+          onRetry={onRetryPortfolio}
+        >
           <div className="flex flex-col gap-3">
             <CardValue subtitle="Kullanılabilir Serbest Bakiye">
               {parseFloat(portfolio?.cash_balance || '0').toLocaleString('tr-TR', {
@@ -79,43 +108,34 @@ export function PortfolioOverview({
             </CardValue>
 
             {takasTutar > 0 && (
-              <div className="border-warning/20 mt-1 flex items-center justify-between rounded border bg-black/20 p-2.5">
-                <span className="text-warning flex items-center gap-1.5 text-[10px] font-semibold tracking-wider uppercase">
-                  <svg
-                    aria-hidden="true"
-                    className="h-3.5 w-3.5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2"
-                      d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-                    ></path>
-                  </svg>
+              <div className="mt-1 flex items-center justify-between rounded-xl border border-warning-border bg-warning-subtle p-2.5">
+                <span className="flex items-center gap-1.5 text-2xs font-semibold tracking-wider text-warning uppercase">
+                  <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                   Takas Alacağı (Valörlü)
                 </span>
-                <span className="font-mono text-sm font-bold text-white">
+                <span className="font-mono text-sm font-bold text-text-main">
                   {takasTutar.toLocaleString('tr-TR', { style: 'currency', currency: 'TRY' })}
                 </span>
               </div>
             )}
           </div>
-        )}
+        </StateView>
       </Card>
 
       <Card title="Performance History (30 Days)" className="min-h-[300px] md:col-span-2">
-        {isPerfLoading ? (
-          <Skeleton variant="card" className="mt-4 h-48 w-full sm:h-64" />
-        ) : (
+        <StateView
+          isLoading={isPerfLoading}
+          loadingSkeleton={<Skeleton variant="card" className="mt-4 h-48 w-full sm:h-64" />}
+          isError={isPerfError}
+          error={perfError}
+          onRetry={onRetryPerf}
+        >
           <div className="mt-4 h-48 w-full sm:h-64">
             {performance && performance.length > 0 ? (
               <div
                 role="img"
                 aria-label="30-day portfolio performance trend"
-                style={{ width: '100%', height: '100%' }}
+                className="h-full w-full"
               >
                 <Line
                   data={{
@@ -126,8 +146,8 @@ export function PortfolioOverview({
                       {
                         label: 'Total Value',
                         data: performance.map((p) => parseFloat(p.total_value)),
-                        borderColor: '#3B82F6',
-                        backgroundColor: 'rgba(59, 130, 246, 0.15)',
+                        borderColor: chartTheme.primary,
+                        backgroundColor: chartTheme.primaryFill,
                         fill: true,
                         tension: 0.4,
                       },
@@ -139,35 +159,41 @@ export function PortfolioOverview({
                     plugins: { legend: { display: false } },
                     scales: {
                       y: {
-                        ticks: { color: '#CBD5E1' },
-                        grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                        ticks: { color: chartTheme.textColor },
+                        grid: { color: chartTheme.gridColor },
                       },
-                      x: { ticks: { color: '#CBD5E1' }, grid: { display: false } },
+                      x: { ticks: { color: chartTheme.textColor }, grid: { display: false } },
                     },
                   }}
                 />
               </div>
             ) : (
-              <div className="text-text-muted flex h-full w-full items-center justify-center">
+              <div className="flex h-full w-full items-center justify-center text-xs text-text-muted">
                 Veri bulunmuyor
               </div>
             )}
           </div>
-        )}
+        </StateView>
       </Card>
 
       <Card title="Asset Allocation" className="min-h-[300px]">
-        {isPortfolioLoading ? (
-          <div className="mt-4 flex h-48 w-full items-center justify-center sm:h-64">
-            <Skeleton variant="circle" className="h-48 w-48" />
-          </div>
-        ) : (
+        <StateView
+          isLoading={isPortfolioLoading}
+          loadingSkeleton={
+            <div className="mt-4 flex h-48 w-full items-center justify-center sm:h-64">
+              <Skeleton variant="circle" className="h-48 w-48" />
+            </div>
+          }
+          isError={isPortfolioError}
+          error={portfolioError}
+          onRetry={onRetryPortfolio}
+        >
           <div className="mt-4 flex h-48 w-full items-center justify-center sm:h-64">
             {portfolio?.allocation && Object.keys(portfolio.allocation).length > 0 ? (
               <div
                 role="img"
                 aria-label="Portfolio asset allocation breakdown"
-                style={{ width: '100%', height: '100%' }}
+                className="h-full w-full"
               >
                 <Doughnut
                   data={{
@@ -176,11 +202,11 @@ export function PortfolioOverview({
                       {
                         data: Object.values(portfolio.allocation),
                         backgroundColor: [
-                          getThemeColor('--color-primary', '#3B82F6'),
-                          getThemeColor('--color-success', '#10B981'),
-                          getThemeColor('--color-warning', '#F59E0B'),
-                          getThemeColor('--color-danger', '#EF4444'),
-                          getThemeColor('--color-accent-purple', '#9333ea'),
+                          chartTheme.primary,
+                          chartTheme.success,
+                          chartTheme.danger,
+                          chartTheme.purple,
+                          '#f59e0b',
                         ],
                         borderWidth: 0,
                         hoverOffset: 4,
@@ -191,14 +217,14 @@ export function PortfolioOverview({
                     responsive: true,
                     maintainAspectRatio: false,
                     plugins: {
-                      legend: { position: 'right', labels: { color: 'var(--color-text-main)' } },
+                      legend: { position: 'right', labels: { color: chartTheme.textColor } },
                     },
                     cutout: '75%',
                   }}
                 />
               </div>
             ) : (
-              <div className="text-text-muted mt-8 flex flex-col items-center justify-center space-y-4">
+              <div className="mt-8 flex flex-col items-center justify-center space-y-4 text-text-muted">
                 <span className="text-sm">Portföyünüz şu an boş.</span>
                 <Button variant="primary" size="sm" onClick={onActionClick}>
                   İlk İşleminizi Yapın
@@ -206,7 +232,7 @@ export function PortfolioOverview({
               </div>
             )}
           </div>
-        )}
+        </StateView>
       </Card>
     </>
   );

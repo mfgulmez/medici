@@ -14,6 +14,7 @@ import {
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { Skeleton } from '../ui/Skeleton';
+import { Badge } from '../ui/Badge';
 import { useMarketOverview, useMarketHistorical } from '../../hooks/useDashboardData';
 import { useTimeframe, usePriceHistoryStats } from '../../hooks/usePriceHistoryStats';
 import { PriceHistoryChart } from '../dashboard/PriceHistoryChart';
@@ -36,7 +37,7 @@ const CURRENCY_INFO: Record<string, any> = {
     unit: 'TRY',
     badge: 'USD/TRY',
     icon: DollarSign,
-    color: '#3B82F6',
+    badgeVariant: 'primary' as const,
     description: 'ABD Doları / Türk Lirası TCMB Gösterge Kuru',
   },
   'USD/TRY': {
@@ -45,7 +46,7 @@ const CURRENCY_INFO: Record<string, any> = {
     unit: 'TRY',
     badge: 'USD/TRY',
     icon: DollarSign,
-    color: '#3B82F6',
+    badgeVariant: 'primary' as const,
     description: 'ABD Doları / Türk Lirası TCMB Gösterge Kuru',
   },
   EUR: {
@@ -54,7 +55,7 @@ const CURRENCY_INFO: Record<string, any> = {
     unit: 'TRY',
     badge: 'EUR/TRY',
     icon: Euro,
-    color: '#10B981',
+    badgeVariant: 'success' as const,
     description: 'Euro / Türk Lirası TCMB Gösterge Kuru',
   },
   'EUR/TRY': {
@@ -63,7 +64,7 @@ const CURRENCY_INFO: Record<string, any> = {
     unit: 'TRY',
     badge: 'EUR/TRY',
     icon: Euro,
-    color: '#10B981',
+    badgeVariant: 'success' as const,
     description: 'Euro / Türk Lirası TCMB Gösterge Kuru',
   },
   GBP: {
@@ -72,7 +73,7 @@ const CURRENCY_INFO: Record<string, any> = {
     unit: 'TRY',
     badge: 'GBP/TRY',
     icon: Coins,
-    color: '#8B5CF6',
+    badgeVariant: 'purple' as const,
     description: 'İngiliz Sterlini / Türk Lirası TCMB Kuru',
   },
   'GBP/TRY': {
@@ -81,7 +82,7 @@ const CURRENCY_INFO: Record<string, any> = {
     unit: 'TRY',
     badge: 'GBP/TRY',
     icon: Coins,
-    color: '#8B5CF6',
+    badgeVariant: 'purple' as const,
     description: 'İngiliz Sterlini / Türk Lirası TCMB Kuru',
   },
   GOLD: {
@@ -90,7 +91,7 @@ const CURRENCY_INFO: Record<string, any> = {
     unit: 'TRY/g',
     badge: 'XAU/TRY',
     icon: Sparkles,
-    color: '#F59E0B',
+    badgeVariant: 'warning' as const,
     description: 'Gram Altın / Türk Lirası Piyasa Kuru',
   },
   GLD: {
@@ -99,7 +100,7 @@ const CURRENCY_INFO: Record<string, any> = {
     unit: 'TRY/g',
     badge: 'XAU/TRY',
     icon: Sparkles,
-    color: '#F59E0B',
+    badgeVariant: 'warning' as const,
     description: 'Gram Altın / Türk Lirası Piyasa Kuru',
   },
   XAU: {
@@ -108,7 +109,7 @@ const CURRENCY_INFO: Record<string, any> = {
     unit: 'TRY/g',
     badge: 'XAU/TRY',
     icon: Sparkles,
-    color: '#F59E0B',
+    badgeVariant: 'warning' as const,
     description: 'Gram Altın / Türk Lirası Piyasa Kuru',
   },
   CHF: {
@@ -117,7 +118,7 @@ const CURRENCY_INFO: Record<string, any> = {
     unit: 'TRY',
     badge: 'CHF/TRY',
     icon: Coins,
-    color: '#EC4899',
+    badgeVariant: 'info' as const,
     description: 'İsviçre Frangı / Türk Lirası TCMB Kuru',
   },
   JPY: {
@@ -126,7 +127,7 @@ const CURRENCY_INFO: Record<string, any> = {
     unit: 'TRY',
     badge: 'JPY/TRY',
     icon: Coins,
-    color: '#EF4444',
+    badgeVariant: 'danger' as const,
     description: 'Japon Yeni / Türk Lirası TCMB Kuru',
   },
 };
@@ -158,7 +159,7 @@ export function CurrencyDetailModal({
     unit: 'TRY',
     badge: `${codeUpper}/TRY`,
     icon: Coins,
-    color: '#3B82F6',
+    badgeVariant: 'neutral' as const,
     description: `${codeUpper} Türk Lirası Piyasa Kuru`,
   };
 
@@ -253,52 +254,36 @@ export function CurrencyDetailModal({
           <Skeleton variant="card" height="180px" />
         </div>
       ) : (
-        <div className="space-y-2.5">
-          <div
-            className="relative overflow-hidden rounded-xl border bg-gradient-to-br from-white/[0.05] to-white/[0.02] p-3.5 transition-all duration-300"
-            style={{ borderColor: 'rgba(255,255,255,0.08)' }}
-          >
-            <div
-              className="absolute top-0 left-0 h-[3px] w-full"
-              style={{ backgroundColor: info.color }}
-            />
+        <div className="space-y-3">
+          <div className="relative overflow-hidden rounded-xl border border-border-card bg-surface-card p-4 transition-all duration-300">
+            <div className="bg-primary absolute top-0 left-0 h-1 w-full" />
 
             <div className="flex items-center justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <div
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl shadow-inner"
-                  style={{
-                    backgroundColor: `${info.color}20`,
-                    color: info.color,
-                    border: `1px solid ${info.color}40`,
-                  }}
-                >
-                  <CurrencyIcon className="h-4.5 w-4.5" />
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-primary-muted text-primary">
+                  <CurrencyIcon className="h-5 w-5" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-text-main flex items-center gap-2 text-base leading-tight font-bold tracking-tight">
+                  <h3 className="font-heading text-base leading-tight font-bold tracking-tight text-text-main">
                     {info.name}
                   </h3>
-                  <p
-                    className="text-text-muted mt-0.5 truncate text-[11px]"
-                    title={info.description}
-                  >
+                  <p className="mt-0.5 truncate text-xs text-text-muted" title={info.description}>
                     {info.description}
                   </p>
                 </div>
               </div>
 
-              <span className="shrink-0 rounded-md border border-white/15 bg-white/10 px-2 py-0.5 text-[10px] font-bold tracking-wider text-white uppercase">
+              <Badge variant={info.badgeVariant} size="sm">
                 {info.badge}
-              </span>
+              </Badge>
             </div>
 
-            <div className="mt-2.5 grid grid-cols-12 items-center gap-2 border-t border-white/10 pt-2">
+            <div className="mt-3 grid grid-cols-12 items-center gap-2 border-t border-border-subtle pt-2.5">
               <div className="col-span-6 sm:col-span-5">
-                <div className="text-text-muted text-[9px] font-medium tracking-wider uppercase">
+                <div className="text-2xs font-medium tracking-wider text-text-muted uppercase">
                   Anlık Gösterge Fiyatı
                 </div>
-                <div className="text-text-main mt-0.5 flex items-center gap-1.5 font-mono text-base font-bold tracking-tight">
+                <div className="mt-0.5 flex items-center gap-1.5 font-mono text-base font-bold tracking-tight text-text-main">
                   <span>
                     {currentPrice > 0
                       ? currentPrice.toLocaleString('tr-TR', {
@@ -308,42 +293,36 @@ export function CurrencyDetailModal({
                       : '---'}
                   </span>
                   {stats.changePct !== 0 && (
-                    <span
-                      className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${
-                        stats.changePct >= 0
-                          ? 'bg-success/15 text-success'
-                          : 'bg-danger/15 text-danger'
-                      }`}
-                    >
+                    <Badge variant={stats.changePct >= 0 ? 'success' : 'danger'} size="sm">
                       {stats.changePct >= 0 ? '+' : ''}
                       {stats.changePct.toFixed(2)}%
-                    </span>
+                    </Badge>
                   )}
                 </div>
               </div>
 
-              <div className="col-span-6 grid grid-cols-3 gap-1 rounded-lg border border-white/5 bg-black/20 p-1.5 text-center sm:col-span-7">
+              <div className="col-span-6 grid grid-cols-3 gap-1 rounded-lg border border-border-subtle bg-surface-subtle p-1.5 text-center sm:col-span-7">
                 <div>
-                  <div className="text-text-muted text-[8px] tracking-wider uppercase">
+                  <div className="text-2xs text-text-muted uppercase">
                     {selectedTf.label} Düşük
                   </div>
-                  <div className="text-text-main font-mono text-[11px] font-bold">
+                  <div className="font-mono text-xs font-bold text-text-main">
                     {stats.min > 0 ? stats.min.toFixed(4) : '—'}
                   </div>
                 </div>
                 <div>
-                  <div className="text-text-muted text-[8px] tracking-wider uppercase">
+                  <div className="text-2xs text-text-muted uppercase">
                     {selectedTf.label} Ort.
                   </div>
-                  <div className="text-text-main font-mono text-[11px] font-bold">
+                  <div className="font-mono text-xs font-bold text-text-main">
                     {stats.avg > 0 ? stats.avg.toFixed(4) : '—'}
                   </div>
                 </div>
                 <div>
-                  <div className="text-text-muted text-[8px] tracking-wider uppercase">
+                  <div className="text-2xs text-text-muted uppercase">
                     {selectedTf.label} Yüksek
                   </div>
-                  <div className="text-text-main font-mono text-[11px] font-bold">
+                  <div className="font-mono text-xs font-bold text-text-main">
                     {stats.max > 0 ? stats.max.toFixed(4) : '—'}
                   </div>
                 </div>
@@ -351,15 +330,15 @@ export function CurrencyDetailModal({
             </div>
           </div>
 
-          <div className="rounded-xl border border-[rgba(255,255,255,0.05)] bg-[rgba(255,255,255,0.03)] p-3">
+          <div className="rounded-xl border border-border-card bg-surface-card p-3.5">
             <div className="mb-2 flex items-center justify-between">
-              <h4 className="text-text-secondary flex items-center gap-1.5 text-xs font-bold tracking-wider uppercase">
-                <Scale className="text-primary h-3.5 w-3.5" /> Hızlı Dönüştürücü
+              <h4 className="flex items-center gap-1.5 text-2xs font-bold tracking-wider text-text-secondary uppercase">
+                <Scale className="h-3.5 w-3.5 text-primary" /> Hızlı Dönüştürücü
               </h4>
               <button
                 type="button"
                 onClick={toggleDirection}
-                className="text-primary flex items-center gap-1 text-[11px] font-medium transition-colors hover:underline"
+                className="flex cursor-pointer items-center gap-1 text-2xs font-medium text-primary hover:underline"
               >
                 <ArrowRightLeft className="h-3 w-3" /> Yönü Değiştir
               </button>
@@ -375,19 +354,19 @@ export function CurrencyDetailModal({
                   type="number"
                   step="any"
                   {...register('amount')}
-                  className="focus:border-primary w-full rounded-lg border border-white/10 bg-black/30 px-3 py-1 pr-14 font-mono text-xs text-white transition-colors focus:outline-none"
+                  className="w-full rounded-lg border border-border-card bg-surface-input px-3 py-1.5 pr-14 font-mono text-xs text-text-main transition-colors focus:border-border-focus focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   placeholder="Tutar..."
                 />
-                <span className="text-text-secondary absolute top-1 right-2.5 text-[11px] font-bold">
+                <span className="absolute top-2 right-2.5 text-2xs font-bold text-text-secondary">
                   {watchDirection === 'CURRENCY_TO_TRY' ? info.symbol : 'TRY'}
                 </span>
               </div>
 
-              <div className="flex h-[32px] min-w-0 items-center justify-between rounded-lg border border-white/10 bg-black/30 px-3 py-1.5">
-                <span className="text-text-muted shrink-0 text-[10px] font-medium uppercase">
+              <div className="flex h-[34px] min-w-0 items-center justify-between rounded-lg border border-border-card bg-surface-input px-3 py-1.5">
+                <span className="shrink-0 text-2xs font-medium text-text-muted uppercase">
                   Karşılığı:
                 </span>
-                <span className="text-success ml-2 truncate font-mono text-xs font-bold">
+                <span className="ml-2 truncate font-mono text-xs font-bold text-success">
                   {calculatedResult ? calculatedResult.formatted : '—'}
                 </span>
               </div>
@@ -401,8 +380,6 @@ export function CurrencyDetailModal({
             isHistoryLoading={isHistoryLoading}
             normalizedHistory={normalizedHistory}
             dataLabel="Kur"
-            colorVar="--color-primary"
-            fallbackColor={info.color || '#3B82F6'}
           />
 
           <Button

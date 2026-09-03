@@ -14,7 +14,7 @@ export function Layout({ children }: LayoutProps) {
     <div className="mx-auto max-w-[1600px] px-8 py-6">
       <a
         href="#main-content"
-        className="sr-only rounded-md bg-[var(--color-primary)] px-4 py-2 text-white shadow-lg focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[60]"
+        className="sr-only rounded-md bg-primary px-4 py-2 text-white shadow-lg focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[60]"
       >
         Skip to main content
       </a>

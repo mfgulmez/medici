@@ -11,7 +11,7 @@ describe('HoldingsTable Component', () => {
 
   it('renders empty table message when portfolio has no holdings', () => {
     render(<HoldingsTable portfolio={{ holdings: [] } as any} isPortfolioLoading={false} />);
-    expect(screen.getByText('Portföyünüzde henüz bir varlık bulunmuyor.')).toBeInTheDocument();
+    expect(screen.getByText('Portföyde Varlık Yok')).toBeInTheDocument();
   });
 
   it('renders holdings rows with asset codes and handles click', () => {

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
+import { Badge } from '../ui/Badge';
 import { subscriptionApi } from '../../services/api';
 
 export interface UpgradeModalProps {
@@ -53,42 +54,38 @@ export function UpgradeModal({ isOpen, onClose }: UpgradeModalProps) {
   const isPro = statusData?.tier === 'pro' || statusData?.tier === 'admin';
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Medici Quant Trader — Üyelik Planları">
-      <div className="max-w-2xl space-y-6">
-        <div className="flex items-center justify-between rounded-lg border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.03)] p-4">
+    <Modal isOpen={isOpen} onClose={onClose} title="Medici Quant Trader — Üyelik Planları" maxWidth="max-w-2xl">
+      <div className="space-y-6">
+        <div className="flex items-center justify-between rounded-xl border border-border-card bg-surface-card p-4">
           <div>
-            <p className="text-text-muted text-xs">Mevcut Planınız</p>
-            <h3 className="flex items-center gap-2 text-lg font-bold text-white">
+            <p className="text-2xs text-text-muted">Mevcut Planınız</p>
+            <h3 className="flex items-center gap-2 font-heading text-lg font-bold text-text-main">
               {statusData?.tier_name || 'Explorer'}
-              <span
-                className={`rounded px-2 py-0.5 text-xs font-bold ${isPro ? 'bg-success/20 text-success' : 'bg-white/10 text-gray-300'}`}
-              >
+              <Badge variant={isPro ? 'success' : 'neutral'} size="sm">
                 {isPro ? 'PRO AKTİF' : 'ÜCRETSİZ'}
-              </span>
+              </Badge>
             </h3>
           </div>
           {(statusData?.trial_days_left ?? 0) > 0 && (
-            <div className="text-right">
-              <span className="bg-primary/20 text-primary rounded-full px-2.5 py-1 text-xs font-semibold">
-                ⏳ {statusData?.trial_days_left} gün deneme süresi kaldı
-              </span>
-            </div>
+            <Badge variant="warning" size="md">
+              ⏳ {statusData?.trial_days_left} gün deneme süresi kaldı
+            </Badge>
           )}
         </div>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div className="flex flex-col justify-between rounded-lg border border-white/10 bg-black/30 p-5">
+          <div className="flex flex-col justify-between rounded-xl border border-border-subtle bg-surface-subtle p-5">
             <div>
               <div className="mb-2 flex items-baseline justify-between">
-                <h4 className="font-bold text-white">Explorer (Free)</h4>
-                <span className="text-xl font-bold text-white">
-                  0 ₺<span className="text-xs font-normal text-gray-400">/ay</span>
+                <h4 className="font-heading font-bold text-text-main">Explorer (Free)</h4>
+                <span className="font-mono text-xl font-bold text-text-main">
+                  0 ₺<span className="font-sans text-xs font-normal text-text-muted">/ay</span>
                 </span>
               </div>
-              <p className="text-text-muted mb-4 text-xs">
+              <p className="mb-4 text-xs text-text-muted">
                 Temel portföy takibi ve standart göstergeler.
               </p>
-              <ul className="space-y-2 text-xs text-gray-300">
+              <ul className="space-y-2 text-xs text-text-secondary">
                 <li className="flex items-center gap-1.5">✓ 1 Portföy (Maks 10 Varlık)</li>
                 <li className="flex items-center gap-1.5">
                   ✓ Standart Göstergeler (SMA, RSI, MACD, BB)
@@ -100,21 +97,21 @@ export function UpgradeModal({ isOpen, onClose }: UpgradeModalProps) {
             </div>
           </div>
 
-          <div className="border-primary/40 from-primary/10 relative flex flex-col justify-between rounded-lg border-2 bg-gradient-to-b to-black/40 p-5 shadow-lg">
-            <span className="bg-primary absolute -top-3 right-4 rounded px-2 py-0.5 text-[10px] font-bold tracking-wider text-white uppercase shadow">
+          <div className="relative flex flex-col justify-between rounded-xl border-2 border-primary/50 bg-primary-muted/20 p-5 shadow-glow-primary">
+            <span className="absolute -top-3 right-4 rounded-md bg-primary px-2 py-0.5 text-2xs font-bold tracking-wider text-white uppercase shadow-sm">
               En Popüler
             </span>
             <div>
               <div className="mb-2 flex items-baseline justify-between">
-                <h4 className="font-bold text-white">Quant Trader (Pro)</h4>
-                <span className="text-xl font-bold text-white">
-                  999 ₺<span className="text-xs font-normal text-gray-400">/ay</span>
+                <h4 className="font-heading font-bold text-text-main">Quant Trader (Pro)</h4>
+                <span className="font-mono text-xl font-bold text-text-main">
+                  999 ₺<span className="font-sans text-xs font-normal text-text-muted">/ay</span>
                 </span>
               </div>
-              <p className="text-primary/90 mb-4 text-xs">
+              <p className="mb-4 text-xs text-primary font-medium">
                 Bayesian optimizasyon ve yapay zeka KAP analizleri.
               </p>
-              <ul className="space-y-2 text-xs text-gray-200">
+              <ul className="space-y-2 text-xs text-text-secondary">
                 <li className="flex items-center gap-1.5">✨ 5 Portföy & Sınırsız Varlık</li>
                 <li className="flex items-center gap-1.5">
                   ✨ KAP LLM Derin Duygu Analizi & Halka Arz Puanı
@@ -135,20 +132,17 @@ export function UpgradeModal({ isOpen, onClose }: UpgradeModalProps) {
             <Button
               variant="primary"
               className="mt-5 w-full py-2 text-xs font-bold"
-              disabled={isPro || upgradeMutation.isPending}
+              disabled={isPro}
+              isLoading={upgradeMutation.isPending}
               onClick={() => upgradeMutation.mutate('monthly')}
             >
-              {isPro
-                ? 'Mevcut Planınız'
-                : upgradeMutation.isPending
-                  ? 'Aktifleştiriliyor...'
-                  : 'Pro Planına Yükselt (Simüle)'}
+              {isPro ? 'Mevcut Planınız' : 'Pro Planına Yükselt (Simüle)'}
             </Button>
           </div>
         </div>
 
-        <div className="border-t border-white/10 pt-4">
-          <label className="text-text-secondary mb-1.5 block text-xs font-semibold">
+        <div className="border-t border-border-subtle pt-4">
+          <label className="mb-1.5 block text-xs font-semibold text-text-secondary uppercase">
             Promosyon / Beta Kupon Kodu
           </label>
           <div className="flex gap-2">
@@ -157,19 +151,20 @@ export function UpgradeModal({ isOpen, onClose }: UpgradeModalProps) {
               placeholder="Örn: BETA_PRO_2026"
               value={voucherCode}
               onChange={(e) => setVoucherCode(e.target.value)}
-              className="focus:border-primary flex-1 rounded border border-white/10 bg-black/40 px-3 py-1.5 text-xs text-white uppercase focus:outline-none"
+              className="flex-1 rounded-lg border border-border-card bg-surface-input px-3 py-1.5 font-mono text-xs text-text-main uppercase transition-colors focus:border-border-focus focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             />
             <Button
               variant="secondary"
               className="px-4 text-xs"
-              disabled={!voucherCode || redeemMutation.isPending}
+              disabled={!voucherCode}
+              isLoading={redeemMutation.isPending}
               onClick={() => redeemMutation.mutate(voucherCode)}
             >
-              {redeemMutation.isPending ? 'Uygulanıyor...' : 'Kuponu Kullan'}
+              Kuponu Kullan
             </Button>
           </div>
-          {redeemError && <p className="mt-1.5 text-xs text-red-400">{redeemError}</p>}
-          {redeemSuccess && <p className="mt-1.5 text-xs text-green-400">{redeemSuccess}</p>}
+          {redeemError && <p className="mt-1.5 text-xs text-danger">{redeemError}</p>}
+          {redeemSuccess && <p className="mt-1.5 text-xs text-success">{redeemSuccess}</p>}
         </div>
       </div>
     </Modal>

@@ -1,6 +1,8 @@
 import React from 'react';
+import { TrendingUp, TrendingDown, Zap, CreditCard, BarChart2 } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
+import { Badge } from '../ui/Badge';
 
 export interface SignalDetailModalProps {
   isOpen: boolean;
@@ -18,93 +20,64 @@ export function SignalDetailModal({
   if (!signalData) return null;
 
   const isBuy = signalData.action === 'BUY';
-  const bgClass = isBuy ? 'bg-success' : 'bg-danger';
-  const textClass = isBuy ? 'text-success' : 'text-danger';
-  const borderClass = isBuy ? 'border-success/20' : 'border-danger/20';
-  const glowClass = isBuy
-    ? 'shadow-[0_0_20px_rgba(8,153,129,0.15)]'
-    : 'shadow-[0_0_20px_rgba(242,54,69,0.15)]';
-
   const details = signalData.details || {};
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Sinyal Detayı & Analiz">
-      <div className="space-y-5">
+    <Modal isOpen={isOpen} onClose={onClose} title="Sinyal Detayı & Analiz" maxWidth="max-w-xl">
+      <div className="space-y-4">
         <div
-          className={`relative border bg-[rgba(255,255,255,0.02)] p-5 ${borderClass} overflow-hidden rounded-xl ${glowClass}`}
+          className={`relative overflow-hidden rounded-xl border p-4 transition-all duration-300 ${
+            isBuy
+              ? 'border-success-border bg-surface-card shadow-glow-success'
+              : 'border-danger-border bg-surface-card shadow-glow-danger'
+          }`}
         >
-          <div className={`absolute top-0 bottom-0 left-0 w-1 ${bgClass}`}></div>
+          <div
+            className={`absolute top-0 bottom-0 left-0 w-1 ${
+              isBuy ? 'bg-success' : 'bg-danger'
+            }`}
+          />
 
-          <div className="mb-4 flex items-start justify-between">
+          <div className="mb-4 flex items-start justify-between pl-1">
             <div>
-              <div className="mb-1 flex items-center gap-3">
-                <h3 className="text-2xl font-bold tracking-tight text-white">
+              <div className="mb-1 flex items-center gap-2.5">
+                <h3 className="font-heading text-2xl font-bold tracking-tight text-text-main">
                   {signalData.asset_code || signalData.asset || 'BİLİNMEYEN'}
                 </h3>
                 {signalData.confidence && (
-                  <span className="text-text-main flex items-center gap-1 rounded border border-white/20 bg-white/10 px-2 py-0.5 text-xs font-bold">
-                    <svg
-                      className="text-primary h-3.5 w-3.5"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                        d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                      ></path>
-                    </svg>
+                  <Badge variant="primary" size="sm" icon={<Zap size={11} />}>
                     Güven Skoru: %{signalData.confidence}
-                  </span>
+                  </Badge>
                 )}
               </div>
-              <p className="text-text-secondary text-[11px] font-medium tracking-wider uppercase">
+              <p className="text-2xs font-medium tracking-wider text-text-muted uppercase">
                 {new Date(signalData.created_at || Date.now()).toLocaleString('tr-TR')}
               </p>
             </div>
 
-            <div
-              className={`flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-bold tracking-widest uppercase ${textClass} ${borderClass} ${bgClass}/10`}
+            <Badge
+              variant={isBuy ? 'success' : 'danger'}
+              size="md"
+              icon={isBuy ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
             >
-              {isBuy ? (
-                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="3"
-                    d="M5 15l7-7 7 7"
-                  ></path>
-                </svg>
-              ) : (
-                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="3"
-                    d="M19 9l-7 7-7-7"
-                  ></path>
-                </svg>
-              )}
               {signalData.action}
-            </div>
+            </Badge>
           </div>
 
-          <div className="text-text-main rounded-lg border border-white/5 bg-black/20 p-4 text-[13px] leading-relaxed">
+          <div className="rounded-lg border border-border-subtle bg-surface-subtle p-3.5 text-xs leading-relaxed text-text-main">
             {signalData.message || signalData.signal_type}
 
             {details.reasons &&
               details.reasons.length > 0 &&
               (details.reasons.length > 1 || details.reasons[0] !== signalData.message) && (
-                <div className="mt-3 border-t border-white/10 pt-3">
-                  <span className="text-text-muted mb-2 block text-[10px] font-semibold tracking-widest uppercase">
+                <div className="mt-3 border-t border-border-subtle pt-3">
+                  <span className="mb-2 block text-2xs font-semibold tracking-widest text-text-muted uppercase">
                     Tetiklenme Nedenleri
                   </span>
                   <ul className="space-y-1">
                     {details.reasons.map((reason: string, idx: number) => (
-                      <li key={idx} className="text-text-secondary flex items-start gap-2 text-xs">
-                        <span className={`mt-0.5 ${textClass}`}>•</span>
+                      <li key={idx} className="flex items-start gap-2 text-2xs text-text-secondary">
+                        <span className={`mt-0.5 ${isBuy ? 'text-success' : 'text-danger'}`}>•</span>
                         {reason}
                       </li>
                     ))}
@@ -115,24 +88,21 @@ export function SignalDetailModal({
         </div>
 
         {Object.keys(details).length > 0 && (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="rounded-lg border border-white/5 bg-black/20 p-4">
-              <h4 className="text-primary mb-3 flex items-center gap-2 text-[10px] font-bold tracking-widest uppercase">
-                <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"
-                  ></path>
-                </svg>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="rounded-xl border border-border-card bg-surface-card p-3.5">
+              <h4 className="mb-3 flex items-center gap-1.5 text-2xs font-bold tracking-widest text-primary uppercase">
+                <BarChart2 className="h-3.5 w-3.5" />
                 İşlem Parametreleri
               </h4>
               <div className="flex flex-col space-y-1">
                 {details.suggested_amount !== undefined && (
-                  <div className="flex items-center justify-between border-b border-white/5 py-1.5">
-                    <span className="text-text-secondary text-xs">Önerilen Tutar</span>
-                    <span className={`font-mono text-sm font-bold ${textClass}`}>
+                  <div className="flex items-center justify-between border-b border-border-subtle py-1.5">
+                    <span className="text-xs text-text-secondary">Önerilen Tutar</span>
+                    <span
+                      className={`font-mono text-xs font-bold ${
+                        isBuy ? 'text-success' : 'text-danger'
+                      }`}
+                    >
                       {parseFloat(details.suggested_amount).toLocaleString('tr-TR', {
                         style: 'currency',
                         currency: 'TRY',
@@ -141,9 +111,9 @@ export function SignalDetailModal({
                   </div>
                 )}
                 {details.suggested_qty !== undefined && (
-                  <div className="flex items-center justify-between border-b border-white/5 py-1.5">
-                    <span className="text-text-secondary text-xs">Önerilen Adet</span>
-                    <span className="text-text-main font-mono text-sm font-semibold">
+                  <div className="flex items-center justify-between border-b border-border-subtle py-1.5">
+                    <span className="text-xs text-text-secondary">Önerilen Adet</span>
+                    <span className="font-mono text-xs font-semibold text-text-main">
                       {parseFloat(details.suggested_qty).toLocaleString('tr-TR', {
                         maximumFractionDigits: 4,
                       })}
@@ -151,25 +121,25 @@ export function SignalDetailModal({
                   </div>
                 )}
                 {details.buy_valor_days !== undefined && (
-                  <div className="flex items-center justify-between border-b border-white/5 py-1.5">
-                    <span className="text-text-secondary text-xs">Alış Valörü</span>
-                    <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-xs font-semibold text-white">
+                  <div className="flex items-center justify-between border-b border-border-subtle py-1.5">
+                    <span className="text-xs text-text-secondary">Alış Valörü</span>
+                    <Badge variant="primary" size="sm">
                       T+{details.buy_valor_days}
-                    </span>
+                    </Badge>
                   </div>
                 )}
                 {details.sell_valor_days !== undefined && (
-                  <div className="flex items-center justify-between border-b border-white/5 py-1.5">
-                    <span className="text-text-secondary text-xs">Satış Valörü</span>
-                    <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-xs font-semibold text-white">
+                  <div className="flex items-center justify-between border-b border-border-subtle py-1.5">
+                    <span className="text-xs text-text-secondary">Satış Valörü</span>
+                    <Badge variant="primary" size="sm">
                       T+{details.sell_valor_days}
-                    </span>
+                    </Badge>
                   </div>
                 )}
                 {details.stopaj_rate !== undefined && (
-                  <div className="flex items-center justify-between border-b border-white/5 border-b-transparent py-1.5">
-                    <span className="text-text-secondary text-xs">Stopaj Oranı</span>
-                    <span className="text-text-main font-mono text-sm">
+                  <div className="flex items-center justify-between border-b border-border-subtle border-b-transparent py-1.5">
+                    <span className="text-xs text-text-secondary">Stopaj Oranı</span>
+                    <span className="font-mono text-xs text-text-main">
                       %{parseFloat(String(details.stopaj_rate * 100)).toFixed(1)}
                     </span>
                   </div>
@@ -177,23 +147,16 @@ export function SignalDetailModal({
               </div>
             </div>
 
-            <div className="rounded-lg border border-white/5 bg-black/20 p-4">
-              <h4 className="text-text-secondary mb-3 flex items-center gap-2 text-[10px] font-bold tracking-widest uppercase">
-                <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"
-                  ></path>
-                </svg>
+            <div className="rounded-xl border border-border-card bg-surface-card p-3.5">
+              <h4 className="mb-3 flex items-center gap-1.5 text-2xs font-bold tracking-widest text-text-secondary uppercase">
+                <CreditCard className="h-3.5 w-3.5 text-text-muted" />
                 Mevcut Pozisyon Durumu
               </h4>
               <div className="flex flex-col space-y-1">
                 {details.holding_value !== undefined && (
-                  <div className="flex items-center justify-between border-b border-white/5 py-1.5">
-                    <span className="text-text-secondary text-xs">Portföydeki Tutar</span>
-                    <span className="text-text-main font-mono text-sm font-semibold">
+                  <div className="flex items-center justify-between border-b border-border-subtle py-1.5">
+                    <span className="text-xs text-text-secondary">Portföydeki Tutar</span>
+                    <span className="font-mono text-xs font-semibold text-text-main">
                       {parseFloat(details.holding_value).toLocaleString('tr-TR', {
                         style: 'currency',
                         currency: 'TRY',
@@ -202,15 +165,15 @@ export function SignalDetailModal({
                   </div>
                 )}
                 {details.holding_qty !== undefined && (
-                  <div className="flex items-center justify-between border-b border-white/5 py-1.5">
-                    <span className="text-text-secondary text-xs">Mevcut Adet</span>
-                    <span className="text-text-main font-mono text-sm">{details.holding_qty}</span>
+                  <div className="flex items-center justify-between border-b border-border-subtle py-1.5">
+                    <span className="text-xs text-text-secondary">Mevcut Adet</span>
+                    <span className="font-mono text-xs text-text-main">{details.holding_qty}</span>
                   </div>
                 )}
                 {details.holding_weight !== undefined && (
-                  <div className="flex items-center justify-between border-b border-white/5 border-b-transparent py-1.5">
-                    <span className="text-text-secondary text-xs">Portföy Ağırlığı</span>
-                    <span className="text-text-main font-mono text-sm">
+                  <div className="flex items-center justify-between border-b border-border-subtle border-b-transparent py-1.5">
+                    <span className="text-xs text-text-secondary">Portföy Ağırlığı</span>
+                    <span className="font-mono text-xs text-text-main">
                       %{parseFloat(String(details.holding_weight * 100)).toFixed(2)}
                     </span>
                   </div>
@@ -223,7 +186,7 @@ export function SignalDetailModal({
         <div className="pt-2">
           <Button
             variant={isBuy ? 'success' : 'danger'}
-            className="flex w-full items-center justify-center gap-2 py-4 text-base font-bold tracking-wider uppercase shadow-lg transition-all hover:brightness-110"
+            className="flex w-full items-center justify-center gap-2 py-3 text-sm font-bold tracking-wider uppercase"
             onClick={() => {
               onClose();
               onTrade(
@@ -233,14 +196,7 @@ export function SignalDetailModal({
               );
             }}
           >
-            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M13 10V3L4 14h7v7l9-11h-7z"
-              ></path>
-            </svg>
+            <Zap className="h-4 w-4" />
             Piyasa Emri İle {isBuy ? 'Alım' : 'Satım'} Yap
           </Button>
         </div>

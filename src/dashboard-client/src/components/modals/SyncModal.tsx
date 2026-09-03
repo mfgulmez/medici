@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
+import { Tabs } from '../ui/Tabs';
+import { Badge } from '../ui/Badge';
 import {
   useBrowserSync,
   usePasteSync,
@@ -46,54 +48,46 @@ export function SyncModal({ isOpen, onClose }: SyncModalProps) {
     setPasteData('');
   };
 
+  const syncTabs = [
+    { id: 'browser', label: 'Browser' },
+    { id: 'paste', label: 'Paste' },
+    { id: 'email', label: 'Email' },
+    {
+      id: 'pending',
+      label: 'Pending',
+      badge: (pending?.length ?? 0) > 0 ? pending?.length : undefined,
+    },
+    { id: 'history', label: 'History' },
+  ];
+
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Portföy Senkronizasyonu">
-      <div
-        role="tablist"
-        aria-label="Sync Method Tabs"
-        className="mb-4 flex border-b border-[rgba(255,255,255,0.1)]"
-      >
-        {['browser', 'paste', 'email', 'pending', 'history'].map((tab) => (
-          <button
-            key={tab}
-            role="tab"
-            aria-selected={activeTab === tab}
-            onClick={() => setActiveTab(tab)}
-            className={`px-4 py-2 text-sm font-medium ${
-              activeTab === tab
-                ? 'border-primary text-primary border-b-2'
-                : 'text-text-secondary hover:text-white'
-            }`}
-          >
-            {tab.charAt(0).toUpperCase() + tab.slice(1)}
-            {tab === 'pending' && (pending?.length ?? 0) > 0 && (
-              <span className="bg-danger ml-2 rounded-full px-2 py-0.5 text-xs text-white">
-                {pending?.length}
-              </span>
-            )}
-          </button>
-        ))}
+    <Modal isOpen={isOpen} onClose={onClose} title="Portföy Senkronizasyonu" maxWidth="max-w-xl">
+      <div className="mb-4">
+        <Tabs
+          value={activeTab}
+          onValueChange={setActiveTab}
+          tabs={syncTabs}
+          ariaLabel="Senkronizasyon Yöntemleri"
+        />
       </div>
 
-      <div role="tabpanel" className="max-h-[60vh] overflow-y-auto pr-2">
+      <div role="tabpanel" className="max-h-[60vh] overflow-y-auto overscroll-contain pr-2">
         {activeTab === 'browser' && (
           <div className="space-y-4">
-            <div className="rounded-lg border border-[rgba(255,255,255,0.06)] bg-[rgba(0,0,0,0.25)] p-4">
-              <h3 className="mb-2 text-lg font-medium text-white">
+            <div className="rounded-xl border border-border-card bg-surface-card p-4">
+              <h3 className="mb-2 font-heading text-base font-semibold text-text-main">
                 Otomatik Tarayıcı Senkronizasyonu
               </h3>
-              <p className="text-text-secondary mb-4 text-sm">
+              <p className="mb-4 text-xs leading-relaxed text-text-secondary">
                 Playwright kullanarak açık olan Chrome oturumunuz üzerinden portföyünüzü otomatik
-                çeker.
+                senkronize eder.
               </p>
               <Button
                 onClick={handleBrowserSync}
-                disabled={browserMutation.isPending || status?.is_syncing}
+                isLoading={browserMutation.isPending || status?.is_syncing}
                 className="w-full"
               >
-                {browserMutation.isPending || status?.is_syncing
-                  ? 'Senkronize Ediliyor...'
-                  : 'Tetikle'}
+                Senkronizasyonu Başlat
               </Button>
             </div>
           </div>
@@ -104,7 +98,7 @@ export function SyncModal({ isOpen, onClose }: SyncModalProps) {
             <div>
               <label
                 htmlFor="sync-paste-input"
-                className="text-text-secondary mb-2 block text-sm font-medium"
+                className="mb-2 block text-xs font-semibold text-text-secondary uppercase"
               >
                 İşCep Portföy Tablosunu Yapıştırın
               </label>
@@ -112,66 +106,61 @@ export function SyncModal({ isOpen, onClose }: SyncModalProps) {
                 id="sync-paste-input"
                 value={pasteData}
                 onChange={(e) => setPasteData(e.target.value)}
-                rows={10}
-                className="focus:border-primary w-full rounded-lg border border-[rgba(255,255,255,0.06)] bg-[rgba(0,0,0,0.25)] p-3 text-sm text-white focus:outline-none"
+                rows={8}
+                className="w-full rounded-xl border border-border-card bg-surface-input p-3 font-mono text-xs text-text-main transition-colors focus:border-border-focus focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 placeholder="Hisse senedi ve fon verilerinizi Excel veya web'den kopyalayıp buraya yapıştırın..."
               />
             </div>
             <Button
               type="submit"
-              disabled={pasteMutation.isPending || !pasteData}
+              isLoading={pasteMutation.isPending}
+              disabled={!pasteData}
               className="w-full"
             >
-              {pasteMutation.isPending ? 'İşleniyor...' : 'Verileri Ayrıştır'}
+              Verileri Ayrıştır ve Kaydet
             </Button>
           </form>
         )}
 
         {activeTab === 'email' && (
           <div className="space-y-4">
-            <div className="rounded-lg border border-[rgba(255,255,255,0.06)] bg-[rgba(0,0,0,0.25)] p-4">
-              <h3 className="mb-2 text-lg font-medium text-white">
+            <div className="rounded-xl border border-border-card bg-surface-card p-4">
+              <h3 className="mb-2 font-heading text-base font-semibold text-text-main">
                 E-Posta Ekstresi Senkronizasyonu
               </h3>
-              <p className="text-text-secondary mb-4 text-sm">
+              <p className="mb-4 text-xs leading-relaxed text-text-secondary">
                 IMAP üzerinden gelen aracı kurum PDF ekstrelerinizi okuyarak yeni işlemleri tespit
                 eder.
               </p>
               <Button
                 onClick={handleEmailSync}
-                disabled={emailMutation.isPending}
+                isLoading={emailMutation.isPending}
                 className="w-full"
               >
-                {emailMutation.isPending ? 'Taranıyor...' : 'E-Postaları Tara'}
+                E-Postaları Tara
               </Button>
             </div>
           </div>
         )}
 
         {activeTab === 'pending' && (
-          <div className="space-y-4">
+          <div className="space-y-3">
             {!pending || pending.length === 0 ? (
-              <p className="text-text-secondary py-8 text-center">Bekleyen işlem bulunmuyor.</p>
+              <p className="py-8 text-center text-xs text-text-muted">Bekleyen işlem bulunmuyor.</p>
             ) : (
               pending.map((trade: any) => (
                 <div
                   key={trade.id}
-                  className="flex items-center justify-between rounded-lg border border-[rgba(255,255,255,0.06)] bg-[rgba(0,0,0,0.25)] p-4"
+                  className="flex items-center justify-between rounded-xl border border-border-card bg-surface-card p-3.5"
                 >
                   <div>
                     <div className="flex items-center gap-2">
-                      <span
-                        className={`rounded px-2 py-0.5 text-xs font-medium ${
-                          trade.action === 'BUY'
-                            ? 'bg-success/20 text-success'
-                            : 'bg-danger/20 text-danger'
-                        }`}
-                      >
+                      <Badge variant={trade.action === 'BUY' ? 'success' : 'danger'} size="sm">
                         {trade.action}
-                      </span>
-                      <span className="font-bold text-white">{trade.asset_code}</span>
+                      </Badge>
+                      <span className="font-heading font-bold text-text-main">{trade.asset_code}</span>
                     </div>
-                    <div className="text-text-secondary mt-1 text-sm">
+                    <div className="mt-1 font-mono text-xs text-text-secondary">
                       {trade.quantity} Adet @{' '}
                       {parseFloat(trade.price || 0).toLocaleString('tr-TR', {
                         minimumFractionDigits: 2,
@@ -182,6 +171,7 @@ export function SyncModal({ isOpen, onClose }: SyncModalProps) {
                   <div className="flex gap-2">
                     <Button
                       variant="danger"
+                      size="sm"
                       onClick={() => rejectMutation.mutate(trade.id)}
                       disabled={rejectMutation.isPending || approveMutation.isPending}
                     >
@@ -189,6 +179,7 @@ export function SyncModal({ isOpen, onClose }: SyncModalProps) {
                     </Button>
                     <Button
                       variant="success"
+                      size="sm"
                       onClick={() => approveMutation.mutate(trade.id)}
                       disabled={rejectMutation.isPending || approveMutation.isPending}
                     >
@@ -204,7 +195,7 @@ export function SyncModal({ isOpen, onClose }: SyncModalProps) {
         {activeTab === 'history' && (
           <div className="space-y-2">
             {!history || history.length === 0 ? (
-              <p className="text-text-secondary py-8 text-center">
+              <p className="py-8 text-center text-xs text-text-muted">
                 Senkronizasyon geçmişi bulunmuyor.
               </p>
             ) : (
@@ -217,11 +208,15 @@ export function SyncModal({ isOpen, onClose }: SyncModalProps) {
                 return (
                   <div
                     key={item.id ?? i}
-                    className="flex justify-between border-b border-[rgba(255,255,255,0.06)] p-2 text-sm"
+                    className="flex justify-between border-b border-border-subtle p-2.5 text-xs"
                   >
-                    <span className="text-text-secondary">{formattedDate}</span>
-                    <span className="text-white capitalize">{item.source}</span>
-                    <span className={item.status === 'success' ? 'text-success' : 'text-danger'}>
+                    <span className="font-mono text-text-muted">{formattedDate}</span>
+                    <span className="font-semibold text-text-main capitalize">{item.source}</span>
+                    <span
+                      className={`font-semibold ${
+                        item.status === 'success' ? 'text-success' : 'text-danger'
+                      }`}
+                    >
                       {item.status}
                     </span>
                   </div>

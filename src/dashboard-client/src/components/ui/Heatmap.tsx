@@ -1,13 +1,32 @@
 import React from 'react';
+import { Skeleton } from './Skeleton';
+import { StateView } from './StateView';
 
 export interface HeatmapProps {
   data?: Record<string | number, Record<string | number, number | null>> | null;
+  isLoading?: boolean;
 }
 
-export function Heatmap({ data }: HeatmapProps) {
+export function Heatmap({ data, isLoading = false }: HeatmapProps) {
+  if (isLoading) {
+    return (
+      <div className="space-y-2 p-3">
+        <Skeleton variant="line" className="h-6 w-full" />
+        <Skeleton variant="line" className="h-8 w-full" />
+        <Skeleton variant="line" className="h-8 w-full" />
+      </div>
+    );
+  }
+
   if (!data || Object.keys(data).length === 0) {
     return (
-      <div className="p-4 text-center text-sm text-gray-400">Aylık getiri verisi bulunamadı.</div>
+      <StateView
+        isEmpty
+        emptyTitle="Aylık Getiri Verisi Yok"
+        emptyMessage="Görüntülenecek aylık performans matrisi bulunamadı."
+      >
+        <div />
+      </StateView>
     );
   }
 
@@ -33,7 +52,7 @@ export function Heatmap({ data }: HeatmapProps) {
   const getColorStyle = (val: number | null | undefined, isYtd: boolean): React.CSSProperties => {
     if (val === null || val === undefined) {
       return {
-        backgroundColor: 'rgba(255,255,255,0.02)',
+        backgroundColor: 'var(--color-surface-subtle)',
         color: 'var(--color-text-muted)',
       };
     }
@@ -69,13 +88,13 @@ export function Heatmap({ data }: HeatmapProps) {
 
   return (
     <div className="w-full overflow-x-auto">
-      <table role="table" className="w-full border-collapse text-center text-xs">
+      <table role="table" className="w-full border-collapse text-center text-xs font-mono">
         <caption className="sr-only">Monthly returns heatmap by year</caption>
         <thead>
           <tr>
             <th
               scope="col"
-              className="w-16 border-b border-white/5 bg-black/20 p-2 text-left text-[var(--color-text-secondary)]"
+              className="w-16 border-b border-border-card bg-surface-subtle p-2 text-left text-2xs font-sans font-bold text-text-secondary uppercase"
             >
               Yıl
             </th>
@@ -83,7 +102,7 @@ export function Heatmap({ data }: HeatmapProps) {
               <th
                 scope="col"
                 key={m}
-                className="w-16 border-b border-white/5 bg-black/20 p-2 text-[var(--color-text-secondary)]"
+                className="w-16 border-b border-border-card bg-surface-subtle p-2 text-2xs font-sans font-bold text-text-secondary uppercase"
               >
                 {m}
               </th>
@@ -92,15 +111,15 @@ export function Heatmap({ data }: HeatmapProps) {
         </thead>
         <tbody>
           {years.map((yr) => (
-            <tr key={yr} className="hover:bg-white/5">
-              <th scope="row" className="p-2 text-left font-bold text-white">
+            <tr key={yr} className="hover:bg-surface-subtle-hover transition-colors">
+              <th scope="row" className="p-2 text-left font-bold text-text-main">
                 {yr}
               </th>
               {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map((mo) => {
                 const val = data[yr]?.[mo];
                 const style = getColorStyle(val, mo === 13);
                 return (
-                  <td key={mo} className="border border-black/20 p-2" style={style}>
+                  <td key={mo} className="border border-border-subtle p-2" style={style}>
                     {val !== null && val !== undefined
                       ? `${val > 0 ? '+' : ''}${val.toFixed(1)}%`
                       : '-'}

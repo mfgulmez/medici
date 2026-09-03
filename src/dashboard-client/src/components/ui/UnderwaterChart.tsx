@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useMemo, useState } from 'react';
 import { createChart, AreaSeries } from 'lightweight-charts';
-import { getThemeColor } from '../../lib/utils';
+import { useChartTheme } from '../../hooks/useChartTheme';
 
 export interface UnderwaterChartProps {
   data?: any[];
@@ -12,30 +12,44 @@ export function UnderwaterChart({ data = [], height = 250 }: UnderwaterChartProp
   const chartRef = useRef<any>(null);
   const seriesRef = useRef<any>(null);
   const [error, setError] = useState<string | null>(null);
+  const chartTheme = useChartTheme();
 
   const drawdownData = useMemo(() => {
     if (!data || data.length === 0) return [];
 
     let peak = -Infinity;
-    const result: any[] = [];
+    const rawResult: any[] = [];
 
     for (const point of data) {
-      const val = parseFloat(point.total_value || point.value || 0);
+      const val = parseFloat(point.total_value ?? point.value ?? point.portfolio_value ?? 0);
       if (val > peak) peak = val;
 
       const dd = peak > 0 ? ((val - peak) / peak) * 100 : 0;
-      const rawDate = point.date || point.timestamp;
+      const rawDate = point.date || point.timestamp || point.time;
       if (!rawDate) continue;
 
       let dateStr = '';
       if (typeof rawDate === 'string') {
-        dateStr = rawDate.split('T')[0];
+        dateStr = rawDate.split('T')[0].split(' ')[0];
       } else if (rawDate instanceof Date) {
         dateStr = rawDate.toISOString().split('T')[0];
+      } else if (rawDate) {
+        dateStr = String(rawDate).split(' ')[0];
       }
 
-      if (dateStr) {
-        result.push({ time: dateStr, value: parseFloat(dd.toFixed(2)) });
+      if (dateStr && !isNaN(val)) {
+        rawResult.push({ time: dateStr, value: parseFloat(dd.toFixed(2)) });
+      }
+    }
+
+    rawResult.sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime());
+
+    const result: any[] = [];
+    let lastTime: string | null = null;
+    for (const d of rawResult) {
+      if (d.time !== lastTime && !isNaN(d.value)) {
+        result.push(d);
+        lastTime = d.time;
       }
     }
     return result;
@@ -46,27 +60,25 @@ export function UnderwaterChart({ data = [], height = 250 }: UnderwaterChartProp
 
     let chart: any = null;
     try {
-      const textColor = getThemeColor('--color-chart-text', '#CBD5E1');
-      const gridColor = getThemeColor('--color-chart-grid', 'rgba(255, 255, 255, 0.05)');
-      const dangerColor = getThemeColor('--color-danger', '#EF4444');
+      const containerWidth = chartContainerRef.current.clientWidth || 300;
 
       chart = createChart(chartContainerRef.current, {
         layout: {
           background: { type: 'solid' as any, color: 'transparent' },
-          textColor: textColor,
+          textColor: chartTheme.textColor,
         },
         grid: {
-          vertLines: { color: gridColor },
-          horzLines: { color: gridColor },
+          vertLines: { color: chartTheme.gridColor },
+          horzLines: { color: chartTheme.gridColor },
         },
-        width: chartContainerRef.current.clientWidth,
+        width: containerWidth,
         height: height,
         timeScale: {
           timeVisible: true,
-          borderColor: 'rgba(255, 255, 255, 0.1)',
+          borderColor: chartTheme.gridColor,
         },
         rightPriceScale: {
-          borderColor: 'rgba(255, 255, 255, 0.1)',
+          borderColor: chartTheme.gridColor,
           scaleMargins: {
             top: 0.1,
             bottom: 0.0,
@@ -80,17 +92,26 @@ export function UnderwaterChart({ data = [], height = 250 }: UnderwaterChartProp
       chartRef.current = chart;
 
       const areaSeries = chart.addSeries(AreaSeries, {
-        lineColor: dangerColor,
-        topColor: 'rgba(239, 68, 68, 0.0)',
-        bottomColor: 'rgba(239, 68, 68, 0.4)',
+        lineColor: chartTheme.danger,
+        topColor: 'transparent',
+        bottomColor: chartTheme.dangerFill,
         lineWidth: 1,
       });
       seriesRef.current = areaSeries;
 
+      // Set initial data immediately on creation
+      if (drawdownData.length > 0) {
+        areaSeries.setData(drawdownData);
+        chart.timeScale().fitContent();
+      }
+
       const resizeObserver = new ResizeObserver((entries) => {
         if (entries.length === 0 || entries[0].target !== chartContainerRef.current) return;
         const newRect = entries[0].contentRect;
-        chart.applyOptions({ width: newRect.width, height: newRect.height || height });
+        if (newRect.width > 0) {
+          chart.applyOptions({ width: newRect.width });
+          chart.timeScale().fitContent();
+        }
       });
       resizeObserver.observe(chartContainerRef.current);
 
@@ -106,27 +127,30 @@ export function UnderwaterChart({ data = [], height = 250 }: UnderwaterChartProp
       console.error('UnderwaterChart Error:', e);
       setError(e.toString());
     }
-  }, [height]);
+  }, [height, chartTheme]);
 
   useEffect(() => {
     if (seriesRef.current && drawdownData.length > 0) {
       seriesRef.current.setData(drawdownData);
+      chartRef.current?.timeScale().fitContent();
     }
   }, [drawdownData]);
 
   if (error) {
     return (
-      <div className="rounded-md bg-red-100 p-4 text-red-500">Underwater Chart Error: {error}</div>
+      <div className="rounded-xl border border-danger-border bg-danger-subtle p-4 text-xs text-danger">
+        Kayıp Grafiği Yüklenemedi: {error}
+      </div>
     );
   }
 
   return (
-    <div style={{ position: 'relative', width: '100%', height: `${height}px` }}>
+    <div className="relative w-full" style={{ height: `${height}px` }}>
       <div
         ref={chartContainerRef}
         role="img"
         aria-label="Underwater drawdown percentage chart"
-        style={{ width: '100%', height: '100%' }}
+        className="h-full w-full"
       />
     </div>
   );

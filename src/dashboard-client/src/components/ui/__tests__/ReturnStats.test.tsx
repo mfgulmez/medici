@@ -6,7 +6,7 @@ import { ReturnStats } from '../ReturnStats';
 describe('ReturnStats Component', () => {
   it('renders empty fallback when data is null', () => {
     render(<ReturnStats data={null} />);
-    expect(screen.getByText('Veri bulunamadı.')).toBeInTheDocument();
+    expect(screen.getByText(/İstatistik Bulunamadı|bulunamadı/i)).toBeInTheDocument();
   });
 
   it('renders all 6 statistical metrics correctly', () => {

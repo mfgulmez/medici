@@ -45,7 +45,7 @@ describe('Button Primitive', () => {
       </Button>
     );
     const btn = screen.getByRole('button');
-    expect(btn.className).toContain('bg-[var(--color-danger)]');
+    expect(btn.className).toContain('bg-danger');
     expect(btn.className).toContain('custom-class');
   });
 

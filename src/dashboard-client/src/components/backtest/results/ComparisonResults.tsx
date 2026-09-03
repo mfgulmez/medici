@@ -1,7 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import { Card } from '../../ui/Card';
+import { Badge } from '../../ui/Badge';
 import { createChart, AreaSeries } from 'lightweight-charts';
-import { getThemeColor } from '../../../lib/utils';
+import { useChartTheme } from '../../../hooks/useChartTheme';
 
 export interface ComparisonResultsProps {
   compareResult?: any;
@@ -9,34 +10,30 @@ export interface ComparisonResultsProps {
 
 export function ComparisonResults({ compareResult }: ComparisonResultsProps) {
   const chartContainerRef = useRef<HTMLDivElement>(null);
+  const chartTheme = useChartTheme();
 
   useEffect(() => {
     if (!compareResult || !chartContainerRef.current) return;
 
-    const textColor = getThemeColor('--color-chart-text', '#CBD5E1');
-    const gridColor = getThemeColor('--color-chart-grid', 'rgba(255, 255, 255, 0.05)');
-    const colorA = getThemeColor('--color-primary', '#3B82F6');
-    const colorB = getThemeColor('--color-accent-purple', '#9333ea');
-
     const chart = createChart(chartContainerRef.current, {
-      layout: { background: { type: 'solid' as any, color: 'transparent' }, textColor: textColor },
-      grid: { vertLines: { color: gridColor }, horzLines: { color: gridColor } },
-      timeScale: { timeVisible: true, borderColor: 'rgba(255, 255, 255, 0.1)' },
-      rightPriceScale: { borderColor: 'rgba(255, 255, 255, 0.1)' },
+      layout: { background: { type: 'solid' as any, color: 'transparent' }, textColor: chartTheme.textColor },
+      grid: { vertLines: { color: chartTheme.gridColorSubtle }, horzLines: { color: chartTheme.gridColorSubtle } },
+      timeScale: { timeVisible: true, borderColor: chartTheme.gridColor },
+      rightPriceScale: { borderColor: chartTheme.gridColor },
       crosshair: { mode: 1 },
       height: 350,
     });
 
     const seriesA = chart.addSeries(AreaSeries, {
-      lineColor: colorA,
-      topColor: 'rgba(59, 130, 246, 0.2)',
+      lineColor: chartTheme.primary,
+      topColor: chartTheme.primaryFill,
       bottomColor: 'transparent',
       lineWidth: 2,
     });
 
     const seriesB = chart.addSeries(AreaSeries, {
-      lineColor: colorB,
-      topColor: 'rgba(139, 92, 246, 0.2)',
+      lineColor: chartTheme.purple,
+      topColor: 'rgba(168, 85, 247, 0.2)',
       bottomColor: 'transparent',
       lineWidth: 2,
     });
@@ -82,7 +79,7 @@ export function ComparisonResults({ compareResult }: ComparisonResultsProps) {
       resizeObserver.disconnect();
       chart.remove();
     };
-  }, [compareResult]);
+  }, [compareResult, chartTheme]);
 
   if (!compareResult) return null;
 
@@ -126,7 +123,7 @@ export function ComparisonResults({ compareResult }: ComparisonResultsProps) {
       label: 'Maksimum Düşüş (Max DD)',
       valA: `%${(resA.max_drawdown ?? 0).toFixed(2)}`,
       valB: `%${(resB.max_drawdown ?? 0).toFixed(2)}`,
-      higherIsBetter: false, // lower (less negative or smaller magnitude) is better
+      higherIsBetter: false,
       rawA: Math.abs(resA.max_drawdown ?? 0),
       rawB: Math.abs(resB.max_drawdown ?? 0),
     },
@@ -152,14 +149,14 @@ export function ComparisonResults({ compareResult }: ComparisonResultsProps) {
       <Card title="Portföy Değeri Karşılaştırması (Equity Curve)">
         <div className="mb-3 flex items-center gap-6 text-xs">
           <div className="flex items-center gap-2">
-            <span className="h-3 w-3 rounded-full bg-[var(--color-primary)]"></span>
-            <span className="font-semibold text-white">
+            <span className="h-3 w-3 rounded-full bg-primary" />
+            <span className="font-semibold text-text-main">
               A: {resA.label || resA.strategy || 'Test A'}
             </span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="h-3 w-3 rounded-full bg-[var(--color-accent-purple)]"></span>
-            <span className="font-semibold text-white">
+            <span className="h-3 w-3 rounded-full bg-accent-purple" />
+            <span className="font-semibold text-text-main">
               B: {resB.label || resB.strategy || 'Test B'}
             </span>
           </div>
@@ -169,21 +166,21 @@ export function ComparisonResults({ compareResult }: ComparisonResultsProps) {
 
       {/* Side-by-side Metrics Comparison Table */}
       <Card title="Performans & Risk Metrikleri Karşılaştırma Tablosu">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-white/10 text-xs text-[var(--color-text-secondary)] uppercase">
+        <div className="overflow-x-auto rounded-xl border border-border-subtle">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-border-card bg-surface-subtle text-2xs font-semibold tracking-wider uppercase">
               <tr>
-                <th className="py-3">Metrik</th>
-                <th className="py-3 text-[var(--color-primary)]">
+                <th className="px-4 py-3 text-text-secondary">Metrik</th>
+                <th className="px-4 py-3 text-primary">
                   A: {resA.label || resA.strategy || 'Test A'}
                 </th>
-                <th className="py-3 text-[var(--color-accent-purple)]">
+                <th className="px-4 py-3 text-accent-purple">
                   B: {resB.label || resB.strategy || 'Test B'}
                 </th>
-                <th className="py-3 text-right">Fark / Kazanan</th>
+                <th className="px-4 py-3 text-right text-text-secondary">Fark / Kazanan</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/5 font-mono">
+            <tbody className="divide-y divide-border-subtle font-mono">
               {metrics.map((m, idx) => {
                 let winner = null;
                 if (m.higherIsBetter === true) {
@@ -195,31 +192,25 @@ export function ComparisonResults({ compareResult }: ComparisonResultsProps) {
                 }
 
                 return (
-                  <tr key={idx} className="hover:bg-white/5">
-                    <td className="py-3 font-sans font-medium text-gray-300">{m.label}</td>
+                  <tr key={idx} className="transition-colors hover:bg-surface-subtle-hover">
+                    <td className="px-4 py-3 font-sans font-medium text-text-secondary">{m.label}</td>
                     <td
-                      className={`py-3 ${winner === 'A' ? 'font-bold text-[var(--color-primary)]' : 'text-gray-300'}`}
+                      className={`px-4 py-3 ${winner === 'A' ? 'font-bold text-primary' : 'text-text-main'}`}
                     >
                       {m.valA}
                     </td>
                     <td
-                      className={`py-3 ${winner === 'B' ? 'font-bold text-[var(--color-accent-purple)]' : 'text-gray-300'}`}
+                      className={`px-4 py-3 ${winner === 'B' ? 'font-bold text-accent-purple' : 'text-text-main'}`}
                     >
                       {m.valB}
                     </td>
-                    <td className="py-3 text-right">
+                    <td className="px-4 py-3 text-right">
                       {winner ? (
-                        <span
-                          className={`rounded px-2 py-0.5 text-xs font-bold ${
-                            winner === 'A'
-                              ? 'bg-[var(--color-primary)]/20 text-[var(--color-primary)]'
-                              : 'bg-[var(--color-accent-purple)]/20 text-[var(--color-accent-purple)]'
-                          }`}
-                        >
+                        <Badge variant={winner === 'A' ? 'primary' : 'purple'} size="sm">
                           {winner === 'A' ? 'Test A Üstün' : 'Test B Üstün'}
-                        </span>
+                        </Badge>
                       ) : (
-                        <span className="text-xs text-gray-500">—</span>
+                        <span className="text-2xs text-text-muted">—</span>
                       )}
                     </td>
                   </tr>

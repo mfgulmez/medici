@@ -1,9 +1,21 @@
-import React, { useState } from 'react';
+import React, { useEffect } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
 import { useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import api from '../../services/api';
 import { usePortfolio } from '../../hooks/useDashboardData';
+
+const balanceSchema = z.object({
+  action: z.enum(['DEPOSIT', 'WITHDRAW']),
+  amount: z.coerce.number().positive('Tutar sıfırdan büyük olmalıdır.'),
+  date: z.string().min(1, 'Tarih seçilmelidir.'),
+});
+
+type BalanceFormValues = z.infer<typeof balanceSchema>;
 
 export interface BalanceModalProps {
   isOpen: boolean;
@@ -13,74 +25,121 @@ export interface BalanceModalProps {
 export function BalanceModal({ isOpen, onClose }: BalanceModalProps) {
   const queryClient = useQueryClient();
   const { data: portfolio } = usePortfolio();
-  const [action, setAction] = useState<'DEPOSIT' | 'WITHDRAW'>('DEPOSIT');
-  const [amount, setAmount] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!amount) return;
-    setIsSubmitting(true);
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    watch,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<BalanceFormValues>({
+    resolver: zodResolver(balanceSchema) as any,
+    defaultValues: {
+      action: 'DEPOSIT',
+      amount: '' as any,
+      date: new Date().toISOString().split('T')[0],
+    },
+  });
+
+  const action = watch('action');
+
+  useEffect(() => {
+    if (isOpen) {
+      reset({
+        action: 'DEPOSIT',
+        amount: '' as any,
+        date: new Date().toISOString().split('T')[0],
+      });
+    }
+  }, [isOpen, reset]);
+
+  const onSubmit = async (values: BalanceFormValues) => {
     try {
-      const val = parseFloat(amount);
       const currentCash = parseFloat(portfolio?.cash_balance || '0');
       const targetBalance =
-        action === 'WITHDRAW' ? Math.max(0, currentCash - val) : currentCash + val;
+        values.action === 'WITHDRAW'
+          ? Math.max(0, currentCash - values.amount)
+          : currentCash + values.amount;
+
       await api.post('/balance', { amount: targetBalance });
       queryClient.invalidateQueries({ queryKey: ['portfolio'] });
-      setAmount('');
+      toast.success(
+        values.action === 'DEPOSIT'
+          ? `₺${values.amount.toLocaleString('tr-TR')} hesaba yatırıldı.`
+          : `₺${values.amount.toLocaleString('tr-TR')} hesaptan çekildi.`
+      );
       onClose();
-    } catch (err) {
+    } catch (err: any) {
       console.error('Balance submit error:', err);
-    } finally {
-      setIsSubmitting(false);
+      toast.error(`Bakiye işlemi başarısız: ${err?.response?.data?.detail || err.message}`);
     }
   };
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Nakit Bakiye İşlemi">
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="flex rounded-lg border border-[rgba(255,255,255,0.06)] bg-[rgba(0,0,0,0.25)] p-1">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <div className="flex rounded-lg border border-border-card bg-surface-input p-1">
           <button
             type="button"
-            className={`flex-1 rounded-md py-1.5 text-sm transition-colors ${action === 'DEPOSIT' ? 'bg-success text-white' : 'text-text-muted'}`}
-            onClick={() => setAction('DEPOSIT')}
+            className={`flex-1 cursor-pointer rounded-md py-1.5 text-xs font-bold uppercase transition-colors ${
+              action === 'DEPOSIT' ? 'bg-success text-white shadow-glow-success' : 'text-text-muted hover:text-text-main'
+            }`}
+            onClick={() => setValue('action', 'DEPOSIT')}
           >
             Para Yatırma
           </button>
           <button
             type="button"
-            className={`flex-1 rounded-md py-1.5 text-sm transition-colors ${action === 'WITHDRAW' ? 'bg-danger text-white' : 'text-text-muted'}`}
-            onClick={() => setAction('WITHDRAW')}
+            className={`flex-1 cursor-pointer rounded-md py-1.5 text-xs font-bold uppercase transition-colors ${
+              action === 'WITHDRAW' ? 'bg-danger text-white shadow-glow-danger' : 'text-text-muted hover:text-text-main'
+            }`}
+            onClick={() => setValue('action', 'WITHDRAW')}
           >
             Para Çekme
           </button>
         </div>
 
         <div>
-          <label className="text-text-secondary mb-1 block text-sm font-medium">Tutar (TRY)</label>
+          <label htmlFor="balance-amount" className="mb-1 block text-xs font-semibold text-text-secondary uppercase">
+            Tutar (TRY)
+          </label>
           <input
+            id="balance-amount"
             type="number"
             inputMode="decimal"
             step="0.01"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            required
-            className="focus:border-primary w-full rounded-lg border border-[rgba(255,255,255,0.06)] bg-[rgba(0,0,0,0.25)] px-3 py-2 text-white focus:outline-none"
+            placeholder="0.00"
+            {...register('amount')}
+            className="w-full rounded-lg border border-border-card bg-surface-input px-3 py-2 text-sm text-text-main transition-colors focus:border-border-focus focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           />
+          {errors.amount && (
+            <p className="mt-1 text-2xs text-danger">{errors.amount.message}</p>
+          )}
         </div>
 
         <div>
-          <label className="text-text-secondary mb-1 block text-sm font-medium">Tarih</label>
+          <label htmlFor="balance-date" className="mb-1 block text-xs font-semibold text-text-secondary uppercase">
+            İşlem Tarihi
+          </label>
           <input
+            id="balance-date"
             type="date"
-            required
-            className="focus:border-primary w-full rounded-lg border border-[rgba(255,255,255,0.06)] bg-[rgba(0,0,0,0.25)] px-3 py-2 text-white focus:outline-none"
+            {...register('date')}
+            className="w-full rounded-lg border border-border-card bg-surface-input px-3 py-2 text-sm text-text-main transition-colors focus:border-border-focus focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           />
+          {errors.date && (
+            <p className="mt-1 text-2xs text-danger">{errors.date.message}</p>
+          )}
         </div>
 
-        <Button type="submit" variant="primary" className="mt-4 w-full" disabled={isSubmitting}>
-          {isSubmitting ? 'Kaydediliyor...' : 'İşlemi Kaydet'}
+        <Button
+          type="submit"
+          variant={action === 'DEPOSIT' ? 'success' : 'danger'}
+          className="mt-4 w-full"
+          isLoading={isSubmitting}
+        >
+          {action === 'DEPOSIT' ? 'Bakiyeyi Artır' : 'Bakiyeyi Azalt'}
         </Button>
       </form>
     </Modal>

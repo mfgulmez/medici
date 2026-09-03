@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import AsyncCreatableSelect from 'react-select/async-creatable';
 import { Button } from '../ui/Button';
+import { tokenizedSelectStyles } from '../ui/Select';
 import api from '../../services/api';
 import { useMarketOverview } from '../../hooks/useDashboardData';
 
@@ -199,23 +200,82 @@ export function BacktestForm({
     );
   };
 
+  const handleLoadPlateauPreset = () => {
+    setValue('rsi_oversold_range', '19,21,23', { shouldValidate: true, shouldDirty: true });
+    setValue('dip_buy_atr_range', '2.30,2.45,2.55', { shouldValidate: true, shouldDirty: true });
+    setValue('profit_take_atr_range', '4.10,4.35,4.60', { shouldValidate: true, shouldDirty: true });
+    setValue('sma_short_range', '85,95,100', { shouldValidate: true, shouldDirty: true });
+    setValue('sma_long_range', '150,160,170', { shouldValidate: true, shouldDirty: true });
+    setValue('profit_take_ratio_range', '0.75,0.85,0.95', { shouldValidate: true, shouldDirty: true });
+    setValue('cooldown_days_range', '2,3,4', { shouldValidate: true, shouldDirty: true });
+    setValue('trailing_stop_atr_range', '2.10,2.35,2.50', { shouldValidate: true, shouldDirty: true });
+  };
+
+  const handleLoadBistPreset = () => {
+    setValue('rsi_oversold_range', '19,20,21', { shouldValidate: true, shouldDirty: true });
+    setValue('dip_buy_atr_range', '2.35,2.42,2.50', { shouldValidate: true, shouldDirty: true });
+    setValue('profit_take_atr_range', '4.20,4.35,4.50', { shouldValidate: true, shouldDirty: true });
+    setValue('sma_short_range', '85,90,95', { shouldValidate: true, shouldDirty: true });
+    setValue('sma_long_range', '155,165,170', { shouldValidate: true, shouldDirty: true });
+    setValue('profit_take_ratio_range', '0.75,0.80,0.85', { shouldValidate: true, shouldDirty: true });
+    setValue('cooldown_days_range', '2,3,4', { shouldValidate: true, shouldDirty: true });
+    setValue('trailing_stop_atr_range', '2.15,2.25,2.35', { shouldValidate: true, shouldDirty: true });
+  };
+
+  const handleLoadTefasPreset = () => {
+    setValue('rsi_oversold_range', '18,19,20', { shouldValidate: true, shouldDirty: true });
+    setValue('dip_buy_atr_range', '2.40,2.45,2.55', { shouldValidate: true, shouldDirty: true });
+    setValue('profit_take_atr_range', '4.40,4.55,4.70', { shouldValidate: true, shouldDirty: true });
+    setValue('sma_short_range', '90,95,100', { shouldValidate: true, shouldDirty: true });
+    setValue('sma_long_range', '150,160,165', { shouldValidate: true, shouldDirty: true });
+    setValue('profit_take_ratio_range', '0.85,0.90,0.95', { shouldValidate: true, shouldDirty: true });
+    setValue('cooldown_days_range', '3,4,5', { shouldValidate: true, shouldDirty: true });
+    setValue('trailing_stop_atr_range', '2.30,2.40,2.50', { shouldValidate: true, shouldDirty: true });
+  };
+
+  const handleLoadDefensivePreset = () => {
+    setValue('rsi_oversold_range', '21,22,23', { shouldValidate: true, shouldDirty: true });
+    setValue('dip_buy_atr_range', '2.30,2.40,2.50', { shouldValidate: true, shouldDirty: true });
+    setValue('profit_take_atr_range', '4.40,4.60,4.75', { shouldValidate: true, shouldDirty: true });
+    setValue('sma_short_range', '80,85,90', { shouldValidate: true, shouldDirty: true });
+    setValue('sma_long_range', '155,165,170', { shouldValidate: true, shouldDirty: true });
+    setValue('profit_take_ratio_range', '0.80,0.85,0.90', { shouldValidate: true, shouldDirty: true });
+    setValue('cooldown_days_range', '3,4,5', { shouldValidate: true, shouldDirty: true });
+    setValue('trailing_stop_atr_range', '2.10,2.20,2.30', { shouldValidate: true, shouldDirty: true });
+  };
+
+  const handleLoadMetalsPreset = () => {
+    setValue('rsi_oversold_range', '20,21,22', { shouldValidate: true, shouldDirty: true });
+    setValue('dip_buy_atr_range', '2.35,2.42,2.50', { shouldValidate: true, shouldDirty: true });
+    setValue('profit_take_atr_range', '4.40,4.60,4.75', { shouldValidate: true, shouldDirty: true });
+    setValue('sma_short_range', '85,90,95', { shouldValidate: true, shouldDirty: true });
+    setValue('sma_long_range', '145,150,155', { shouldValidate: true, shouldDirty: true });
+    setValue('profit_take_ratio_range', '0.80,0.85,0.90', { shouldValidate: true, shouldDirty: true });
+    setValue('cooldown_days_range', '3,4,5', { shouldValidate: true, shouldDirty: true });
+    setValue('trailing_stop_atr_range', '2.05,2.15,2.25', { shouldValidate: true, shouldDirty: true });
+  };
+
+
   // Hydrate form when externalParams (from optimizer candidate) are passed
   React.useEffect(() => {
     if (externalParams) {
+      const roundTo2 = (v: any) =>
+        v !== undefined && v !== null && !isNaN(Number(v)) ? Number(Number(v).toFixed(2)) : v;
+
       if (externalParams.rsi_oversold !== undefined) {
         setValue('rsi_oversold', Number(externalParams.rsi_oversold));
       }
       if (externalParams.dip_buy_atr_multiplier !== undefined) {
-        setValue('dip_buy_atr_multiplier', Number(externalParams.dip_buy_atr_multiplier));
+        setValue('dip_buy_atr_multiplier', roundTo2(externalParams.dip_buy_atr_multiplier));
       }
       if (externalParams.profit_take_atr_multiplier !== undefined) {
-        setValue('profit_take_atr_multiplier', Number(externalParams.profit_take_atr_multiplier));
+        setValue('profit_take_atr_multiplier', roundTo2(externalParams.profit_take_atr_multiplier));
       }
       if (externalParams.enable_trend_filter !== undefined) {
         setValue('enable_trend_filter', Boolean(externalParams.enable_trend_filter));
       }
       if (externalParams.profit_take_ratio !== undefined) {
-        setValue('profit_take_ratio', Number(externalParams.profit_take_ratio));
+        setValue('profit_take_ratio', roundTo2(externalParams.profit_take_ratio));
       }
       if (externalParams.cooldown_days !== undefined) {
         setValue('cooldown_days', Number(externalParams.cooldown_days));
@@ -223,7 +283,7 @@ export function BacktestForm({
       if (externalParams.trailing_stop_atr_multiplier !== undefined) {
         setValue(
           'trailing_stop_atr_multiplier',
-          Number(externalParams.trailing_stop_atr_multiplier)
+          roundTo2(externalParams.trailing_stop_atr_multiplier)
         );
       }
       if (externalParams.sma_long !== undefined) {
@@ -234,7 +294,7 @@ export function BacktestForm({
       }
       if (externalParams.risk_free_rate !== undefined && externalParams.risk_free_rate !== null) {
         const rf = Number(externalParams.risk_free_rate);
-        setValue('risk_free_rate', rf <= 1.0 ? rf * 100 : rf);
+        setValue('risk_free_rate', roundTo2(rf <= 1.0 ? rf * 100 : rf));
       }
       if (externalParams.source_optimization_id) {
         setValue('source_optimization_id', externalParams.source_optimization_id);
@@ -511,14 +571,7 @@ export function BacktestForm({
                 classNamePrefix="select"
                 placeholder="Varlık veya fon ara / ekle..."
                 styles={{
-                  control: (base) => ({
-                    ...base,
-                    backgroundColor: 'rgba(0,0,0,0.25)',
-                    borderColor: 'rgba(255,255,255,0.08)',
-                    minHeight: '38px',
-                    borderRadius: '6px',
-                    color: 'var(--color-text-main)',
-                  }),
+                  ...tokenizedSelectStyles,
                   valueContainer: (base) => ({
                     ...base,
                     maxHeight: isUniverseExpanded ? '240px' : '76px',
@@ -527,55 +580,6 @@ export function BacktestForm({
                     display: 'flex',
                     flexWrap: 'wrap',
                     gap: '2px',
-                  }),
-                  menu: (base) => ({
-                    ...base,
-                    backgroundColor: 'var(--color-bg-color)',
-                    borderColor: 'rgba(255,255,255,0.1)',
-                    color: 'var(--color-text-main)',
-                    zIndex: 50,
-                  }),
-                  groupHeading: (base) => ({
-                    ...base,
-                    color: 'var(--color-text-secondary)',
-                    fontSize: '11px',
-                    fontWeight: '700',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.05em',
-                  }),
-                  option: (base, state) => ({
-                    ...base,
-                    backgroundColor: state.isFocused ? 'var(--color-primary)' : 'transparent',
-                    color: state.isFocused ? '#fff' : 'var(--color-text-main)',
-                    cursor: 'pointer',
-                    fontSize: '13px',
-                  }),
-                  multiValue: (base) => ({
-                    ...base,
-                    backgroundColor: 'rgba(59, 130, 246, 0.25)',
-                    border: '1px solid rgba(59, 130, 246, 0.4)',
-                    borderRadius: '4px',
-                    margin: '1px',
-                  }),
-                  multiValueLabel: (base) => ({
-                    ...base,
-                    color: '#fff',
-                    fontSize: '11px',
-                    fontWeight: '600',
-                    padding: '1px 5px',
-                  }),
-                  multiValueRemove: (base) => ({
-                    ...base,
-                    color: 'rgba(255,255,255,0.7)',
-                    cursor: 'pointer',
-                    ':hover': {
-                      backgroundColor: 'rgba(239, 68, 68, 0.5)',
-                      color: '#fff',
-                    },
-                  }),
-                  input: (base) => ({
-                    ...base,
-                    color: 'var(--color-text-main)',
                   }),
                 }}
               />
@@ -689,7 +693,7 @@ export function BacktestForm({
                 <input
                   id="risk_free_rate_input"
                   type="number"
-                  step="0.5"
+                  step="any"
                   placeholder={marketData?.policy_rate ? String(marketData.policy_rate) : '50.0'}
                   {...register('risk_free_rate', { valueAsNumber: true })}
                   className="w-full rounded-md border border-white/5 bg-black/20 px-3 py-1.5 text-sm text-[var(--color-text-main)] focus:border-[var(--color-primary)] focus:outline-none"
@@ -715,7 +719,7 @@ export function BacktestForm({
                 <input
                   id="inflation_rate_input"
                   type="number"
-                  step="0.5"
+                  step="any"
                   placeholder="50.0"
                   {...register('inflation_annual_rate', { valueAsNumber: true })}
                   className="w-full rounded-md border border-white/5 bg-black/20 px-3 py-1.5 text-sm text-[var(--color-text-main)] focus:border-[var(--color-primary)] focus:outline-none"
@@ -846,7 +850,7 @@ export function BacktestForm({
                         <input
                           id="trailing_stop_atr_input"
                           type="number"
-                          step="0.1"
+                          step="any"
                           placeholder="2.5"
                           {...register('trailing_stop_atr_multiplier', { valueAsNumber: true })}
                           className="w-full rounded border border-white/10 bg-black/30 px-2.5 py-1 text-xs text-[var(--color-text-main)] focus:border-[var(--color-primary)] focus:outline-none"
@@ -881,7 +885,7 @@ export function BacktestForm({
                     <input
                       id="dip_buy_atr_input"
                       type="number"
-                      step="0.1"
+                      step="any"
                       placeholder="2.0"
                       {...register('dip_buy_atr_multiplier', { valueAsNumber: true })}
                       className="w-full rounded border border-white/10 bg-black/30 px-2.5 py-1.5 text-xs text-[var(--color-text-main)] focus:border-[var(--color-primary)] focus:outline-none"
@@ -898,7 +902,7 @@ export function BacktestForm({
                     <input
                       id="profit_take_atr_input"
                       type="number"
-                      step="0.1"
+                      step="any"
                       placeholder="3.0"
                       {...register('profit_take_atr_multiplier', { valueAsNumber: true })}
                       className="w-full rounded border border-white/10 bg-black/30 px-2.5 py-1.5 text-xs text-[var(--color-text-main)] focus:border-[var(--color-primary)] focus:outline-none"
@@ -915,7 +919,7 @@ export function BacktestForm({
                     <input
                       id="profit_take_ratio_input"
                       type="number"
-                      step="0.05"
+                      step="any"
                       min="0.10"
                       max="1.00"
                       placeholder="0.50"
@@ -1059,7 +1063,7 @@ export function BacktestForm({
               <input
                 id="opt_risk_free_rate_input"
                 type="number"
-                step="0.5"
+                step="any"
                 placeholder={marketData?.policy_rate ? String(marketData.policy_rate) : '50.0'}
                 {...register('risk_free_rate', { valueAsNumber: true })}
                 className="w-full rounded-md border border-white/5 bg-black/20 px-3 py-2 text-sm text-[var(--color-text-main)]"
@@ -1080,60 +1084,196 @@ export function BacktestForm({
               <input
                 id="inflation_rate_input"
                 type="number"
-                step="0.5"
+                step="any"
                 placeholder="50.0"
                 {...register('inflation_annual_rate', { valueAsNumber: true })}
                 className="w-full rounded-md border border-white/5 bg-black/20 px-3 py-2 text-sm text-[var(--color-text-main)]"
               />
             </div>
             {watch('optimization_type') !== 'portfolio_weights' && (
-              <>
-                <div>
-                  <label
-                    htmlFor="rsi_oversold_range_input"
-                    className="mb-1 block text-xs tracking-wider text-[var(--color-text-secondary)] uppercase"
-                  >
-                    RSI Oversold Range
-                  </label>
-                  <input
-                    id="rsi_oversold_range_input"
-                    type="text"
-                    {...register('rsi_oversold_range')}
-                    placeholder="20,25,30"
-                    className="w-full rounded-md border border-white/5 bg-black/20 px-3 py-2 text-sm text-[var(--color-text-main)]"
-                  />
+              <div className="space-y-4 border-t border-white/5 pt-3">
+                <div className="flex flex-col gap-2">
+                  <span className="text-xs font-semibold tracking-wider text-[var(--color-text-secondary)] uppercase">
+                    Parametre Tarama Aralıkları & Plato Önayarları
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={handleLoadBistPreset}
+                      className="rounded border border-blue-500/40 bg-blue-500/15 px-2 py-1 text-[11px] font-medium text-blue-400 transition hover:bg-blue-500/25"
+                    >
+                      🎯 BİST Hisse
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleLoadTefasPreset}
+                      className="rounded border border-purple-500/40 bg-purple-500/15 px-2 py-1 text-[11px] font-medium text-purple-400 transition hover:bg-purple-500/25"
+                    >
+                      🎯 TEFAS Değişken
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleLoadDefensivePreset}
+                      className="rounded border border-emerald-500/40 bg-emerald-500/15 px-2 py-1 text-[11px] font-medium text-emerald-400 transition hover:bg-emerald-500/25"
+                    >
+                      🎯 Defansif Makro
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleLoadMetalsPreset}
+                      className="rounded border border-amber-500/40 bg-amber-500/15 px-2 py-1 text-[11px] font-medium text-amber-400 transition hover:bg-amber-500/25"
+                    >
+                      🎯 Kıymetli Madenler
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleLoadPlateauPreset}
+                      className="rounded border border-[var(--color-primary)]/40 bg-[var(--color-primary)]/15 px-2 py-1 text-[11px] font-medium text-[var(--color-primary)] transition hover:bg-[var(--color-primary)]/25"
+                    >
+                      🎯 Genel Plato
+                    </button>
+                  </div>
                 </div>
-                <div>
-                  <label
-                    htmlFor="dip_buy_atr_range_input"
-                    className="mb-1 block text-xs tracking-wider text-[var(--color-text-secondary)] uppercase"
-                  >
-                    Dip Buy ATR Range
-                  </label>
-                  <input
-                    id="dip_buy_atr_range_input"
-                    type="text"
-                    {...register('dip_buy_atr_range')}
-                    placeholder="1.5,2.0,2.5"
-                    className="w-full rounded-md border border-white/5 bg-black/20 px-3 py-2 text-sm text-[var(--color-text-main)]"
-                  />
+
+
+                {/* Trend & Timing Block */}
+                <div className="rounded-md border border-white/5 bg-black/10 p-3">
+                  <h5 className="mb-2 text-xs font-semibold text-gray-300">
+                    📈 Trend & Zamanlama Aralıkları
+                  </h5>
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="sma_short_range_input"
+                        className="mb-1 block text-[11px] text-[var(--color-text-secondary)]"
+                      >
+                        Hızlı SMA Aralığı (sma_short_range)
+                      </label>
+                      <input
+                        id="sma_short_range_input"
+                        type="text"
+                        {...register('sma_short_range')}
+                        placeholder="20,50,100"
+                        className="w-full rounded border border-white/10 bg-black/30 px-2.5 py-1.5 text-xs text-[var(--color-text-main)] focus:border-[var(--color-primary)] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="sma_long_range_input"
+                        className="mb-1 block text-[11px] text-[var(--color-text-secondary)]"
+                      >
+                        Yavaş SMA Aralığı (sma_long_range)
+                      </label>
+                      <input
+                        id="sma_long_range_input"
+                        type="text"
+                        {...register('sma_long_range')}
+                        placeholder="100,150,200"
+                        className="w-full rounded border border-white/10 bg-black/30 px-2.5 py-1.5 text-xs text-[var(--color-text-main)] focus:border-[var(--color-primary)] focus:outline-none"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label
+                        htmlFor="cooldown_days_range_input"
+                        className="mb-1 block text-[11px] text-[var(--color-text-secondary)]"
+                      >
+                        İşlem Sonrası Bekleme Günleri (cooldown_days_range)
+                      </label>
+                      <input
+                        id="cooldown_days_range_input"
+                        type="text"
+                        {...register('cooldown_days_range')}
+                        placeholder="1,3,5,10"
+                        className="w-full rounded border border-white/10 bg-black/30 px-2.5 py-1.5 text-xs text-[var(--color-text-main)] focus:border-[var(--color-primary)] focus:outline-none"
+                      />
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <label
-                    htmlFor="profit_take_atr_range_input"
-                    className="mb-1 block text-xs tracking-wider text-[var(--color-text-secondary)] uppercase"
-                  >
-                    Profit Take ATR Range
-                  </label>
-                  <input
-                    id="profit_take_atr_range_input"
-                    type="text"
-                    {...register('profit_take_atr_range')}
-                    placeholder="2.5,3.0,3.5"
-                    className="w-full rounded-md border border-white/5 bg-black/20 px-3 py-2 text-sm text-[var(--color-text-main)]"
-                  />
+
+                {/* Entry / Exit & Risk Block */}
+                <div className="rounded-md border border-white/5 bg-black/10 p-3">
+                  <h5 className="mb-2 text-xs font-semibold text-gray-300">
+                    🎯 Giriş, Kâr Al & Risk Aralıkları
+                  </h5>
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="rsi_oversold_range_input"
+                        className="mb-1 block text-[11px] text-[var(--color-text-secondary)]"
+                      >
+                        RSI Alım Eşiği (rsi_oversold_range)
+                      </label>
+                      <input
+                        id="rsi_oversold_range_input"
+                        type="text"
+                        {...register('rsi_oversold_range')}
+                        placeholder="20,25,30,35"
+                        className="w-full rounded border border-white/10 bg-black/30 px-2.5 py-1.5 text-xs text-[var(--color-text-main)] focus:border-[var(--color-primary)] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="dip_buy_atr_range_input"
+                        className="mb-1 block text-[11px] text-[var(--color-text-secondary)]"
+                      >
+                        Dip Alım ATR Çarpanı (dip_buy_atr_range)
+                      </label>
+                      <input
+                        id="dip_buy_atr_range_input"
+                        type="text"
+                        {...register('dip_buy_atr_range')}
+                        placeholder="1.5,2.0,2.5,3.0"
+                        className="w-full rounded border border-white/10 bg-black/30 px-2.5 py-1.5 text-xs text-[var(--color-text-main)] focus:border-[var(--color-primary)] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="profit_take_atr_range_input"
+                        className="mb-1 block text-[11px] text-[var(--color-text-secondary)]"
+                      >
+                        Kâr Al ATR Çarpanı (profit_take_atr_range)
+                      </label>
+                      <input
+                        id="profit_take_atr_range_input"
+                        type="text"
+                        {...register('profit_take_atr_range')}
+                        placeholder="2.5,3.0,3.5,4.0"
+                        className="w-full rounded border border-white/10 bg-black/30 px-2.5 py-1.5 text-xs text-[var(--color-text-main)] focus:border-[var(--color-primary)] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="profit_take_ratio_range_input"
+                        className="mb-1 block text-[11px] text-[var(--color-text-secondary)]"
+                      >
+                        Kısmi Kâr Oranı (profit_take_ratio_range)
+                      </label>
+                      <input
+                        id="profit_take_ratio_range_input"
+                        type="text"
+                        {...register('profit_take_ratio_range')}
+                        placeholder="0.25,0.50,0.75,1.0"
+                        className="w-full rounded border border-white/10 bg-black/30 px-2.5 py-1.5 text-xs text-[var(--color-text-main)] focus:border-[var(--color-primary)] focus:outline-none"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label
+                        htmlFor="trailing_stop_atr_range_input"
+                        className="mb-1 block text-[11px] text-[var(--color-text-secondary)]"
+                      >
+                        İzleyen Stop ATR Çarpanı (trailing_stop_atr_range)
+                      </label>
+                      <input
+                        id="trailing_stop_atr_range_input"
+                        type="text"
+                        {...register('trailing_stop_atr_range')}
+                        placeholder="1.5,2.0,2.5,3.0"
+                        className="w-full rounded border border-white/10 bg-black/30 px-2.5 py-1.5 text-xs text-[var(--color-text-main)] focus:border-[var(--color-primary)] focus:outline-none"
+                      />
+                    </div>
+                  </div>
                 </div>
-              </>
+              </div>
             )}
           </div>
         )}

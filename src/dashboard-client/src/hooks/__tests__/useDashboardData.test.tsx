@@ -10,6 +10,8 @@ import {
   useKap,
   useKapRaw,
   useMarketHistorical,
+  useFundDetail,
+  useBistDetail,
 } from '../useDashboardData';
 import api from '../../services/api';
 
@@ -111,5 +113,36 @@ describe('useDashboardData hooks', () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data?.data?.length).toBe(1);
+  });
+
+  it('useFundDetail fetches fund details by code', async () => {
+    (api.get as any).mockResolvedValueOnce({
+      fund_code: 'AEZ',
+      title: 'AEZ Fon',
+      price: '12.50',
+    });
+
+    const { result } = renderHook(() => useFundDetail('AEZ'), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data?.fund_code).toBe('AEZ');
+    expect(api.get).toHaveBeenCalledWith('/market/funds/AEZ');
+  });
+
+  it('useBistDetail fetches stock details by symbol', async () => {
+    (api.get as any).mockResolvedValueOnce({
+      symbol: 'THYAO',
+      price: '300.00',
+    });
+
+    const { result } = renderHook(() => useBistDetail('THYAO'), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data?.symbol).toBe('THYAO');
+    expect(api.get).toHaveBeenCalledWith('/market/bist/THYAO');
   });
 });

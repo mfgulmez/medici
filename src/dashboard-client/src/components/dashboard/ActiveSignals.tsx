@@ -2,42 +2,28 @@ import React from 'react';
 import { Card } from '../ui/Card';
 import { TrendingUp, TrendingDown, Zap } from 'lucide-react';
 import { Skeleton } from '../ui/Skeleton';
+import { StateView } from '../ui/StateView';
+import { Badge } from '../ui/Badge';
 import type { Signal } from '../../types/signals';
 
 export interface ActiveSignalsProps {
   signals?: Signal[] | null;
   isSignalsLoading?: boolean;
+  isError?: boolean;
+  error?: Error | string | null;
+  onRetry?: () => void;
   onSignalClick?: (sig: Signal) => void;
 }
 
 export function ActiveSignals({
   signals,
   isSignalsLoading = false,
+  isError = false,
+  error = null,
+  onRetry,
   onSignalClick,
 }: ActiveSignalsProps) {
-  if (isSignalsLoading) {
-    return (
-      <Card title="Active Signals" className="min-h-[200px] md:col-span-3">
-        <div className="space-y-4" aria-busy="true">
-          <Skeleton variant="card" height="48px" />
-          <Skeleton variant="card" height="48px" />
-        </div>
-      </Card>
-    );
-  }
-
   const activeSignals = signals?.filter((s) => s.is_active !== false) || [];
-
-  if (activeSignals.length === 0) {
-    return (
-      <Card title="Active Signals" className="min-h-[200px] md:col-span-3">
-        <div className="text-text-muted flex flex-col items-center justify-center space-y-3 py-8">
-          <Zap size={32} className="opacity-50" aria-hidden="true" />
-          <span className="text-sm">Yeni sinyaller oluştuğunda burada görünecek.</span>
-        </div>
-      </Card>
-    );
-  }
 
   const rebalanceSigs = activeSignals.filter(
     (s) => s.signal_type === 'REBALANCE' || (s.message && s.message.includes('Hedef:'))
@@ -60,9 +46,9 @@ export function ActiveSignals({
     }
 
     const isBuy = sig.action === 'BUY';
-    const hoverBorderClass = isBuy
-      ? 'hover:border-success/40 hover:shadow-[0_0_15px_rgba(8,153,129,0.15)]'
-      : 'hover:border-danger/40 hover:shadow-[0_0_15px_rgba(242,54,69,0.15)]';
+    const hoverClass = isBuy
+      ? 'hover:border-success-border hover:shadow-glow-success'
+      : 'hover:border-danger-border hover:shadow-glow-danger';
 
     return (
       <div
@@ -70,7 +56,7 @@ export function ActiveSignals({
         role="button"
         tabIndex={0}
         aria-label={`${sig.action} signal for ${sig.asset_code}`}
-        className={`group focus-visible:ring-primary relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-lg border border-white/5 bg-[rgba(255,255,255,0.02)] p-4 transition-all duration-300 focus-visible:ring-2 focus-visible:outline-none ${hoverBorderClass}`}
+        className={`group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-xl border border-border-card bg-surface-card p-4 transition-all duration-300 hover:bg-surface-card-hover focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${hoverClass}`}
         onClick={() => onSignalClick?.(sig)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
@@ -80,46 +66,44 @@ export function ActiveSignals({
         }}
       >
         <div
-          className={`absolute top-0 bottom-0 left-0 w-1 opacity-50 transition-opacity duration-300 group-hover:opacity-100 ${isBuy ? 'bg-success' : 'bg-danger'}`}
-        ></div>
+          className={`absolute top-0 bottom-0 left-0 w-1 opacity-50 transition-opacity duration-300 group-hover:opacity-100 ${
+            isBuy ? 'bg-success' : 'bg-danger'
+          }`}
+        />
 
         <div className="mb-3 flex items-start justify-between pl-1">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-text-main text-lg font-bold tracking-tight transition-colors group-hover:text-white">
+              <span className="font-heading text-lg font-bold tracking-tight text-text-main group-hover:text-white transition-colors">
                 {sig.asset_code || 'BİLİNMEYEN'}
               </span>
               {sig.confidence && (
                 <span
-                  className="text-text-muted flex items-center gap-1 rounded border border-white/10 bg-white/5 px-1.5 py-0.5 text-[10px]"
+                  className="flex items-center gap-1 rounded border border-border-subtle bg-surface-subtle-hover px-1.5 py-0.5 text-2xs text-text-muted"
                   title="Güven Skoru"
                 >
-                  <Zap size={12} className="text-primary" aria-hidden="true" />%{sig.confidence}
+                  <Zap size={11} className="text-primary" aria-hidden="true" />%{sig.confidence}
                 </span>
               )}
             </div>
-            <div className="text-text-secondary mt-0.5 text-[10px] font-medium tracking-wider uppercase">
+            <div className="mt-0.5 text-2xs font-medium tracking-wider text-text-secondary uppercase">
               {new Date(sig.created_at || Date.now()).toLocaleString('tr-TR')}
             </div>
           </div>
 
-          <div
-            className={`flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-bold tracking-widest uppercase ${isBuy ? 'border-success/20 bg-success/10 text-success shadow-[0_0_10px_rgba(8,153,129,0.15)]' : 'border-danger/20 bg-danger/10 text-danger shadow-[0_0_10px_rgba(242,54,69,0.15)]'}`}
+          <Badge
+            variant={isBuy ? 'success' : 'danger'}
+            icon={isBuy ? <TrendingUp size={13} aria-hidden="true" /> : <TrendingDown size={13} aria-hidden="true" />}
           >
-            {isBuy ? (
-              <TrendingUp size={14} aria-hidden="true" />
-            ) : (
-              <TrendingDown size={14} aria-hidden="true" />
-            )}
             {sig.action}
-          </div>
+          </Badge>
         </div>
 
-        <div className="text-text-muted mb-4 line-clamp-3 pl-1 text-xs leading-relaxed">{msg}</div>
+        <div className="mb-4 line-clamp-3 pl-1 text-xs leading-relaxed text-text-muted">{msg}</div>
 
         <div className="mt-auto flex justify-end">
-          <div className="text-text-secondary flex items-center gap-1.5 rounded-md border border-white/10 px-3 py-1.5 text-xs font-semibold transition-colors group-hover:bg-white/10 group-hover:text-white">
-            <Zap size={14} aria-hidden="true" />
+          <div className="flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface-subtle px-2.5 py-1 text-xs font-semibold text-text-secondary transition-colors group-hover:bg-surface-subtle-hover group-hover:text-text-main">
+            <Zap size={13} aria-hidden="true" />
             Hızlı İşlem
           </div>
         </div>
@@ -129,28 +113,44 @@ export function ActiveSignals({
 
   return (
     <Card title="Active Signals" className="min-h-[200px] md:col-span-3">
-      <div className="space-y-6">
-        {rebalanceSigs.length > 0 && (
-          <section aria-label="Portfolio Rebalancing Signals">
-            <h4 className="text-danger mb-3 border-b border-white/10 pb-1 text-sm font-semibold">
-              🚨 Portfolio Rebalancing
-            </h4>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {rebalanceSigs.map(renderSig)}
-            </div>
-          </section>
-        )}
-        {oppSigs.length > 0 && (
-          <section aria-label="Market Opportunities Signals">
-            <h4 className="text-primary mb-3 border-b border-white/10 pb-1 text-sm font-semibold">
-              💡 Market Opportunities
-            </h4>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {oppSigs.map(renderSig)}
-            </div>
-          </section>
-        )}
-      </div>
+      <StateView
+        isLoading={isSignalsLoading}
+        loadingSkeleton={
+          <div className="space-y-4" aria-busy="true">
+            <Skeleton variant="card" height="56px" />
+            <Skeleton variant="card" height="56px" />
+          </div>
+        }
+        isError={isError}
+        error={error}
+        onRetry={onRetry}
+        isEmpty={!isSignalsLoading && !isError && activeSignals.length === 0}
+        emptyTitle="Aktif Sinyal Yok"
+        emptyMessage="Yeni teknik sinyaller oluştuğunda burada listelenecektir."
+      >
+        <div className="space-y-6">
+          {rebalanceSigs.length > 0 && (
+            <section aria-label="Portfolio Rebalancing Signals">
+              <h4 className="mb-3 border-b border-border-subtle pb-1 text-xs font-semibold text-danger">
+                🚨 Portfolio Rebalancing
+              </h4>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {rebalanceSigs.map(renderSig)}
+              </div>
+            </section>
+          )}
+          {oppSigs.length > 0 && (
+            <section aria-label="Market Opportunities Signals">
+              <h4 className="mb-3 border-b border-border-subtle pb-1 text-xs font-semibold text-primary">
+                💡 Market Opportunities
+              </h4>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {oppSigs.map(renderSig)}
+              </div>
+            </section>
+          )}
+        </div>
+      </StateView>
     </Card>
   );
 }

@@ -1,7 +1,9 @@
 import React from 'react';
 import { Line } from 'react-chartjs-2';
-import { getThemeColor, formatChartLabel, formatChartTooltipTitle } from '../../lib/utils';
+import { formatChartLabel, formatChartTooltipTitle } from '../../lib/utils';
 import { TIMEFRAMES, type TimeframeConfig } from '../../hooks/usePriceHistoryStats';
+import { useChartTheme } from '../../hooks/useChartTheme';
+import { Skeleton } from '../ui/Skeleton';
 
 export interface PriceHistoryItem {
   date?: string;
@@ -28,17 +30,19 @@ export function PriceHistoryChart({
   normalizedHistory,
   dataLabel = 'Fiyat',
   colorVar = '--color-primary',
-  fallbackColor = '#3B82F6',
+  fallbackColor,
   fallbackNode = null,
 }: PriceHistoryChartProps) {
+  const chartTheme = useChartTheme();
+
   return (
-    <div className="rounded-xl border border-[rgba(255,255,255,0.05)] bg-[rgba(255,255,255,0.03)] p-3">
+    <div className="rounded-xl border border-border-card bg-surface-card p-3.5">
       <div className="mb-2 flex items-center justify-between">
-        <h4 className="text-text-secondary text-xs font-bold tracking-wider uppercase">
+        <h4 className="text-2xs font-bold tracking-wider text-text-secondary uppercase">
           {selectedTf.title} Fiyat Trendi
         </h4>
         <div
-          className="flex gap-1 rounded-lg border border-white/10 bg-black/40 p-1"
+          className="flex gap-1 rounded-lg border border-border-subtle bg-surface-input p-1"
           role="group"
           aria-label="Zaman Aralığı"
         >
@@ -47,10 +51,10 @@ export function PriceHistoryChart({
               key={tf.id}
               type="button"
               onClick={() => setTimeframe(tf.id)}
-              className={`rounded px-2 py-0.5 text-[10px] font-bold transition-colors ${
+              className={`cursor-pointer rounded px-2 py-0.5 text-2xs font-bold transition-colors ${
                 timeframe === tf.id
-                  ? 'bg-primary text-white shadow'
-                  : 'text-text-muted hover:text-white'
+                  ? 'bg-primary text-white shadow-sm'
+                  : 'text-text-muted hover:text-text-main'
               }`}
             >
               {tf.label}
@@ -60,8 +64,8 @@ export function PriceHistoryChart({
       </div>
 
       {isHistoryLoading ? (
-        <div className="flex h-36 items-center justify-center">
-          <div className="border-primary h-5 w-5 animate-spin rounded-full border-2 border-t-transparent"></div>
+        <div className="h-44 w-full pt-2">
+          <Skeleton variant="card" className="h-full w-full" />
         </div>
       ) : normalizedHistory.length > 0 ? (
         <div className="h-44">
@@ -72,7 +76,7 @@ export function PriceHistoryChart({
                 {
                   label: dataLabel,
                   data: normalizedHistory.map((d) => parseFloat(String(d.price))),
-                  borderColor: getThemeColor(colorVar, fallbackColor),
+                  borderColor: fallbackColor || chartTheme.primary,
                   backgroundColor: `color-mix(in srgb, var(${colorVar}) 10%, transparent)`,
                   fill: true,
                   tension: 0.35,
@@ -105,22 +109,22 @@ export function PriceHistoryChart({
               scales: {
                 y: {
                   ticks: {
-                    color: getThemeColor('--color-text-muted', '#8896AB'),
+                    color: chartTheme.textColor,
                     font: { size: 10 },
                     callback: (val) => `₺${val}`,
                   },
-                  grid: { color: getThemeColor('--color-chart-grid', 'rgba(255,255,255,0.05)') },
+                  grid: { color: chartTheme.gridColor },
                 },
                 x: {
                   ticks: {
                     display: true,
-                    color: getThemeColor('--color-text-muted', '#8896AB'),
+                    color: chartTheme.textColor,
                     font: { size: 10 },
                     maxTicksLimit: 6,
                     maxRotation: 0,
                     autoSkip: true,
                   },
-                  grid: { color: getThemeColor('--color-chart-grid', 'rgba(255,255,255,0.03)') },
+                  grid: { color: chartTheme.gridColorSubtle },
                 },
               },
             }}
@@ -129,7 +133,7 @@ export function PriceHistoryChart({
       ) : fallbackNode ? (
         fallbackNode
       ) : (
-        <div className="text-text-muted flex h-40 items-center justify-center text-xs">
+        <div className="flex h-40 items-center justify-center text-xs text-text-muted">
           Geçmiş veri bulunamadı.
         </div>
       )}

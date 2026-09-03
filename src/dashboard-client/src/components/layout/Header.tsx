@@ -28,39 +28,39 @@ export function Header() {
   const tier = subscription?.tier || user?.tier || 'admin';
 
   return (
-    <header className="border-card-border bg-card-bg shadow-card mb-8 flex items-center justify-between rounded-xl border px-6 py-4 backdrop-blur-md">
+    <header className="border-border-card bg-surface-card shadow-card mb-8 flex items-center justify-between rounded-xl border px-6 py-4 backdrop-blur-md">
       <div className="logo flex items-center gap-3">
         <Link
           to="/"
-          className="font-heading bg-gradient-to-br from-white to-indigo-300 bg-clip-text text-2xl font-bold tracking-tight text-transparent drop-shadow-[0_2px_10px_rgba(255,255,255,0.1)]"
+          className="font-heading bg-gradient-to-br from-text-main to-indigo-300 bg-clip-text text-2xl font-bold tracking-tight text-transparent drop-shadow-[0_2px_10px_rgba(255,255,255,0.1)]"
         >
           Medici
         </Link>
         {isAuthenticated && (
           <button
             onClick={() => openModal('upgrade')}
-            className={`hidden cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold tracking-wider uppercase shadow-sm transition-all sm:flex ${
+            className={`hidden cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 text-2xs font-bold tracking-wider uppercase shadow-sm transition-all sm:flex ${
               tier === 'admin'
-                ? 'border-amber-500/40 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25'
+                ? 'border-warning-border bg-warning-muted text-warning hover:bg-warning-subtle'
                 : tier === 'pro'
-                  ? 'border-indigo-500/40 bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30'
-                  : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
+                  ? 'border-primary/40 bg-primary-muted text-primary hover:bg-primary-subtle'
+                  : 'border-success-border bg-success-muted text-success hover:bg-success-subtle'
             }`}
             title="Üyelik ve Plan Detayları"
           >
             {tier === 'admin' ? (
               <>
-                <Crown className="h-3 w-3 text-amber-400" />
+                <Crown className="h-3 w-3 text-warning" />
                 <span>Admin</span>
               </>
             ) : tier === 'pro' ? (
               <>
-                <Sparkles className="h-3 w-3 text-indigo-400" />
+                <Sparkles className="h-3 w-3 text-primary" />
                 <span>Pro Trader</span>
               </>
             ) : (
               <>
-                <Zap className="h-3 w-3 text-emerald-400" />
+                <Zap className="h-3 w-3 text-success" />
                 <span>Free Plan</span>
               </>
             )}
@@ -69,18 +69,24 @@ export function Header() {
       </div>
 
       <div className="flex items-center gap-2">
-        {location.pathname !== '/backtest' &&
-          location.pathname !== '/login' &&
-          location.pathname !== '/register' && (
-            <Button variant="secondary" onClick={() => navigate('/backtest')}>
-              🧪 Quant Backtest
-            </Button>
-          )}
-        {location.pathname === '/backtest' && (
-          <Button variant="secondary" onClick={() => navigate('/')}>
-            📊 Dashboard
-          </Button>
-        )}
+        <Button
+          variant={location.pathname === '/' ? 'primary' : 'secondary'}
+          onClick={() => navigate('/')}
+        >
+          📊 Dashboard
+        </Button>
+        <Button
+          variant={location.pathname === '/backtest' ? 'primary' : 'secondary'}
+          onClick={() => navigate('/backtest')}
+        >
+          🧪 Backtest
+        </Button>
+        <Button
+          variant={location.pathname === '/strategies' ? 'primary' : 'secondary'}
+          onClick={() => navigate('/strategies')}
+        >
+          🛡️ Strateji & Risk
+        </Button>
 
         {location.pathname !== '/login' && location.pathname !== '/register' && (
           <>
@@ -112,8 +118,8 @@ export function Header() {
         )}
 
         {isAuthenticated ? (
-          <div className="border-card-border ml-2 flex items-center gap-2 border-l pl-2">
-            <span className="border-card-border text-text-secondary hidden items-center gap-1.5 rounded-lg border bg-slate-900/50 px-2.5 py-1.5 text-xs font-medium sm:inline-flex">
+          <div className="border-border-card ml-2 flex items-center gap-2 border-l pl-2">
+            <span className="border-border-subtle text-text-secondary hidden items-center gap-1.5 rounded-lg border bg-surface-subtle px-2.5 py-1.5 text-xs font-medium sm:inline-flex">
               <User className="text-primary h-3.5 w-3.5" />
               {user?.username || user?.email?.split('@')[0] || 'Kullanıcı'}
             </span>
@@ -122,7 +128,7 @@ export function Header() {
               size="sm"
               onClick={() => logoutMutation.mutate()}
               disabled={logoutMutation.isPending}
-              className="text-red-400 hover:bg-red-500/10 hover:text-red-300"
+              className="text-danger hover:bg-danger-muted hover:text-danger"
               aria-label="Oturumu Kapat"
             >
               <LogOut className="h-4 w-4" />

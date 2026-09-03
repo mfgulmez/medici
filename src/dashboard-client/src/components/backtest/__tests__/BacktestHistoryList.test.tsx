@@ -117,4 +117,33 @@ describe('BacktestHistoryList Component', () => {
 
     expect(handleDelete).toHaveBeenCalledWith('bt_20260101_TIE_sr1.50');
   });
+
+  it('correctly resolves fund names from index ID with timestamp (e.g. bt_20260901_130201_mixed_sr0.00)', () => {
+    const historyWithTimestampId = [
+      {
+        id: 'bt_20260901_130201_mixed_sr0.00',
+        saved_at: '2026-09-01T13:02:01.000Z',
+        total_return_pct: 0.0,
+        start_date: '2024-01-01',
+        end_date: '2024-06-01',
+      },
+    ];
+
+    render(
+      <BacktestHistoryList
+        history={historyWithTimestampId}
+        isLoading={false}
+        mode="backtest"
+        selectedHistoryId={null}
+        compareIds={[]}
+        onSelect={vi.fn()}
+        onToggleCompare={vi.fn()}
+      />
+    );
+
+    // Should display 'mixed' and not '130201'
+    expect(screen.getByText(/mixed/i)).toBeInTheDocument();
+    expect(screen.queryByText(/130201 \|/i)).toBeNull();
+  });
 });
+

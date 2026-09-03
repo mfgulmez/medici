@@ -1,6 +1,7 @@
 import React from 'react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
+import { Badge } from '../ui/Badge';
 import { useMarketHistorical } from '../../hooks/useDashboardData';
 import { STATUS_CONFIG, DEFAULT_CONFIG } from '../../constants/ipoStatus';
 import { useTimeframe, usePriceHistoryStats } from '../../hooks/usePriceHistoryStats';
@@ -9,19 +10,20 @@ import { PriceHistoryChart } from '../dashboard/PriceHistoryChart';
 interface InfoCellProps {
   label: string;
   value?: string | number | null;
-  valueColor?: string;
+  valueColorClass?: string;
   mono?: boolean;
 }
 
-function InfoCell({ label, value, valueColor, mono }: InfoCellProps) {
+function InfoCell({ label, value, valueColorClass, mono }: InfoCellProps) {
   return (
     <div>
-      <div className="text-text-muted mb-1 text-[10px] font-medium tracking-wider uppercase">
+      <div className="mb-1 text-2xs font-medium tracking-wider text-text-muted uppercase">
         {label}
       </div>
       <div
-        className={`text-sm font-semibold ${mono ? 'font-mono tracking-tight' : ''}`}
-        style={valueColor ? { color: valueColor } : undefined}
+        className={`text-sm font-semibold ${mono ? 'font-mono tracking-tight' : ''} ${
+          valueColorClass || 'text-text-main'
+        }`}
       >
         {value || '—'}
       </div>
@@ -73,59 +75,44 @@ export function IpoDetailModal({ isOpen, onClose, ipoData, onTrade }: IpoDetailM
 
   if (!ipoData) return null;
 
+  const ipoVariant =
+    status === 'LISTED'
+      ? 'neon'
+      : status === 'UPCOMING'
+        ? 'info'
+        : status === 'DRAFT'
+          ? 'warning'
+          : 'neutral';
+
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Halka Arz Detayı" maxWidth="max-w-xl">
       <div className="space-y-3">
-        <div
-          className="relative overflow-hidden rounded-xl border p-4 transition-all duration-300"
-          style={{
-            background: cfg.accentGradient,
-            borderColor: cfg.badgeBorder,
-            boxShadow: cfg.glowShadow,
-          }}
-        >
-          <div
-            className="absolute top-0 left-0 h-[3px] w-full"
-            style={{ background: `linear-gradient(90deg, ${cfg.badgeBorder}, transparent)` }}
-          />
+        <div className="relative overflow-hidden rounded-xl border border-border-card bg-surface-card p-4 transition-all duration-300">
+          <div className="bg-primary absolute top-0 left-0 h-1 w-full" />
 
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
-              <div
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
-                style={{
-                  backgroundColor: cfg.badgeBg,
-                  color: cfg.color,
-                  border: `1px solid ${cfg.badgeBorder}`,
-                }}
-              >
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-primary-muted text-primary">
                 {cfg.icon}
               </div>
 
               <div className="min-w-0">
-                <h3 className="text-text-main text-base leading-tight font-bold tracking-tight">
+                <h3 className="font-heading text-base leading-tight font-bold tracking-tight text-text-main">
                   {assetCode}
                 </h3>
-                <p className="text-text-muted mt-0.5 truncate text-xs" title={companyName}>
+                <p className="mt-0.5 truncate text-xs text-text-muted" title={companyName}>
                   {companyName}
                 </p>
               </div>
             </div>
 
-            <span
-              className="shrink-0 rounded-md px-2 py-0.5 text-[10px] font-bold tracking-wide uppercase"
-              style={{
-                backgroundColor: cfg.badgeBg,
-                color: cfg.color,
-                border: `1px solid ${cfg.badgeBorder}`,
-              }}
-            >
+            <Badge variant={ipoVariant} size="sm">
               {cfg.label}
-            </span>
+            </Badge>
           </div>
         </div>
 
-        <div className="rounded-xl border border-[rgba(255,255,255,0.05)] bg-[rgba(255,255,255,0.03)] p-3">
+        <div className="rounded-xl border border-border-card bg-surface-card p-3.5">
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
             <InfoCell label="BİST Kodu" value={assetCode} mono />
             <InfoCell label="Talep Toplama" value={bookDates || 'Tamamlandı'} />
@@ -136,7 +123,7 @@ export function IpoDetailModal({ isOpen, onClose, ipoData, onTrade }: IpoDetailM
                   ? rawPrice.toLocaleString('tr-TR', { style: 'currency', currency: 'TRY' })
                   : priceFormatted
               }
-              valueColor="var(--color-text-secondary)"
+              valueColorClass="text-text-secondary"
               mono
             />
             {bistPrice > 0 && rawPrice > 0 && (
@@ -144,16 +131,14 @@ export function IpoDetailModal({ isOpen, onClose, ipoData, onTrade }: IpoDetailM
                 <InfoCell
                   label="Güncel Piyasa Fiyatı"
                   value={bistPrice.toLocaleString('tr-TR', { style: 'currency', currency: 'TRY' })}
-                  valueColor="var(--color-accent-blue)"
+                  valueColorClass="text-primary"
                   mono
                 />
                 <InfoCell
                   label="Arzdan Getiri"
                   value={`${((bistPrice - rawPrice) / rawPrice) * 100 >= 0 ? '+' : ''}${(((bistPrice - rawPrice) / rawPrice) * 100).toFixed(2)}%`}
-                  valueColor={
-                    (bistPrice - rawPrice) / rawPrice >= 0
-                      ? 'var(--color-success)'
-                      : 'var(--color-danger)'
+                  valueColorClass={
+                    (bistPrice - rawPrice) / rawPrice >= 0 ? 'text-success' : 'text-danger'
                   }
                   mono
                 />
@@ -170,34 +155,14 @@ export function IpoDetailModal({ isOpen, onClose, ipoData, onTrade }: IpoDetailM
             isHistoryLoading={isHistoryLoading}
             normalizedHistory={normalizedHistory}
             dataLabel="Fiyat"
-            colorVar={cfg.chartVar || '--color-primary'}
+            colorVar="--color-primary"
             fallbackColor="#3B82F6"
             fallbackNode={
-              <div className="flex h-36 flex-col items-center justify-center rounded-lg border border-[rgba(255,255,255,0.03)] bg-[rgba(255,255,255,0.015)] px-4 py-3 text-center">
-                <div
-                  className="mb-2 flex h-8 w-8 items-center justify-center rounded-full"
-                  style={{ backgroundColor: cfg.badgeBg, color: cfg.color }}
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <line x1="18" y1="20" x2="18" y2="10" />
-                    <line x1="12" y1="20" x2="12" y2="4" />
-                    <line x1="6" y1="20" x2="6" y2="14" />
-                  </svg>
-                </div>
-                <p className="text-text-main mb-1 text-xs font-medium">
+              <div className="flex h-36 flex-col items-center justify-center rounded-xl border border-border-subtle bg-surface-subtle px-4 py-3 text-center">
+                <p className="mb-1 text-xs font-medium text-text-main">
                   {price > 0 ? `Halka Arz Fiyatı: ${priceFormatted}` : 'Fiyat Bilgisi Hazırlanıyor'}
                 </p>
-                <p className="text-text-muted max-w-xs text-[11px] leading-relaxed">
+                <p className="max-w-xs text-2xs leading-relaxed text-text-muted">
                   {status === 'ACTIVE'
                     ? 'Talep toplama sürecindedir. BİST borsa kotede işlem görmeye başladığında trend grafiği aktifleşecektir.'
                     : 'Borsa İstanbul canlı işlem verileri akmaya başladığında 30 günlük trend eğrisi otomatik güncellenecektir.'}
@@ -235,7 +200,7 @@ export function IpoDetailModal({ isOpen, onClose, ipoData, onTrade }: IpoDetailM
 
         {status === 'UPCOMING' && (
           <div className="py-2 text-center">
-            <p className="text-text-muted text-xs">
+            <p className="text-xs text-text-muted">
               Talep toplama başladığında bilgilendirileceksiniz.
             </p>
           </div>

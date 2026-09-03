@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import { createChart, AreaSeries, createSeriesMarkers } from 'lightweight-charts';
-import { getThemeColor } from '../../lib/utils';
+import { useChartTheme } from '../../hooks/useChartTheme';
 
 export interface TradingChartProps {
   data?: any[];
@@ -15,14 +15,28 @@ export function TradingChart({ data = [], trades = [], height = 400 }: TradingCh
   const markersPluginRef = useRef<any>(null);
   const [error, setError] = useState<string | null>(null);
   const [showTrades, setShowTrades] = useState(false);
+  const chartTheme = useChartTheme();
 
   const uniqueData = useMemo(() => {
     if (!data || data.length === 0) return [];
     const chartData = data
-      .map((d) => ({
-        time: d.date,
-        value: parseFloat(d.total_value),
-      }))
+      .map((d) => {
+        const rawDate = d.date || d.timestamp || d.time;
+        let dateStr = '';
+        if (typeof rawDate === 'string') {
+          dateStr = rawDate.split('T')[0].split(' ')[0];
+        } else if (rawDate instanceof Date) {
+          dateStr = rawDate.toISOString().split('T')[0];
+        } else if (rawDate) {
+          dateStr = String(rawDate).split(' ')[0];
+        }
+        const val = parseFloat(d.total_value ?? d.value ?? d.portfolio_value ?? 0);
+        return {
+          time: dateStr,
+          value: val,
+        };
+      })
+      .filter((d) => Boolean(d.time) && !isNaN(d.value))
       .sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime());
 
     const result: any[] = [];
@@ -38,50 +52,95 @@ export function TradingChart({ data = [], trades = [], height = 400 }: TradingCh
 
   const tradeMarkers = useMemo(() => {
     if (!trades || trades.length === 0) return [];
-    const sortedTrades = [...trades].sort(
-      (a, b) => new Date(a.trade_date).getTime() - new Date(b.trade_date).getTime()
+
+    // Group and deduplicate trades by date to prevent stacking overlaps
+    const dateActionMap = new Map<
+      string,
+      { date: string; isBuy: boolean; isSell: boolean; count: number }
+    >();
+
+    for (const t of trades) {
+      const rawDate = t.trade_date || t.date || t.timestamp;
+      let dateStr = '';
+      if (typeof rawDate === 'string') {
+        dateStr = rawDate.split('T')[0].split(' ')[0];
+      } else if (rawDate instanceof Date) {
+        dateStr = rawDate.toISOString().split('T')[0];
+      } else if (rawDate) {
+        dateStr = String(rawDate).split(' ')[0];
+      }
+
+      if (!dateStr) continue;
+
+      const isBuy = t.action?.toUpperCase() === 'BUY';
+      const isSell = t.action?.toUpperCase() === 'SELL';
+      const existing = dateActionMap.get(dateStr) || {
+        date: dateStr,
+        isBuy: false,
+        isSell: false,
+        count: 0,
+      };
+
+      if (isBuy) existing.isBuy = true;
+      if (isSell) existing.isSell = true;
+      existing.count += 1;
+
+      dateActionMap.set(dateStr, existing);
+    }
+
+    const sortedDates = Array.from(dateActionMap.values()).sort(
+      (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
     );
 
-    const successColor = getThemeColor('--color-success', '#22C55E');
-    const dangerColor = getThemeColor('--color-danger', '#EF4444');
+    const markers: any[] = [];
+    for (const d of sortedDates) {
+      if (d.isBuy) {
+        markers.push({
+          time: d.date,
+          position: 'belowBar',
+          color: chartTheme.success,
+          shape: 'arrowUp',
+          size: 1,
+        });
+      }
+      if (d.isSell) {
+        markers.push({
+          time: d.date,
+          position: 'aboveBar',
+          color: chartTheme.danger,
+          shape: 'arrowDown',
+          size: 1,
+        });
+      }
+    }
 
-    return sortedTrades.map((t) => {
-      const isBuy = t.action?.toUpperCase() === 'BUY';
-      return {
-        time: t.trade_date,
-        position: isBuy ? 'belowBar' : 'aboveBar',
-        color: isBuy ? successColor : dangerColor,
-        shape: isBuy ? 'arrowUp' : 'arrowDown',
-      };
-    });
-  }, [trades]);
+    return markers;
+  }, [trades, chartTheme.success, chartTheme.danger]);
 
   useEffect(() => {
     if (!chartContainerRef.current) return;
 
     let chart: any = null;
     try {
-      const textColor = getThemeColor('--color-chart-text', '#CBD5E1');
-      const gridColor = getThemeColor('--color-chart-grid', 'rgba(255, 255, 255, 0.05)');
-      const primaryColor = getThemeColor('--color-primary', '#3B82F6');
+      const containerWidth = chartContainerRef.current.clientWidth || 300;
 
       chart = createChart(chartContainerRef.current, {
         layout: {
           background: { type: 'solid' as any, color: 'transparent' },
-          textColor: textColor,
+          textColor: chartTheme.textColor,
         },
         grid: {
-          vertLines: { color: gridColor },
-          horzLines: { color: gridColor },
+          vertLines: { color: chartTheme.gridColor },
+          horzLines: { color: chartTheme.gridColor },
         },
-        width: chartContainerRef.current.clientWidth,
+        width: containerWidth,
         height: height,
         timeScale: {
           timeVisible: true,
-          borderColor: 'rgba(255, 255, 255, 0.1)',
+          borderColor: chartTheme.gridColor,
         },
         rightPriceScale: {
-          borderColor: 'rgba(255, 255, 255, 0.1)',
+          borderColor: chartTheme.gridColor,
         },
         crosshair: {
           mode: 1,
@@ -91,18 +150,35 @@ export function TradingChart({ data = [], trades = [], height = 400 }: TradingCh
       chartRef.current = chart;
 
       const areaSeries = chart.addSeries(AreaSeries, {
-        lineColor: primaryColor,
-        topColor: 'rgba(59, 130, 246, 0.4)',
-        bottomColor: 'rgba(59, 130, 246, 0.0)',
+        lineColor: chartTheme.primary,
+        topColor: chartTheme.primaryFill,
+        bottomColor: 'transparent',
         lineWidth: 2,
       });
       seriesRef.current = areaSeries;
       markersPluginRef.current = createSeriesMarkers(areaSeries);
 
+      // Set initial data immediately on creation
+      if (uniqueData.length > 0) {
+        areaSeries.setData(uniqueData);
+        chart.timeScale().fitContent();
+      }
+
+      if (showTrades && tradeMarkers.length > 0) {
+        try {
+          markersPluginRef.current.setMarkers(tradeMarkers);
+        } catch (e) {
+          console.warn('Could not set markers on initial load:', e);
+        }
+      }
+
       const resizeObserver = new ResizeObserver((entries) => {
         if (entries.length === 0 || entries[0].target !== chartContainerRef.current) return;
         const newRect = entries[0].contentRect;
-        chart.applyOptions({ width: newRect.width, height: newRect.height || height });
+        if (newRect.width > 0) {
+          chart.applyOptions({ width: newRect.width });
+          chart.timeScale().fitContent();
+        }
       });
       resizeObserver.observe(chartContainerRef.current);
 
@@ -113,16 +189,18 @@ export function TradingChart({ data = [], trades = [], height = 400 }: TradingCh
         }
         chartRef.current = null;
         seriesRef.current = null;
+        markersPluginRef.current = null;
       };
     } catch (e: any) {
       console.error('TradingChart Error:', e);
       setError(e.toString());
     }
-  }, [height]);
+  }, [height, chartTheme]);
 
   useEffect(() => {
     if (seriesRef.current && uniqueData.length > 0) {
       seriesRef.current.setData(uniqueData);
+      chartRef.current?.timeScale().fitContent();
     }
   }, [uniqueData]);
 
@@ -141,19 +219,23 @@ export function TradingChart({ data = [], trades = [], height = 400 }: TradingCh
   }, [showTrades, tradeMarkers]);
 
   if (error) {
-    return <div className="rounded-md bg-red-100 p-4 text-red-500">Chart Error: {error}</div>;
+    return (
+      <div className="rounded-xl border border-danger-border bg-danger-subtle p-4 text-xs text-danger">
+        Grafik Yüklenemedi: {error}
+      </div>
+    );
   }
 
   return (
-    <div style={{ position: 'relative', width: '100%', height: `${height}px` }}>
+    <div className="relative w-full" style={{ height: `${height}px` }}>
       {trades && trades.length > 0 && (
-        <div className="absolute top-3 right-[75px] z-10">
+        <div className="absolute top-3 right-16 z-10">
           <button
             onClick={() => setShowTrades(!showTrades)}
-            className={`rounded-md border px-3 py-1.5 text-xs font-semibold shadow-sm backdrop-blur-md transition-all duration-200 ${
+            className={`cursor-pointer rounded-md border px-3 py-1.5 text-xs font-semibold shadow-sm backdrop-blur-md transition-all duration-200 ${
               showTrades
-                ? 'border-primary/80 bg-primary text-white hover:brightness-110'
-                : 'text-text-muted border-white/10 bg-black/20 hover:border-white/20 hover:bg-white/5 hover:text-white'
+                ? 'border-primary bg-primary text-white hover:brightness-110 shadow-glow-primary'
+                : 'border-border-card bg-surface-subtle text-text-muted hover:border-border-card-hover hover:bg-surface-subtle-hover hover:text-text-main'
             }`}
           >
             {showTrades ? 'İşlemleri Gizle' : 'İşlemleri Göster'}
@@ -164,7 +246,7 @@ export function TradingChart({ data = [], trades = [], height = 400 }: TradingCh
         ref={chartContainerRef}
         role="img"
         aria-label="Portfolio equity curve chart showing historical portfolio value"
-        style={{ width: '100%', height: '100%' }}
+        className="h-full w-full"
       />
     </div>
   );

@@ -2,10 +2,27 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../services/api';
 import type { BacktestRequest, BacktestResult } from '../types/backtest';
 
+function deduplicateHistory(raw: any): any[] {
+  const list = raw?.results || raw;
+  if (!Array.isArray(list)) return [];
+  const seen = new Set<string>();
+  const deduped: any[] = [];
+  for (const item of list) {
+    const id = item?.id;
+    if (id && !seen.has(String(id))) {
+      seen.add(String(id));
+      deduped.push(item);
+    } else if (!id) {
+      deduped.push(item);
+    }
+  }
+  return deduped;
+}
+
 export function useBacktestHistory() {
   return useQuery<any[]>({
     queryKey: ['backtest-history'],
-    queryFn: () => api.get('/backtest/history').then((res: any) => res.results || res),
+    queryFn: () => api.get('/backtest/history').then(deduplicateHistory),
   });
 }
 
@@ -13,14 +30,15 @@ export function useBacktestResult(resultId?: string | number | null) {
   return useQuery<BacktestResult | any>({
     queryKey: ['backtest-result', resultId],
     queryFn: () => api.get(`/backtest/result/${resultId}`).then((res: any) => res.result || res),
-    enabled: !!resultId,
+    enabled: !!resultId && !String(resultId).startsWith('opt_'),
+    retry: false,
   });
 }
 
 export function useOptimizerHistory() {
   return useQuery<any[]>({
     queryKey: ['optimizer-history'],
-    queryFn: () => api.get('/optimize/history').then((res: any) => res.results || res),
+    queryFn: () => api.get('/optimize/history').then(deduplicateHistory),
   });
 }
 
@@ -29,6 +47,7 @@ export function useOptimizerResult(resultId?: string | number | null) {
     queryKey: ['optimizer-result', resultId],
     queryFn: () => api.get(`/optimize/result/${resultId}`).then((res: any) => res.result || res),
     enabled: !!resultId,
+    retry: false,
   });
 }
 

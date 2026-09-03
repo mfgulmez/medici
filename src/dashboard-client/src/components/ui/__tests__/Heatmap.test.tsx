@@ -6,7 +6,7 @@ import { Heatmap } from '../Heatmap';
 describe('Heatmap Component', () => {
   it('renders fallback message when data is empty or missing', () => {
     render(<Heatmap data={{}} />);
-    expect(screen.getByText('Aylık getiri verisi bulunamadı.')).toBeInTheDocument();
+    expect(screen.getByText('Aylık Getiri Verisi Yok')).toBeInTheDocument();
   });
 
   it('renders table headers and year row with return percentages', () => {

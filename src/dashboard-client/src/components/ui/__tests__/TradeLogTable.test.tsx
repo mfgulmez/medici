@@ -37,7 +37,7 @@ describe('TradeLogTable Component', () => {
 
   it('renders empty message when no trades provided', () => {
     render(<TradeLogTable trades={[]} />);
-    expect(screen.getByText('İşlem geçmişi bulunamadı.')).toBeInTheDocument();
+    expect(screen.getByText('İşlem Geçmişi Yok')).toBeInTheDocument();
   });
 
   it('renders trade records with asset codes, action badges, and pnl', () => {

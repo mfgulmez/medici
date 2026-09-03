@@ -1,8 +1,22 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
 import { useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import api from '../../services/api';
+
+const tradeSchema = z.object({
+  assetCode: z.string().min(1, 'Varlık kodu girilmelidir.').max(10),
+  action: z.enum(['BUY', 'SELL']),
+  price: z.coerce.number().positive('Fiyat sıfırdan büyük olmalıdır.'),
+  amount: z.coerce.number().optional(),
+  quantity: z.coerce.number().optional(),
+});
+
+type TradeFormValues = z.infer<typeof tradeSchema>;
 
 export interface TradeModalProps {
   isOpen: boolean;
@@ -19,203 +33,231 @@ export interface TradeModalProps {
 export function TradeModal({ isOpen, onClose, initialData = null }: TradeModalProps) {
   const queryClient = useQueryClient();
   const [tradeMode, setTradeMode] = useState<'AMOUNT' | 'QUANTITY'>('AMOUNT');
-  const [assetCode, setAssetCode] = useState('');
-  const [action, setAction] = useState<'BUY' | 'SELL'>('BUY');
-  const [price, setPrice] = useState('');
-  const [amount, setAmount] = useState('');
-  const [quantity, setQuantity] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    watch,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<TradeFormValues>({
+    resolver: zodResolver(tradeSchema) as any,
+    defaultValues: {
+      assetCode: '',
+      action: 'BUY',
+      price: '' as any,
+      amount: '' as any,
+      quantity: '' as any,
+    },
+  });
+
+  const action = watch('action');
+  const watchedPrice = watch('price');
+  const watchedAmount = watch('amount');
+  const watchedQuantity = watch('quantity');
 
   useEffect(() => {
     if (isOpen) {
       if (initialData) {
-        setAssetCode(initialData.asset || '');
-        setAction(initialData.action || 'BUY');
-        setPrice(String(initialData.price || ''));
-
-        if (initialData.amount) {
-          setAmount(String(initialData.amount));
+        reset({
+          assetCode: initialData.asset || '',
+          action: initialData.action || 'BUY',
+          price: initialData.price ? Number(initialData.price) : ('' as any),
+          amount: initialData.amount ? Number(initialData.amount) : ('' as any),
+          quantity: initialData.qty ? Number(initialData.qty) : ('' as any),
+        });
+        if (initialData.qty && !initialData.amount) {
+          setTradeMode('QUANTITY');
+        } else {
           setTradeMode('AMOUNT');
-        } else {
-          setAmount('');
-        }
-
-        if (initialData.qty) {
-          setQuantity(String(initialData.qty));
-          if (!initialData.amount) {
-            setTradeMode('QUANTITY');
-          }
-        } else {
-          setQuantity('');
         }
       }
     } else {
-      setAssetCode('');
-      setAction('BUY');
-      setPrice('');
-      setAmount('');
-      setQuantity('');
+      reset({
+        assetCode: '',
+        action: 'BUY',
+        price: '' as any,
+        amount: '' as any,
+        quantity: '' as any,
+      });
     }
-  }, [isOpen, initialData]);
+  }, [isOpen, initialData, reset]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!assetCode) return;
-    setIsSubmitting(true);
+  const onSubmit = async (values: TradeFormValues) => {
     try {
       const calculatedQty =
         tradeMode === 'QUANTITY'
-          ? quantity
-          : amount && price
-            ? (parseFloat(amount) / parseFloat(price)).toString()
-            : amount || '1';
-      const calculatedPrice = price || '1.0';
+          ? values.quantity
+          : values.amount && values.price
+            ? values.amount / values.price
+            : values.amount || 1;
+
       await api.post('/trades', {
-        asset_code: assetCode.toUpperCase(),
+        asset_code: values.assetCode.toUpperCase(),
         asset_type: 'EQUITY',
-        action: action,
-        quantity: calculatedQty || '1',
-        price: calculatedPrice || '1.0',
+        action: values.action,
+        quantity: calculatedQty || 1,
+        price: values.price || 1.0,
         notes: `Manual web trade (${tradeMode})`,
       });
+
       queryClient.invalidateQueries({ queryKey: ['portfolio'] });
       queryClient.invalidateQueries({ queryKey: ['trades'] });
+      toast.success(
+        `${values.assetCode.toUpperCase()} için ${values.action === 'BUY' ? 'Alış' : 'Satış'} emri iletildi.`
+      );
       onClose();
-    } catch (err) {
+    } catch (err: any) {
       console.error('Trade submit error:', err);
-    } finally {
-      setIsSubmitting(false);
+      toast.error(`Emir iletimi başarısız: ${err?.response?.data?.detail || err.message}`);
     }
+  };
+
+  const calculatedEstimate = () => {
+    if (tradeMode === 'AMOUNT' && watchedAmount && watchedPrice) {
+      const qty = Number(watchedAmount) / Number(watchedPrice);
+      return `Tahmini Adet: ~${qty.toFixed(2)}`;
+    }
+    if (tradeMode === 'QUANTITY' && watchedQuantity && watchedPrice) {
+      const total = Number(watchedQuantity) * Number(watchedPrice);
+      return `Tahmini Tutar: ~₺${total.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
+    }
+    return null;
   };
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Hızlı İşlem (Emir İletimi)">
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         <div>
-          <label
-            htmlFor="trade-asset"
-            className="text-text-secondary mb-1 block text-sm font-medium"
-          >
+          <label htmlFor="trade-asset" className="mb-1 block text-xs font-semibold text-text-secondary uppercase">
             Varlık (Hisse / Fon Kodu)
           </label>
           <input
             id="trade-asset"
             type="text"
-            value={assetCode}
-            onChange={(e) => setAssetCode(e.target.value.toUpperCase())}
-            placeholder="Örn: THYAO, IPB"
-            className="focus:border-primary w-full rounded-lg border border-[rgba(255,255,255,0.06)] bg-[rgba(0,0,0,0.25)] px-3 py-2 font-bold tracking-widest text-white uppercase focus:outline-none"
-            required
+            placeholder="örn: THYAO, TI2, USD"
+            {...register('assetCode')}
+            className="w-full rounded-lg border border-border-card bg-surface-input px-3 py-2 text-sm text-text-main uppercase transition-colors focus:border-border-focus focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           />
+          {errors.assetCode && (
+            <p className="mt-1 text-2xs text-danger">{errors.assetCode.message}</p>
+          )}
         </div>
 
-        <div>
-          <label
-            htmlFor="trade-action"
-            className="text-text-secondary mb-1 block text-sm font-medium"
-          >
-            İşlem Yönü
-          </label>
-          <select
-            id="trade-action"
-            value={action}
-            onChange={(e) => setAction(e.target.value as 'BUY' | 'SELL')}
-            className={`focus:border-primary w-full rounded-lg border border-[rgba(255,255,255,0.06)] bg-[rgba(0,0,0,0.25)] px-3 py-2 font-bold focus:outline-none ${action === 'BUY' ? 'text-success' : 'text-danger'}`}
-            required
-          >
-            <option value="BUY">Alış (BUY)</option>
-            <option value="SELL">Satış (SELL)</option>
-          </select>
-        </div>
-
-        <div>
-          <label
-            htmlFor="trade-price"
-            className="text-text-secondary mb-1 block text-sm font-medium"
-          >
-            İşlem Fiyatı (Piyasa Emri)
-          </label>
-          <input
-            id="trade-price"
-            type="text"
-            value={price ? `${price} TRY (Anlık)` : 'Fiyat Belirsiz (Piyasa)'}
-            readOnly
-            className="text-text-muted w-full cursor-not-allowed rounded-lg border border-[rgba(255,255,255,0.02)] bg-[rgba(0,0,0,0.5)] px-3 py-2 font-mono select-none focus:outline-none"
-          />
-        </div>
-
-        <div className="flex rounded-lg border border-[rgba(255,255,255,0.06)] bg-[rgba(0,0,0,0.25)] p-1">
+        <div className="flex rounded-lg border border-border-card bg-surface-input p-1">
           <button
             type="button"
-            className={`flex-1 rounded-md py-1.5 text-sm font-medium transition-colors ${tradeMode === 'AMOUNT' ? 'bg-primary text-white' : 'text-text-muted hover:text-white'}`}
+            className={`flex-1 cursor-pointer rounded-md py-1.5 text-xs font-bold uppercase transition-colors ${
+              action === 'BUY' ? 'bg-success text-white shadow-glow-success' : 'text-text-muted hover:text-text-main'
+            }`}
+            onClick={() => setValue('action', 'BUY')}
+          >
+            Alış Emri
+          </button>
+          <button
+            type="button"
+            className={`flex-1 cursor-pointer rounded-md py-1.5 text-xs font-bold uppercase transition-colors ${
+              action === 'SELL' ? 'bg-danger text-white shadow-glow-danger' : 'text-text-muted hover:text-text-main'
+            }`}
+            onClick={() => setValue('action', 'SELL')}
+          >
+            Satış Emri
+          </button>
+        </div>
+
+        <div className="flex gap-2">
+          <button
+            type="button"
             onClick={() => setTradeMode('AMOUNT')}
+            className={`flex-1 cursor-pointer rounded-md border py-1 text-2xs font-semibold transition-colors ${
+              tradeMode === 'AMOUNT'
+                ? 'border-primary bg-primary-muted text-primary'
+                : 'border-border-subtle bg-surface-subtle text-text-muted'
+            }`}
           >
-            Tutar (TRY)
+            Tutar ile İşlem (TRY)
           </button>
           <button
             type="button"
-            className={`flex-1 rounded-md py-1.5 text-sm font-medium transition-colors ${tradeMode === 'QUANTITY' ? 'bg-primary text-white' : 'text-text-muted hover:text-white'}`}
             onClick={() => setTradeMode('QUANTITY')}
+            className={`flex-1 cursor-pointer rounded-md border py-1 text-2xs font-semibold transition-colors ${
+              tradeMode === 'QUANTITY'
+                ? 'border-primary bg-primary-muted text-primary'
+                : 'border-border-subtle bg-surface-subtle text-text-muted'
+            }`}
           >
-            Adet
+            Adet ile İşlem (Lot)
           </button>
         </div>
 
-        {tradeMode === 'AMOUNT' ? (
+        <div className="grid grid-cols-2 gap-3">
           <div>
-            <label
-              htmlFor="trade-amount"
-              className="text-text-secondary mb-1 block text-sm font-medium"
-            >
-              Toplam İşlem Tutarı (TRY)
+            <label htmlFor="trade-price" className="mb-1 block text-xs font-semibold text-text-secondary uppercase">
+              Birim Fiyat (₺)
             </label>
             <input
-              id="trade-amount"
-              type="number"
-              inputMode="decimal"
-              step="0.01"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="Örn: 10000.50"
-              className="focus:border-primary w-full rounded-lg border border-[rgba(255,255,255,0.06)] bg-[rgba(0,0,0,0.25)] px-3 py-2 font-mono text-white focus:outline-none"
-            />
-          </div>
-        ) : (
-          <div>
-            <label
-              htmlFor="trade-quantity"
-              className="text-text-secondary mb-1 block text-sm font-medium"
-            >
-              İşlem Adedi (Lot)
-            </label>
-            <input
-              id="trade-quantity"
+              id="trade-price"
               type="number"
               inputMode="decimal"
               step="0.0001"
-              value={quantity}
-              onChange={(e) => setQuantity(e.target.value)}
-              placeholder="Örn: 15.5"
-              className="focus:border-primary w-full rounded-lg border border-[rgba(255,255,255,0.06)] bg-[rgba(0,0,0,0.25)] px-3 py-2 font-mono text-white focus:outline-none"
+              placeholder="0.00"
+              {...register('price')}
+              className="w-full rounded-lg border border-border-card bg-surface-input px-3 py-2 text-sm text-text-main transition-colors focus:border-border-focus focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             />
+            {errors.price && (
+              <p className="mt-1 text-2xs text-danger">{errors.price.message}</p>
+            )}
+          </div>
+
+          <div>
+            {tradeMode === 'AMOUNT' ? (
+              <>
+                <label htmlFor="trade-amount" className="mb-1 block text-xs font-semibold text-text-secondary uppercase">
+                  Toplam Tutar (₺)
+                </label>
+                <input
+                  id="trade-amount"
+                  type="number"
+                  inputMode="decimal"
+                  step="0.01"
+                  placeholder="0.00"
+                  {...register('amount')}
+                  className="w-full rounded-lg border border-border-card bg-surface-input px-3 py-2 text-sm text-text-main transition-colors focus:border-border-focus focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                />
+              </>
+            ) : (
+              <>
+                <label htmlFor="trade-qty" className="mb-1 block text-xs font-semibold text-text-secondary uppercase">
+                  İşlem Adedi (Lot)
+                </label>
+                <input
+                  id="trade-qty"
+                  type="number"
+                  inputMode="decimal"
+                  step="1"
+                  placeholder="1"
+                  {...register('quantity')}
+                  className="w-full rounded-lg border border-border-card bg-surface-input px-3 py-2 text-sm text-text-main transition-colors focus:border-border-focus focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                />
+              </>
+            )}
+          </div>
+        </div>
+
+        {calculatedEstimate() && (
+          <div className="rounded-md border border-border-subtle bg-surface-subtle p-2 text-center text-xs font-mono text-text-secondary">
+            {calculatedEstimate()}
           </div>
         )}
 
         <Button
           type="submit"
           variant={action === 'BUY' ? 'success' : 'danger'}
-          disabled={isSubmitting}
-          className="mt-4 flex w-full items-center justify-center gap-2"
+          className="mt-4 w-full"
+          isLoading={isSubmitting}
         >
-          <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2"
-              d="M12 6v6m0 0v6m0-6h6m-6 0H6"
-            ></path>
-          </svg>
-          {isSubmitting ? 'İletiliyor...' : 'Emri İlet'}
+          {action === 'BUY' ? 'Alış Emrini İlet' : 'Satış Emrini İlet'}
         </Button>
       </form>
     </Modal>

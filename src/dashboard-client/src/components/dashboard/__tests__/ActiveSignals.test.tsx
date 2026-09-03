@@ -12,7 +12,7 @@ describe('ActiveSignals Component', () => {
 
   it('renders empty placeholder when signals list is empty', () => {
     render(<ActiveSignals signals={[]} isSignalsLoading={false} />);
-    expect(screen.getByText('Yeni sinyaller oluştuğunda burada görünecek.')).toBeInTheDocument();
+    expect(screen.getByText('Aktif Sinyal Yok')).toBeInTheDocument();
   });
 
   it('renders active signal cards and handles onSignalClick', () => {

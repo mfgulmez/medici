@@ -59,6 +59,26 @@ export function useMarketHistorical(assetCode?: string | null, dateVal?: string 
   });
 }
 
+export function useBistDetail(stockCode?: string | null) {
+  return useQuery<any>({
+    queryKey: ['bist-detail', stockCode],
+    queryFn: () => api.get(`/market/bist/${stockCode}`),
+    enabled: !!stockCode,
+    staleTime: 5 * 60 * 1000,
+    gcTime: 30 * 60 * 1000,
+  });
+}
+
+export function useFundDetail(fundCode?: string | null) {
+  return useQuery<any>({
+    queryKey: ['fund-detail', fundCode],
+    queryFn: () => api.get(`/market/funds/${fundCode}`),
+    enabled: !!fundCode,
+    staleTime: 5 * 60 * 1000,
+    gcTime: 30 * 60 * 1000,
+  });
+}
+
 export function useTrades() {
   return useQuery<TradeLogItem[]>({
     queryKey: ['trades'],

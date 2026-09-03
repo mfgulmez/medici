@@ -2,6 +2,9 @@ import React, { useMemo, useDeferredValue } from 'react';
 import { Card } from '../ui/Card';
 import { Search } from 'lucide-react';
 import { Skeleton } from '../ui/Skeleton';
+import { Tabs } from '../ui/Tabs';
+import { Badge } from '../ui/Badge';
+import { StateView } from '../ui/StateView';
 import { STATUS_CONFIG, DEFAULT_CONFIG } from '../../constants/ipoStatus';
 import type { MarketData } from '../../types/market';
 
@@ -9,6 +12,9 @@ export interface MarketOverviewProps {
   market?: MarketData | null;
   kapDisclosures?: any[] | null;
   isMarketLoading?: boolean;
+  isError?: boolean;
+  error?: Error | string | null;
+  onRetry?: () => void;
   activeMarketTab: string;
   setActiveMarketTab: (tab: string) => void;
   marketSearch: string;
@@ -20,6 +26,9 @@ export function MarketOverview({
   market,
   kapDisclosures,
   isMarketLoading = false,
+  isError = false,
+  error = null,
+  onRetry,
   activeMarketTab,
   setActiveMarketTab,
   marketSearch,
@@ -72,21 +81,6 @@ export function MarketOverview({
     );
   }, [market, activeMarketTab, deferredSearch]);
 
-  if (isMarketLoading) {
-    return (
-      <Card title="Market Overview" className="min-h-[300px] md:col-span-3">
-        <div className="space-y-4" aria-busy="true">
-          <div className="flex gap-4">
-            <Skeleton variant="line" width="96px" height="32px" />
-            <Skeleton variant="line" width="96px" height="32px" />
-            <Skeleton variant="line" width="96px" height="32px" />
-          </div>
-          <Skeleton variant="card" height="128px" />
-        </div>
-      </Card>
-    );
-  }
-
   const tabs = [
     { id: 'currencies', label: 'Currencies' },
     { id: 'funds', label: 'Mutual Funds' },
@@ -96,78 +90,85 @@ export function MarketOverview({
 
   return (
     <Card title="Market Overview" className="min-h-[300px] md:col-span-3">
-      <div className="mb-4 flex flex-col items-start justify-between gap-4 border-b border-white/10 pb-3 sm:flex-row sm:items-end">
-        <div
-          className="hide-scrollbar flex w-full gap-6 overflow-x-auto sm:w-auto"
-          role="tablist"
-          aria-label="Market Data Tabs"
-        >
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              role="tab"
-              aria-selected={activeMarketTab === tab.id}
-              onClick={() => setActiveMarketTab(tab.id)}
-              className={`focus-visible:ring-primary pb-2 text-xs font-bold tracking-widest whitespace-nowrap uppercase transition-colors focus-visible:ring-2 focus-visible:outline-none ${activeMarketTab === tab.id ? 'border-primary text-primary border-b-2' : 'text-text-secondary hover:text-white'}`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+      <div className="mb-4 flex flex-col items-start justify-between gap-4 border-b border-border-subtle pb-3 sm:flex-row sm:items-end">
+        <Tabs
+          value={activeMarketTab}
+          onValueChange={setActiveMarketTab}
+          tabs={tabs}
+          className="w-full sm:w-auto"
+          ariaLabel="Market Overview Tabs"
+        />
 
         <div className="relative w-full shrink-0 sm:w-48">
-          <Search className="text-text-muted absolute top-2 left-2.5 h-4 w-4" aria-hidden="true" />
+          <Search className="absolute top-2.5 left-2.5 h-3.5 w-3.5 text-text-muted" aria-hidden="true" />
           <input
             type="text"
             placeholder="Ara..."
-            aria-label="Search markets"
-            className="border-card-border bg-card-bg text-text-main focus:border-primary focus-visible:ring-primary w-full rounded-md border py-1.5 pr-3 pl-9 text-xs transition-colors focus:outline-none focus-visible:ring-2"
+            aria-label="Piyasa verisi ara"
+            className="w-full rounded-md border border-border-card bg-surface-input py-1.5 pr-3 pl-8 text-xs text-text-main transition-colors focus:border-border-focus focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             value={marketSearch}
             onChange={(e) => setMarketSearch(e.target.value)}
           />
         </div>
       </div>
 
-      <div
-        className="relative mt-2 flex max-h-[400px] flex-col overflow-y-auto pr-2"
-        role="tabpanel"
+      <StateView
+        isLoading={isMarketLoading}
+        loadingSkeleton={
+          <div className="space-y-3" aria-busy="true">
+            <Skeleton variant="line" height="32px" />
+            <Skeleton variant="card" height="160px" />
+          </div>
+        }
+        isError={isError}
+        error={error}
+        onRetry={onRetry}
+        isEmpty={!isMarketLoading && !isError && filtered.length === 0}
+        emptyTitle="Varlık Bulunamadı"
+        emptyMessage="Arama kriterlerinize uygun piyasa verisi bulunamadı."
       >
-        <div className="border-card-border bg-card-bg text-text-secondary sticky top-0 z-10 flex justify-between border-b px-3 py-2 text-[10px] font-semibold tracking-widest uppercase backdrop-blur-md">
-          <div>Sembol</div>
-          <div className="text-right">Fiyat</div>
-        </div>
+        <div
+          className="relative mt-2 flex max-h-[400px] flex-col overflow-y-auto overscroll-contain pr-2"
+          role="region"
+          aria-label="Piyasa listesi"
+        >
+          <div className="sticky top-0 z-10 flex justify-between border-b border-border-card bg-surface-elevated/90 px-3 py-2 text-2xs font-semibold tracking-widest text-text-secondary uppercase backdrop-blur-md">
+            <div>Sembol</div>
+            <div className="text-right">Fiyat</div>
+          </div>
 
-        {filtered.length > 0 ? (
-          filtered.map((item, i) => {
+          {filtered.map((item, i) => {
             let badge = null;
             if (activeMarketTab === 'funds') {
               badge = (
-                <span className="border-primary/20 bg-primary/10 text-primary ml-2 shrink-0 rounded-sm border px-1.5 py-0.5 text-[10px] font-bold">
+                <Badge variant="primary" size="sm" className="ml-2">
                   T+{item.buyVal || 1}/T+{item.sellVal || 2}
-                </span>
+                </Badge>
               );
             } else if (activeMarketTab === 'ipos' && item.status) {
               const statusStr = item.status.toUpperCase();
               const cfg = STATUS_CONFIG[statusStr] || DEFAULT_CONFIG;
+              const ipoVariant =
+                statusStr === 'LISTED'
+                  ? 'neon'
+                  : statusStr === 'UPCOMING'
+                    ? 'info'
+                    : statusStr === 'DRAFT'
+                      ? 'warning'
+                      : 'neutral';
+
               badge = (
-                <span
-                  className="ml-2 shrink-0 rounded-sm border px-1.5 py-0.5 text-[10px] font-bold"
-                  style={{
-                    color: cfg.color,
-                    backgroundColor: cfg.badgeBg,
-                    borderColor: cfg.badgeBorder,
-                  }}
-                >
+                <Badge variant={ipoVariant} size="sm" className="ml-2">
                   {cfg.label}
-                </span>
+                </Badge>
               );
             } else if (activeMarketTab === 'bist') {
               const hasKap = kapDisclosures?.some((d: any) => d.stock_code === item.code);
               if (hasKap) {
                 badge = (
-                  <span className="border-success/20 bg-success/10 text-success ml-2 shrink-0 rounded-sm border px-1.5 py-0.5 text-[10px] font-bold">
+                  <Badge variant="success" size="sm" className="ml-2">
                     KAP
-                  </span>
+                  </Badge>
                 );
               }
             }
@@ -180,7 +181,7 @@ export function MarketOverview({
                 role="button"
                 tabIndex={0}
                 aria-label={`View details for ${item.code}`}
-                className="group flex cursor-pointer items-center justify-between border-b border-white/5 bg-transparent px-3 py-2.5 transition-colors hover:bg-white/[0.04] focus-visible:bg-white/10 focus-visible:outline-none"
+                className="group flex cursor-pointer items-center justify-between border-b border-border-subtle px-3 py-2.5 transition-colors hover:bg-surface-subtle-hover focus-visible:bg-surface-subtle-hover focus-visible:outline-none"
                 onClick={() => onItemClick?.(activeMarketTab, item)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
@@ -191,17 +192,19 @@ export function MarketOverview({
               >
                 <div className="flex min-w-0 flex-1 flex-col">
                   <div className="flex items-center">
-                    <span className="text-text-main group-hover:text-primary font-bold tracking-tight transition-colors">
+                    <span className="font-heading font-bold tracking-tight text-text-main group-hover:text-primary transition-colors">
                       {item.code}
                     </span>
                     {badge}
                   </div>
-                  <span className="text-text-secondary truncate pr-4 text-[10px]" title={item.name}>
+                  <span className="truncate pr-4 text-2xs text-text-muted" title={item.name}>
                     {item.name}
                   </span>
                 </div>
                 <div
-                  className={`text-right font-mono text-sm font-medium tracking-tight whitespace-nowrap ${isPriceZero ? 'text-text-muted' : 'text-text-main'}`}
+                  className={`text-right font-mono text-sm font-medium tracking-tight whitespace-nowrap ${
+                    isPriceZero ? 'text-text-muted' : 'text-text-main'
+                  }`}
                 >
                   {isPriceZero
                     ? '---'
@@ -215,12 +218,10 @@ export function MarketOverview({
                 </div>
               </div>
             );
-          })
-        ) : (
-          <div className="text-text-muted py-8 text-center text-sm">Kayıt bulunamadı.</div>
-        )}
-      </div>
-      <div className="text-text-muted mt-3 text-right text-xs">
+          })}
+        </div>
+      </StateView>
+      <div className="mt-3 text-right text-2xs text-text-muted">
         TCMB Politika Faizi: %{market?.policy_rate || '---'}
       </div>
     </Card>

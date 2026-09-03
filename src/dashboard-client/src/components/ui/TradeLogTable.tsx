@@ -1,4 +1,7 @@
 import React, { useState } from 'react';
+import { Skeleton } from './Skeleton';
+import { StateView } from './StateView';
+import { Button } from './Button';
 
 export interface TradeLogItem {
   trade_date?: string;
@@ -17,17 +20,36 @@ export interface TradeLogItem {
 
 export interface TradeLogTableProps {
   trades?: TradeLogItem[] | null;
+  isLoading?: boolean;
 }
 
-export function TradeLogTable({ trades }: TradeLogTableProps) {
+export function TradeLogTable({ trades, isLoading = false }: TradeLogTableProps) {
   const [page, setPage] = useState(0);
   const rowsPerPage = 15;
 
-  if (!trades || trades.length === 0) {
-    return <div className="p-4 text-center text-sm text-gray-400">İşlem geçmişi bulunamadı.</div>;
+  if (isLoading) {
+    return (
+      <div className="space-y-2 p-3">
+        {Array.from({ length: 5 }).map((_, i) => (
+          <Skeleton key={i} variant="table-row" className="h-9 w-full" />
+        ))}
+      </div>
+    );
   }
 
-  const totalPages = Math.ceil(trades.length / rowsPerPage);
+  if (!trades || trades.length === 0) {
+    return (
+      <StateView
+        isEmpty
+        emptyTitle="İşlem Geçmişi Yok"
+        emptyMessage="Bu strateji çalışması için kaydedilmiş işlem bulunamadı."
+      >
+        <div />
+      </StateView>
+    );
+  }
+
+  const totalPages = Math.max(1, Math.ceil(trades.length / rowsPerPage));
   const currentTrades = trades.slice(page * rowsPerPage, (page + 1) * rowsPerPage);
 
   const formatQuantity = (qty?: string | number) => {
@@ -56,7 +78,7 @@ export function TradeLogTable({ trades }: TradeLogTableProps) {
     <div className="w-full">
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
-          <thead className="text-text-secondary border-b border-white/5 bg-black/30 text-[11px] uppercase">
+          <thead className="border-b border-border-card bg-surface-subtle text-2xs font-bold text-text-secondary uppercase">
             <tr>
               <th className="px-3 py-2.5">İşlem Tarihi</th>
               <th className="px-3 py-2.5">Valör (Takas)</th>
@@ -100,63 +122,71 @@ export function TradeLogTable({ trades }: TradeLogTableProps) {
               return (
                 <tr
                   key={idx}
-                  className="border-b border-white/5 transition-colors hover:bg-white/5"
+                  className="border-b border-border-subtle transition-colors hover:bg-surface-subtle-hover"
                 >
-                  <td className="px-3 py-2 font-mono text-gray-300">{t.trade_date}</td>
+                  <td className="px-3 py-2 font-mono text-text-secondary">{t.trade_date}</td>
                   <td className="px-3 py-2">
                     {lag === 0 || !t.settlement_date ? (
-                      <span className="rounded border border-emerald-500/20 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] text-emerald-400">
+                      <span className="rounded border border-success-border bg-success-muted px-1.5 py-0.5 font-mono text-2xs font-semibold text-success">
                         T+0
                       </span>
                     ) : (
                       <div className="flex items-center gap-1.5">
-                        <span className="font-mono text-gray-300">{t.settlement_date}</span>
-                        <span className="py-0.2 rounded bg-slate-700/60 px-1 font-mono text-[9px] text-slate-300">
+                        <span className="font-mono text-text-secondary">{t.settlement_date}</span>
+                        <span className="rounded bg-surface-subtle px-1 py-0.5 font-mono text-2xs text-text-muted">
                           T+{lag}
                         </span>
                       </div>
                     )}
                   </td>
-                  <td className="px-3 py-2 font-bold tracking-wide text-white">{t.asset_code}</td>
+                  <td className="px-3 py-2 font-bold tracking-wide text-text-main">{t.asset_code}</td>
                   <td className="px-3 py-2">
                     {isBuy ? (
-                      <span className="font-semibold text-emerald-400">ALIM</span>
+                      <span className="font-semibold text-success">ALIM</span>
                     ) : t.reason === 'TRAILING_STOP' ? (
                       <div className="flex items-center gap-1.5">
-                        <span className="font-semibold text-rose-400">SATIM</span>
-                        <span className="rounded border border-amber-500/30 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
+                        <span className="font-semibold text-danger">SATIM</span>
+                        <span className="rounded border border-warning-border bg-warning-muted px-1.5 py-0.5 text-2xs font-medium text-warning">
                           İzsüren Stop
                         </span>
                       </div>
                     ) : t.reason === 'HARD_STOP' ? (
                       <div className="flex items-center gap-1.5">
-                        <span className="font-semibold text-rose-400">SATIM</span>
-                        <span className="rounded border border-rose-500/30 bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-medium text-rose-300">
+                        <span className="font-semibold text-danger">SATIM</span>
+                        <span className="rounded border border-danger-border bg-danger-muted px-1.5 py-0.5 text-2xs font-medium text-danger">
                           ATR Stop
                         </span>
                       </div>
                     ) : (
-                      <span className="font-semibold text-rose-400">SATIM</span>
+                      <span className="font-semibold text-danger">SATIM</span>
                     )}
                   </td>
                   <td className="px-3 py-2 text-right font-mono">{formatQuantity(t.quantity)}</td>
                   <td className="px-3 py-2 text-right font-mono">
                     ₺{parseFloat(String(t.execution_price || t.price || 0)).toFixed(2)}
                   </td>
-                  <td className="px-3 py-2 text-right font-mono text-gray-400">
+                  <td className="px-3 py-2 text-right font-mono text-text-muted">
                     ₺{parseFloat(String(t.commission || 0)).toFixed(2)}
                   </td>
                   <td className="px-3 py-2 text-right font-mono">
                     {stopajVal > 0 ? (
-                      <span className="text-amber-400">₺{stopajVal.toFixed(2)}</span>
+                      <span className="text-warning">₺{stopajVal.toFixed(2)}</span>
                     ) : (
-                      <span className="text-gray-500" title="0% Hisse / Fon Stopaj Muafiyeti">
+                      <span className="text-text-muted" title="0% Hisse / Fon Stopaj Muafiyeti">
                         -
                       </span>
                     )}
                   </td>
                   <td
-                    className={`px-3 py-2 text-right font-mono font-bold ${pnl !== null && pnl !== undefined ? (parseFloat(String(pnl)) > 0 ? 'text-emerald-400' : parseFloat(String(pnl)) < 0 ? 'text-rose-400' : 'text-gray-400') : 'text-gray-400'}`}
+                    className={`px-3 py-2 text-right font-mono font-bold ${
+                      pnl !== null && pnl !== undefined
+                        ? parseFloat(String(pnl)) > 0
+                          ? 'text-success'
+                          : parseFloat(String(pnl)) < 0
+                            ? 'text-danger'
+                            : 'text-text-muted'
+                        : 'text-text-muted'
+                    }`}
                   >
                     {pnlDisplay}
                   </td>
@@ -166,24 +196,26 @@ export function TradeLogTable({ trades }: TradeLogTableProps) {
           </tbody>
         </table>
       </div>
-      <div className="flex items-center justify-between border-t border-white/5 bg-black/20 p-3 text-xs">
-        <button
+      <div className="flex items-center justify-between border-t border-border-card bg-surface-subtle p-3 text-xs">
+        <Button
+          variant="secondary"
+          size="sm"
           disabled={page === 0}
           onClick={() => setPage((p) => p - 1)}
-          className="cursor-pointer rounded bg-white/5 px-3 py-1 text-white transition-colors hover:bg-white/10 disabled:opacity-50"
         >
           Önceki
-        </button>
-        <span className="text-gray-400">
+        </Button>
+        <span className="text-text-muted">
           Sayfa {page + 1} / {totalPages}
         </span>
-        <button
+        <Button
+          variant="secondary"
+          size="sm"
           disabled={page >= totalPages - 1}
           onClick={() => setPage((p) => p + 1)}
-          className="cursor-pointer rounded bg-white/5 px-3 py-1 text-white transition-colors hover:bg-white/10 disabled:opacity-50"
         >
           Sonraki
-        </button>
+        </Button>
       </div>
     </div>
   );

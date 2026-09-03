@@ -1,4 +1,6 @@
 import React from 'react';
+import { Skeleton } from './Skeleton';
+import { StateView } from './StateView';
 
 export interface ReturnStatsData {
   mean?: number;
@@ -11,10 +13,34 @@ export interface ReturnStatsData {
 
 export interface ReturnStatsProps {
   data?: ReturnStatsData | null;
+  isLoading?: boolean;
 }
 
-export function ReturnStats({ data }: ReturnStatsProps) {
-  if (!data) return <div className="text-sm text-gray-400">Veri bulunamadı.</div>;
+export function ReturnStats({ data, isLoading = false }: ReturnStatsProps) {
+  if (isLoading) {
+    return (
+      <div className="grid w-full grid-cols-2 gap-4 md:grid-cols-3">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <div key={i} className="rounded-xl border border-border-subtle bg-surface-card p-3.5">
+            <Skeleton variant="line" className="h-3 w-3/4 mb-2" />
+            <Skeleton variant="line" className="h-6 w-1/2" />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (!data) {
+    return (
+      <StateView
+        isEmpty
+        emptyTitle="İstatistik Bulunamadı"
+        emptyMessage="Hesaplanan getiri istatistiği mevcut değil."
+      >
+        <div />
+      </StateView>
+    );
+  }
 
   const mean = data.mean ?? 0;
   const std = data.std ?? 0;
@@ -25,45 +51,45 @@ export function ReturnStats({ data }: ReturnStatsProps) {
 
   return (
     <div className="grid w-full grid-cols-2 gap-4 md:grid-cols-3">
-      <div className="rounded border border-white/5 bg-black/20 p-3">
-        <div className="mb-1 text-xs text-[var(--color-text-secondary)] uppercase">
+      <div className="rounded-xl border border-border-card bg-surface-card hover:bg-surface-card-hover p-3.5 transition-colors">
+        <div className="mb-1 text-2xs font-bold tracking-wider text-text-secondary uppercase">
           Ortalama Getiri (Günlük)
         </div>
-        <div className={`text-lg font-bold ${mean >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+        <div className={`font-heading text-lg font-bold ${mean >= 0 ? 'text-success' : 'text-danger'}`}>
           {(mean * 100).toFixed(2)}%
         </div>
       </div>
-      <div className="rounded border border-white/5 bg-black/20 p-3">
-        <div className="mb-1 text-xs text-[var(--color-text-secondary)] uppercase">
+      <div className="rounded-xl border border-border-card bg-surface-card hover:bg-surface-card-hover p-3.5 transition-colors">
+        <div className="mb-1 text-2xs font-bold tracking-wider text-text-secondary uppercase">
           Standart Sapma
         </div>
-        <div className="text-lg font-bold text-white">{(std * 100).toFixed(2)}%</div>
+        <div className="font-heading text-lg font-bold text-text-main">{(std * 100).toFixed(2)}%</div>
       </div>
-      <div className="rounded border border-white/5 bg-black/20 p-3">
-        <div className="mb-1 text-xs text-[var(--color-text-secondary)] uppercase">
+      <div className="rounded-xl border border-border-card bg-surface-card hover:bg-surface-card-hover p-3.5 transition-colors">
+        <div className="mb-1 text-2xs font-bold tracking-wider text-text-secondary uppercase">
           Çarpıklık (Skewness)
         </div>
-        <div className={`text-lg font-bold ${skewness >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+        <div className={`font-heading text-lg font-bold ${skewness >= 0 ? 'text-success' : 'text-danger'}`}>
           {skewness.toFixed(2)}
         </div>
       </div>
-      <div className="rounded border border-white/5 bg-black/20 p-3">
-        <div className="mb-1 text-xs text-[var(--color-text-secondary)] uppercase">
+      <div className="rounded-xl border border-border-card bg-surface-card hover:bg-surface-card-hover p-3.5 transition-colors">
+        <div className="mb-1 text-2xs font-bold tracking-wider text-text-secondary uppercase">
           Basıklık (Kurtosis)
         </div>
-        <div className="text-lg font-bold text-white">{kurtosis.toFixed(2)}</div>
+        <div className="font-heading text-lg font-bold text-text-main">{kurtosis.toFixed(2)}</div>
       </div>
-      <div className="rounded border border-white/5 bg-black/20 p-3">
-        <div className="mb-1 text-xs text-[var(--color-text-secondary)] uppercase">
-          Var %5 (Kötü Senaryo)
+      <div className="rounded-xl border border-border-card bg-surface-card hover:bg-surface-card-hover p-3.5 transition-colors">
+        <div className="mb-1 text-2xs font-bold tracking-wider text-text-secondary uppercase">
+          VaR %5 (Kötü Senaryo)
         </div>
-        <div className="text-lg font-bold text-red-500">{(p5 * 100).toFixed(2)}%</div>
+        <div className="font-heading text-lg font-bold text-danger">{(p5 * 100).toFixed(2)}%</div>
       </div>
-      <div className="rounded border border-white/5 bg-black/20 p-3">
-        <div className="mb-1 text-xs text-[var(--color-text-secondary)] uppercase">
+      <div className="rounded-xl border border-border-card bg-surface-card hover:bg-surface-card-hover p-3.5 transition-colors">
+        <div className="mb-1 text-2xs font-bold tracking-wider text-text-secondary uppercase">
           P95 (İyi Senaryo)
         </div>
-        <div className="text-lg font-bold text-green-500">{(p95 * 100).toFixed(2)}%</div>
+        <div className="font-heading text-lg font-bold text-success">{(p95 * 100).toFixed(2)}%</div>
       </div>
     </div>
   );

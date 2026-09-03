@@ -67,6 +67,18 @@ describe('useBacktest hooks', () => {
     await waitFor(() => expect(r2.current.isSuccess).toBe(true));
   });
 
+  it('useBacktestResult ignores opt_ optimizer IDs to avoid 404s', () => {
+    const { result } = renderHook(
+      () => useBacktestResult('opt_20260901_143440_3y-BIST30-bayesian-a_bayesian_pure_alpha_s9.79'),
+      { wrapper: createWrapper() }
+    );
+
+    expect(result.current.fetchStatus).toBe('idle');
+    expect(api.get).not.toHaveBeenCalledWith(
+      expect.stringContaining('/backtest/result/opt_20260901_143440')
+    );
+  });
+
   it('useRunBacktest & useRunOptimizer execute mutations', async () => {
     (api.post as any).mockResolvedValueOnce({ id: 'bt_new' });
     (api.post as any).mockResolvedValueOnce({ id: 'opt_new' });
