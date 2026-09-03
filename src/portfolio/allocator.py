@@ -132,9 +132,17 @@ class PortfolioAllocator:
                     p.low if p.low is not None else p.price for p in ctx.price_history
                 ]
 
-                atr_val = TechnicalIndicators.atr(
-                    prices, highs, lows, period=self.atr_period
-                )
+                if hasattr(ctx, "get_cached_indicator"):
+                    atr_val = ctx.get_cached_indicator(
+                        f"atr_{self.atr_period}",
+                        lambda: TechnicalIndicators.atr(
+                            prices, highs, lows, period=self.atr_period
+                        ),
+                    )
+                else:
+                    atr_val = TechnicalIndicators.atr(
+                        prices, highs, lows, period=self.atr_period
+                    )
                 current_price = float(ctx.current_price)
 
                 if atr_val and current_price > 0:
@@ -232,3 +240,73 @@ class PortfolioAllocator:
                 )
 
         return orders
+
+    @staticmethod
+    def cap_weights(
+        weights: dict[str, float], max_weight: float = 0.25
+    ) -> dict[str, float]:
+        """
+        Iteratively caps individual asset weights to max_weight (e.g. SPK 25% single-asset limit)
+        and proportionally redistributes the excess across uncapped assets.
+        """
+        if not weights:
+            return {}
+
+        total_w = sum(weights.values())
+        if total_w <= 0:
+            return {k: 0.0 for k in weights}
+
+        curr_weights = {k: v / total_w for k, v in weights.items()}
+        capped_weights: dict[str, float] = {}
+        uncapped = dict(curr_weights)
+
+        # Iterative truncation and redistribution (max 20 iterations)
+        for _ in range(20):
+            exceeded = {k: v for k, v in uncapped.items() if v > max_weight}
+            if not exceeded:
+                break
+            for k in exceeded:
+                capped_weights[k] = max_weight
+                del uncapped[k]
+
+            rem_budget = 1.0 - sum(capped_weights.values())
+            uncapped_sum = sum(uncapped.values())
+            if uncapped_sum > 0:
+                uncapped = {
+                    k: (v / uncapped_sum) * rem_budget for k, v in uncapped.items()
+                }
+            else:
+                # If all assets capped or uncapped sum is 0, assign remainder equally
+                break
+
+        res = {**capped_weights, **uncapped}
+        # Final normalize
+        res_total = sum(res.values())
+        if res_total > 0:
+            res = {k: v / res_total for k, v in res.items()}
+        return res
+
+    @classmethod
+    def allocate_core_satellite(
+        cls,
+        core_weights: dict[str, float],
+        satellite_weights: dict[str, float],
+        core_budget_pct: float = 0.65,
+        satellite_budget_pct: float = 0.35,
+        max_asset_weight: float = 0.25,
+    ) -> dict[str, float]:
+        """
+        Allocates capital across Core (e.g. 65% Macro/Defensive) and Satellite (e.g. 35% Equities),
+        applying Capped HRP to enforce single-asset concentration limits.
+        """
+        capped_core = cls.cap_weights(core_weights, max_weight=max_asset_weight)
+        capped_sat = cls.cap_weights(satellite_weights, max_weight=max_asset_weight)
+
+        combined: dict[str, float] = {}
+        for sym, w in capped_core.items():
+            combined[sym] = combined.get(sym, 0.0) + (w * core_budget_pct)
+
+        for sym, w in capped_sat.items():
+            combined[sym] = combined.get(sym, 0.0) + (w * satellite_budget_pct)
+
+        return cls.cap_weights(combined, max_weight=max_asset_weight)

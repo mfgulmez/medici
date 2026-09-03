@@ -8,7 +8,6 @@ from src.portfolio.risk_manager import RiskManager
 
 
 @pytest.mark.unit
-
 def test_risk_manager_trailing_stop_on_arbitrary_variable_fund(monkeypatch):
     # Register an arbitrary variable fund "NEW_VAR_FUND" in TaxonomyRegistry
     custom_tax = AssetTaxonomy(
@@ -19,7 +18,15 @@ def test_risk_manager_trailing_stop_on_arbitrary_variable_fund(monkeypatch):
         industry_sector="VARIABLE",
         is_high_beta_variable=True,
     )
-    monkeypatch.setattr(TaxonomyRegistry, "get", lambda code: custom_tax if code == "NEW_VAR" else TaxonomyRegistry._registry.get(AssetType.TEFAS_FUND))
+    monkeypatch.setattr(
+        TaxonomyRegistry,
+        "get",
+        lambda code: (
+            custom_tax
+            if code == "NEW_VAR"
+            else TaxonomyRegistry._registry.get(AssetType.TEFAS_FUND)
+        ),
+    )
 
     rm = RiskManager()
 

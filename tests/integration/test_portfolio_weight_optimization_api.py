@@ -9,7 +9,6 @@ from src.backtest.optimizer import StrategyOptimizer
 
 
 @pytest.mark.unit
-
 def test_strategy_optimizer_hrp_dispatch(monkeypatch):
     loader = MagicMock()
     loader.get_price.return_value = Decimal("100.0")

@@ -19,7 +19,9 @@ def test_settlement_date_bounding():
     # BIST Equity (T+2) -> Monday 2025-06-30
     equity_settle = oems.calculate_settlement_date(trade_date, "THYAO")
     assert equity_settle >= trade_date
-    assert (equity_settle - trade_date).days <= 7  # 2 business days is 4 calendar days over weekend
+    assert (
+        equity_settle - trade_date
+    ).days <= 7  # 2 business days is 4 calendar days over weekend
 
     # Spot (T+0) -> Same day
     spot_settle = oems.calculate_settlement_date(trade_date, "USD")

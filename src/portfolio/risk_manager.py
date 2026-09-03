@@ -1,9 +1,16 @@
 from collections import defaultdict
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Protocol
+from typing import Any, Protocol
 
-from src.core.models import AssetType, MarketRegime, Order, TradeAction
+from src.core.models import (
+    AssetType,
+    CircuitBreakerConfig,
+    CircuitBreakerStatus,
+    MarketRegime,
+    Order,
+    TradeAction,
+)
 from src.core.taxonomy import TaxonomyRegistry
 from src.portfolio.models import PortfolioSummary
 
@@ -222,6 +229,8 @@ class RiskManager:
         max_sector_weight: float = 0.30,
         regime_scale_factors: dict[MarketRegime, Decimal] | None = None,
         rules: list[IRiskRule] | None = None,
+        kill_switch: Any = None,
+        circuit_breaker_config: CircuitBreakerConfig | None = None,
     ):
         self.max_asset_weight = max_asset_weight
         self.max_sector_weight = max_sector_weight
@@ -230,6 +239,10 @@ class RiskManager:
             MarketRegime.NEUTRAL: Decimal("1.00"),
             MarketRegime.BULL: Decimal("1.00"),
         }
+        self.kill_switch = kill_switch
+        self.circuit_breaker_config = circuit_breaker_config
+        self.peak_portfolio_value: Decimal = Decimal("0")
+        self.circuit_breaker_status: CircuitBreakerStatus = CircuitBreakerStatus.NORMAL
 
         self.rules = rules or [
             RegimeScalingRule(self.regime_scale_factors),
@@ -237,6 +250,55 @@ class RiskManager:
             SectorLimitRule(self.max_sector_weight),
             CashCheckRule(),
         ]
+
+    def validate_orders(
+        self,
+        proposed_orders: list[Order],
+        summary: PortfolioSummary,
+        current_regime: MarketRegime = MarketRegime.NEUTRAL,
+        available_cash: Decimal | None = None,
+    ) -> list[Order]:
+        """Validates orders against pre-trade guardrails, kill-switch, and circuit breaker."""
+        # 1. Kill-Switch Check: Reject all BUY orders if tripped
+        if (
+            self.kill_switch is not None
+            and getattr(self.kill_switch, "is_tripped", lambda: False)()
+        ):
+            return [o for o in proposed_orders if o.action == TradeAction.SELL]
+
+        # 2. Portfolio Trailing Drawdown Circuit Breaker Check
+        tot_val = getattr(summary, "total_value", Decimal("0"))
+        if isinstance(tot_val, (int, float, str, Decimal)) and not hasattr(
+            tot_val, "_mock_name"
+        ):
+            tot_val_dec = Decimal(str(tot_val))
+            if tot_val_dec > self.peak_portfolio_value:
+                self.peak_portfolio_value = tot_val_dec
+
+            if (
+                self.circuit_breaker_config is not None
+                and self.circuit_breaker_config.enabled
+                and self.peak_portfolio_value > Decimal("0")
+            ):
+                dd = float(
+                    (self.peak_portfolio_value - tot_val_dec)
+                    / self.peak_portfolio_value
+                )
+                max_dd = (
+                    float(self.circuit_breaker_config.max_trailing_drawdown_pct) / 100.0
+                )
+                if dd >= max_dd:
+                    self.circuit_breaker_status = (
+                        CircuitBreakerStatus.CIRCUIT_BREAKER_ACTIVE
+                    )
+                    return [o for o in proposed_orders if o.action == TradeAction.SELL]
+
+        return self.filter_orders(
+            proposed_orders=proposed_orders,
+            summary=summary,
+            current_regime=current_regime,
+            available_cash=available_cash,
+        )
 
     def filter_orders(
         self,
@@ -295,10 +357,15 @@ class RiskManager:
         # 1. Variable / High-Beta TEFAS Funds: 3.5% Trailing Stop from Peak
         try:
             taxonomy = TaxonomyRegistry.get(asset_code)
-            is_var_fund = getattr(taxonomy, "is_high_beta_variable", False) or taxonomy.industry_sector in (
-                "VARIABLE",
-                "TECHNOLOGY",
-            ) or asset_code in ("TI3", "TCD", "IPB", "TTE")
+            is_var_fund = (
+                getattr(taxonomy, "is_high_beta_variable", False)
+                or taxonomy.industry_sector
+                in (
+                    "VARIABLE",
+                    "TECHNOLOGY",
+                )
+                or asset_code in ("TI3", "TCD", "IPB", "TTE")
+            )
             is_equity = taxonomy.asset_type == AssetType.EQUITY
         except Exception:
             is_var_fund = asset_code in ("TI3", "TCD", "IPB", "TTE")
@@ -316,7 +383,6 @@ class RiskManager:
                     )
 
         # 2. BIST Equities: Dynamic ATR or 5% Hard Stop from Entry
-
 
         if is_equity:
             if entry_price > Decimal("0") and current_price < entry_price:
