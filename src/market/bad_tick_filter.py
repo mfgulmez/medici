@@ -88,7 +88,9 @@ class TemporalReversionAnalyzer:
     def __init__(self, split_tolerance: float = 0.10) -> None:
         self.split_tolerance = split_tolerance
 
-    def is_round_split_candidate(self, p_prev: Decimal, p_curr: Decimal) -> tuple[bool, float]:
+    def is_round_split_candidate(
+        self, p_prev: Decimal, p_curr: Decimal
+    ) -> tuple[bool, float]:
         """Checks if price drop p_prev / p_curr approximates a standard round corporate action split."""
         if p_curr <= Decimal("0") or p_prev <= Decimal("0"):
             return False, 1.0
@@ -137,7 +139,9 @@ class BadTickFilter:
         self.window_size = window_size
         self.max_consecutive_errors = max_consecutive_errors
         self.z_calculator = ModifiedZScoreCalculator(window_size=window_size)
-        self.reversion_analyzer = TemporalReversionAnalyzer(split_tolerance=split_tolerance_pct)
+        self.reversion_analyzer = TemporalReversionAnalyzer(
+            split_tolerance=split_tolerance_pct
+        )
 
     def clean_series(
         self,
@@ -166,8 +170,16 @@ class BadTickFilter:
             if raw_p <= Decimal("0"):
                 consecutive_error_count += 1
                 is_halted = consecutive_error_count > self.max_consecutive_errors
-                res = AnomalyResolution.FEED_HALTED if is_halted else AnomalyResolution.AUTO_CORRECTED
-                imputed = last_valid_price if (last_valid_price and not is_halted) else Decimal("0.0")
+                res = (
+                    AnomalyResolution.FEED_HALTED
+                    if is_halted
+                    else AnomalyResolution.AUTO_CORRECTED
+                )
+                imputed = (
+                    last_valid_price
+                    if (last_valid_price and not is_halted)
+                    else Decimal("0.0")
+                )
 
                 anom = PriceAnomalyRecord(
                     id=str(uuid.uuid4()),
@@ -183,7 +195,11 @@ class BadTickFilter:
                     created_at=now_dt,
                 )
                 anomalies.append(anom)
-                sanitized.append(PricePoint(date=point_date, price=imputed, high=imputed, low=imputed))
+                sanitized.append(
+                    PricePoint(
+                        date=point_date, price=imputed, high=imputed, low=imputed
+                    )
+                )
                 continue
 
             # First tick baseline initialization
@@ -198,8 +214,7 @@ class BadTickFilter:
 
             # --- Tier 1: BIST Statutory Bound ---
             bist_violation = (
-                asset_type == AssetType.EQUITY
-                and abs(ret) > BIST_STATUTORY_MAX_RETURN
+                asset_type == AssetType.EQUITY and abs(ret) > BIST_STATUTORY_MAX_RETURN
             )
 
             # --- Tier 2: Statistical Modified Z-Score ---
@@ -220,7 +235,9 @@ class BadTickFilter:
             p_next = series[i + 1].price if has_next else None
 
             # Check for Corporate Action Fund Split candidate
-            is_split, split_ratio = self.reversion_analyzer.is_round_split_candidate(last_valid_price, raw_p)
+            is_split, split_ratio = self.reversion_analyzer.is_round_split_candidate(
+                last_valid_price, raw_p
+            )
             # If non-reverting step-function matching round split ratio
             if is_split and p_next and abs(math.log(float(p_next / raw_p))) < 0.05:
                 anom = PriceAnomalyRecord(
@@ -269,12 +286,20 @@ class BadTickFilter:
                     created_at=now_dt,
                 )
                 anomalies.append(anom)
-                sanitized.append(PricePoint(date=point_date, price=imputed, high=imputed, low=imputed))
+                sanitized.append(
+                    PricePoint(
+                        date=point_date, price=imputed, high=imputed, low=imputed
+                    )
+                )
                 continue
 
             # Multi-day error or feed halt
             is_halted = consecutive_error_count > self.max_consecutive_errors
-            res = AnomalyResolution.FEED_HALTED if is_halted else AnomalyResolution.AUTO_CORRECTED
+            res = (
+                AnomalyResolution.FEED_HALTED
+                if is_halted
+                else AnomalyResolution.AUTO_CORRECTED
+            )
             imputed = last_valid_price if not is_halted else raw_p
 
             anom = PriceAnomalyRecord(
@@ -285,13 +310,17 @@ class BadTickFilter:
                 raw_price=raw_p,
                 imputed_price=imputed,
                 z_score=z_score,
-                anomaly_type=AnomalyType.MULTI_DAY_ANOMALY if not bist_violation else AnomalyType.STATUTORY_VIOLATION,
+                anomaly_type=AnomalyType.MULTI_DAY_ANOMALY
+                if not bist_violation
+                else AnomalyType.STATUTORY_VIOLATION,
                 resolution=res,
                 details=f"Consecutive anomaly run ({consecutive_error_count} days).",
                 created_at=now_dt,
             )
             anomalies.append(anom)
-            sanitized.append(PricePoint(date=point_date, price=imputed, high=imputed, low=imputed))
+            sanitized.append(
+                PricePoint(date=point_date, price=imputed, high=imputed, low=imputed)
+            )
 
         return sanitized, anomalies
 
@@ -331,8 +360,7 @@ class BadTickFilter:
 
         # Tier 1: BIST statutory check
         bist_violation = (
-            asset_type == AssetType.EQUITY
-            and abs(ret) > BIST_STATUTORY_MAX_RETURN
+            asset_type == AssetType.EQUITY and abs(ret) > BIST_STATUTORY_MAX_RETURN
         )
 
         # Tier 2: Modified Z-Score
@@ -355,7 +383,9 @@ class BadTickFilter:
                 raw_price=raw_price,
                 imputed_price=last_p,
                 z_score=z_score,
-                anomaly_type=AnomalyType.SINGLE_DAY_SPIKE if not bist_violation else AnomalyType.STATUTORY_VIOLATION,
+                anomaly_type=AnomalyType.SINGLE_DAY_SPIKE
+                if not bist_violation
+                else AnomalyType.STATUTORY_VIOLATION,
                 resolution=AnomalyResolution.QUARANTINED,
                 details=f"Streaming tick outlier (Z={z_score:.1f}) quarantined; provisionally forward-filled.",
                 created_at=now_dt,

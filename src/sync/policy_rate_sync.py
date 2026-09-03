@@ -21,7 +21,9 @@ def sync_policy_rate_data(
     rate_repo = repo or PolicyRateRepository()
 
     if not adapter.api_key:
-        logger.warning("[PolicyRateSync] EVDS_API_KEY is not configured. Skipping policy rate synchronization.")
+        logger.warning(
+            "[PolicyRateSync] EVDS_API_KEY is not configured. Skipping policy rate synchronization."
+        )
         return 0
 
     existing_count = rate_repo.count()
@@ -31,7 +33,9 @@ def sync_policy_rate_data(
         today = datetime.now().date()
         start_date = date(today.year - 1, 1, 1)
 
-    logger.info(f"[PolicyRateSync] Fetching policy rate data from EVDS starting from {start_date}...")
+    logger.info(
+        f"[PolicyRateSync] Fetching policy rate data from EVDS starting from {start_date}..."
+    )
     records = adapter.fetch_policy_rate_history(start_date=start_date)
 
     if not records:
@@ -39,5 +43,7 @@ def sync_policy_rate_data(
         return 0
 
     saved_count: int = int(rate_repo.upsert_batch(records))
-    logger.info(f"[PolicyRateSync] Successfully synchronized {saved_count} policy rate records into database.")
+    logger.info(
+        f"[PolicyRateSync] Successfully synchronized {saved_count} policy rate records into database."
+    )
     return saved_count

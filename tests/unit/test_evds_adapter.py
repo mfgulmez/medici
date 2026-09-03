@@ -16,7 +16,7 @@ def test_evds_adapter_parses_cpi_and_computes_rates():
         "items": [
             {"Tarih": "2024-1", "TP_FG_J0": "1850.00"},
             {"Tarih": "2024-2", "TP_FG_J0": "1942.50"},  # +5% MoM
-            {"Tarih": "2024-3", "TP_FG_J0": "2039.625"}, # +5% MoM
+            {"Tarih": "2024-3", "TP_FG_J0": "2039.625"},  # +5% MoM
         ],
     }
 

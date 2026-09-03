@@ -83,7 +83,7 @@ class MarketCache:
                 raw_val = self._redis_client.get(f"market:cache:{key}")
                 if raw_val is not None:
                     return json.loads(raw_val)
-            except (redis.RedisError if redis else Exception) as e:
+            except redis.RedisError if redis else Exception as e:
                 logger.debug(
                     f"Redis cache get error for {key}: {e}. Checking local cache."
                 )
@@ -105,7 +105,7 @@ class MarketCache:
             try:
                 serialized = json.dumps(value, default=str)
                 self._redis_client.setex(f"market:cache:{key}", actual_ttl, serialized)
-            except (redis.RedisError if redis else Exception) as e:
+            except redis.RedisError if redis else Exception as e:
                 logger.debug(f"Redis cache set error for {key}: {e}.")
 
         with self._lock:
@@ -116,7 +116,7 @@ class MarketCache:
         if self._redis_client is not None:
             try:
                 self._redis_client.delete(f"market:cache:{key}")
-            except (redis.RedisError if redis else Exception) as e:
+            except redis.RedisError if redis else Exception as e:
                 logger.debug(f"Redis cache delete error for {key}: {e}.")
 
         with self._lock:
@@ -129,7 +129,7 @@ class MarketCache:
                 keys = self._redis_client.keys("market:cache:*")
                 if keys:
                     self._redis_client.delete(*keys)
-            except (redis.RedisError if redis else Exception) as e:
+            except redis.RedisError if redis else Exception as e:
                 logger.debug(f"Redis cache clear error: {e}.")
 
         with self._lock:

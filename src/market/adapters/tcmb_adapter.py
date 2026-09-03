@@ -54,7 +54,6 @@ class TCMBAdapter:
             self._xml_cache_ts = now
             return root
 
-
     def get_exchange_rate(self, currency: str = "USD") -> Decimal:
         """Get current exchange rate for currency against TRY."""
         try:
@@ -116,6 +115,7 @@ class TCMBAdapter:
             logger.debug(f"Failed to load latest policy rate from repository: {e}")
 
         import os
+
         fallback_val = os.getenv("MEDICI_RISK_FREE_RATE", "42.50")
         try:
             f_rate = float(fallback_val)

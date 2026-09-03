@@ -41,9 +41,7 @@ def test_evds_fetch_policy_rate_history_fallback_to_aofm():
     mock_resp2 = MagicMock()
     mock_resp2.status_code = 200
     mock_resp2.json.return_value = {
-        "items": [
-            {"Tarih": "15-08-2024", "TP_APIFON4": "52.85"}
-        ]
+        "items": [{"Tarih": "15-08-2024", "TP_APIFON4": "52.85"}]
     }
     mock_client.get.side_effect = [mock_resp1, mock_resp2]
 
@@ -67,9 +65,7 @@ def test_evds_fetch_latest_policy_rate():
     mock_response = MagicMock()
     mock_response.status_code = 200
     mock_response.json.return_value = {
-        "items": [
-            {"Tarih": "20-08-2024", "TP_KTF17": "50.00"}
-        ]
+        "items": [{"Tarih": "20-08-2024", "TP_KTF17": "50.00"}]
     }
     mock_client.get.return_value = mock_response
 

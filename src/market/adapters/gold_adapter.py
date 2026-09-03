@@ -126,12 +126,19 @@ class GoldAdapter:
                 if d in usd_map:
                     last_usd = usd_map[d]
 
-                if last_ons is not None and last_usd is not None and last_ons > 0 and last_usd > 0:
-                    gram_gold_tl = (Decimal(str(last_ons)) / Decimal("31.1035")) * Decimal(
-                        str(last_usd)
-                    )
+                if (
+                    last_ons is not None
+                    and last_usd is not None
+                    and last_ons > 0
+                    and last_usd > 0
+                ):
+                    gram_gold_tl = (
+                        Decimal(str(last_ons)) / Decimal("31.1035")
+                    ) * Decimal(str(last_usd))
                     price = gram_gold_tl.quantize(Decimal("0.0001"))
-                    points.append(PricePoint(date=d, price=price, high=price, low=price))
+                    points.append(
+                        PricePoint(date=d, price=price, high=price, low=price)
+                    )
 
             return points
         except Exception as e:

@@ -114,7 +114,9 @@ class EVDSAdapter:
             with self.circuit_breaker.guard():
                 resp = self.client.get(url, headers={"key": self.api_key})
                 if resp.status_code == 403 or resp.status_code == 401:
-                    raise DataFetchError(f"TCMB EVDS authentication failed: HTTP {resp.status_code}")
+                    raise DataFetchError(
+                        f"TCMB EVDS authentication failed: HTTP {resp.status_code}"
+                    )
                 resp.raise_for_status()
                 data = resp.json()
 
@@ -160,8 +162,12 @@ class EVDSAdapter:
                     {
                         "year_month": ym,
                         "cpi_index": cpi_val,
-                        "mom_rate": round(mom_rate, 6) if mom_rate is not None else None,
-                        "yoy_rate": round(yoy_rate, 6) if yoy_rate is not None else None,
+                        "mom_rate": round(mom_rate, 6)
+                        if mom_rate is not None
+                        else None,
+                        "yoy_rate": round(yoy_rate, 6)
+                        if yoy_rate is not None
+                        else None,
                         "release_date": rel_date,
                     }
                 )
@@ -225,7 +231,9 @@ class EVDSAdapter:
                 with self.circuit_breaker.guard():
                     resp = self.client.get(url, headers={"key": self.api_key})
                     if resp.status_code in (401, 403):
-                        raise DataFetchError(f"TCMB EVDS authentication failed: HTTP {resp.status_code}")
+                        raise DataFetchError(
+                            f"TCMB EVDS authentication failed: HTTP {resp.status_code}"
+                        )
                     resp.raise_for_status()
                     data = resp.json()
 
@@ -264,11 +272,13 @@ class EVDSAdapter:
                         continue
 
                     norm_date = self._normalize_date(str(raw_tarih))
-                    clean_records.append({
-                        "date": norm_date,
-                        "policy_rate": rate_val,
-                        "series_code": series_code,
-                    })
+                    clean_records.append(
+                        {
+                            "date": norm_date,
+                            "policy_rate": rate_val,
+                            "series_code": series_code,
+                        }
+                    )
 
                 if clean_records:
                     clean_records.sort(key=lambda x: str(x["date"]))
@@ -277,7 +287,9 @@ class EVDSAdapter:
             except Exception as e:
                 if isinstance(e, DataFetchError):
                     raise
-                logger.warning(f"[EVDSAdapter] Failed to fetch policy rate series {series_code}: {e}")
+                logger.warning(
+                    f"[EVDSAdapter] Failed to fetch policy rate series {series_code}: {e}"
+                )
 
         return []
 
@@ -290,4 +302,3 @@ class EVDSAdapter:
         if records:
             return Decimal(str(records[-1]["policy_rate"]))
         return None
-

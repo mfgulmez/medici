@@ -18,7 +18,6 @@ from src.sync.models import ParsedHolding, ParsedPortfolio, ParsedTrade
 logger = logging.getLogger(__name__)
 
 
-
 class EmailStatementParser:
     """
     Fetches and parses İş Bankası statements and trade confirmations from email.

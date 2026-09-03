@@ -16,7 +16,7 @@ from src.market.bad_tick_filter import (
 def test_modified_zscore_calculator_math():
     """Verify Modified Z-Score calculation using Rolling MAD."""
     calc = ModifiedZScoreCalculator(window_size=10)
-    
+
     # 10 identical returns -> MAD is 0 -> falls back to prior MAD
     returns = [0.001] * 10
     z = calc.compute_z_score(
@@ -35,7 +35,7 @@ def test_physical_invariance_and_statutory_bist_bounds():
     # AC-1: Non-positive price
     p1 = PricePoint(date=date(2023, 1, 2), price=Decimal("0.0"))
     p2 = PricePoint(date=date(2023, 1, 3), price=Decimal("-10.0"))
-    
+
     _, anomalies = filter_engine.clean_series(
         asset_code="TRY_CASH",
         asset_type=AssetType.CASH,
@@ -67,7 +67,9 @@ def test_single_day_gold_holiday_spike_forward_fill():
     base_date = date(2023, 1, 2)
     series = [
         PricePoint(date=base_date, price=Decimal("1100.0")),
-        PricePoint(date=base_date + timedelta(days=1), price=Decimal("0.1175")),  # US Holiday glitch
+        PricePoint(
+            date=base_date + timedelta(days=1), price=Decimal("0.1175")
+        ),  # US Holiday glitch
         PricePoint(date=base_date + timedelta(days=2), price=Decimal("1105.0")),
     ]
 
@@ -96,8 +98,12 @@ def test_unrecorded_fund_split_detection():
     base_date = date(2025, 1, 17)
     series = [
         PricePoint(date=base_date, price=Decimal("1070.0")),
-        PricePoint(date=base_date + timedelta(days=3), price=Decimal("0.1088")),  # Split on 2025-01-20
-        PricePoint(date=base_date + timedelta(days=4), price=Decimal("0.1092")),  # Remains at ~0.10 scale
+        PricePoint(
+            date=base_date + timedelta(days=3), price=Decimal("0.1088")
+        ),  # Split on 2025-01-20
+        PricePoint(
+            date=base_date + timedelta(days=4), price=Decimal("0.1092")
+        ),  # Remains at ~0.10 scale
     ]
 
     cleaned, anomalies = filter_engine.clean_series(
@@ -121,7 +127,9 @@ def test_consecutive_multi_day_error_run_limit():
     # 1 normal price, followed by 6 zero ticks
     series = [PricePoint(date=base_date, price=Decimal("100.0"))]
     for i in range(1, 7):
-        series.append(PricePoint(date=base_date + timedelta(days=i), price=Decimal("0.0")))
+        series.append(
+            PricePoint(date=base_date + timedelta(days=i), price=Decimal("0.0"))
+        )
 
     cleaned, anomalies = filter_engine.clean_series(
         asset_code="TEST",
@@ -129,7 +137,9 @@ def test_consecutive_multi_day_error_run_limit():
         series=series,
     )
 
-    halted_anomalies = [a for a in anomalies if a.resolution == AnomalyResolution.FEED_HALTED]
+    halted_anomalies = [
+        a for a in anomalies if a.resolution == AnomalyResolution.FEED_HALTED
+    ]
     assert len(halted_anomalies) >= 1
 
 

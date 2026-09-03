@@ -118,11 +118,14 @@ def test_get_gold_history_empty_or_error():
 def test_get_gold_history_forward_fills_us_holiday():
     """Verify that when US market is closed (no GC=F data), gold price forward-fills from prior close x live USDTRY."""
     from datetime import date
+
     mock_tcmb = MagicMock()
     adapter = GoldAdapter(mock_tcmb)
 
     ts_day1 = 1672358400  # 2022-12-30 (Friday)
-    ts_day2 = 1672617600  # 2023-01-02 (Monday - US Holiday, COMEX closed, Turkish banks open)
+    ts_day2 = (
+        1672617600  # 2023-01-02 (Monday - US Holiday, COMEX closed, Turkish banks open)
+    )
 
     # GC=F only has day 1
     gold_json = {
@@ -177,6 +180,7 @@ def test_get_gold_history_forward_fills_us_holiday():
         assert p2.date == date(2023, 1, 2)
         # Expected day 2 price = (1820 / 31.1035) * 18.75 = ~1097.14 TL (> 1000 TL, not sub-lira!)
         assert p2.price > Decimal("1000.0")
-        expected_day2 = ((Decimal("1820.0") / Decimal("31.1035")) * Decimal("18.75")).quantize(Decimal("0.0001"))
+        expected_day2 = (
+            (Decimal("1820.0") / Decimal("31.1035")) * Decimal("18.75")
+        ).quantize(Decimal("0.0001"))
         assert p2.price == expected_day2
-

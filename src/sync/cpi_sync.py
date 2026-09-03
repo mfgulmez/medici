@@ -21,7 +21,9 @@ def sync_cpi_data(
     repo = cpi_repo or CPIHistoryRepository()
 
     if not adapter.api_key:
-        logger.warning("[CPISync] EVDS_API_KEY is not configured. Skipping CPI synchronization.")
+        logger.warning(
+            "[CPISync] EVDS_API_KEY is not configured. Skipping CPI synchronization."
+        )
         return 0
 
     existing_count = repo.count()
@@ -40,5 +42,7 @@ def sync_cpi_data(
         return 0
 
     saved_count: int = int(repo.upsert_batch(records))
-    logger.info(f"[CPISync] Successfully synchronized {saved_count} CPI records into database.")
+    logger.info(
+        f"[CPISync] Successfully synchronized {saved_count} CPI records into database."
+    )
     return saved_count
