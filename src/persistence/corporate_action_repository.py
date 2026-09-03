@@ -9,7 +9,6 @@ from src.core.resilience import sqlite_retry
 
 
 class CorporateActionRepository:
-
     """Persistent SQLite repository for corporate action events (splits, reverse splits, dividends)."""
 
     def __init__(self, db_path: str = "data/medici.db") -> None:
@@ -118,5 +117,7 @@ class CorporateActionRepository:
             for asset_code, eff_date, factor_str in cur.fetchall():
                 if asset_code not in splits_map:
                     splits_map[asset_code] = []
-                splits_map[asset_code].append((date.fromisoformat(eff_date), Decimal(factor_str)))
+                splits_map[asset_code].append(
+                    (date.fromisoformat(eff_date), Decimal(factor_str))
+                )
         return splits_map

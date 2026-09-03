@@ -29,7 +29,6 @@ from src.core.resilience import sqlite_retry
 
 
 class SQLiteAdapter(StoragePort):
-
     """
     SQLite implementation of the StoragePort.
     Handles data persistence for the medici tracking system.
@@ -293,18 +292,20 @@ class SQLiteAdapter(StoragePort):
     @sqlite_retry()
     def save_signal(self, signal: Signal) -> None:
         """Save a trading signal."""
+        strat_id = getattr(signal, "strategy_profile_id", None)
         with self.conn:
             self.conn.execute(
                 """
-                INSERT INTO signals (id, signal_type, asset_code, action, confidence, message, created_at, is_active)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO signals (id, signal_type, asset_code, action, confidence, message, created_at, is_active, strategy_profile_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET
                     signal_type = excluded.signal_type,
                     asset_code = excluded.asset_code,
                     action = excluded.action,
                     confidence = excluded.confidence,
                     message = excluded.message,
-                    is_active = excluded.is_active
+                    is_active = excluded.is_active,
+                    strategy_profile_id = excluded.strategy_profile_id
                 """,
                 (
                     signal.id,
@@ -315,6 +316,7 @@ class SQLiteAdapter(StoragePort):
                     signal.message,
                     signal.created_at.isoformat(),
                     1 if getattr(signal, "is_active", True) else 0,
+                    strat_id,
                 ),
             )
 
@@ -338,6 +340,9 @@ class SQLiteAdapter(StoragePort):
                 message=row["message"],
                 created_at=datetime.fromisoformat(row["created_at"]),
                 is_active=bool(row["is_active"]),
+                strategy_profile_id=row["strategy_profile_id"]
+                if "strategy_profile_id" in row.keys()
+                else None,
             )
             for row in cur.fetchall()
         ]
@@ -360,6 +365,9 @@ class SQLiteAdapter(StoragePort):
                 message=row["message"],
                 created_at=datetime.fromisoformat(row["created_at"]),
                 is_active=bool(row["is_active"]),
+                strategy_profile_id=row["strategy_profile_id"]
+                if "strategy_profile_id" in row.keys()
+                else None,
             )
         return None
 
@@ -878,7 +886,6 @@ class SQLiteAdapter(StoragePort):
             row = cur.fetchone()
             return int(row["count"]) if row else amount
 
-
     def _row_to_user(self, row: sqlite3.Row) -> User:
         return User(
             id=str(row["id"]),
@@ -914,15 +921,25 @@ class SQLiteAdapter(StoragePort):
                     (
                         r.id,
                         r.asset_code,
-                        r.asset_type.value if hasattr(r.asset_type, "value") else str(r.asset_type),
-                        r.anomaly_date.strftime("%Y-%m-%d") if isinstance(r.anomaly_date, (date, datetime)) else str(r.anomaly_date),
+                        r.asset_type.value
+                        if hasattr(r.asset_type, "value")
+                        else str(r.asset_type),
+                        r.anomaly_date.strftime("%Y-%m-%d")
+                        if isinstance(r.anomaly_date, (date, datetime))
+                        else str(r.anomaly_date),
                         str(r.raw_price),
                         str(r.imputed_price),
                         float(r.z_score),
-                        r.anomaly_type.value if hasattr(r.anomaly_type, "value") else str(r.anomaly_type),
-                        r.resolution.value if hasattr(r.resolution, "value") else str(r.resolution),
+                        r.anomaly_type.value
+                        if hasattr(r.anomaly_type, "value")
+                        else str(r.anomaly_type),
+                        r.resolution.value
+                        if hasattr(r.resolution, "value")
+                        else str(r.resolution),
                         r.details,
-                        r.created_at.isoformat() if hasattr(r.created_at, "isoformat") else str(r.created_at),
+                        r.created_at.isoformat()
+                        if hasattr(r.created_at, "isoformat")
+                        else str(r.created_at),
                     ),
                 )
 
@@ -961,8 +978,14 @@ class SQLiteAdapter(StoragePort):
                 PriceAnomalyRecord(
                     id=str(row["id"]),
                     asset_code=str(row["asset_code"]),
-                    asset_type=AssetType(row["asset_type"]) if row["asset_type"] in [e.value for e in AssetType] else AssetType.EQUITY,
-                    anomaly_date=datetime.strptime(row["anomaly_date"], "%Y-%m-%d").date() if "-" in row["anomaly_date"] else date.today(),
+                    asset_type=AssetType(row["asset_type"])
+                    if row["asset_type"] in [e.value for e in AssetType]
+                    else AssetType.EQUITY,
+                    anomaly_date=datetime.strptime(
+                        row["anomaly_date"], "%Y-%m-%d"
+                    ).date()
+                    if "-" in row["anomaly_date"]
+                    else date.today(),
                     raw_price=Decimal(str(row["raw_price"])),
                     imputed_price=Decimal(str(row["imputed_price"])),
                     z_score=float(row["z_score"]),
@@ -973,4 +996,3 @@ class SQLiteAdapter(StoragePort):
                 )
             )
         return records
-

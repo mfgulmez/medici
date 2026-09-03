@@ -11,7 +11,9 @@ logger = logging.getLogger(__name__)
 class CPIHistoryRepository:
     """Repository for storing and querying historical macroeconomic CPI (TÜFE) data."""
 
-    def __init__(self, db_path: str = "data/medici.db", conn: sqlite3.Connection | None = None) -> None:
+    def __init__(
+        self, db_path: str = "data/medici.db", conn: sqlite3.Connection | None = None
+    ) -> None:
         self.db_path = db_path
         self._external_conn = conn
 
@@ -53,8 +55,12 @@ class CPIHistoryRepository:
                         (
                             r["year_month"],
                             float(r["cpi_index"]),
-                            float(r["yoy_rate"]) if r.get("yoy_rate") is not None else None,
-                            float(r["mom_rate"]) if r.get("mom_rate") is not None else None,
+                            float(r["yoy_rate"])
+                            if r.get("yoy_rate") is not None
+                            else None,
+                            float(r["mom_rate"])
+                            if r.get("mom_rate") is not None
+                            else None,
                             str(r["release_date"]),
                             now_str,
                         ),

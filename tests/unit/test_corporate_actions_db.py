@@ -9,7 +9,6 @@ from src.persistence.corporate_action_repository import CorporateActionRepositor
 
 
 @pytest.fixture
-
 def temp_corp_repo(tmp_path):
     db_file = os.path.join(tmp_path, "test_medici.db")
     return CorporateActionRepository(db_path=db_file)

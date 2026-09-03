@@ -7,7 +7,6 @@ from src.persistence.adapters.sqlite_adapter import SQLiteAdapter
 
 
 @pytest.fixture
-
 def storage(tmp_path):
     db_file = str(tmp_path / "test_medici.db")
     return SQLiteAdapter(db_file)
@@ -84,7 +83,6 @@ def test_daily_quota_tracking(storage):
     count1 = storage.increment_daily_quota(user_id, quota_key, today, 1)
     assert count1 == 1
     assert storage.get_daily_quota_count(user_id, quota_key, today) == 1
-
 
     count2 = storage.increment_daily_quota(user_id, quota_key, today, 2)
     assert count2 == 3
