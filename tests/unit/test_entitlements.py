@@ -8,7 +8,6 @@ from src.persistence.adapters.sqlite_adapter import SQLiteAdapter
 
 
 @pytest.fixture
-
 def storage(tmp_path):
     db_file = str(tmp_path / "entitlements_test.db")
     return SQLiteAdapter(db_file)
@@ -83,7 +82,9 @@ def test_daily_backtest_quota_rejection(storage):
 
     # Free tier has 5 daily backtest runs
     for i in range(5):
-        allowed, count, limit = manager.check_and_increment_quota(user, "daily_backtests")
+        allowed, count, limit = manager.check_and_increment_quota(
+            user, "daily_backtests"
+        )
         assert allowed is True
         assert count == i + 1
         assert limit == 5

@@ -94,4 +94,3 @@ def sanitize_csv_cell(val: object) -> object:
             return f"'{stripped}"
 
     return stripped
-

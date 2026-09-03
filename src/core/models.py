@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal
 from enum import Enum
+from typing import Any
 
 
 class ExecutionStatus(str, Enum):
@@ -112,6 +113,7 @@ class Signal:
     is_active: bool = True
     id: str | None = field(default_factory=lambda: uuid.uuid4().hex)
     quantity_ratio: Decimal = Decimal("1.0")
+    strategy_profile_id: str | None = None
 
 
 @dataclass
@@ -250,4 +252,126 @@ class MarketUniverseItem:
     default_rebalance_frequency: str = "monthly"
 
 
+class AssetTaxonomy(str, Enum):
+    BIST_EQUITY = "BIST_EQUITY"
+    TEFAS_VARIABLE = "TEFAS_VARIABLE"
+    DEFENSIVE_MACRO = "DEFENSIVE_MACRO"
+    TEFAS_MONEY_MARKET = "TEFAS_MONEY_MARKET"
+    COMMODITY_METALS = "COMMODITY_METALS"
 
+
+@dataclass(frozen=True)
+class TaxonomyPresetProfile:
+    taxonomy: AssetTaxonomy
+    name: str
+    description: str
+    rsi_oversold: int
+    dip_buy_atr_multiplier: float
+    profit_take_atr_multiplier: float
+    profit_take_ratio: float
+    trailing_stop_atr_multiplier: float
+    sma_short: int
+    sma_long: int
+    cooldown_days: int
+    execution_model: str = (
+        "INTRADAY_BAR"  # "INTRADAY_BAR" | "FORWARD_NAV_T1" | "HYBRID_SETTLEMENT"
+    )
+    settlement_lag_days: int = 2
+
+
+@dataclass
+class ProductionGateReport:
+    is_production_ready: bool
+    dsr_p_value: float
+    dsr_passed: bool
+    wfe: float | None
+    wfe_passed: bool
+    plateau_breadth: float
+    plateau_passed: bool
+    cliff_risk: float
+    cliff_passed: bool
+    trade_count: int
+    trade_count_passed: bool
+    rejection_reasons: list[str] = field(default_factory=list)
+
+
+@dataclass
+class CircuitBreakerConfig:
+    enabled: bool = True
+    max_trailing_drawdown_pct: float = 5.0
+    liquidation_target: str = "TIV"
+    lockout_days: int = 10
+
+
+class CircuitBreakerStatus(str, Enum):
+    NORMAL = "NORMAL"
+    CIRCUIT_BREAKER_ACTIVE = "CIRCUIT_BREAKER_ACTIVE"
+    COOLING_DOWN = "COOLING_DOWN"
+
+
+class StrategyProfileStatus(str, Enum):
+    STAGED = "STAGED"
+    ACTIVE = "ACTIVE"
+    ARCHIVED = "ARCHIVED"
+
+
+@dataclass
+class StrategyProfile:
+    id: str
+    name: str
+    taxonomy: AssetTaxonomy
+    status: StrategyProfileStatus
+    params: dict[str, Any]
+    created_at: datetime
+    source_study_id: str | None = None
+    dsr_p_value: float | None = None
+    wfe: float | None = None
+    plateau_breadth: float | None = None
+    cliff_risk: float | None = None
+    promoted_at: datetime | None = None
+    promoted_by: str | None = None
+
+
+@dataclass
+class ShadowSnapshot:
+    id: str
+    profile_id: str
+    snapshot_date: date
+    portfolio_value: Decimal
+    cash_balance: Decimal
+    daily_return: float
+    tracking_error: float
+    is_drift_detected: bool = False
+
+
+@dataclass
+class ShadowTrade:
+    id: str
+    profile_id: str
+    trade_date: date
+    asset_code: str
+    action: str
+    quantity: float
+    price: float
+    simulated_price: float
+    slippage_pct: float
+    amount: float
+
+
+@dataclass
+class ModelDriftReport:
+    profile_id: str
+    is_drift_detected: bool
+    current_tracking_error: float
+    max_tracking_error_threshold: float
+    average_slippage_pct: float
+    days_evaluated: int
+    recommendation: str
+
+
+@dataclass
+class KillSwitchState:
+    is_tripped: bool
+    tripped_at: datetime | None = None
+    tripped_by: str | None = None
+    reason: str | None = None

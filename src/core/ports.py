@@ -23,7 +23,6 @@ from .models import (
 
 
 class FundDataPort(Protocol):
-
     """Port for mutual fund data."""
 
     def get_fund_price(self, fund_code: str, date: date | None = None) -> Decimal: ...
@@ -231,7 +230,6 @@ class StoragePort(
     Protocol,
 ):
     """Aggregate port for backwards compatibility."""
-
 
 
 class NotificationPort(Protocol):

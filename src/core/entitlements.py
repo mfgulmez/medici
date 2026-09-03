@@ -11,7 +11,6 @@ from src.core.ports import UserStoragePort
 
 @dataclass(frozen=True)
 class TierEntitlements:
-
     tier: UserTier
     name: str
     max_portfolios: int
@@ -61,7 +60,6 @@ TIER_ENTITLEMENTS: dict[UserTier, TierEntitlements] = {
             "live_browser_sync",
         },
     ),
-
     UserTier.ADMIN: TierEntitlements(
         tier=UserTier.ADMIN,
         name="System Operator",
@@ -143,11 +141,15 @@ class EntitlementManager:
         if not self.storage:
             return True, cost, max_limit
 
-        current_usage = self.storage.get_daily_quota_count(user.id, quota_key, today_str)
+        current_usage = self.storage.get_daily_quota_count(
+            user.id, quota_key, today_str
+        )
         if current_usage + cost > max_limit:
             return False, current_usage, max_limit
 
-        new_count = self.storage.increment_daily_quota(user.id, quota_key, today_str, cost)
+        new_count = self.storage.increment_daily_quota(
+            user.id, quota_key, today_str, cost
+        )
         return True, new_count, max_limit
 
 
@@ -172,7 +174,6 @@ def get_current_user_from_request(request: Request) -> User:
                     if isinstance(db_user, User):
                         return db_user
 
-
                 return User(
                     id=str(user_id or "usr_session"),
                     email=str(session.get("email", "")),
@@ -195,9 +196,6 @@ def get_current_user_from_request(request: Request) -> User:
         tier=UserTier.ADMIN,
         subscription_status=SubscriptionStatus.ACTIVE,
     )
-
-
-
 
 
 def require_feature(feature_key: str) -> Callable[..., Any]:
@@ -232,7 +230,9 @@ def require_quota(quota_key: str, cost: int = 1) -> Callable[..., Any]:
         manager = EntitlementManager(storage)
         user = get_current_user_from_request(request)
 
-        allowed, current, limit = manager.check_and_increment_quota(user, quota_key, cost)
+        allowed, current, limit = manager.check_and_increment_quota(
+            user, quota_key, cost
+        )
         if not allowed:
             raise HTTPException(
                 status_code=429,

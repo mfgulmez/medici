@@ -93,7 +93,6 @@ class TaxonomyRegistry:
             industry_sector="FUNDS",
             is_high_beta_variable=False,
         ),
-
         AssetType.BES_FUND: AssetTaxonomy(
             AssetType.BES_FUND,
             1,
@@ -218,24 +217,47 @@ class TaxonomyRegistry:
     _dynamic_cache: dict[str, AssetTaxonomy] = {}
 
     _TEFAS_CATEGORY_PATTERNS = [
-        ("YABANCI", (AssetType.FOREIGN_EQUITY, 1, 3, Decimal("0.10"), "FOREIGN_EQUITY", False)),
-        ("EUROBOND", (AssetType.FIXED_INCOME, 1, 3, Decimal("0.10"), "FOREIGN_FIXED", False)),
+        (
+            "YABANCI",
+            (AssetType.FOREIGN_EQUITY, 1, 3, Decimal("0.10"), "FOREIGN_EQUITY", False),
+        ),
+        (
+            "EUROBOND",
+            (AssetType.FIXED_INCOME, 1, 3, Decimal("0.10"), "FOREIGN_FIXED", False),
+        ),
         ("FON SEPETİ", (AssetType.TEFAS_FUND, 1, 3, Decimal("0.10"), "FUNDS", False)),
         ("FON SEPETI", (AssetType.TEFAS_FUND, 1, 3, Decimal("0.10"), "FUNDS", False)),
         ("DEĞİŞKEN", (AssetType.TEFAS_FUND, 1, 2, Decimal("0.10"), "VARIABLE", True)),
         ("DEGISKEN", (AssetType.TEFAS_FUND, 1, 2, Decimal("0.10"), "VARIABLE", True)),
         ("SERBEST", (AssetType.TEFAS_FUND, 1, 2, Decimal("0.10"), "VARIABLE", True)),
-        ("PARA PİYASASI", (AssetType.MONEY_MARKET, 0, 0, Decimal("0.10"), "DEFENSIVE", False)),
-        ("PARA PIYASASI", (AssetType.MONEY_MARKET, 0, 0, Decimal("0.10"), "DEFENSIVE", False)),
-        ("KIYMETLİ MADENLER", (AssetType.GOLD, 1, 1, Decimal("0.10"), "COMMODITY", False)),
-        ("KIYMETLI MADENLER", (AssetType.GOLD, 1, 1, Decimal("0.10"), "COMMODITY", False)),
-        ("BORÇLANMA", (AssetType.FIXED_INCOME, 1, 1, Decimal("0.10"), "FIXED_INCOME", False)),
-        ("BORCLANMA", (AssetType.FIXED_INCOME, 1, 1, Decimal("0.10"), "FIXED_INCOME", False)),
+        (
+            "PARA PİYASASI",
+            (AssetType.MONEY_MARKET, 0, 0, Decimal("0.10"), "DEFENSIVE", False),
+        ),
+        (
+            "PARA PIYASASI",
+            (AssetType.MONEY_MARKET, 0, 0, Decimal("0.10"), "DEFENSIVE", False),
+        ),
+        (
+            "KIYMETLİ MADENLER",
+            (AssetType.GOLD, 1, 1, Decimal("0.10"), "COMMODITY", False),
+        ),
+        (
+            "KIYMETLI MADENLER",
+            (AssetType.GOLD, 1, 1, Decimal("0.10"), "COMMODITY", False),
+        ),
+        (
+            "BORÇLANMA",
+            (AssetType.FIXED_INCOME, 1, 1, Decimal("0.10"), "FIXED_INCOME", False),
+        ),
+        (
+            "BORCLANMA",
+            (AssetType.FIXED_INCOME, 1, 1, Decimal("0.10"), "FIXED_INCOME", False),
+        ),
         ("KATILIM", (AssetType.TEFAS_FUND, 1, 2, Decimal("0.00"), "ISLAMIC", False)),
         ("HİSSE SENEDİ", (AssetType.EQUITY, 1, 2, Decimal("0.00"), "EQUITY", False)),
         ("HISSE SENEDI", (AssetType.EQUITY, 1, 2, Decimal("0.00"), "EQUITY", False)),
     ]
-
 
     @classmethod
     def resolve_tefas_metadata(
@@ -245,7 +267,14 @@ class TaxonomyRegistry:
         upper_code = fund_code.upper().strip()
         upper_text = f"{fund_title} {fund_type}".upper()
 
-        for pattern, (a_type, buy_v, sell_v, stopaj, sector, is_var) in cls._TEFAS_CATEGORY_PATTERNS:
+        for pattern, (
+            a_type,
+            buy_v,
+            sell_v,
+            stopaj,
+            sector,
+            is_var,
+        ) in cls._TEFAS_CATEGORY_PATTERNS:
             if pattern in upper_text:
                 tax = AssetTaxonomy(
                     asset_type=a_type,
@@ -332,4 +361,3 @@ class TaxonomyRegistry:
         elif code in GOLD_CODES:
             return AssetType.GOLD
         return AssetType.TEFAS_FUND
-
