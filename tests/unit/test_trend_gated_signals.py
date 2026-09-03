@@ -38,11 +38,19 @@ def test_strategy_rules_trend_parameters():
 
 def test_dip_buy_rule_unseasoned_ipo_seasoning_gate():
     """Assets with < 50 bars fail closed (return None)."""
-    rule = DipBuyRule(atr_multiplier=2.0, atr_period=14, enable_trend_filter=True, sma_long=200, sma_short=50)
+    rule = DipBuyRule(
+        atr_multiplier=2.0,
+        atr_period=14,
+        enable_trend_filter=True,
+        sma_long=200,
+        sma_short=50,
+    )
 
     # 30 days of prices (fewer than 50 bars)
     history = [
-        PricePoint(date=date(2023, 1, 1) + timedelta(days=i), price=Decimal(str(100 - i * 0.5)))
+        PricePoint(
+            date=date(2023, 1, 1) + timedelta(days=i), price=Decimal(str(100 - i * 0.5))
+        )
         for i in range(30)
     ]
     ctx = SignalContext(
@@ -58,7 +66,13 @@ def test_dip_buy_rule_unseasoned_ipo_seasoning_gate():
 
 def test_dip_buy_rule_suppresses_signals_in_bear_downtrend():
     """In a structural downtrend (Price < SMA200), dip-buy signals must be suppressed."""
-    rule = DipBuyRule(atr_multiplier=1.5, atr_period=14, enable_trend_filter=True, sma_long=200, sma_short=50)
+    rule = DipBuyRule(
+        atr_multiplier=1.5,
+        atr_period=14,
+        enable_trend_filter=True,
+        sma_long=200,
+        sma_short=50,
+    )
 
     # 220 bars declining from 200 down to 80
     history = []
@@ -86,7 +100,13 @@ def test_dip_buy_rule_suppresses_signals_in_bear_downtrend():
 
 def test_dip_buy_rule_allows_signals_in_bull_uptrend():
     """In a structural uptrend (Price >= SMA200) with an oversold dip, dip-buy signal must trigger."""
-    rule = DipBuyRule(atr_multiplier=1.0, atr_period=14, enable_trend_filter=True, sma_long=200, sma_short=50)
+    rule = DipBuyRule(
+        atr_multiplier=1.0,
+        atr_period=14,
+        enable_trend_filter=True,
+        sma_long=200,
+        sma_short=50,
+    )
 
     # 220 bars rising from 50 up to 150, with a dip at the end (from 160 to 145)
     history = []
@@ -100,7 +120,9 @@ def test_dip_buy_rule_allows_signals_in_bull_uptrend():
     for i in range(5):
         base_price -= 3.0
         p = Decimal(str(round(base_price, 2)))
-        history.append(PricePoint(date=date(2023, 1, 1) + timedelta(days=215 + i), price=p))
+        history.append(
+            PricePoint(date=date(2023, 1, 1) + timedelta(days=215 + i), price=p)
+        )
 
     curr_price = history[-1].price
     ctx = SignalContext(
@@ -111,14 +133,22 @@ def test_dip_buy_rule_allows_signals_in_bull_uptrend():
         price_history=history,
     )
     sig = rule.evaluate(ctx)
-    assert sig is not None, "Dip buy signal should trigger when Price >= SMA200 and dip occurs"
+    assert sig is not None, (
+        "Dip buy signal should trigger when Price >= SMA200 and dip occurs"
+    )
     assert sig.signal_type == SignalType.DIP_BUY
     assert sig.action == TradeAction.BUY
 
 
 def test_dip_buy_rule_adaptive_proxy_for_intermediate_history():
     """When history is between 50 and 200 bars, uses SMA50 as adaptive trend proxy."""
-    rule = DipBuyRule(atr_multiplier=1.0, atr_period=14, enable_trend_filter=True, sma_long=200, sma_short=50)
+    rule = DipBuyRule(
+        atr_multiplier=1.0,
+        atr_period=14,
+        enable_trend_filter=True,
+        sma_long=200,
+        sma_short=50,
+    )
 
     # 100 bars rising from 50 to 100, then dipping to 95
     history = []
@@ -131,7 +161,9 @@ def test_dip_buy_rule_adaptive_proxy_for_intermediate_history():
     for i in range(5):
         base_price -= 2.0
         p = Decimal(str(round(base_price, 2)))
-        history.append(PricePoint(date=date(2023, 1, 1) + timedelta(days=95 + i), price=p))
+        history.append(
+            PricePoint(date=date(2023, 1, 1) + timedelta(days=95 + i), price=p)
+        )
 
     curr_price = history[-1].price
     ctx = SignalContext(
@@ -142,4 +174,6 @@ def test_dip_buy_rule_adaptive_proxy_for_intermediate_history():
         price_history=history,
     )
     sig = rule.evaluate(ctx)
-    assert sig is not None, "Adaptive proxy (SMA50) should allow dip buy on upward trending 100-bar asset"
+    assert sig is not None, (
+        "Adaptive proxy (SMA50) should allow dip buy on upward trending 100-bar asset"
+    )

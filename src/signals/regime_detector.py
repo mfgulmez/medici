@@ -30,7 +30,14 @@ class CompositeRegimeDetector:
         )  # default to 0.32 if not provided
 
         proxy_history = price_histories.get(self.trend_proxy_code, [])
-        prices = [Decimal(str(p.price)) for p in proxy_history] if proxy_history else []
+        prices = (
+            [
+                p.price if isinstance(p.price, Decimal) else Decimal(str(p.price))
+                for p in proxy_history
+            ]
+            if proxy_history
+            else []
+        )
 
         # 1. Trend Score
         trend_score = 0.0
@@ -63,7 +70,10 @@ class CompositeRegimeDetector:
         above_count = 0
         total_count = 0
         for _code, hist in price_histories.items():
-            h_prices = [Decimal(str(p.price)) for p in hist]
+            h_prices = [
+                p.price if isinstance(p.price, Decimal) else Decimal(str(p.price))
+                for p in hist
+            ]
             if len(h_prices) >= 20:
                 sma20 = TechnicalIndicators.sma(h_prices, 20)
                 if sma20 is not None:

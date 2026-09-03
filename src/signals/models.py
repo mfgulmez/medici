@@ -1,5 +1,7 @@
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from decimal import Decimal
+from typing import Any
 
 from src.core.models import AssetType, PricePoint
 
@@ -25,3 +27,10 @@ class SignalContext:
     portfolio_drawdown: float = (
         0.0  # Current portfolio max drawdown as decimal (0.15 = 15%)
     )
+    _indicator_cache: dict[str, Any] = field(default_factory=dict)
+
+    def get_cached_indicator(self, key: str, compute_fn: Callable[[], Any]) -> Any:
+        """Fetch precomputed indicator for this bar or compute and memoize."""
+        if key not in self._indicator_cache:
+            self._indicator_cache[key] = compute_fn()
+        return self._indicator_cache[key]

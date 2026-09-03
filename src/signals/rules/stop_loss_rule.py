@@ -25,8 +25,10 @@ class TrailingStopLossRule(IRule):
         prices = [p.price for p in ctx.price_history]
         highs = [p.high if p.high is not None else p.price for p in ctx.price_history]
         lows = [p.low if p.low is not None else p.price for p in ctx.price_history]
-
-        atr_val = TechnicalIndicators.atr(prices, highs, lows, self.atr_period)
+        atr_val = ctx.get_cached_indicator(
+            f"atr_{self.atr_period}",
+            lambda: TechnicalIndicators.atr(prices, highs, lows, self.atr_period),
+        )
 
         atr_stop = Decimal("0")
         if atr_val is not None:

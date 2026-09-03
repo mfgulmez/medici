@@ -1,6 +1,6 @@
 from typing import Protocol
 
-from src.core.models import Signal
+from src.core.models import AssetTaxonomy, Signal, StrategyProfile
 from src.signals.models import SignalContext
 
 
@@ -15,3 +15,11 @@ class IRule(Protocol):
     priority: int = 0
 
     def evaluate(self, ctx: SignalContext) -> Signal | None: ...
+
+
+class StrategyProfileProvider(Protocol):
+    """Protocol for resolving strategy profiles dynamically by asset taxonomy."""
+
+    def get_profile_for_taxonomy(
+        self, taxonomy: AssetTaxonomy
+    ) -> StrategyProfile | None: ...

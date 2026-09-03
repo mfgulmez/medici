@@ -4,6 +4,8 @@ from datetime import UTC, date, datetime
 from typing import Any
 
 from src.core.models import (
+    AssetTaxonomy,
+    AssetType,
     KAPDisclosure,
     MarketRegime,
     Signal,
@@ -11,6 +13,7 @@ from src.core.models import (
     TradeAction,
 )
 from src.core.ports import StoragePort
+from src.core.taxonomy import TaxonomyRegistry
 from src.signals.models import SignalContext
 from src.signals.protocols import IRule
 from src.signals.rules import check_ipo_alert, check_kap_alert
@@ -45,6 +48,7 @@ class SignalEngine:
         cooldown_days: int = 5,
         signal_ttl_days: int = 5,
         confluence_weights: dict[SignalType, float] | None = None,
+        profile_provider: Any = None,
     ):
         # Support receiving either a StrategyRules factory or a pre-built list of IRule instances
         from src.signals.rules import StrategyRules
@@ -63,8 +67,72 @@ class SignalEngine:
             if confluence_weights is not None
             else DEFAULT_CONFLUENCE_WEIGHTS
         )
+        self._profile_provider = profile_provider
 
-    def _is_in_cooldown(self, sig: Signal, ctx: SignalContext) -> bool:
+    def get_rules_for_taxonomy(self, taxonomy: Any) -> Any:
+        """Returns StrategyRules populated with active profile parameters for taxonomy."""
+        from src.signals.rules import StrategyRules
+
+        base_rules = self._strategy_rules or StrategyRules()
+        if self._profile_provider is None:
+            return base_rules
+
+        profile = self._profile_provider.get_profile_for_taxonomy(taxonomy)
+        if not profile or not profile.params:
+            return base_rules
+
+        p = profile.params
+        return StrategyRules(
+            rsi_oversold=int(p.get("rsi_oversold", base_rules.rsi_oversold)),
+            dip_buy_atr_multiplier=float(
+                p.get("dip_buy_atr_multiplier", base_rules.dip_buy_atr_multiplier)
+            ),
+            profit_take_atr_multiplier=float(
+                p.get(
+                    "profit_take_atr_multiplier",
+                    base_rules.profit_take_atr_multiplier,
+                )
+            ),
+            profit_take_ratio=float(
+                p.get("profit_take_ratio", base_rules.profit_take_ratio)
+            ),
+            trailing_stop_atr_multiplier=float(
+                p.get(
+                    "trailing_stop_atr_multiplier",
+                    base_rules.trailing_stop_atr_multiplier,
+                )
+            ),
+            sma_short=int(
+                p.get("sma_short", p.get("sma_short_period", base_rules.sma_short))
+            ),
+            sma_long=int(
+                p.get("sma_long", p.get("sma_long_period", base_rules.sma_long))
+            ),
+            cooldown_days=int(p.get("cooldown_days", base_rules.cooldown_days)),
+        )
+
+    @staticmethod
+    def resolve_asset_taxonomy(
+        asset_code: str, asset_type: AssetType | None = None
+    ) -> AssetTaxonomy:
+        """Map asset code to AssetTaxonomy enum via TaxonomyRegistry."""
+        if asset_type is None:
+            asset_type = TaxonomyRegistry.classify(asset_code)
+
+        if asset_type in (AssetType.EQUITY, AssetType.IPO):
+            return AssetTaxonomy.BIST_EQUITY
+        elif asset_type == AssetType.MONEY_MARKET:
+            return AssetTaxonomy.TEFAS_MONEY_MARKET
+        elif asset_type == AssetType.GOLD:
+            return AssetTaxonomy.COMMODITY_METALS
+        elif asset_type == AssetType.TEFAS_FUND:
+            return AssetTaxonomy.TEFAS_VARIABLE
+        else:
+            return AssetTaxonomy.DEFENSIVE_MACRO
+
+    def _is_in_cooldown(
+        self, sig: Signal, ctx: SignalContext, cooldown_days: int | None = None
+    ) -> bool:
         # Emergency signals (STOP_LOSS, HIGH_VOLATILITY) are exempt from cooldown
         if getattr(sig, "is_emergency", False) or sig.signal_type in (
             SignalType.STOP_LOSS,
@@ -72,7 +140,10 @@ class SignalEngine:
         ):
             return False
 
-        if self.cooldown_days <= 0:
+        effective_cooldown = (
+            cooldown_days if cooldown_days is not None else self.cooldown_days
+        )
+        if effective_cooldown <= 0:
             return False
 
         current_dt = ctx.price_history[-1].date if ctx.price_history else sig.created_at
@@ -92,7 +163,7 @@ class SignalEngine:
             else last_dt
         )
         days_diff = (current_date - last_date).days
-        return 0 <= days_diff < self.cooldown_days
+        return 0 <= days_diff < effective_cooldown
 
     def evaluate(
         self,
@@ -100,7 +171,7 @@ class SignalEngine:
         market_regime: MarketRegime | None = None,
         as_of_date: Any | None = None,
     ) -> list[Signal]:
-        """Run all rules against all asset contexts."""
+        """Run all rules against all asset contexts using dynamically hydrated active profiles."""
         effective_date = as_of_date
         if effective_date is None and contexts:
             for ctx in contexts:
@@ -122,6 +193,26 @@ class SignalEngine:
         active_pairs = {(s.asset_code, s.signal_type) for s in active_signals}
 
         for ctx in contexts:
+            if self._profile_provider is not None:
+                tax = self.resolve_asset_taxonomy(
+                    ctx.asset_code, getattr(ctx, "asset_type", None)
+                )
+                strat_rules = self.get_rules_for_taxonomy(tax)
+                effective_rules = (
+                    strat_rules.get_rules()
+                    if hasattr(strat_rules, "get_rules")
+                    else self._rules
+                )
+                active_profile = self._profile_provider.get_profile_for_taxonomy(tax)
+                strat_profile_id = active_profile.id if active_profile else None
+                effective_cooldown = getattr(
+                    strat_rules, "cooldown_days", self.cooldown_days
+                )
+            else:
+                effective_rules = self._rules
+                strat_profile_id = None
+                effective_cooldown = self.cooldown_days
+
             # Check if asset currently has an active HIGH_VOLATILITY signal
             has_active_high_vol = any(
                 s.asset_code == ctx.asset_code
@@ -133,7 +224,7 @@ class SignalEngine:
             same_bar_high_vol = False
             candidates = []
 
-            for rule in self._rules:
+            for rule in effective_rules:
                 if rule is not None and (
                     getattr(rule, "is_emergency", False)
                     or getattr(getattr(rule, "__class__", None), "__name__", "")
@@ -148,7 +239,7 @@ class SignalEngine:
             effective_high_vol = has_active_high_vol or same_bar_high_vol
 
             # Pass 2: Evaluate remaining standard entry rules
-            for rule in self._rules:
+            for rule in effective_rules:
                 if rule is not None and (
                     getattr(rule, "is_emergency", False)
                     or getattr(getattr(rule, "__class__", None), "__name__", "")
@@ -169,7 +260,7 @@ class SignalEngine:
                 for sig in candidates
                 if sig is not None
                 and (sig.asset_code, sig.signal_type) not in active_pairs
-                and not self._is_in_cooldown(sig, ctx)
+                and not self._is_in_cooldown(sig, ctx, cooldown_days=effective_cooldown)
             ]
             if valid_candidates:
                 buy_signals = [
@@ -214,7 +305,9 @@ class SignalEngine:
                     final_confidence = min(100, int(base_confidence + boost))
 
                     sig_dt = (
-                        datetime.combine(ctx.price_history[-1].date, datetime.min.time(), tzinfo=UTC)
+                        datetime.combine(
+                            ctx.price_history[-1].date, datetime.min.time(), tzinfo=UTC
+                        )
                         if ctx.price_history
                         else datetime.now(UTC)
                     )
@@ -228,8 +321,8 @@ class SignalEngine:
                         created_at=sig_dt,
                         is_active=True,
                         id=str(uuid.uuid4()),
+                        strategy_profile_id=strat_profile_id,
                     )
-
 
                     new_signals.append(confluenced_signal)
                     active_pairs.add(
@@ -323,7 +416,9 @@ class SignalEngine:
 
         for s in raw_signals:
             s_dt = s.created_at
-            s_date = s_dt.date() if hasattr(s_dt, "date") and callable(s_dt.date) else s_dt
+            s_date = (
+                s_dt.date() if hasattr(s_dt, "date") and callable(s_dt.date) else s_dt
+            )
             if isinstance(s_date, datetime):
                 s_date = s_date.date()
 

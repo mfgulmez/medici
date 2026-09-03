@@ -39,7 +39,9 @@ def test_signal_engine_ttl_expiration() -> None:
     """Verify that signals older than signal_ttl_days expire and do not block new signals."""
     storage = MockStorage()
     rule = MockRSIRule(TradeAction.BUY)
-    engine = SignalEngine(rules=[rule], storage=storage, signal_ttl_days=5, cooldown_days=0)
+    engine = SignalEngine(
+        rules=[rule], storage=storage, signal_ttl_days=5, cooldown_days=0
+    )
 
     # Day 1: 2023-01-01
     ctx1 = SignalContext(

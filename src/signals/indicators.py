@@ -52,9 +52,7 @@ class TechnicalIndicators:
 
         p_floats = [float(p) for p in prices]
         h_floats = (
-            [float(h) if h is not None else None for h in highs]
-            if highs
-            else None
+            [float(h) if h is not None else None for h in highs] if highs else None
         )
         l_floats = (
             [float(low_val) if low_val is not None else None for low_val in lows]
