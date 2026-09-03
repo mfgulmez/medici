@@ -124,7 +124,9 @@ class MockOEMS:
         try:
             self.tracker._storage.deactivate_signals_for_asset(asset_code)
         except Exception as e:
-            logger.debug(f"[BACKTEST] Signal deactivation skipped for {asset_code}: {e}")
+            logger.debug(
+                f"[BACKTEST] Signal deactivation skipped for {asset_code}: {e}"
+            )
         ...
 ```
 
@@ -151,9 +153,11 @@ def test_signal_engine_ttl_expiration():
     """Verify that signals older than signal_ttl_days expire and do not block new signals."""
     ...
 
+
 def test_mock_oems_deactivates_signals_on_execution():
     """Verify that MockOEMS.execute_trade deactivates active signals for the asset."""
     ...
+
 
 def test_point_in_time_hygiene_no_future_leakage():
     """Verify that evaluating as_of_date=t does not inspect or leak t+1 data."""

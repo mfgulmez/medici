@@ -112,7 +112,11 @@ class BacktestRequest(BaseModel):
 
     @model_validator(mode="after")
     def validate_sma_periods(self) -> "BacktestRequest":
-        if self.enable_trend_filter and self.sma_short is not None and self.sma_long is not None:
+        if (
+            self.enable_trend_filter
+            and self.sma_short is not None
+            and self.sma_long is not None
+        ):
             if self.sma_short >= self.sma_long:
                 raise ValueError(
                     f"sma_short ({self.sma_short}) must be strictly less than sma_long ({self.sma_long})"

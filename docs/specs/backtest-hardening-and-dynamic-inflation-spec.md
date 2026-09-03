@@ -144,6 +144,7 @@ class BacktestConfig(BaseModel):
     inflation_annual_rate: float = Field(default_factory=get_default_inflation_rate)
     ...
 
+
 class BacktestRequest(BaseModel):
     ...
     use_dynamic_inflation: bool = True

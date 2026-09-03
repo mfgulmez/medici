@@ -64,42 +64,46 @@ from pydantic import BaseModel, Field, model_validator
 
 class StrategyRules(BaseModel):
     """Parameter rules governing signal generation, trend filtering, and risk exits."""
-    
+
     # 1. Macro Trend Filter
     enable_trend_filter: bool = Field(
         default=True,
-        description="When True, long dip-buy entries require Price > SMA(sma_long)."
+        description="When True, long dip-buy entries require Price > SMA(sma_long).",
     )
-    sma_short: int = Field(default=50, ge=5, le=100, description="Short-term trend SMA period.")
-    sma_long: int = Field(default=200, ge=20, le=300, description="Macro regime SMA period.")
-    
+    sma_short: int = Field(
+        default=50, ge=5, le=100, description="Short-term trend SMA period."
+    )
+    sma_long: int = Field(
+        default=200, ge=20, le=300, description="Macro regime SMA period."
+    )
+
     # 2. Entry Indicators
     rsi_period: int = Field(default=14, ge=2, le=50)
     rsi_oversold: int = Field(default=25, ge=5, le=50)
     rsi_overbought: int = Field(default=75, ge=50, le=95)
     atr_period: int = Field(default=14, ge=3, le=50)
     dip_buy_atr_multiplier: float = Field(default=2.0, ge=0.5, le=5.0)
-    
+
     # 3. Convex Exit & Trailing Stops
     profit_take_atr_multiplier: float = Field(default=3.0, ge=1.0, le=10.0)
     profit_take_ratio: float = Field(
         default=0.50,
         ge=0.10,
         le=1.0,
-        description="Fraction of holding to liquidate at initial profit target (1.0 = full exit)."
+        description="Fraction of holding to liquidate at initial profit target (1.0 = full exit).",
     )
     enable_trailing_stop: bool = Field(
         default=True,
-        description="Enable dynamic ATR trailing stop on residual runner lots."
+        description="Enable dynamic ATR trailing stop on residual runner lots.",
     )
     trailing_stop_atr_multiplier: float = Field(default=2.5, ge=1.0, le=6.0)
-    
+
     # 4. Turnover & Churn Mitigation
     cooldown_days: int = Field(
         default=3,
         ge=0,
         le=30,
-        description="Mandatory lockout calendar days before re-entering the same asset."
+        description="Mandatory lockout calendar days before re-entering the same asset.",
     )
     min_holding_bars: int = Field(default=2, ge=0, le=20)
 
@@ -132,6 +136,7 @@ In `src/signals/engine.py` and `src/signals/technical.py`:
 ```python
 class SignalEngine:
     ...
+
     def evaluate_asset(
         self,
         symbol: str,
@@ -143,7 +148,7 @@ class SignalEngine:
         last_exit_date: date | None = None,
     ) -> list[Signal]:
         """
-        Evaluates signals enforcing trend filters, ATR dip thresholds, 
+        Evaluates signals enforcing trend filters, ATR dip thresholds,
         partial profit targets, and trailing stops.
         """
         signals = []
@@ -152,29 +157,49 @@ class SignalEngine:
             return signals
 
         curr_p = prices[-1]
-        
+
         # 1. Cooldown Enforcement
-        if last_exit_date is not None and (as_of_date - last_exit_date).days < self.rules.cooldown_days:
+        if (
+            last_exit_date is not None
+            and (as_of_date - last_exit_date).days < self.rules.cooldown_days
+        ):
             return signals
 
         # 2. Trend Calculation
-        sma_long_val = np.mean(prices[-self.rules.sma_long:])
-        sma_short_val = np.mean(prices[-self.rules.sma_short:])
-        trend_bullish = curr_p >= sma_long_val if self.rules.enable_trend_filter else True
+        sma_long_val = np.mean(prices[-self.rules.sma_long :])
+        sma_short_val = np.mean(prices[-self.rules.sma_short :])
+        trend_bullish = (
+            curr_p >= sma_long_val if self.rules.enable_trend_filter else True
+        )
 
         # 3. Mean Reversion Entry
         if current_position == 0 and trend_bullish:
             ema20 = float(TechnicalIndicators.ema(prices, period=20)[-1])
-            atr_val = float(TechnicalIndicators.atr(prices, period=self.rules.atr_period)[-1])
-            rsi_val = float(TechnicalIndicators.rsi(prices, period=self.rules.rsi_period)[-1])
-            
+            atr_val = float(
+                TechnicalIndicators.atr(prices, period=self.rules.atr_period)[-1]
+            )
+            rsi_val = float(
+                TechnicalIndicators.rsi(prices, period=self.rules.rsi_period)[-1]
+            )
+
             dip_barrier = ema20 - (self.rules.dip_buy_atr_multiplier * atr_val)
             if curr_p <= dip_barrier and rsi_val <= self.rules.rsi_oversold:
                 signals.append(
                     Signal(
                         asset_code=symbol,
                         signal_type=SignalType.BUY,
-                        strength=Decimal(str(round(min(1.0, (self.rules.rsi_oversold - rsi_val) / 20.0 + 0.5), 2))),
+                        strength=Decimal(
+                            str(
+                                round(
+                                    min(
+                                        1.0,
+                                        (self.rules.rsi_oversold - rsi_val) / 20.0
+                                        + 0.5,
+                                    ),
+                                    2,
+                                )
+                            )
+                        ),
                         source="DIP_BUY_TREND_GATED",
                         date=as_of_date,
                     )
@@ -184,24 +209,30 @@ class SignalEngine:
         elif current_position > 0:
             cost_b = float(cost_basis)
             pk_p = max(float(peak_price), curr_p)
-            atr_val = float(TechnicalIndicators.atr(prices, period=self.rules.atr_period)[-1])
-            
+            atr_val = float(
+                TechnicalIndicators.atr(prices, period=self.rules.atr_period)[-1]
+            )
+
             # Profit Target Scaling (Partial or Full)
             pt_target = cost_b + (self.rules.profit_take_atr_multiplier * atr_val)
             if curr_p >= pt_target:
                 signals.append(
                     Signal(
                         asset_code=symbol,
-                        signal_type=SignalType.SELL_PARTIAL if self.rules.profit_take_ratio < 1.0 else SignalType.SELL,
+                        signal_type=SignalType.SELL_PARTIAL
+                        if self.rules.profit_take_ratio < 1.0
+                        else SignalType.SELL,
                         quantity_ratio=Decimal(str(self.rules.profit_take_ratio)),
                         source="PROFIT_TAKE_ATR",
                         date=as_of_date,
                     )
                 )
-            
+
             # Trailing Stop on Residual Lots
             elif self.rules.enable_trailing_stop and pk_p > cost_b:
-                trail_barrier = pk_p - (self.rules.trailing_stop_atr_multiplier * atr_val)
+                trail_barrier = pk_p - (
+                    self.rules.trailing_stop_atr_multiplier * atr_val
+                )
                 if curr_p <= trail_barrier:
                     signals.append(
                         Signal(
@@ -212,7 +243,7 @@ class SignalEngine:
                             date=as_of_date,
                         )
                     )
-                    
+
         return signals
 ```
 
@@ -225,6 +256,7 @@ In `src/backtest/optimizer.py`:
 ```python
 class StrategyOptimizer:
     ...
+
     def _get_objective_score(self, res: BacktestResult, objective: str) -> float:
         """Computes standardized objective score for optimization trials."""
         if res is None:
@@ -239,7 +271,11 @@ class StrategyOptimizer:
         elif objective == "profit_factor":
             return float(res.profit_factor) if res.profit_factor is not None else 0.0
         elif objective == "pure_alpha":
-            return float(res.pure_trading_return_pct) if res.pure_trading_return_pct is not None else float(res.total_return_pct)
+            return (
+                float(res.pure_trading_return_pct)
+                if res.pure_trading_return_pct is not None
+                else float(res.total_return_pct)
+            )
         elif objective == "return":
             return float(res.total_return_pct)
         else:
@@ -276,14 +312,17 @@ class PreFlightValidator:
     ) -> PreFlightReport:
         missing = []
         coverage = {}
-        
+
         for sym in assets:
             bars = data_loader.get_price_series(sym, start_date, end_date)
             count = len(bars) if bars else 0
-            coverage[sym] = {"bar_count": count, "is_sufficient": count >= min_required_bars}
+            coverage[sym] = {
+                "bar_count": count,
+                "is_sufficient": count >= min_required_bars,
+            }
             if count < min_required_bars:
                 missing.append(sym)
-                
+
         is_valid = len(missing) == 0
         error_msg = (
             f"Pre-flight cache check failed: {len(missing)} assets have insufficient data: {missing}. "
@@ -291,7 +330,7 @@ class PreFlightValidator:
             if not is_valid
             else None
         )
-        
+
         return PreFlightReport(
             is_valid=is_valid,
             total_assets_requested=len(assets),

@@ -162,13 +162,13 @@ In `src/backtest/data_loader.py` and `src/services/backtest.py`:
 ```python
 class PreFlightValidator:
     """Validates historical data completeness and integrity before backtest/optimization runs."""
-    
+
     def validate_universe_cache(
         self,
         assets: list[str],
         start_date: date,
         end_date: date,
-        min_coverage_pct: float = 0.90
+        min_coverage_pct: float = 0.90,
     ) -> ValidationReport:
         """
         Ensures all assets have valid price records covering at least min_coverage_pct

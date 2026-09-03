@@ -77,7 +77,9 @@ class BacktestRequest(BaseModel):
     cash_yield_rate: float | None = None
     inflation_annual_rate: float = Field(default_factory=get_default_inflation_rate)
     use_dynamic_inflation: bool = True
-    risk_free_rate: float | None = None  # None indicates dynamic resolution from market_service
+    risk_free_rate: float | None = (
+        None  # None indicates dynamic resolution from market_service
+    )
 
 
 class OptimizeRequest(BaseModel):
@@ -86,7 +88,9 @@ class OptimizeRequest(BaseModel):
     cash_yield_rate: float | None = None
     inflation_annual_rate: float = Field(default_factory=get_default_inflation_rate)
     use_dynamic_inflation: bool = True
-    risk_free_rate: float | None = None  # None indicates dynamic resolution from market_service
+    risk_free_rate: float | None = (
+        None  # None indicates dynamic resolution from market_service
+    )
 ```
 
 ### 3.2. `BacktestService` Dynamic Resolution ([`src/services/backtest.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/services/backtest.py))

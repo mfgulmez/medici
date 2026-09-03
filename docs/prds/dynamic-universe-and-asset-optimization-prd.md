@@ -172,16 +172,15 @@ In `src/backtest/engine.py` and `src/backtest/universe_screener.py`:
 ```python
 class UniverseScreener:
     """Dynamically screens and ranks eligible assets at specified rebalancing frequencies."""
-    
+
     def screen_universe(
         self,
         as_of_date: date,
         candidate_pool: list[str],
-        metric: str = "momentum_90d", # 'sharpe_90d', 'volatility_inverse', 'return_30d'
+        metric: str = "momentum_90d",  # 'sharpe_90d', 'volatility_inverse', 'return_30d'
         top_k: int = 5,
-        min_history_days: int = 60
-    ) -> list[str]:
-        ...
+        min_history_days: int = 60,
+    ) -> list[str]: ...
 ```
 
 * At the beginning of each rebalance period (e.g. monthly), `BacktestEngine` queries `UniverseScreener`.

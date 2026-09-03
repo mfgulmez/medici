@@ -99,6 +99,7 @@ from decimal import Decimal
 
 NUMERIC_PATTERN = re.compile(r"^-?\d+(\.\d+)?([eE][-+]?\d+)?$")
 
+
 def sanitize_csv_cell(val: object) -> object:
     """
     Escapes leading formula trigger characters (=, +, @, tab, CR, or - followed by non-numeric syntax)
@@ -106,7 +107,7 @@ def sanitize_csv_cell(val: object) -> object:
     """
     if val is None:
         return ""
-    
+
     if isinstance(val, (int, float, Decimal)):
         return val
 
@@ -121,7 +122,7 @@ def sanitize_csv_cell(val: object) -> object:
     # Only escape if starts with dangerous triggers
     if val_str.startswith(("=", "+", "@", "\t", "\r")):
         return f"'{val_str}"
-    
+
     if val_str.startswith("-"):
         # If starts with '-' but is not purely numeric (e.g. -SUM(A1:A10)), escape
         rest = val_str[1:].strip()
@@ -139,7 +140,7 @@ def calculate_order_quantity(
     price: Decimal,
     asset_type: AssetType,
     min_trade_threshold: Decimal = Decimal("100.0"),
-    portfolio_nav: Decimal = Decimal("0.0")
+    portfolio_nav: Decimal = Decimal("0.0"),
 ) -> Decimal:
     """
     Calculates executable order quantity with exchange lot rules and minimum trade deadbands.

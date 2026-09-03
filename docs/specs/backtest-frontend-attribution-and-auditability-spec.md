@@ -94,20 +94,24 @@ raw_response = {
 
 And in `formatted_trades`:
 ```python
-formatted_trades.append({
-    "trade_date": str(t.trade_date),
-    "settlement_date": str(t.settlement_date) if t.settlement_date else None,
-    "asset_code": t.asset_code,
-    "action": t.action,
-    "reason": getattr(t, "reason", None),
-    "quantity": float(t.quantity),
-    "execution_price": float(t.execution_price),
-    "commission": float(t.commission),
-    "stopaj": float(t.stopaj),
-    "net_proceeds": float(t.net_proceeds),
-    "pnl": float(t.pnl) if t.pnl is not None else None,
-    "pnl_pct": float(t.pnl_pct) if hasattr(t, "pnl_pct") and t.pnl_pct is not None else None,
-})
+formatted_trades.append(
+    {
+        "trade_date": str(t.trade_date),
+        "settlement_date": str(t.settlement_date) if t.settlement_date else None,
+        "asset_code": t.asset_code,
+        "action": t.action,
+        "reason": getattr(t, "reason", None),
+        "quantity": float(t.quantity),
+        "execution_price": float(t.execution_price),
+        "commission": float(t.commission),
+        "stopaj": float(t.stopaj),
+        "net_proceeds": float(t.net_proceeds),
+        "pnl": float(t.pnl) if t.pnl is not None else None,
+        "pnl_pct": float(t.pnl_pct)
+        if hasattr(t, "pnl_pct") and t.pnl_pct is not None
+        else None,
+    }
+)
 ```
 
 ---

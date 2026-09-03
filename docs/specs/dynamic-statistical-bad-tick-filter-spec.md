@@ -70,17 +70,20 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 
+
 class AnomalyType(str, Enum):
     SINGLE_DAY_SPIKE = "SINGLE_DAY_SPIKE"
     STATUTORY_VIOLATION = "STATUTORY_VIOLATION"
     MULTI_DAY_ANOMALY = "MULTI_DAY_ANOMALY"
     UNRECORDED_SPLIT = "UNRECORDED_SPLIT"
 
+
 class AnomalyResolution(str, Enum):
     AUTO_CORRECTED = "AUTO_CORRECTED"
     QUARANTINED = "QUARANTINED"
     CONFIRMED_SPLIT = "CONFIRMED_SPLIT"
     FEED_HALTED = "FEED_HALTED"
+
 
 @dataclass
 class PriceAnomalyRecord:

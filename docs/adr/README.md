@@ -40,5 +40,9 @@ What becomes easier or more difficult to do because of this change?
 - [0010 - Cash Overlay Attribution and Dynamic Sweep Indexing](./0010-cash-overlay-attribution-and-dynamic-sweep-indexing.md)
 - [0011 - Frontend Performance Attribution and Auditability](./0011-frontend-performance-attribution-and-auditability.md)
 - [0012 - Dynamic Universe Selection, Metadata-Driven Taxonomy, and Hierarchical Risk Parity (HRP)](./0012-dynamic-universe-selection-and-portfolio-weight-optimization.md)
+- [0013 - Point-in-Time Signal Lifecycle, Expiration TTL, and Execution Parity](./0013-point-in-time-signal-lifecycle-and-execution-parity.md)
+- [0014 - Trend-Gated Alpha, Convex Payoff Scaling & Asymmetric Lockouts](./0014-trend-gated-alpha-and-convex-payoff-scaling.md)
+- [0015 - Design Token Invariance and Primitive Alignment](./0015-design-token-invariance-and-primitive-alignment.md)
+- [0016 - Production Strategy Hydration, Tiered Cache Coherence & Model Provenance](./0016-production-strategy-hydration-and-model-provenance.md)
 
 

@@ -108,7 +108,9 @@ CREATE INDEX IF NOT EXISTS idx_policy_rate_date ON policy_rate_history(date);
 
 ```python
 class PolicyRateRepository:
-    def __init__(self, db_path: str = "data/medici.db", conn: sqlite3.Connection | None = None) -> None:
+    def __init__(
+        self, db_path: str = "data/medici.db", conn: sqlite3.Connection | None = None
+    ) -> None:
         self.db_path = db_path
         self._external_conn = conn
         self._init_db()
@@ -148,8 +150,8 @@ class PolicyRateRepository:
 class EVDSAdapter:
     BASE_URL = "https://evds3.tcmb.gov.tr/igmevdsms-dis/"
     CPI_SERIES_CODE = "TP.FG.J0"
-    POLICY_RATE_SERIES_CODE = "TP.KTF17"      # TCMB 1-Hafta Repo Faizi
-    AOFM_SERIES_CODE = "TP.APIFON4"           # AOFM (Weighted Average Funding Cost)
+    POLICY_RATE_SERIES_CODE = "TP.KTF17"  # TCMB 1-Hafta Repo Faizi
+    AOFM_SERIES_CODE = "TP.APIFON4"  # AOFM (Weighted Average Funding Cost)
 
     def fetch_policy_rate_history(
         self,
@@ -157,7 +159,7 @@ class EVDSAdapter:
         end_date: date | None = None,
     ) -> list[dict[str, typing.Any]]:
         """Fetch daily policy/repo rate time-series from TCMB EVDS.
-        
+
         Returns list of structured dicts:
         [{"date": "YYYY-MM-DD", "policy_rate": 50.0, "series_code": "TP.KTF17"}]
         """

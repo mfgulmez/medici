@@ -98,10 +98,36 @@ STANDARD_UNIVERSES: list[dict[str, Any]] = [
         "category": "BIST_EQUITY",
         "description": "Borsa İstanbul'un piyasa değeri ve likiditesi en yüksek 30 payı.",
         "assets": [
-            "AKBNK", "ARCLK", "ASELS", "BIMAS", "EREGL", "FROTO", "GARAN", "GUBRF",
-            "HEKTS", "KCHOL", "KOZAL", "KRDMD", "OYAKC", "PETKM", "PGSUS", "SAHOL",
-            "SASA", "SISE", "TCELL", "THYAO", "TOASO", "TUPRS", "YKBNK", "ASTOR",
-            "ENKAI", "KONTR", "ALARK", "ISCTR", "ODAS", "EKGYO"
+            "AKBNK",
+            "ARCLK",
+            "ASELS",
+            "BIMAS",
+            "EREGL",
+            "FROTO",
+            "GARAN",
+            "GUBRF",
+            "HEKTS",
+            "KCHOL",
+            "KOZAL",
+            "KRDMD",
+            "OYAKC",
+            "PETKM",
+            "PGSUS",
+            "SAHOL",
+            "SASA",
+            "SISE",
+            "TCELL",
+            "THYAO",
+            "TOASO",
+            "TUPRS",
+            "YKBNK",
+            "ASTOR",
+            "ENKAI",
+            "KONTR",
+            "ALARK",
+            "ISCTR",
+            "ODAS",
+            "EKGYO",
         ],
     },
     {
@@ -173,6 +199,7 @@ class MarketUniverseProvider:
 async def list_market_universes() -> list[MarketUniverseItem]:
     """Retrieve pre-curated market universe baskets (BIST-30, TEFAS categories, Defensive)."""
     from src.market.universes import MarketUniverseProvider
+
     return MarketUniverseProvider.get_all_universes()
 ```
 
@@ -201,20 +228,64 @@ class TaxonomyRegistry:
         "DEĞİŞKEN": (AssetType.TEFAS_FUND, 1, 2, Decimal("0.10"), "VARIABLE", True),
         "SERBEST": (AssetType.TEFAS_FUND, 1, 2, Decimal("0.10"), "VARIABLE", True),
         "FON SEPETİ": (AssetType.TEFAS_FUND, 1, 3, Decimal("0.10"), "FUNDS", False),
-        "BORÇLANMA": (AssetType.FIXED_INCOME, 1, 1, Decimal("0.10"), "FIXED_INCOME", False),
-        "EUROBOND": (AssetType.FIXED_INCOME, 1, 3, Decimal("0.10"), "FOREIGN_FIXED", False),
-        "PARA PİYASASI": (AssetType.MONEY_MARKET, 0, 0, Decimal("0.10"), "DEFENSIVE", False),
-        "KIYMETLİ MADENLER": (AssetType.GOLD, 1, 1, Decimal("0.10"), "COMMODITY", False),
+        "BORÇLANMA": (
+            AssetType.FIXED_INCOME,
+            1,
+            1,
+            Decimal("0.10"),
+            "FIXED_INCOME",
+            False,
+        ),
+        "EUROBOND": (
+            AssetType.FIXED_INCOME,
+            1,
+            3,
+            Decimal("0.10"),
+            "FOREIGN_FIXED",
+            False,
+        ),
+        "PARA PİYASASI": (
+            AssetType.MONEY_MARKET,
+            0,
+            0,
+            Decimal("0.10"),
+            "DEFENSIVE",
+            False,
+        ),
+        "KIYMETLİ MADENLER": (
+            AssetType.GOLD,
+            1,
+            1,
+            Decimal("0.10"),
+            "COMMODITY",
+            False,
+        ),
         "KATILIM": (AssetType.TEFAS_FUND, 1, 2, Decimal("0.00"), "ISLAMIC", False),
-        "YABANCI": (AssetType.FOREIGN_EQUITY, 1, 3, Decimal("0.10"), "FOREIGN_EQUITY", False),
+        "YABANCI": (
+            AssetType.FOREIGN_EQUITY,
+            1,
+            3,
+            Decimal("0.10"),
+            "FOREIGN_EQUITY",
+            False,
+        ),
     }
 
     @classmethod
-    def resolve_tefas_metadata(cls, fund_code: str, fund_title: str = "", fund_type: str = "") -> AssetTaxonomy:
+    def resolve_tefas_metadata(
+        cls, fund_code: str, fund_title: str = "", fund_type: str = ""
+    ) -> AssetTaxonomy:
         """Dynamically builds taxonomy from TEFAS fund title / type string."""
         upper_title = f"{fund_title} {fund_type}".upper()
-        
-        for key, (a_type, buy_v, sell_v, stopaj, sector, is_var) in cls._TEFAS_CATEGORY_MAP.items():
+
+        for key, (
+            a_type,
+            buy_v,
+            sell_v,
+            stopaj,
+            sector,
+            is_var,
+        ) in cls._TEFAS_CATEGORY_MAP.items():
             if key in upper_title:
                 return AssetTaxonomy(
                     asset_type=a_type,
@@ -225,7 +296,7 @@ class TaxonomyRegistry:
                     industry_sector=sector,
                     is_high_beta_variable=is_var,
                 )
-        
+
         # Fallback to standard TEFAS fund
         return AssetTaxonomy(
             asset_type=AssetType.TEFAS_FUND,
@@ -257,7 +328,9 @@ def evaluate_exit_guardrails(
     taxonomy = TaxonomyRegistry.get(asset_code)
 
     # 1. High-Beta / Variable TEFAS Funds: 3.5% Trailing Stop from Peak
-    if getattr(taxonomy, "is_high_beta_variable", False) or taxonomy.industry_sector in ("VARIABLE", "TECHNOLOGY"):
+    if getattr(
+        taxonomy, "is_high_beta_variable", False
+    ) or taxonomy.industry_sector in ("VARIABLE", "TECHNOLOGY"):
         if peak_price > Decimal("0") and current_price < peak_price:
             drawdown_from_peak = float((peak_price - current_price) / peak_price)
             if drawdown_from_peak >= 0.035:
@@ -321,7 +394,9 @@ class UniverseScreener:
         scores: list[tuple[str, float]] = []
 
         for asset in candidate_assets:
-            prices = self.data_loader.get_historical_series(asset, end_date=as_of_date, lookback=lookback_days)
+            prices = self.data_loader.get_historical_series(
+                asset, end_date=as_of_date, lookback=lookback_days
+            )
             if len(prices) < 20:
                 continue
 
