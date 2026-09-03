@@ -130,4 +130,3 @@ def test_backtest_request_risk_free_rate_optional_and_normalized():
         risk_free_rate=50.0,
     )
     assert opt_pct.risk_free_rate == 0.50
-

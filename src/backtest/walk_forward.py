@@ -151,7 +151,7 @@ class WalkForwardAnalyzer:
                 else self.optimizer
             )
             opt_res = train_optimizer.optimize(
-                funds, param_grid, method="grid", objective=objective
+                funds, param_grid, method="grid", objective=objective, top_n=0
             )
             best_params = opt_res.best_params
 

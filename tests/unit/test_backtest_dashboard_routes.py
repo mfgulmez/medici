@@ -271,6 +271,3 @@ class TestBacktestDashboardRoutes:
             assert bad_res.status_code == 404
         finally:
             client.app.dependency_overrides.pop(get_optimizer_store, None)
-
-
-

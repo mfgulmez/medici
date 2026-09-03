@@ -101,6 +101,10 @@ class BacktestResultStore:
             codes = sorted(set(t.asset_code for t in result.trade_log))[:3]
             if codes:
                 funds_str = "-".join(codes)
+        elif result.config and getattr(result.config, "benchmark_tickers", None):
+            benchmarks = result.config.benchmark_tickers
+            if isinstance(benchmarks, list) and benchmarks:
+                funds_str = "-".join(sorted(benchmarks)[:3])
 
         sharpe_val = (
             result.sharpe_ratio
@@ -111,9 +115,19 @@ class BacktestResultStore:
 
         if label:
             safe_label = "".join(c for c in label if c.isalnum() or c in "-_")[:20]
-            return f"bt_{ts}_{safe_label}_{sharpe_str}"
+            base_id = f"bt_{ts}_{safe_label}_{sharpe_str}"
+        else:
+            base_id = f"bt_{ts}_{funds_str}_{sharpe_str}"
 
-        return f"bt_{ts}_{funds_str}_{sharpe_str}"
+        candidate_id = base_id
+        target_path = os.path.join(self.base_dir, f"{candidate_id}.json")
+        counter = 1
+        while os.path.exists(target_path):
+            candidate_id = f"{base_id}_{counter}"
+            target_path = os.path.join(self.base_dir, f"{candidate_id}.json")
+            counter += 1
+
+        return candidate_id
 
     def save(self, result: BacktestResult, label: str | None = None) -> str:
         """
@@ -123,6 +137,17 @@ class BacktestResultStore:
 
         result_id = self._generate_id(result, label)
         filepath = os.path.join(self.base_dir, f"{result_id}.json")
+
+        # Extract funds for index metadata
+        funds_str = "mixed"
+        if result.trade_log:
+            codes = sorted(set(t.asset_code for t in result.trade_log))[:3]
+            if codes:
+                funds_str = "-".join(codes)
+        elif result.config and getattr(result.config, "benchmark_tickers", None):
+            benchmarks = result.config.benchmark_tickers
+            if isinstance(benchmarks, list) and benchmarks:
+                funds_str = "-".join(sorted(benchmarks)[:3])
 
         # Serialize using Pydantic's model_dump and sanitize floats
         data = _sanitize_floats(result.model_dump(mode="json"))
@@ -140,6 +165,7 @@ class BacktestResultStore:
             "id": result_id,
             "saved_at": datetime.now().isoformat(),
             "label": label,
+            "funds": funds_str,
             "start_date": str(result.config.start_date),
             "end_date": str(result.config.end_date),
             "initial_capital": safe_float(result.config.initial_capital),
@@ -156,7 +182,19 @@ class BacktestResultStore:
 
         with FileLock(self._lock_path):
             self._index = self._load_index()
-            self._index.append(meta)
+            cleaned_id = self._clean_id(result_id)
+            existing_idx = next(
+                (
+                    i
+                    for i, r in enumerate(self._index)
+                    if self._clean_id(r.get("id", "")) == cleaned_id
+                ),
+                None,
+            )
+            if existing_idx is not None:
+                self._index[existing_idx] = meta
+            else:
+                self._index.append(meta)
             self._save_index()
 
         logger.info(f"Saved backtest result: {result_id} ({meta['file_size_kb']}KB)")
@@ -174,33 +212,41 @@ class BacktestResultStore:
     def list_results(self, limit: int = 20) -> list[dict[typing.Any, typing.Any]]:
         """
         List saved results with summary metadata, newest first.
-        Self-healing: prunes orphaned entries whose JSON files no longer exist.
+        Self-healing: prunes orphaned entries whose JSON files no longer exist and deduplicates by ID.
         """
         with FileLock(self._lock_path):
             self._index = self._load_index()
             valid_index = []
+            seen_ids: set[str] = set()
             has_orphans = False
+            has_duplicates = False
 
-            for r in self._index:
+            sorted_entries = sorted(
+                self._index, key=lambda x: x.get("saved_at", ""), reverse=True
+            )
+
+            for r in sorted_entries:
                 rid = r.get("id")
                 if not rid:
                     has_orphans = True
                     continue
-                filepath = self._resolve_safe_path(rid)
+                clean_rid = self._clean_id(rid)
+                if clean_rid in seen_ids:
+                    has_duplicates = True
+                    continue
+                filepath = self._resolve_safe_path(clean_rid)
                 if filepath and os.path.exists(filepath):
                     valid_index.append(r)
+                    seen_ids.add(clean_rid)
                 else:
                     has_orphans = True
 
-            if has_orphans:
+            if has_orphans or has_duplicates:
                 self._index = valid_index
                 self._save_index()
 
-        sorted_results = sorted(
-            self._index, key=lambda x: x.get("saved_at", ""), reverse=True
-        )
         return typing.cast(
-            list[dict[typing.Any, typing.Any]], _sanitize_floats(sorted_results[:limit])
+            list[dict[typing.Any, typing.Any]], _sanitize_floats(valid_index[:limit])
         )
 
     def _resolve_safe_path(self, result_id: str) -> str | None:
@@ -220,7 +266,6 @@ class BacktestResultStore:
             return str(resolved)
         except (ValueError, OSError):
             return None
-
 
     def load(self, result_id: str) -> BacktestResult | None:
         """
@@ -371,7 +416,9 @@ class BacktestResultStore:
                 sanitized = _sanitize_floats(data)
                 temp_path = filepath + f".tmp.{uuid.uuid4().hex}"
                 with open(temp_path, "w", encoding="utf-8") as f:
-                    json.dump(sanitized, f, cls=_DecimalEncoder, indent=2, ensure_ascii=False)
+                    json.dump(
+                        sanitized, f, cls=_DecimalEncoder, indent=2, ensure_ascii=False
+                    )
                 os.replace(temp_path, filepath)
                 file_updated = True
             except Exception as e:
@@ -470,9 +517,19 @@ class OptimizerResultStore:
 
         if label:
             safe_label = "".join(c for c in label if c.isalnum() or c in "-_")[:20]
-            return f"opt_{ts}_{safe_label}_{safe_method}_{safe_obj}_{score_str}"
+            base_id = f"opt_{ts}_{safe_label}_{safe_method}_{safe_obj}_{score_str}"
+        else:
+            base_id = f"opt_{ts}_{safe_method}_{safe_obj}_{score_str}"
 
-        return f"opt_{ts}_{safe_method}_{safe_obj}_{score_str}"
+        candidate_id = base_id
+        target_path = os.path.join(self.base_dir, f"{candidate_id}.json")
+        counter = 1
+        while os.path.exists(target_path):
+            candidate_id = f"{base_id}_{counter}"
+            target_path = os.path.join(self.base_dir, f"{candidate_id}.json")
+            counter += 1
+
+        return candidate_id
 
     def save(
         self,
@@ -511,11 +568,14 @@ class OptimizerResultStore:
             except (ValueError, TypeError):
                 return None
 
-        best_score = safe_float(
-            getattr(result, "best_score", None)
-            if not isinstance(result, dict)
-            else result.get("best_score")
-        ) or 0.0
+        best_score = (
+            safe_float(
+                getattr(result, "best_score", None)
+                if not isinstance(result, dict)
+                else result.get("best_score")
+            )
+            or 0.0
+        )
 
         p_val = safe_float(
             getattr(result, "p_value", None)
@@ -544,11 +604,14 @@ class OptimizerResultStore:
             if not isinstance(result, dict)
             else result.get("total_combinations_tested", 0)
         )
-        exec_time = safe_float(
-            getattr(result, "execution_time_seconds", 0.0)
-            if not isinstance(result, dict)
-            else result.get("execution_time_seconds", 0.0)
-        ) or 0.0
+        exec_time = (
+            safe_float(
+                getattr(result, "execution_time_seconds", 0.0)
+                if not isinstance(result, dict)
+                else result.get("execution_time_seconds", 0.0)
+            )
+            or 0.0
+        )
 
         best_params = (
             getattr(result, "best_params", {})
@@ -566,6 +629,27 @@ class OptimizerResultStore:
             else result.get("is_statistically_significant")
         )
 
+        deflated_sr = safe_float(
+            getattr(result, "deflated_sharpe_ratio", None)
+            if not isinstance(result, dict)
+            else result.get("deflated_sharpe_ratio")
+        )
+        dsr_pval = safe_float(
+            getattr(result, "dsr_p_value", None)
+            if not isinstance(result, dict)
+            else result.get("dsr_p_value")
+        )
+        plateau_b = safe_float(
+            getattr(result, "plateau_breadth", None)
+            if not isinstance(result, dict)
+            else result.get("plateau_breadth")
+        )
+        c_risk = safe_float(
+            getattr(result, "cliff_risk", None)
+            if not isinstance(result, dict)
+            else result.get("cliff_risk")
+        )
+
         funds_list = req_params.get("funds_to_trade", []) if req_params else []
 
         meta = {
@@ -581,6 +665,10 @@ class OptimizerResultStore:
             "p_value": p_val,
             "is_statistically_significant": is_significant,
             "stability_score": stability,
+            "deflated_sharpe_ratio": deflated_sr,
+            "dsr_p_value": dsr_pval,
+            "plateau_breadth": plateau_b,
+            "cliff_risk": c_risk,
             "top_candidates_count": len(top_candidates),
             "funds": funds_list,
             "file_size_kb": round(os.path.getsize(filepath) / 1024, 1),
@@ -588,11 +676,35 @@ class OptimizerResultStore:
 
         with FileLock(self._lock_path):
             self._index = self._load_index()
-            self._index.append(meta)
+            cleaned_id = self._clean_id(result_id)
+            existing_idx = next(
+                (
+                    i
+                    for i, r in enumerate(self._index)
+                    if self._clean_id(r.get("id", "")) == cleaned_id
+                ),
+                None,
+            )
+            if existing_idx is not None:
+                self._index[existing_idx] = meta
+            else:
+                self._index.append(meta)
+
+            # Deduplicate by id preserving newest
+            seen: set[str] = set()
+            deduped = []
+            sorted_entries = sorted(
+                self._index, key=lambda x: x.get("saved_at", ""), reverse=True
+            )
+            for r in sorted_entries:
+                cid = self._clean_id(r.get("id", ""))
+                if cid and cid not in seen:
+                    seen.add(cid)
+                    deduped.append(r)
+
+            self._index = deduped
             if len(self._index) > max_history:
-                self._index = sorted(
-                    self._index, key=lambda x: x.get("saved_at", ""), reverse=True
-                )[:max_history]
+                self._index = self._index[:max_history]
             self._save_index()
 
         logger.info(f"Saved optimizer result: {result_id} ({meta['file_size_kb']}KB)")
@@ -610,33 +722,41 @@ class OptimizerResultStore:
     def list_results(self, limit: int = 20) -> list[dict[typing.Any, typing.Any]]:
         """
         List saved optimizer studies with summary metadata, newest first.
-        Self-healing: prunes orphaned entries whose JSON files no longer exist.
+        Self-healing: prunes orphaned entries whose JSON files no longer exist and deduplicates by ID.
         """
         with FileLock(self._lock_path):
             self._index = self._load_index()
             valid_index = []
+            seen_ids: set[str] = set()
             has_orphans = False
+            has_duplicates = False
 
-            for r in self._index:
+            sorted_entries = sorted(
+                self._index, key=lambda x: x.get("saved_at", ""), reverse=True
+            )
+
+            for r in sorted_entries:
                 rid = r.get("id")
                 if not rid:
                     has_orphans = True
                     continue
-                filepath = self._resolve_safe_path(rid)
+                clean_rid = self._clean_id(rid)
+                if clean_rid in seen_ids:
+                    has_duplicates = True
+                    continue
+                filepath = self._resolve_safe_path(clean_rid)
                 if filepath and os.path.exists(filepath):
                     valid_index.append(r)
+                    seen_ids.add(clean_rid)
                 else:
                     has_orphans = True
 
-            if has_orphans:
+            if has_orphans or has_duplicates:
                 self._index = valid_index
                 self._save_index()
 
-        sorted_results = sorted(
-            self._index, key=lambda x: x.get("saved_at", ""), reverse=True
-        )
         return typing.cast(
-            list[dict[typing.Any, typing.Any]], _sanitize_floats(sorted_results[:limit])
+            list[dict[typing.Any, typing.Any]], _sanitize_floats(valid_index[:limit])
         )
 
     def _resolve_safe_path(self, result_id: str) -> str | None:
@@ -727,11 +847,15 @@ class OptimizerResultStore:
                 sanitized = _sanitize_floats(data)
                 temp_path = filepath + f".tmp.{uuid.uuid4().hex}"
                 with open(temp_path, "w", encoding="utf-8") as f:
-                    json.dump(sanitized, f, cls=_DecimalEncoder, indent=2, ensure_ascii=False)
+                    json.dump(
+                        sanitized, f, cls=_DecimalEncoder, indent=2, ensure_ascii=False
+                    )
                 os.replace(temp_path, filepath)
                 file_updated = True
             except Exception as e:
-                logger.error(f"Failed to update label in optimizer file {filepath}: {e}")
+                logger.error(
+                    f"Failed to update label in optimizer file {filepath}: {e}"
+                )
 
         index_updated = False
         with FileLock(self._lock_path):
@@ -744,5 +868,3 @@ class OptimizerResultStore:
                 self._save_index()
 
         return file_updated or index_updated
-
-

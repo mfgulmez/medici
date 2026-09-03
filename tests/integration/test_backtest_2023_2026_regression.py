@@ -55,7 +55,9 @@ def test_backtest_split_and_settlement_regression():
         start_date=start_date,
         end_date=end_date,
         initial_capital=Decimal("100000.0"),
-        initial_holdings={"TI3": Decimal("10.0")},  # Holding 10 shares @ ~1070 TL = 10,700 TL
+        initial_holdings={
+            "TI3": Decimal("10.0")
+        },  # Holding 10 shares @ ~1070 TL = 10,700 TL
         accrue_cash_yield=False,
     )
 
@@ -82,7 +84,9 @@ def test_backtest_split_and_settlement_regression():
     # 2. Verify NO holding in any daily snapshot is negative (Zero Oversold Guarantee)
     for snap in result.daily_snapshots:
         for asset, qty in snap.holdings.items():
-            assert qty >= Decimal("0"), f"Holding {asset} went negative ({qty}) on {snap.date}"
+            assert qty >= Decimal("0"), (
+                f"Holding {asset} went negative ({qty}) on {snap.date}"
+            )
 
     # 3. Verify settlement dates are bounded within T+5 business days
     for trade in result.trade_log:

@@ -288,7 +288,6 @@ class MockStorage(StoragePort):
         return self.anomalies[:limit]
 
 
-
 class MockMarketService(MarketDataService, MarketDataPort):
     """
     A time-machine market service that returns data as of a simulated date.
@@ -615,7 +614,10 @@ class MockOEMS:
                 existing_h = self.tracker.get_holding(asset_code)
                 if existing_h:
                     rem_raw = existing_h.quantity - quantity
-                    if rem_raw > Decimal("0") and (rem_raw < Decimal("1.0") or (rem_raw * base_price) < Decimal("100.0")):
+                    if rem_raw > Decimal("0") and (
+                        rem_raw < Decimal("1.0")
+                        or (rem_raw * base_price) < Decimal("100.0")
+                    ):
                         quantity = existing_h.quantity
                     else:
                         quantity = Decimal(int(quantity))
@@ -783,7 +785,10 @@ class MockOEMS:
                 if rem_qty > Decimal("0"):
                     rem_val = rem_qty * base_price
                     # If remaining holding value < 100 TL or < 1 share for equities, sweep 100%
-                    if rem_val < Decimal("100.0") or (actual_asset_type == AssetType.EQUITY and rem_qty < Decimal("1.0")):
+                    if rem_val < Decimal("100.0") or (
+                        actual_asset_type == AssetType.EQUITY
+                        and rem_qty < Decimal("1.0")
+                    ):
                         sell_qty = existing.quantity
 
                 gross_val = exec_price * sell_qty

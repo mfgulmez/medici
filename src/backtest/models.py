@@ -114,7 +114,6 @@ class BacktestConfig(BaseModel):
     rotation_top_k: int = 5
     candidate_pool: list[str] = Field(default_factory=list)
 
-
     @field_validator(
         "risk_free_rate",
         "cash_yield_annual_rate",
@@ -264,7 +263,9 @@ class WalkForwardResult(BaseModel):
 class OptimizationResult(BaseModel):
     best_params: dict[str, Any]
     best_score: float
-    objective: str  # sharpe, sortino, calmar, return, pure_alpha, real_return, real_cagr
+    objective: (
+        str  # sharpe, sortino, calmar, return, pure_alpha, real_return, real_cagr
+    )
     method: str  # grid, walk_forward, random_search, hrp, bayesian
     total_combinations_tested: int
     execution_time_seconds: float
@@ -275,7 +276,10 @@ class OptimizationResult(BaseModel):
     is_statistically_significant: bool | None = None
     top_candidates: list[dict[str, Any]] = Field(default_factory=list)
     optimal_weights: dict[str, float] | None = None
-
+    deflated_sharpe_ratio: float | None = None
+    dsr_p_value: float | None = None
+    plateau_breadth: float | None = None
+    cliff_risk: float | None = None
 
 
 class StabilityReport(BaseModel):
@@ -342,7 +346,6 @@ class BacktestRequest(BaseModel):
     rotation_top_k: int = 5
     candidate_pool: list[str] = Field(default_factory=list)
 
-
     @model_validator(mode="after")
     def check_dates(self) -> typing.Any:
         from datetime import datetime
@@ -387,6 +390,7 @@ class BacktestRequest(BaseModel):
         try:
             val = float(v)
             import numpy as np
+
             if np.isnan(val):
                 return None
             return val / 100.0 if val > 1.0 else val
@@ -401,6 +405,7 @@ class BacktestRequest(BaseModel):
         try:
             val = float(v)
             import numpy as np
+
             if np.isnan(val):
                 return get_default_inflation_rate()
             return val / 100.0 if val > 1.0 else val
@@ -415,6 +420,7 @@ class BacktestRequest(BaseModel):
         try:
             val = float(v)
             import numpy as np
+
             if np.isnan(val):
                 return None
             return val / 100.0 if val > 1.0 else val
@@ -427,7 +433,9 @@ class OptimizationRequest(BaseModel):
     start_date: Any
     end_date: Any
     initial_capital: float = 100000.0
-    optimization_type: str = "portfolio_weights"  # "portfolio_weights" | "strategy_params" | "joint"
+    optimization_type: str = (
+        "portfolio_weights"  # "portfolio_weights" | "strategy_params" | "joint"
+    )
     method: str = "hrp"  # "hrp" | "random_search" | "grid"
     objective: str = "sharpe"
     max_evals: int = 30
@@ -461,7 +469,6 @@ class OptimizeRequest(BaseModel):
     risk_free_rate: float | None = None
     label: str | None = None
 
-
     @model_validator(mode="after")
     def check_dates(self) -> typing.Any:
         from datetime import datetime
@@ -483,6 +490,7 @@ class OptimizeRequest(BaseModel):
         try:
             val = float(v)
             import numpy as np
+
             if np.isnan(val):
                 return None
             return val / 100.0 if val > 1.0 else val
@@ -497,6 +505,7 @@ class OptimizeRequest(BaseModel):
         try:
             val = float(v)
             import numpy as np
+
             if np.isnan(val):
                 return get_default_inflation_rate()
             return val / 100.0 if val > 1.0 else val
@@ -511,9 +520,9 @@ class OptimizeRequest(BaseModel):
         try:
             val = float(v)
             import numpy as np
+
             if np.isnan(val):
                 return None
             return val / 100.0 if val > 1.0 else val
         except (ValueError, TypeError):
             return None
-

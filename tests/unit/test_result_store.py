@@ -9,8 +9,13 @@ from decimal import Decimal
 
 import pytest
 
-from src.backtest.models import BacktestConfig, BacktestResult, DailySnapshot
-from src.backtest.result_store import BacktestResultStore
+from src.backtest.models import (
+    BacktestConfig,
+    BacktestResult,
+    DailySnapshot,
+    OptimizationResult,
+)
+from src.backtest.result_store import BacktestResultStore, OptimizerResultStore
 
 
 def _make_result(
@@ -221,4 +226,154 @@ class TestBacktestResultStore:
         assert len(index_data) == 1
         assert index_data[0]["id"] == id1
 
+    def test_save_persists_funds_in_index(self, store):
+        """save() should extract and persist funds field in index metadata."""
+        r = _make_result()
+        r.config.benchmark_tickers = ["IPB", "TIE"]
+        rid = store.save(r)
 
+        results = store.list_results()
+        assert len(results) == 1
+        assert results[0]["id"] == rid
+        assert results[0]["funds"] == "IPB-TIE"
+
+    def test_same_second_saves_generate_unique_ids(self, store, monkeypatch):
+        """Two saves occurring with identical metadata should generate distinct unique IDs."""
+        from datetime import datetime
+
+        frozen_time = datetime(2026, 9, 1, 12, 0, 0)
+
+        class MockDatetime:
+            @classmethod
+            def now(cls):
+                return frozen_time
+
+            @classmethod
+            def fromisoformat(cls, val):
+                return datetime.fromisoformat(val)
+
+        monkeypatch.setattr("src.backtest.result_store.datetime", MockDatetime)
+
+        r1 = _make_result(sharpe=1.5)
+        r2 = _make_result(sharpe=1.5)
+
+        id1 = store.save(r1, label="run")
+        id2 = store.save(r2, label="run")
+
+        assert id1 != id2
+        assert id1.startswith("bt_20260901_120000_run_sr1.50")
+        assert id2.startswith("bt_20260901_120000_run_sr1.50_")
+
+        results = store.list_results()
+        assert len(results) == 2
+        ids = {r["id"] for r in results}
+        assert id1 in ids
+        assert id2 in ids
+
+    def test_list_results_self_healing_deduplicates_index(self, store):
+        """If _index.json has corrupted duplicate entries for the same ID, list_results should deduplicate it."""
+        r = _make_result(sharpe=1.8)
+        rid = store.save(r, label="unique_run")
+
+        # Manually inject duplicate entry into _index.json
+        index_data = store._load_index()
+        assert len(index_data) == 1
+        # Duplicate the item with an older saved_at
+        duplicate_entry = dict(index_data[0])
+        duplicate_entry["saved_at"] = "2026-01-01T00:00:00"
+        index_data.append(duplicate_entry)
+
+        # Write corrupted index with duplicates
+        store._index = index_data
+        store._save_index()
+        assert len(store._load_index()) == 2
+
+        # list_results should self-heal and return only 1 result
+        results = store.list_results()
+        assert len(results) == 1
+        assert results[0]["id"] == rid
+
+        # Disk index should now also be cleaned
+        cleaned_index = store._load_index()
+        assert len(cleaned_index) == 1
+        assert cleaned_index[0]["id"] == rid
+
+
+class TestOptimizerResultStore:
+    @pytest.fixture
+    def opt_store(self, tmp_path):
+        return OptimizerResultStore(base_dir=str(tmp_path / "opt_results"))
+
+    def test_same_second_optimizer_saves_generate_unique_ids(
+        self, opt_store, monkeypatch
+    ):
+        """Two optimizer saves occurring with identical metadata should generate distinct unique IDs."""
+        from datetime import datetime
+
+        frozen_time = datetime(2026, 9, 1, 12, 0, 0)
+
+        class MockDatetime:
+            @classmethod
+            def now(cls):
+                return frozen_time
+
+            @classmethod
+            def fromisoformat(cls, val):
+                return datetime.fromisoformat(val)
+
+        monkeypatch.setattr("src.backtest.result_store.datetime", MockDatetime)
+
+        res1 = OptimizationResult(
+            best_params={"rsi_oversold": 25},
+            best_score=2.0,
+            objective="sharpe",
+            method="grid",
+            total_combinations_tested=10,
+            execution_time_seconds=1.0,
+        )
+        res2 = OptimizationResult(
+            best_params={"rsi_oversold": 30},
+            best_score=2.0,
+            objective="sharpe",
+            method="grid",
+            total_combinations_tested=10,
+            execution_time_seconds=1.0,
+        )
+
+        id1 = opt_store.save(res1, label="study")
+        id2 = opt_store.save(res2, label="study")
+
+        assert id1 != id2
+        assert id1.startswith("opt_20260901_120000_study_grid_sharpe_s2.00")
+        assert id2.startswith("opt_20260901_120000_study_grid_sharpe_s2.00_")
+
+        results = opt_store.list_results()
+        assert len(results) == 2
+
+    def test_optimizer_list_results_self_healing_deduplicates(self, opt_store):
+        """Corrupted optimizer index with duplicates should be self-healed on list_results."""
+        res = OptimizationResult(
+            best_params={"rsi_oversold": 25},
+            best_score=2.0,
+            objective="sharpe",
+            method="grid",
+            total_combinations_tested=10,
+            execution_time_seconds=1.0,
+        )
+        study_id = opt_store.save(res, label="opt_run")
+
+        index_data = opt_store._load_index()
+        assert len(index_data) == 1
+        duplicate = dict(index_data[0])
+        duplicate["saved_at"] = "2026-01-01T00:00:00"
+        index_data.append(duplicate)
+
+        opt_store._index = index_data
+        opt_store._save_index()
+        assert len(opt_store._load_index()) == 2
+
+        results = opt_store.list_results()
+        assert len(results) == 1
+        assert results[0]["id"] == study_id
+
+        assert len(opt_store._load_index()) == 1

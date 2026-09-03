@@ -55,7 +55,7 @@ async def test_export_trades_csv_route():
                 "stopaj": 0.0,
                 "net_proceeds": 14542.725,
                 "pnl": 550.00,
-            }
+            },
         ]
     )
 
@@ -65,21 +65,30 @@ async def test_export_trades_csv_route():
     async for chunk in response.body_iterator:
         chunks.append(chunk)
     content = b"".join(chunks).decode("utf-8")
-    lines = content.strip().split("\r\n") if "\r\n" in content else content.strip().split("\n")
-    
+    lines = (
+        content.strip().split("\r\n")
+        if "\r\n" in content
+        else content.strip().split("\n")
+    )
+
     assert len(lines) == 3  # Header + 2 rows
     header = lines[0]
     row1 = lines[1]
     row2 = lines[2]
 
-    assert "Trade Date,Settlement Date,Asset Code,Action,Quantity,Price,Commission,Stopaj,Net Proceeds,P&L" in header
+    assert (
+        "Trade Date,Settlement Date,Asset Code,Action,Quantity,Price,Commission,Stopaj,Net Proceeds,P&L"
+        in header
+    )
     # Row 1 (BUY) check
-    assert "'-11552" not in row1, "Negative number should not contain leading single quote"
+    assert "'-11552" not in row1, (
+        "Negative number should not contain leading single quote"
+    )
     assert "0E-18" not in row1, "Scientific notation 0E-18 should be formatted as 0.00"
     assert "-11552.62" in row1 or "-11552.63" in row1
     assert "GLD,BUY" in row1
     assert row1.endswith("0.00") or row1.endswith(",")
-    
+
     # Row 2 (SELL) check
     assert "THYAO,SELL,100" in row2
     assert "550.00" in row2

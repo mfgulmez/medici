@@ -74,7 +74,9 @@ def test_sensitivity_create_engine_with_params():
     engine = BacktestEngine(cfg, mock_loader, mock_signal, mock_alloc, app_cfg)
     analyzer = SensitivityAnalyzer(engine)
 
-    fresh_engine = analyzer._create_engine_with_params({"rsi_oversold": 18, "dip_buy_atr_multiplier": 3.5})
+    fresh_engine = analyzer._create_engine_with_params(
+        {"rsi_oversold": 18, "dip_buy_atr_multiplier": 3.5}
+    )
 
     assert fresh_engine is not engine
     assert fresh_engine.signal_engine is not engine.signal_engine

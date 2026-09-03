@@ -7,7 +7,6 @@ from src.backtest.universe_screener import UniverseScreener
 
 
 class MockDataLoaderForScreener:
-
     def __init__(self):
         self.series: dict[str, dict[date, Decimal]] = {}
 

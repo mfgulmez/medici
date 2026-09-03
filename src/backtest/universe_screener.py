@@ -6,7 +6,6 @@ import numpy as np
 
 
 class UniverseScreener:
-
     """
     Ranks and filters a candidate pool of assets at periodic rebalance dates.
     Guards strictly against look-ahead bias by only evaluating data up to as_of_date.

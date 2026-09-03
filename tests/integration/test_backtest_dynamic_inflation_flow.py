@@ -24,7 +24,9 @@ def test_backtest_engine_dynamic_inflation_deflation():
     mock_loader.get_benchmark_returns.return_value = []
 
     # Dynamic CPI: 1000 at start (Jan 2024), 1250 at end (June 2024) -> +25% inflation over 6 months
-    mock_loader.get_cpi_index.side_effect = lambda d: 1000.0 if d == date(2024, 1, 1) else 1250.0
+    mock_loader.get_cpi_index.side_effect = lambda d: (
+        1000.0 if d == date(2024, 1, 1) else 1250.0
+    )
 
     mock_signal = MagicMock()
     mock_signal.evaluate_all.return_value = []

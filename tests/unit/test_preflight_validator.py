@@ -21,7 +21,7 @@ def test_preflight_validator_missing_asset(tmp_path):
         for i in range(15):
             conn.execute(
                 "INSERT INTO historical_prices (asset_code, date, price, volume) VALUES (?, ?, ?, ?)",
-                ("AKBNK", f"2023-01-{i+1:02d}", "15.5", 1000000),
+                ("AKBNK", f"2023-01-{i + 1:02d}", "15.5", 1000000),
             )
 
     report = PreFlightValidator.validate_cache(
@@ -55,7 +55,7 @@ def test_preflight_validator_all_valid(tmp_path):
         for i in range(15):
             conn.execute(
                 "INSERT INTO historical_prices (asset_code, date, price, volume) VALUES (?, ?, ?, ?)",
-                ("GARAN", f"2023-01-{i+1:02d}", "25.0", 500000),
+                ("GARAN", f"2023-01-{i + 1:02d}", "25.0", 500000),
             )
 
     report = PreFlightValidator.validate_cache(

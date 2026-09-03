@@ -6,7 +6,6 @@ from src.backtest.models import BacktestConfig
 
 
 @pytest.mark.unit
-
 def test_backtest_config_universe_rotation_fields():
     cfg = BacktestConfig(
         start_date=date(2025, 1, 1),

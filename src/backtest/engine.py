@@ -25,7 +25,14 @@ from src.backtest.simulator import (
 from src.core.calendar import is_business_day
 from src.core.config import AppConfig
 from src.core.events import EventType, FillEvent, MarketEvent, OrderEvent, SignalEvent
-from src.core.models import AssetType, Holding, MarketRegime, TradeAction
+from src.core.models import (
+    AssetType,
+    CircuitBreakerConfig,
+    CircuitBreakerStatus,
+    Holding,
+    MarketRegime,
+    TradeAction,
+)
 from src.core.taxonomy import TaxonomyRegistry
 from src.portfolio.allocator import PortfolioAllocator
 from src.portfolio.risk_manager import RiskManager
@@ -123,8 +130,69 @@ class BacktestEngine:
         self.peak_prices: dict[str, Decimal] = {}
         self._total_cash_interest_earned: Decimal = Decimal("0")
 
+        # Portfolio-level circuit breaker governance
+        self.circuit_breaker_config: CircuitBreakerConfig = (
+            getattr(self.config, "circuit_breaker_config", None)
+            or CircuitBreakerConfig()
+        )
+        self.peak_portfolio_equity: Decimal = self.config.initial_capital
+        self.circuit_breaker_status: CircuitBreakerStatus = CircuitBreakerStatus.NORMAL
+        self.circuit_breaker_lockout_until: date | None = None
+
+    def _check_portfolio_circuit_breaker(
+        self, current_date: date, total_value: Decimal
+    ) -> bool:
+        """Checks trailing drawdown against max circuit breaker threshold and activates lockout."""
+        if (
+            not getattr(self, "circuit_breaker_config", None)
+            or not self.circuit_breaker_config.enabled
+        ):
+            return False
+
+        if total_value > self.peak_portfolio_equity:
+            self.peak_portfolio_equity = total_value
+
+        if self.peak_portfolio_equity <= Decimal("0"):
+            return False
+
+        dd = float(
+            (self.peak_portfolio_equity - total_value) / self.peak_portfolio_equity
+        )
+        max_dd_thresh = (
+            float(self.circuit_breaker_config.max_trailing_drawdown_pct) / 100.0
+        )
+
+        if dd >= max_dd_thresh:
+            self.circuit_breaker_status = CircuitBreakerStatus.CIRCUIT_BREAKER_ACTIVE
+            lockout_days = getattr(self.circuit_breaker_config, "lockout_days", 10)
+            self.circuit_breaker_lockout_until = current_date + timedelta(
+                days=lockout_days
+            )
+            logger.warning(
+                f"[CIRCUIT_BREAKER] Trailing drawdown {dd * 100:.2f}% triggered on {current_date}. "
+                f"Locking new BUY signals until {self.circuit_breaker_lockout_until}."
+            )
+            return True
+        return False
+
+    def _is_circuit_breaker_locked_out(self, current_date: date) -> bool:
+        """Returns True if portfolio is currently in circuit breaker lockout period."""
+        if (
+            not getattr(self, "circuit_breaker_config", None)
+            or not self.circuit_breaker_config.enabled
+        ):
+            return False
+        if self.circuit_breaker_lockout_until is not None:
+            if current_date <= self.circuit_breaker_lockout_until:
+                return True
+            else:
+                self.circuit_breaker_status = CircuitBreakerStatus.NORMAL
+                self.circuit_breaker_lockout_until = None
+        return False
+
     def run(self, funds_to_trade: list[str]) -> BacktestResult:
         """Run the full backtest simulation."""
+
         logger.info(
             f"Starting Backtest from {self.config.start_date} to {self.config.end_date}"
         )
@@ -249,8 +317,11 @@ class BacktestEngine:
 
             # Process corporate actions (fund/stock share splits) on effective date (ADR 0008 / Ticket 01)
             from src.backtest.data_loader import KNOWN_FUND_SPLITS
+
             for h in list(self.tracker.get_holdings()):
-                code = h.asset_code.split(":")[1] if ":" in h.asset_code else h.asset_code
+                code = (
+                    h.asset_code.split(":")[1] if ":" in h.asset_code else h.asset_code
+                )
                 if code in KNOWN_FUND_SPLITS:
                     for split_date, factor in KNOWN_FUND_SPLITS[code]:
                         if current_date == split_date:
@@ -274,7 +345,9 @@ class BacktestEngine:
                     rate_to_use = dyn_rf
                 else:
                     rate_to_use = getattr(
-                        self.config, "cash_yield_annual_rate", self.config.risk_free_rate
+                        self.config,
+                        "cash_yield_annual_rate",
+                        self.config.risk_free_rate,
                     )
                 if rate_to_use > 1.0:
                     rate_to_use = rate_to_use / 100.0
@@ -359,9 +432,7 @@ class BacktestEngine:
                     )
                     contexts.append(ctx)
 
-            new_signals = self.signal_engine.evaluate(
-                contexts, as_of_date=current_date
-            )
+            new_signals = self.signal_engine.evaluate(contexts, as_of_date=current_date)
             if new_signals:
                 summary = self.valuator.get_portfolio_summary()
                 try:
@@ -386,8 +457,13 @@ class BacktestEngine:
                                 else None,
                             )
                             # Rebalance deadband: skip small orders under min threshold
-                            min_trade_val = max(Decimal("100.0"), summary.total_value * Decimal("0.001"))
-                            if effective_amount < min_trade_val and order.action == TradeAction.BUY:
+                            min_trade_val = max(
+                                Decimal("100.0"), summary.total_value * Decimal("0.001")
+                            )
+                            if (
+                                effective_amount < min_trade_val
+                                and order.action == TradeAction.BUY
+                            ):
                                 continue
 
                             # Lot Discretization & Atomic Divisibility Rule
@@ -395,18 +471,30 @@ class BacktestEngine:
                                 qty_dec = Decimal(int(effective_amount / p))
                                 if qty_dec < Decimal("1.0"):
                                     curr_h = next(
-                                        (h for h in self.tracker.get_holdings() if h.asset_code == order.asset_code),
+                                        (
+                                            h
+                                            for h in self.tracker.get_holdings()
+                                            if h.asset_code == order.asset_code
+                                        ),
                                         None,
                                     )
-                                    if order.action == TradeAction.SELL and curr_h and curr_h.quantity == Decimal("1.0"):
+                                    if (
+                                        order.action == TradeAction.SELL
+                                        and curr_h
+                                        and curr_h.quantity == Decimal("1.0")
+                                    ):
                                         qty_dec = Decimal("1.0")
                                     else:
                                         continue
                                 qty = float(qty_dec)
                             elif a_type in (AssetType.TEFAS_FUND, AssetType.BES_FUND):
-                                qty = float((effective_amount / p).quantize(Decimal("0.000001")))
+                                qty = float(
+                                    (effective_amount / p).quantize(Decimal("0.000001"))
+                                )
                             else:
-                                qty = float((effective_amount / p).quantize(Decimal("0.0001")))
+                                qty = float(
+                                    (effective_amount / p).quantize(Decimal("0.0001"))
+                                )
 
                             o_type = getattr(order, "order_type", "MARKET")
                             o_type_str = (
@@ -532,12 +620,18 @@ class BacktestEngine:
         # Calculate Real Returns (Inflation Adjusted)
         cpi_start = (
             self.data_loader.get_cpi_index(self.config.start_date)
-            if (getattr(self.config, "use_dynamic_inflation", True) and hasattr(self.data_loader, "get_cpi_index"))
+            if (
+                getattr(self.config, "use_dynamic_inflation", True)
+                and hasattr(self.data_loader, "get_cpi_index")
+            )
             else None
         )
         cpi_end = (
             self.data_loader.get_cpi_index(self.config.end_date)
-            if (getattr(self.config, "use_dynamic_inflation", True) and hasattr(self.data_loader, "get_cpi_index"))
+            if (
+                getattr(self.config, "use_dynamic_inflation", True)
+                and hasattr(self.data_loader, "get_cpi_index")
+            )
             else None
         )
 
@@ -768,7 +862,9 @@ class BacktestEngine:
             dataset_hash = None
 
         # Performance Attribution (Ticket 04 / ADR 0010)
-        total_cash_interest = float(getattr(self, "_total_cash_interest_earned", Decimal("0")))
+        total_cash_interest = float(
+            getattr(self, "_total_cash_interest_earned", Decimal("0"))
+        )
         trade_records = getattr(self.oems, "trade_records", [])
         attr = PerformanceMetrics.performance_attribution(
             initial_capital=float(self.config.initial_capital),
@@ -816,9 +912,13 @@ class BacktestEngine:
             # Performance Attribution Decomposition (Ticket 04 / ADR 0010)
             pure_trading_return_pct=attr["pure_trading_return_pct"],
             cash_yield_return_pct=attr["cash_yield_return_pct"],
-            pure_trading_sharpe=float(sharpe) if not self.config.accrue_cash_yield else None,
+            pure_trading_sharpe=float(sharpe)
+            if not self.config.accrue_cash_yield
+            else None,
             total_stopaj_paid=Decimal(str(round(attr["total_stopaj_paid"], 2))),
-            total_commissions_paid=Decimal(str(round(attr["total_commissions_paid"], 2))),
+            total_commissions_paid=Decimal(
+                str(round(attr["total_commissions_paid"], 2))
+            ),
             tax_drag_pct=attr["tax_drag_pct"],
             # Faz 2 analytics
             rolling_sharpe=rolling_sharpe_list,

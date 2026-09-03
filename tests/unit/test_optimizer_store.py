@@ -51,7 +51,9 @@ def opt_store(tmp_path):
 
 class TestOptimizerResultStore:
     def test_save_and_load(self, opt_store):
-        result = _make_opt_result(best_score=2.45, method="bayesian", objective="sharpe")
+        result = _make_opt_result(
+            best_score=2.45, method="bayesian", objective="sharpe"
+        )
         study_id = opt_store.save(
             result,
             req_params={"funds_to_trade": ["MAC", "TCD"]},
@@ -126,6 +128,7 @@ class TestOptimizerResultStore:
         """Renaming an optimizer study should update label in file and index."""
         import json
         import os
+
         result = _make_opt_result()
         study_id = opt_store.save(result, label="old_opt_name")
 
@@ -143,6 +146,7 @@ class TestOptimizerResultStore:
     def test_delete_when_file_already_deleted(self, opt_store):
         """Deleting should succeed and clean index even if file was already removed from disk."""
         import os
+
         result = _make_opt_result()
         study_id = opt_store.save(result, label="to_delete")
 
@@ -156,6 +160,7 @@ class TestOptimizerResultStore:
     def test_list_results_self_healing_prunes_missing_files(self, opt_store):
         """list_results should automatically prune orphaned entries whose files were deleted."""
         import os
+
         r1 = _make_opt_result(best_score=1.5)
         r2 = _make_opt_result(best_score=2.5)
 
@@ -172,4 +177,3 @@ class TestOptimizerResultStore:
         index_data = opt_store._load_index()
         assert len(index_data) == 1
         assert index_data[0]["id"] == id1
-

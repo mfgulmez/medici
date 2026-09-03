@@ -201,6 +201,16 @@ def test_bayesian_optimization():
     assert len(res.top_candidates) == 5
     assert res.top_candidates[0]["total_trades"] == 10
 
+    # Verify all float parameters are discretized to at most 2 decimal places
+    for cand in res.all_results:
+        params = cand["params"]
+        for k in ["dip_buy_atr_multiplier", "profit_take_atr_multiplier"]:
+            if k in params:
+                val = params[k]
+                assert isinstance(val, float)
+                # Float representation rounded to 2 decimals should match round(val, 2)
+                assert val == round(val, 2)
+
 
 def test_optimize_request_rate_defaults_and_null_fallbacks():
     from src.backtest.models import BacktestRequest, OptimizeRequest
@@ -237,4 +247,3 @@ def test_optimize_request_rate_defaults_and_null_fallbacks():
         inflation_annual_rate=None,  # type: ignore
     )
     assert bt_req.inflation_annual_rate == 0.50
-

@@ -673,7 +673,8 @@ class PerformanceMetrics:
         total_realized_pnl = sum(
             float(getattr(t, "pnl", 0) or 0)
             for t in trades
-            if getattr(t, "action", "") == "SELL" or getattr(t, "action", "") == "TradeAction.SELL"
+            if getattr(t, "action", "") == "SELL"
+            or getattr(t, "action", "") == "TradeAction.SELL"
         )
         total_stopaj = sum(float(getattr(t, "stopaj", 0) or 0) for t in trades)
         total_commission = sum(float(getattr(t, "commission", 0) or 0) for t in trades)
@@ -684,7 +685,11 @@ class PerformanceMetrics:
         )
 
         pure_trading_return_pct = (
-            ((final_value - initial_capital - total_cash_interest) / initial_capital * 100.0)
+            (
+                (final_value - initial_capital - total_cash_interest)
+                / initial_capital
+                * 100.0
+            )
             if initial_capital > 0
             else 0.0
         )
@@ -701,3 +706,216 @@ class PerformanceMetrics:
             "total_commissions_paid": total_commission,
             "tax_drag_pct": tax_drag_pct,
         }
+
+    @staticmethod
+    def return_distribution_moments(
+        returns: npt.NDArray[Any] | list[float],
+    ) -> tuple[int, float, float, float, float]:
+        """
+        Calculates distribution moments for a daily returns array:
+        Returns: (n_observations T, mean, variance, skewness gamma_3, kurtosis gamma_4)
+        Kurtosis returned is standard Pearson kurtosis (normal distribution = 3.0).
+        """
+        from scipy import stats
+
+        arr = np.asarray(returns, dtype=float)
+        clean = arr[~np.isnan(arr)]
+        T = int(clean.size)
+        if T < 3:
+            mean = float(np.mean(clean)) if T > 0 else 0.0
+            return T, mean, 0.0, 0.0, 3.0
+
+        mean = float(np.mean(clean))
+        var = float(np.var(clean, ddof=1))
+        if var < 1e-12:
+            return T, mean, 0.0, 0.0, 3.0
+
+        skew = float(stats.skew(clean, bias=False))
+        kurt = float(stats.kurtosis(clean, fisher=False, bias=False))
+        return T, mean, var, skew, kurt
+
+    @staticmethod
+    def probabilistic_sharpe_ratio(
+        observed_sharpe: float,
+        benchmark_sharpe: float = 0.0,
+        n_observations: int = 252,
+        skewness: float = 0.0,
+        kurtosis: float = 3.0,
+    ) -> float:
+        """
+        Computes Bailey & López de Prado (2014) Probabilistic Sharpe Ratio (PSR).
+        Returns confidence probability in [0.0, 1.0].
+        """
+        from scipy import stats
+
+        if n_observations <= 1:
+            return 0.5
+
+        sr = float(observed_sharpe)
+        sr_star = float(benchmark_sharpe)
+        T = float(n_observations)
+        sk = float(skewness)
+        kt = float(kurtosis)
+
+        denom_sq = 1.0 - sk * sr + ((kt - 1.0) / 4.0) * (sr**2)
+        if denom_sq <= 1e-8 or np.isnan(denom_sq):
+            denom = 1e-4
+        else:
+            denom = np.sqrt(denom_sq)
+
+        z = (sr - sr_star) * np.sqrt(T - 1.0) / denom
+        psr = float(stats.norm.cdf(z))
+        return float(np.clip(psr, 0.0, 1.0))
+
+    @staticmethod
+    def deflated_sharpe_ratio(
+        observed_sharpe: float,
+        all_trial_sharpes: list[float] | npt.NDArray[Any],
+        n_observations: int = 252,
+        skewness: float = 0.0,
+        kurtosis: float = 3.0,
+    ) -> tuple[float, float, float]:
+        """
+        Computes Bailey & López de Prado (2014) Deflated Sharpe Ratio (DSR).
+
+        Returns:
+            tuple of (dsr, sr0_hurdle, p_value)
+            where dsr in [0.0, 1.0] and p_value = 1.0 - dsr.
+        """
+        from scipy import stats
+
+        trials = np.asarray(all_trial_sharpes, dtype=float)
+        clean_trials = trials[~np.isnan(trials)]
+        K = int(clean_trials.size)
+
+        if K <= 1:
+            sr0 = 0.0
+        else:
+            std_sr = float(np.std(clean_trials, ddof=1))
+            if std_sr < 1e-8 or np.isnan(std_sr):
+                sr0 = 0.0
+            else:
+                gamma = 0.57721566490153286060  # Euler-Mascheroni constant
+                e_val = np.e
+                q1 = stats.norm.ppf(1.0 - 1.0 / K)
+                q2 = stats.norm.ppf(1.0 - 1.0 / (K * e_val))
+                sr0 = float(std_sr * ((1.0 - gamma) * q1 + gamma * q2))
+
+        dsr = PerformanceMetrics.probabilistic_sharpe_ratio(
+            observed_sharpe=observed_sharpe,
+            benchmark_sharpe=sr0,
+            n_observations=n_observations,
+            skewness=skewness,
+            kurtosis=kurtosis,
+        )
+        p_val = float(np.clip(1.0 - dsr, 0.0, 1.0))
+        return dsr, sr0, p_val
+
+    @staticmethod
+    def plateau_breadth(
+        scores: list[float] | npt.NDArray[Any],
+        best_score: float,
+        threshold_ratio: float = 0.5,
+    ) -> float:
+        """
+        Measures proportion of parameter trials achieving >= threshold_ratio * best_score.
+        """
+        arr = np.asarray(scores, dtype=float)
+        valid = arr[~np.isnan(arr) & (arr > -900.0)]
+        if valid.size == 0:
+            return 0.0
+
+        if best_score > 0:
+            threshold = threshold_ratio * best_score
+            n_above = np.sum(valid >= threshold)
+        else:
+            n_above = np.sum(valid > 0.0)
+
+        return float(round(float(n_above / valid.size), 4))
+
+    @staticmethod
+    def cliff_risk(stability_score: float | None) -> float:
+        """
+        Inverts neighborhood parameter stability score to parameter cliff risk.
+        """
+        if stability_score is None or np.isnan(stability_score):
+            return 1.0
+        return float(round(max(0.0, min(1.0, 1.0 - float(stability_score))), 2))
+
+    @staticmethod
+    def evaluate_production_gate(
+        dsr_p_value: float | None,
+        wfe: float | None,
+        plateau_breadth: float | None,
+        cliff_risk: float | None,
+        trade_count: int,
+    ) -> Any:
+        """
+        Evaluates 4 institutional statistical gates for live production deployment:
+        Gate 1: Deflated Sharpe Ratio p-value < 0.05
+        Gate 2: Walk-Forward Efficiency >= 0.50 (if WFE evaluated)
+        Gate 3: Plateau Breadth >= 0.70 and Cliff Risk <= 0.20
+        Gate 4: Trade count >= 30 sample sufficiency
+        """
+        from src.core.models import ProductionGateReport
+
+        rejections = []
+
+        dsr_val = 1.0 if dsr_p_value is None else float(dsr_p_value)
+        dsr_passed = dsr_val < 0.05
+        if not dsr_passed:
+            rejections.append(
+                f"DSR p-value ({dsr_val:.3f}) exceeds significance threshold (0.05)."
+            )
+
+        if wfe is not None:
+            wfe_val = float(wfe)
+            wfe_passed = wfe_val >= 0.50
+            if not wfe_passed:
+                rejections.append(
+                    f"Walk-Forward Efficiency ({wfe_val:.2f}) below threshold (0.50)."
+                )
+        else:
+            wfe_passed = True
+
+        pb = 0.0 if plateau_breadth is None else float(plateau_breadth)
+        cr = 1.0 if cliff_risk is None else float(cliff_risk)
+        plateau_passed = pb >= 0.70
+        cliff_passed = cr <= 0.20
+        if not plateau_passed:
+            rejections.append(
+                f"Plateau breadth ({pb:.2f}) below robustness threshold (0.70)."
+            )
+        if not cliff_passed:
+            rejections.append(
+                f"Cliff risk ({cr:.2f}) exceeds fragility threshold (0.20)."
+            )
+
+        trade_count_passed = trade_count >= 30
+        if not trade_count_passed:
+            rejections.append(
+                f"Trade count ({trade_count}) insufficient for statistical significance (min 30)."
+            )
+
+        is_ready = (
+            dsr_passed
+            and wfe_passed
+            and plateau_passed
+            and cliff_passed
+            and trade_count_passed
+        )
+
+        return ProductionGateReport(
+            is_production_ready=is_ready,
+            dsr_p_value=dsr_val,
+            dsr_passed=dsr_passed,
+            wfe=wfe,
+            wfe_passed=wfe_passed,
+            plateau_breadth=pb,
+            plateau_passed=plateau_passed,
+            cliff_risk=cr,
+            cliff_passed=cliff_passed,
+            trade_count=trade_count,
+            trade_count_passed=trade_count_passed,
+            rejection_reasons=rejections,
+        )

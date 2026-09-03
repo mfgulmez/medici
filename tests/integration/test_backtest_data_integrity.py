@@ -68,14 +68,20 @@ async def test_end_to_end_backtest_data_integrity_and_csv_export():
     assert result is not None
     assert result.final_value > Decimal("0")
     # Final value must be realistic (around 100k initial capital, definitely < 1M TL)
-    assert result.final_value < Decimal("1000000.0"), f"Unrealistic portfolio value: {result.final_value}"
+    assert result.final_value < Decimal("1000000.0"), (
+        f"Unrealistic portfolio value: {result.final_value}"
+    )
 
     # Check executed trades
     for t in engine.oems.executed_trades:
         if t.asset_code == "THYAO":
-            assert t.quantity % Decimal("1") == Decimal("0"), f"THYAO executed with fractional quantity: {t.quantity}"
+            assert t.quantity % Decimal("1") == Decimal("0"), (
+                f"THYAO executed with fractional quantity: {t.quantity}"
+            )
         if t.asset_code == "GLD":
-            assert t.price > Decimal("500.0"), f"GLD executed with corrupt sub-lira price: {t.price}"
+            assert t.price > Decimal("500.0"), (
+                f"GLD executed with corrupt sub-lira price: {t.price}"
+            )
 
     # Verify CSV export
     trade_dicts = [

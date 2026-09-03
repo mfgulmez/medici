@@ -186,7 +186,6 @@ class StrategyOptimizer:
             )
         self.config = config or getattr(self.base_engine, "app_config", None)
 
-
     def clone(self, new_engine: Any) -> "StrategyOptimizer":
         """Clone optimizer with a new base engine."""
         return self.__class__(new_engine)
@@ -228,8 +227,12 @@ class StrategyOptimizer:
             rule_kwargs = base_rules.get_tunable_params()
         elif base_rules:
             rule_kwargs = {
-                "dip_buy_atr_multiplier": getattr(base_rules, "dip_buy_atr_multiplier", 2.0),
-                "profit_take_atr_multiplier": getattr(base_rules, "profit_take_atr_multiplier", 3.0),
+                "dip_buy_atr_multiplier": getattr(
+                    base_rules, "dip_buy_atr_multiplier", 2.0
+                ),
+                "profit_take_atr_multiplier": getattr(
+                    base_rules, "profit_take_atr_multiplier", 3.0
+                ),
                 "profit_take_ratio": getattr(base_rules, "profit_take_ratio", 0.25),
                 "rsi_oversold": getattr(base_rules, "rsi_oversold", 25),
                 "rsi_overbought": getattr(base_rules, "rsi_overbought", 75),
@@ -240,6 +243,7 @@ class StrategyOptimizer:
             }
         else:
             from src.signals.rules import StrategyRules
+
             rule_kwargs = StrategyRules().get_tunable_params()
 
         for k, v in param_dict.items():
@@ -303,9 +307,7 @@ class StrategyOptimizer:
         elif objective in ("real_return", "real_total_return"):
             real_ret = getattr(res, "real_total_return_pct", None)
             score = (
-                float(real_ret)
-                if real_ret is not None
-                else float(res.total_return_pct)
+                float(real_ret) if real_ret is not None else float(res.total_return_pct)
             )
         elif objective in ("real_cagr", "cagr"):
             real_cagr_val = getattr(res, "real_cagr", None)
@@ -415,7 +417,7 @@ class StrategyOptimizer:
 
         best_score = -float("inf")
         best_params = {}
-        all_results = []
+        all_results_with_res: list[tuple[dict[str, Any], BacktestResult | None]] = []
 
         for combo in combinations:
             param_dict = dict(zip(keys, combo, strict=False))
@@ -431,7 +433,7 @@ class StrategyOptimizer:
                 res = None
 
             record = self._build_candidate_record(param_dict, score, res)
-            all_results.append(record)
+            all_results_with_res.append((record, res))
 
             if score > best_score:
                 best_score = score
@@ -443,13 +445,28 @@ class StrategyOptimizer:
         )
 
         # Sort results descending by score
-        all_results.sort(key=lambda x: float(cast(Any, x["score"])), reverse=True)
+        all_results_with_res.sort(
+            key=lambda item: float(cast(Any, item[0]["score"])), reverse=True
+        )
+        all_results = [item[0] for item in all_results_with_res]
+        top_n = kwargs.get("top_n", 5)
+        top_res_list = (
+            [item[1] for item in all_results_with_res[:top_n]] if top_n > 0 else []
+        )
 
-        # Validate Top Candidates with P-Value (Monte Carlo) and Stability Analysis
+        # Validate Top Candidates with P-Value (Monte Carlo), PSR, and Stability Analysis
         top_candidates, top_p_value, top_sig, top_stab = self._validate_top_candidates(
             funds=funds,
             all_results=all_results,
-            top_n=kwargs.get("top_n", 5),
+            top_n=top_n,
+            candidate_results=top_res_list,
+        )
+
+        dsr, dsr_pval, plateau_breadth, cliff_risk = self._compute_study_statistics(
+            all_results=all_results,
+            best_score=float(best_score),
+            top_res_list=top_res_list,
+            top_stab=top_stab,
         )
 
         return OptimizationResult(
@@ -464,6 +481,10 @@ class StrategyOptimizer:
             p_value=top_p_value,
             is_statistically_significant=top_sig,
             stability_score=top_stab,
+            deflated_sharpe_ratio=dsr,
+            dsr_p_value=dsr_pval,
+            plateau_breadth=plateau_breadth,
+            cliff_risk=cliff_risk,
         )
 
     def _build_candidate_record(
@@ -503,12 +524,14 @@ class StrategyOptimizer:
         funds: list[str],
         all_results: list[dict[str, Any]],
         top_n: int = 5,
+        candidate_results: list[BacktestResult | None] | None = None,
     ) -> tuple[list[dict[str, Any]], float | None, bool | None, float | None]:
         top_candidates = []
         n_cands = min(top_n, len(all_results))
         if n_cands <= 0:
             return [], None, None, None
 
+        from src.backtest.metrics import PerformanceMetrics
         from src.backtest.monte_carlo import MonteCarloValidator
 
         mc_validator = MonteCarloValidator(n_simulations=100, seed=42)
@@ -516,10 +539,17 @@ class StrategyOptimizer:
         for i in range(n_cands):
             cand = copy.deepcopy(all_results[i])
             try:
-                eng = self.create_engine_with_params(
-                    cast(dict[str, Any], cand.get("params", {}))
+                res = (
+                    candidate_results[i]
+                    if candidate_results and i < len(candidate_results)
+                    else None
                 )
-                res = eng.run(funds)
+                if res is None:
+                    eng = self.create_engine_with_params(
+                        cast(dict[str, Any], cand.get("params", {}))
+                    )
+                    res = eng.run(funds)
+
                 cand["return_pct"] = res.total_return_pct
                 cand["sharpe_ratio"] = res.sharpe_ratio
                 cand["sharpe"] = res.sharpe_ratio
@@ -547,6 +577,26 @@ class StrategyOptimizer:
                     mc_res.is_statistically_significant
                 )
 
+                # Probabilistic Sharpe Ratio (PSR) for Candidate
+                if res.daily_snapshots and len(res.daily_snapshots) >= 2:
+                    daily_returns = mc_validator._extract_daily_returns(res)
+                    T, _, _, skew_r, kurt_r = (
+                        PerformanceMetrics.return_distribution_moments(daily_returns)
+                    )
+                    cand_sr = (
+                        float(res.sharpe_ratio) if res.sharpe_ratio is not None else 0.0
+                    )
+                    cand_psr = PerformanceMetrics.probabilistic_sharpe_ratio(
+                        observed_sharpe=cand_sr,
+                        benchmark_sharpe=0.0,
+                        n_observations=T,
+                        skewness=skew_r,
+                        kurtosis=kurt_r,
+                    )
+                    cand["probabilistic_sharpe_ratio"] = round(cand_psr, 4)
+                else:
+                    cand["probabilistic_sharpe_ratio"] = None
+
                 # Quick stability check vs neighbor variations
                 max_dd_limit = (
                     getattr(self.config.portfolio, "max_drawdown_limit", 50.0)
@@ -568,6 +618,7 @@ class StrategyOptimizer:
                 cand["p_value"] = 1.0
                 cand["is_statistically_significant"] = False
                 cand["stability_score"] = 0.0
+                cand["probabilistic_sharpe_ratio"] = None
 
             top_candidates.append(cand)
 
@@ -585,6 +636,62 @@ class StrategyOptimizer:
             else None
         )
         return top_candidates, top_p_value, top_sig, top_stab
+
+    def _compute_study_statistics(
+        self,
+        all_results: list[dict[str, Any]],
+        best_score: float,
+        top_res_list: list[BacktestResult | None],
+        top_stab: float | None,
+    ) -> tuple[float | None, float | None, float | None, float | None]:
+        """Calculates study-level DSR, DSR p-value, plateau breadth, and cliff risk."""
+        from src.backtest.metrics import PerformanceMetrics
+        from src.backtest.monte_carlo import MonteCarloValidator
+
+        scores = [
+            float(r.get("score", -999.0))
+            for r in all_results
+            if r.get("score") is not None
+        ]
+        plateau_breadth = (
+            PerformanceMetrics.plateau_breadth(scores, best_score, threshold_ratio=0.5)
+            if scores
+            else 0.0
+        )
+        cliff_risk = (
+            PerformanceMetrics.cliff_risk(top_stab) if top_stab is not None else None
+        )
+
+        trial_sharpes = [
+            float(r["sharpe_ratio"])
+            for r in all_results
+            if r.get("sharpe_ratio") is not None and r["sharpe_ratio"] > -900.0
+        ]
+        best_res = top_res_list[0] if top_res_list and top_res_list[0] else None
+
+        if best_res and len(trial_sharpes) >= 1:
+            daily_returns = MonteCarloValidator()._extract_daily_returns(best_res)
+            T, _, _, skew_r, kurt_r = PerformanceMetrics.return_distribution_moments(
+                daily_returns
+            )
+            best_sr = (
+                float(best_res.sharpe_ratio)
+                if best_res.sharpe_ratio is not None
+                else 0.0
+            )
+            dsr, _, dsr_pval = PerformanceMetrics.deflated_sharpe_ratio(
+                observed_sharpe=best_sr,
+                all_trial_sharpes=trial_sharpes,
+                n_observations=T,
+                skewness=skew_r,
+                kurtosis=kurt_r,
+            )
+            dsr_val: float | None = round(dsr, 4)
+            dsr_pval_val: float | None = round(dsr_pval, 4)
+        else:
+            dsr_val, dsr_pval_val = None, None
+
+        return dsr_val, dsr_pval_val, plateau_breadth, cliff_risk
 
     def _run_bayesian_optimization(
         self,
@@ -604,15 +711,16 @@ class StrategyOptimizer:
 
         optuna.logging.set_verbosity(optuna.logging.WARNING)
 
-        all_results = []
+        all_results_with_res: list[tuple[dict[str, Any], BacktestResult | None]] = []
 
         def optuna_objective(trial: optuna.Trial) -> float:
-            param_dict: dict[str, typing.Any] = {}
+            param_dict: dict[str, Any] = {}
             for k, v_list in filtered_param_grid.items():
                 if all(isinstance(x, int) for x in v_list):
                     param_dict[k] = trial.suggest_int(k, min(v_list), max(v_list))
                 elif all(isinstance(x, float) for x in v_list):
-                    param_dict[k] = trial.suggest_float(k, min(v_list), max(v_list))
+                    val = trial.suggest_float(k, min(v_list), max(v_list))
+                    param_dict[k] = round(float(val), 2)
                 else:
                     param_dict[k] = trial.suggest_categorical(k, v_list)
 
@@ -628,7 +736,7 @@ class StrategyOptimizer:
                 res = None
 
             record = self._build_candidate_record(param_dict, score, res)
-            all_results.append(record)
+            all_results_with_res.append((record, res))
             return score
 
         study = optuna.create_study(direction="maximize", sampler=TPESampler(seed=42))
@@ -639,22 +747,33 @@ class StrategyOptimizer:
 
         exec_time = time.time() - start_time
 
-        import typing
-
-        all_results_sorted = sorted(
-            all_results,
-            key=lambda x: float(typing.cast(typing.Any, x).get("score", 0.0)),
+        all_results_with_res.sort(
+            key=lambda item: float(cast(Any, item[0].get("score", 0.0))),
             reverse=True,
         )
+        all_results_sorted = [item[0] for item in all_results_with_res]
+        top_res_list = (
+            [item[1] for item in all_results_with_res[:top_n]] if top_n > 0 else []
+        )
+
         top_candidates, top_p_value, top_sig, top_stab = self._validate_top_candidates(
             funds=funds,
             all_results=all_results_sorted,
             top_n=top_n,
+            candidate_results=top_res_list,
+        )
+
+        best_score_val = float(study.best_value)
+        dsr, dsr_pval, plateau_breadth, cliff_risk = self._compute_study_statistics(
+            all_results=all_results_sorted,
+            best_score=best_score_val,
+            top_res_list=top_res_list,
+            top_stab=top_stab,
         )
 
         return OptimizationResult(
             best_params=study.best_params,
-            best_score=float(study.best_value),
+            best_score=best_score_val,
             objective=objective,
             method="bayesian",
             total_combinations_tested=max_evals,
@@ -664,8 +783,11 @@ class StrategyOptimizer:
             p_value=top_p_value,
             is_statistically_significant=top_sig,
             stability_score=top_stab,
+            deflated_sharpe_ratio=dsr,
+            dsr_p_value=dsr_pval,
+            plateau_breadth=plateau_breadth,
+            cliff_risk=cliff_risk,
         )
-
 
     def parameter_stability(
         self,
@@ -785,11 +907,12 @@ class StrategyOptimizer:
                 aligned_dates.append(day_prices)
 
         if len(aligned_dates) >= 20:
-            aligned_prices = np.array([
-                [day[f] for f in funds]
-                for day in aligned_dates
-            ])
-            returns_matrix = np.diff(aligned_prices, axis=0) / (aligned_prices[:-1] + 1e-12)
+            aligned_prices = np.array(
+                [[day[f] for f in funds] for day in aligned_dates]
+            )
+            returns_matrix = np.diff(aligned_prices, axis=0) / (
+                aligned_prices[:-1] + 1e-12
+            )
             valid_funds = funds
         else:
             price_series: dict[str, list[float]] = {f: [] for f in funds}
@@ -805,8 +928,12 @@ class StrategyOptimizer:
                 returns_matrix = np.random.normal(0.001, 0.02, size=(50, len(funds)))
             else:
                 min_len = min(len(price_series[f]) for f in valid_funds)
-                aligned_prices = np.column_stack([price_series[f][-min_len:] for f in valid_funds])
-                returns_matrix = np.diff(aligned_prices, axis=0) / (aligned_prices[:-1] + 1e-12)
+                aligned_prices = np.column_stack(
+                    [price_series[f][-min_len:] for f in valid_funds]
+                )
+                returns_matrix = np.diff(aligned_prices, axis=0) / (
+                    aligned_prices[:-1] + 1e-12
+                )
 
         hrp = HierarchicalRiskParityOptimizer(max_weight=max_w)
         optimal_weights = hrp.optimize_weights(valid_funds, returns_matrix)
@@ -828,4 +955,3 @@ class StrategyOptimizer:
             all_results=[{"weights": optimal_weights, "score": 1.0}],
             top_candidates=[{"params": {"weights": optimal_weights}, "score": 1.0}],
         )
-

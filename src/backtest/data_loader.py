@@ -56,8 +56,13 @@ class HistoricalDataLoader:
         from src.persistence.corporate_action_repository import (
             CorporateActionRepository,
         )
-        self.corp_repo = CorporateActionRepository(db_path=os.path.join(self.cache_dir, "medici.db"))
-        self._splits: dict[str, list[tuple[date, Decimal]]] = self.corp_repo.get_all_splits()
+
+        self.corp_repo = CorporateActionRepository(
+            db_path=os.path.join(self.cache_dir, "medici.db")
+        )
+        self._splits: dict[str, list[tuple[date, Decimal]]] = (
+            self.corp_repo.get_all_splits()
+        )
         if not self._splits:
             self._splits = dict(KNOWN_FUND_SPLITS)
 
@@ -77,6 +82,7 @@ class HistoricalDataLoader:
         self.policy_rate_history: list[tuple[date, float]] = []
 
         from src.market.bad_tick_filter import BadTickFilter
+
         self.bad_tick_filter = BadTickFilter()
         self.anomalies_detected: list[typing.Any] = []
 
@@ -300,7 +306,9 @@ class HistoricalDataLoader:
         try:
             from src.persistence.cpi_repository import CPIHistoryRepository
 
-            cpi_repo = CPIHistoryRepository(db_path=os.path.join(self.cache_dir, "medici.db"))
+            cpi_repo = CPIHistoryRepository(
+                db_path=os.path.join(self.cache_dir, "medici.db")
+            )
             self.cpi_history = cpi_repo.get_all_ordered()
             if self.cpi_history:
                 logger.info(f"Loaded {len(self.cpi_history)} CPI inflation records.")
@@ -326,7 +334,9 @@ class HistoricalDataLoader:
                 if r.get("policy_rate") is not None
             ]
             if self.policy_rate_history:
-                logger.info(f"Loaded {len(self.policy_rate_history)} policy rate records.")
+                logger.info(
+                    f"Loaded {len(self.policy_rate_history)} policy rate records."
+                )
         except Exception as e_pr:
             logger.debug(f"Policy rate history loading skipped: {e_pr}")
 
@@ -456,7 +466,10 @@ class HistoricalDataLoader:
                 if fund in day_vols:
                     last_volumes[fund] = day_vols[fund]
                     last_volumes[code] = day_vols[fund]
-                elif fund in last_volumes and stale_counts.get(code, 0) <= self.max_forward_fill_days:
+                elif (
+                    fund in last_volumes
+                    and stale_counts.get(code, 0) <= self.max_forward_fill_days
+                ):
                     day_vols[fund] = last_volumes[fund]
                     day_vols[code] = last_volumes[code]
 
@@ -475,7 +488,11 @@ class HistoricalDataLoader:
             )
             return None
 
-        dt_str = as_of_date.isoformat() if isinstance(as_of_date, date) else str(as_of_date)[:10]
+        dt_str = (
+            as_of_date.isoformat()
+            if isinstance(as_of_date, date)
+            else str(as_of_date)[:10]
+        )
         day_dict = self.price_history.get(dt_str)
         if day_dict is not None:
             return day_dict.get(asset_code)
@@ -503,8 +520,6 @@ class HistoricalDataLoader:
                     return (raw_p / factor).quantize(Decimal("0.000001"))
 
         return raw_p
-
-
 
     def get_volume(self, asset_code: str, as_of_date: date) -> float:
         """Get the actual historical volume for slippage modeling.
@@ -554,7 +569,9 @@ class HistoricalDataLoader:
 
         return current_cpi
 
-    def get_latest_published_cpi(self, as_of_date: date) -> dict[str, typing.Any] | None:
+    def get_latest_published_cpi(
+        self, as_of_date: date
+    ) -> dict[str, typing.Any] | None:
         """Zero look-ahead query for trading signals and regime detection.
 
         Returns the most recently published CPI where release_date <= as_of_date.
@@ -667,4 +684,3 @@ class PreFlightValidator:
             coverage_details=coverage,
             error_message=error_msg,
         )
-

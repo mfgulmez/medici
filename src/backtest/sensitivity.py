@@ -57,8 +57,12 @@ class SensitivityAnalyzer:
             rule_kwargs = {
                 "rsi_oversold": getattr(base_rules, "rsi_oversold", 25),
                 "rsi_overbought": getattr(base_rules, "rsi_overbought", 75),
-                "dip_buy_atr_multiplier": getattr(base_rules, "dip_buy_atr_multiplier", 2.0),
-                "profit_take_atr_multiplier": getattr(base_rules, "profit_take_atr_multiplier", 3.0),
+                "dip_buy_atr_multiplier": getattr(
+                    base_rules, "dip_buy_atr_multiplier", 2.0
+                ),
+                "profit_take_atr_multiplier": getattr(
+                    base_rules, "profit_take_atr_multiplier", 3.0
+                ),
             }
         else:
             rule_kwargs = StrategyRules().get_tunable_params()
@@ -71,9 +75,7 @@ class SensitivityAnalyzer:
         new_signal_engine = SignalEngine(
             rules=new_rules,
             cooldown_days=new_rules.cooldown_days,
-            storage=cast(
-                Any, getattr(self.engine.signal_engine, "_storage", None)
-            ),
+            storage=cast(Any, getattr(self.engine.signal_engine, "_storage", None)),
         )
 
         return BacktestEngine(
@@ -137,8 +139,10 @@ class SensitivityAnalyzer:
                         param2_name=param2_name,
                         param2_val=p2_val,
                         sharpe_ratio=getattr(result, "sharpe_ratio", 0.0) or 0.0,
-                        total_return_pct=getattr(result, "total_return_pct", 0.0) or 0.0,
-                        max_drawdown_pct=getattr(result, "max_drawdown_pct", 0.0) or 0.0,
+                        total_return_pct=getattr(result, "total_return_pct", 0.0)
+                        or 0.0,
+                        max_drawdown_pct=getattr(result, "max_drawdown_pct", 0.0)
+                        or 0.0,
                     )
                     points.append(pt)
                     row_sharpes.append(getattr(result, "sharpe_ratio", 0.0) or 0.0)
@@ -167,4 +171,3 @@ class SensitivityAnalyzer:
             "is_stable": is_stable,
             "total_points_evaluated": len(points),
         }
-
