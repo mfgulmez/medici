@@ -23,8 +23,6 @@ from src.core.config import AppConfig, load_config
 from src.core.logging_config import configure_logging
 from src.core.models import AssetType
 from src.dashboard.api import router as api_router
-
-# --- Dashboard ---
 from src.dashboard.server import create_app
 from src.market.adapters.gold_adapter import GoldAdapter
 from src.market.adapters.ipo_adapter import IPOAdapter
@@ -33,21 +31,18 @@ from src.market.adapters.tcmb_adapter import TCMBAdapter
 from src.market.adapters.tefas_adapter import TEFASAdapter
 from src.market.cache import MarketCache
 from src.market.service import MarketDataService
-
-# --- Notification ---
 from src.notifications.adapters.email_adapter import EmailAdapter
 from src.notifications.service import NotificationService
-
-# --- Adapters (concrete implementations) ---
 from src.persistence.adapters.sqlite_adapter import SQLiteAdapter
 from src.persistence.repository import Repository
+from src.persistence.strategy_repository import StrategyProfileRepository
 from src.portfolio.rebalancer import Rebalancer
-
-# --- Business logic (depends on ports, not adapters) ---
 from src.portfolio.tracker import PortfolioTracker
 from src.portfolio.valuator import PortfolioValuator
+from src.services.strategies import StrategyProfileService
 from src.signals.engine import SignalEngine
 from src.signals.kap_analyzer import KAPAnalyzer
+from src.signals.profile_provider import DatabaseStrategyProfileProvider
 from src.signals.rules import StrategyRules
 
 configure_logging()
@@ -107,6 +102,19 @@ def build_app(config: AppConfig) -> dict[str, Any]:
     )
     rebalancer = Rebalancer(config=config.portfolio)
 
+    # --- Strategy Profiles & Hydration Layer ---
+    strategy_profile_repo = StrategyProfileRepository(
+        storage.adapter if hasattr(storage, "adapter") else storage
+    )
+    profile_provider = DatabaseStrategyProfileProvider(
+        repository=strategy_profile_repo,
+        cache_ttl_seconds=60.0,
+    )
+    strategy_profile_service = StrategyProfileService(
+        repository=strategy_profile_repo,
+        profile_provider=profile_provider,
+    )
+
     # --- Signals Layer ---
     rules = StrategyRules(
         dip_buy_atr_multiplier=config.signals.dip_buy_atr_multiplier,
@@ -116,7 +124,10 @@ def build_app(config: AppConfig) -> dict[str, Any]:
         rsi_overbought=config.signals.rsi_overbought,
     )
     signal_engine = SignalEngine(
-        rules=rules.get_rules(), cooldown_days=rules.cooldown_days, storage=storage
+        rules=rules,
+        cooldown_days=rules.cooldown_days,
+        storage=storage,
+        profile_provider=profile_provider,
     )
 
     # --- Notification Layer ---
@@ -220,6 +231,9 @@ def build_app(config: AppConfig) -> dict[str, Any]:
     app.state.kap_adapter = kap_adapter
     app.state.kap_analyzer = kap_analyzer
     app.state.notification_service = notification_service
+    app.state.profile_provider = profile_provider
+    app.state.strategy_profile_repo = strategy_profile_repo
+    app.state.strategy_profile_service = strategy_profile_service
 
     return {
         "app": app,
@@ -234,6 +248,9 @@ def build_app(config: AppConfig) -> dict[str, Any]:
         "kap_adapter": kap_adapter,
         "kap_analyzer": kap_analyzer,
         "config": config,
+        "profile_provider": profile_provider,
+        "strategy_profile_repo": strategy_profile_repo,
+        "strategy_profile_service": strategy_profile_service,
     }
 
 
