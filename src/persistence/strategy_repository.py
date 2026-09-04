@@ -8,6 +8,7 @@ from typing import Any
 
 from src.core.models import (
     AssetTaxonomy,
+    ShadowHolding,
     ShadowSnapshot,
     ShadowTrade,
     StrategyProfile,
@@ -30,10 +31,11 @@ class StrategyProfileRepository:
         INSERT OR REPLACE INTO strategy_profiles (
             id, name, taxonomy, status, source_study_id, params,
             dsr_p_value, wfe, plateau_breadth, cliff_risk,
-            created_at, promoted_at, promoted_by
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            created_at, promoted_at, promoted_by, baseline_daily_returns
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """
         params_json = json.dumps(profile.params, ensure_ascii=False)
+        returns_json = json.dumps(profile.baseline_daily_returns or [])
         created_at_str = (
             profile.created_at.isoformat()
             if isinstance(profile.created_at, datetime)
@@ -60,6 +62,7 @@ class StrategyProfileRepository:
                     created_at_str,
                     promoted_at_str,
                     profile.promoted_by,
+                    returns_json,
                 ),
             )
 
@@ -170,11 +173,15 @@ class StrategyProfileRepository:
             promoted_by="SYSTEM_PRESET_BASELINE",
         )
         self.save(baseline_profile)
-        self.activate_profile(
-            baseline_profile.id, promoted_by="ROLLBACK_TO_BASELINE"
-        )
+        self.activate_profile(baseline_profile.id, promoted_by="ROLLBACK_TO_BASELINE")
         return self.get_by_id(baseline_profile.id)
 
+    def archive_profile(self, profile_id: str) -> bool:
+        """Demote a profile to ARCHIVED status."""
+        query = "UPDATE strategy_profiles SET status = 'ARCHIVED' WHERE id = ?"
+        with self.adapter.conn:
+            cursor = self.adapter.conn.execute(query, (profile_id,))
+            return cursor.rowcount > 0
 
     def delete(self, profile_id: str) -> bool:
         """Delete a strategy profile by ID."""
@@ -206,6 +213,13 @@ class StrategyProfileRepository:
             except Exception:
                 pass
 
+        baseline_returns = []
+        if len(row) > 13 and row[13]:
+            try:
+                baseline_returns = json.loads(row[13])
+            except Exception:
+                baseline_returns = []
+
         return StrategyProfile(
             id=str(row[0]),
             name=str(row[1]),
@@ -220,6 +234,7 @@ class StrategyProfileRepository:
             created_at=created_dt,
             promoted_at=promoted_dt,
             promoted_by=str(row[12]) if row[12] else None,
+            baseline_daily_returns=baseline_returns,
         )
 
 
@@ -340,3 +355,59 @@ class ShadowLedgerRepository:
                 )
             )
         return results
+
+    def save_shadow_holding(self, holding: ShadowHolding) -> None:
+        """Insert or update a shadow holding."""
+        query = """
+        INSERT OR REPLACE INTO shadow_holdings (
+            profile_id, asset_code, quantity, cost_basis, updated_at
+        ) VALUES (?, ?, ?, ?, ?)
+        """
+        updated_at_str = (
+            holding.updated_at.isoformat()
+            if isinstance(holding.updated_at, datetime)
+            else str(holding.updated_at)
+        )
+        with self.adapter.conn:
+            self.adapter.conn.execute(
+                query,
+                (
+                    holding.profile_id,
+                    holding.asset_code,
+                    float(holding.quantity),
+                    float(holding.cost_basis),
+                    updated_at_str,
+                ),
+            )
+
+    def get_shadow_holdings(self, profile_id: str) -> list[ShadowHolding]:
+        """Fetch all current virtual holdings for a shadow profile."""
+        query = "SELECT profile_id, asset_code, quantity, cost_basis, updated_at FROM shadow_holdings WHERE profile_id = ?"
+        cursor = self.adapter.conn.execute(query, (profile_id,))
+        results = []
+        for row in cursor.fetchall():
+            dt = datetime.now(UTC)
+            if row[4]:
+                try:
+                    dt = datetime.fromisoformat(row[4])
+                except Exception:
+                    pass
+            results.append(
+                ShadowHolding(
+                    profile_id=str(row[0]),
+                    asset_code=str(row[1]),
+                    quantity=Decimal(str(row[2])),
+                    cost_basis=Decimal(str(row[3])),
+                    updated_at=dt,
+                )
+            )
+        return results
+
+    def delete_shadow_holding(self, profile_id: str, asset_code: str) -> bool:
+        """Delete a virtual holding from a shadow profile."""
+        with self.adapter.conn:
+            cursor = self.adapter.conn.execute(
+                "DELETE FROM shadow_holdings WHERE profile_id = ? AND asset_code = ?",
+                (profile_id, asset_code),
+            )
+            return cursor.rowcount > 0

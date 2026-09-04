@@ -10,9 +10,11 @@ from decimal import Decimal
 from src.core.models import (
     AnomalyResolution,
     AnomalyType,
+    AssetTaxonomy,
     AssetType,
     Holding,
     KAPDisclosure,
+    ModelPortfolio,
     PortfolioSnapshot,
     PriceAnomalyRecord,
     PriceSnapshot,
@@ -293,11 +295,13 @@ class SQLiteAdapter(StoragePort):
     def save_signal(self, signal: Signal) -> None:
         """Save a trading signal."""
         strat_id = getattr(signal, "strategy_profile_id", None)
+        param_hash = getattr(signal, "parameter_hash", "")
+        metrics_json = json.dumps(getattr(signal, "trigger_metrics", {}))
         with self.conn:
             self.conn.execute(
                 """
-                INSERT INTO signals (id, signal_type, asset_code, action, confidence, message, created_at, is_active, strategy_profile_id)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO signals (id, signal_type, asset_code, action, confidence, message, created_at, is_active, strategy_profile_id, parameter_hash, trigger_metrics)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET
                     signal_type = excluded.signal_type,
                     asset_code = excluded.asset_code,
@@ -305,7 +309,9 @@ class SQLiteAdapter(StoragePort):
                     confidence = excluded.confidence,
                     message = excluded.message,
                     is_active = excluded.is_active,
-                    strategy_profile_id = excluded.strategy_profile_id
+                    strategy_profile_id = excluded.strategy_profile_id,
+                    parameter_hash = excluded.parameter_hash,
+                    trigger_metrics = excluded.trigger_metrics
                 """,
                 (
                     signal.id,
@@ -317,6 +323,8 @@ class SQLiteAdapter(StoragePort):
                     signal.created_at.isoformat(),
                     1 if getattr(signal, "is_active", True) else 0,
                     strat_id,
+                    param_hash,
+                    metrics_json,
                 ),
             )
 
@@ -327,25 +335,39 @@ class SQLiteAdapter(StoragePort):
             cur.execute("SELECT * FROM signals WHERE is_active = 1")
         else:
             cur.execute("SELECT * FROM signals")
-        return [
-            Signal(
-                id=row["id"],
-                signal_type=SignalType(row["signal_type"]),
-                asset_code=row["asset_code"],
-                action=TradeAction(row["action"]),
-                confidence=int(row["confidence"])
-                if row["confidence"] is not None
-                and str(row["confidence"]).lstrip("-").isdigit()
-                else 50,
-                message=row["message"],
-                created_at=datetime.fromisoformat(row["created_at"]),
-                is_active=bool(row["is_active"]),
-                strategy_profile_id=row["strategy_profile_id"]
-                if "strategy_profile_id" in row.keys()
-                else None,
+        signals = []
+        for row in cur.fetchall():
+            row_keys = row.keys()
+            trigger_metrics = {}
+            if "trigger_metrics" in row_keys and row["trigger_metrics"]:
+                try:
+                    trigger_metrics = json.loads(row["trigger_metrics"])
+                except Exception:
+                    trigger_metrics = {}
+
+            signals.append(
+                Signal(
+                    id=row["id"],
+                    signal_type=SignalType(row["signal_type"]),
+                    asset_code=row["asset_code"],
+                    action=TradeAction(row["action"]),
+                    confidence=int(row["confidence"])
+                    if row["confidence"] is not None
+                    and str(row["confidence"]).lstrip("-").isdigit()
+                    else 50,
+                    message=row["message"],
+                    created_at=datetime.fromisoformat(row["created_at"]),
+                    is_active=bool(row["is_active"]),
+                    strategy_profile_id=row["strategy_profile_id"]
+                    if "strategy_profile_id" in row_keys
+                    else None,
+                    parameter_hash=row["parameter_hash"]
+                    if "parameter_hash" in row_keys and row["parameter_hash"]
+                    else "",
+                    trigger_metrics=trigger_metrics,
+                )
             )
-            for row in cur.fetchall()
-        ]
+        return signals
 
     def get_signal(self, signal_id: str) -> Signal | None:
         """Retrieve a specific trading signal by ID."""
@@ -353,6 +375,14 @@ class SQLiteAdapter(StoragePort):
         cur.execute("SELECT * FROM signals WHERE id = ?", (signal_id,))
         row = cur.fetchone()
         if row:
+            row_keys = row.keys()
+            trigger_metrics = {}
+            if "trigger_metrics" in row_keys and row["trigger_metrics"]:
+                try:
+                    trigger_metrics = json.loads(row["trigger_metrics"])
+                except Exception:
+                    trigger_metrics = {}
+
             return Signal(
                 id=row["id"],
                 signal_type=SignalType(row["signal_type"]),
@@ -366,8 +396,12 @@ class SQLiteAdapter(StoragePort):
                 created_at=datetime.fromisoformat(row["created_at"]),
                 is_active=bool(row["is_active"]),
                 strategy_profile_id=row["strategy_profile_id"]
-                if "strategy_profile_id" in row.keys()
+                if "strategy_profile_id" in row_keys
                 else None,
+                parameter_hash=row["parameter_hash"]
+                if "parameter_hash" in row_keys and row["parameter_hash"]
+                else "",
+                trigger_metrics=trigger_metrics,
             )
         return None
 
@@ -378,6 +412,40 @@ class SQLiteAdapter(StoragePort):
             self.conn.execute(
                 "UPDATE signals SET is_active = 0 WHERE asset_code = ?", (asset_code,)
             )
+
+    @sqlite_retry()
+    def deactivate_active_signals_by_taxonomy(
+        self, taxonomy: AssetTaxonomy, exempt_profile_id: str | None = None
+    ) -> int:
+        """
+        Deactivates all active signals for a taxonomy cluster upon model promotion or rollback,
+        strictly preserving emergency circuit breaker signals (STOP_LOSS, HIGH_VOLATILITY).
+        """
+        from src.signals.engine import SignalEngine
+
+        active_signals = self.get_signals(active_only=True)
+        deactivated_ids: list[str] = []
+
+        for sig in active_signals:
+            if exempt_profile_id and sig.strategy_profile_id == exempt_profile_id:
+                continue
+            if sig.signal_type in (SignalType.STOP_LOSS, SignalType.HIGH_VOLATILITY):
+                continue
+            asset_tax = SignalEngine.resolve_asset_taxonomy(sig.asset_code)
+            if asset_tax == taxonomy and sig.id:
+                deactivated_ids.append(sig.id)
+
+        if not deactivated_ids:
+            return 0
+
+        with self.conn:
+            placeholders = ",".join("?" for _ in deactivated_ids)
+            self.conn.execute(
+                f"UPDATE signals SET is_active = 0 WHERE id IN ({placeholders})",
+                tuple(deactivated_ids),
+            )
+
+        return len(deactivated_ids)
 
     @sqlite_retry()
     def delete_signal(self, signal_id: str) -> None:
@@ -996,3 +1064,147 @@ class SQLiteAdapter(StoragePort):
                 )
             )
         return records
+
+    @sqlite_retry()
+    def save_model_portfolio(self, portfolio: ModelPortfolio) -> None:
+        """Persist or update a ModelPortfolio record."""
+        query = """
+        INSERT INTO model_portfolios (
+            id, name, source_study_id, taxonomy_bounds, asset_weights,
+            rebalance_drift_threshold, is_active, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+            name = excluded.name,
+            source_study_id = excluded.source_study_id,
+            taxonomy_bounds = excluded.taxonomy_bounds,
+            asset_weights = excluded.asset_weights,
+            rebalance_drift_threshold = excluded.rebalance_drift_threshold,
+            is_active = excluded.is_active,
+            updated_at = excluded.updated_at
+        """
+        taxonomy_bounds_json = json.dumps(portfolio.taxonomy_bounds, ensure_ascii=False)
+        asset_weights_json = json.dumps(portfolio.asset_weights, ensure_ascii=False)
+        created_at_str = (
+            portfolio.created_at.isoformat()
+            if hasattr(portfolio.created_at, "isoformat")
+            else str(portfolio.created_at)
+        )
+        updated_at_str = (
+            portfolio.updated_at.isoformat()
+            if hasattr(portfolio.updated_at, "isoformat")
+            else str(portfolio.updated_at)
+        )
+        with self.conn:
+            self.conn.execute(
+                query,
+                (
+                    portfolio.id,
+                    portfolio.name,
+                    portfolio.source_study_id,
+                    taxonomy_bounds_json,
+                    asset_weights_json,
+                    portfolio.rebalance_drift_threshold,
+                    1 if portfolio.is_active else 0,
+                    created_at_str,
+                    updated_at_str,
+                ),
+            )
+
+    def _row_to_model_portfolio(self, row: sqlite3.Row) -> ModelPortfolio:
+        created_at = (
+            datetime.fromisoformat(row["created_at"])
+            if isinstance(row["created_at"], str)
+            else row["created_at"]
+        )
+        updated_at = (
+            datetime.fromisoformat(row["updated_at"])
+            if isinstance(row["updated_at"], str)
+            else row["updated_at"]
+        )
+        return ModelPortfolio(
+            id=str(row["id"]),
+            name=str(row["name"]),
+            source_study_id=str(row["source_study_id"])
+            if row["source_study_id"] is not None
+            else None,
+            taxonomy_bounds=json.loads(row["taxonomy_bounds"])
+            if row["taxonomy_bounds"]
+            else {},
+            asset_weights=json.loads(row["asset_weights"])
+            if row["asset_weights"]
+            else {},
+            rebalance_drift_threshold=float(row["rebalance_drift_threshold"]),
+            is_active=bool(row["is_active"]),
+            created_at=created_at,
+            updated_at=updated_at,
+        )
+
+    @sqlite_retry()
+    def get_model_portfolio(self, portfolio_id: str) -> ModelPortfolio | None:
+        """Fetch a model portfolio by ID."""
+        cur = self.conn.execute(
+            """
+            SELECT id, name, source_study_id, taxonomy_bounds, asset_weights,
+                   rebalance_drift_threshold, is_active, created_at, updated_at
+            FROM model_portfolios
+            WHERE id = ?
+            """,
+            (portfolio_id,),
+        )
+        row = cur.fetchone()
+        if row is None:
+            return None
+        return self._row_to_model_portfolio(row)
+
+    @sqlite_retry()
+    def get_active_model_portfolio(self) -> ModelPortfolio | None:
+        """Fetch the currently active model portfolio."""
+        cur = self.conn.execute(
+            """
+            SELECT id, name, source_study_id, taxonomy_bounds, asset_weights,
+                   rebalance_drift_threshold, is_active, created_at, updated_at
+            FROM model_portfolios
+            WHERE is_active = 1
+            LIMIT 1
+            """
+        )
+        row = cur.fetchone()
+        if row is None:
+            return None
+        return self._row_to_model_portfolio(row)
+
+    @sqlite_retry()
+    def list_model_portfolios(self) -> list[ModelPortfolio]:
+        """Fetch all model portfolios ordered by creation date descending."""
+        cur = self.conn.execute(
+            """
+            SELECT id, name, source_study_id, taxonomy_bounds, asset_weights,
+                   rebalance_drift_threshold, is_active, created_at, updated_at
+            FROM model_portfolios
+            ORDER BY created_at DESC
+            """
+        )
+        return [self._row_to_model_portfolio(row) for row in cur.fetchall()]
+
+    @sqlite_retry()
+    def activate_model_portfolio(self, portfolio_id: str) -> None:
+        """Atomically activate a model portfolio while deactivating all others."""
+        now_str = datetime.now().isoformat()
+        with self.conn:
+            self.conn.execute(
+                "UPDATE model_portfolios SET is_active = 0, updated_at = ? WHERE is_active = 1",
+                (now_str,),
+            )
+            self.conn.execute(
+                "UPDATE model_portfolios SET is_active = 1, updated_at = ? WHERE id = ?",
+                (now_str, portfolio_id),
+            )
+
+    @sqlite_retry()
+    def delete_model_portfolio(self, portfolio_id: str) -> None:
+        """Delete a model portfolio by ID."""
+        with self.conn:
+            self.conn.execute(
+                "DELETE FROM model_portfolios WHERE id = ?",
+                (portfolio_id,),
+            )

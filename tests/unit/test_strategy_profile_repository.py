@@ -101,7 +101,6 @@ def test_strategy_profile_crud_and_activation(memory_db):
     assert "Standart" in fresh_rollback.name
 
 
-
 @pytest.mark.unit
 def test_shadow_ledger_repository(memory_db):
     adapter = memory_db
