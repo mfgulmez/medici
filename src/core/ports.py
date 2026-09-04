@@ -6,8 +6,10 @@ from decimal import Decimal
 from typing import Protocol
 
 from .models import (
+    AssetTaxonomy,
     Holding,
     KAPDisclosure,
+    ModelPortfolio,
     Order,
     OrderResult,
     PortfolioSnapshot,
@@ -129,6 +131,9 @@ class SignalStoragePort(Protocol):
     def get_signal(self, signal_id: str) -> Signal | None: ...
     def delete_signal(self, signal_id: str) -> None: ...
     def deactivate_signals_for_asset(self, asset_code: str) -> None: ...
+    def deactivate_active_signals_by_taxonomy(
+        self, taxonomy: AssetTaxonomy, exempt_profile_id: str | None = None
+    ) -> int: ...
     def get_latest_signal_date(
         self, asset_code: str, action: str
     ) -> datetime | None: ...
@@ -215,6 +220,17 @@ class PriceAnomalyStoragePort(Protocol):
     ) -> list[PriceAnomalyRecord]: ...
 
 
+class ModelPortfolioStoragePort(Protocol):
+    """Port for persisting model portfolios."""
+
+    def save_model_portfolio(self, portfolio: ModelPortfolio) -> None: ...
+    def get_model_portfolio(self, portfolio_id: str) -> ModelPortfolio | None: ...
+    def get_active_model_portfolio(self) -> ModelPortfolio | None: ...
+    def list_model_portfolios(self) -> list[ModelPortfolio]: ...
+    def activate_model_portfolio(self, portfolio_id: str) -> None: ...
+    def delete_model_portfolio(self, portfolio_id: str) -> None: ...
+
+
 class StoragePort(
     TradeStoragePort,
     HoldingStoragePort,
@@ -227,6 +243,7 @@ class StoragePort(
     SyncStoragePort,
     UserStoragePort,
     PriceAnomalyStoragePort,
+    ModelPortfolioStoragePort,
     Protocol,
 ):
     """Aggregate port for backwards compatibility."""

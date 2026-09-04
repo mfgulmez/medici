@@ -21,12 +21,20 @@ def test_default_regime_targets_and_portfolio_config():
     assert MarketRegime.NEUTRAL in targets_map
     assert MarketRegime.BEAR in targets_map
 
-    p_config = PortfolioConfig(active_regime=MarketRegime.BULL)
+    # Default PortfolioConfig has empty regime_targets (ADR 0021 zero-state)
+    p_config_empty = PortfolioConfig()
+    assert p_config_empty.targets == []
+
+    # Explicit regime_targets provided
+    p_config = PortfolioConfig(
+        active_regime=MarketRegime.BULL, regime_targets=targets_map
+    )
     assert len(p_config.targets) == len(targets_map[MarketRegime.BULL])
 
     # Test fallback when regime is not in map
     p_config.regime_targets = {}
     assert p_config.targets == []
+
 
 
 def test_config_encoder():

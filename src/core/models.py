@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from enum import Enum
 from typing import Any
@@ -21,6 +21,14 @@ class OrderType(str, Enum):
     LIMIT = "LIMIT"
     STOP = "STOP"
     TRAILING_STOP = "TRAILING_STOP"
+
+
+class OrderOrigin(str, Enum):
+    TACTICAL_ALPHA = "TACTICAL_ALPHA"
+    MODEL_REBALANCE = "MODEL_REBALANCE"
+    CIRCUIT_BREAKER_EXIT = "CIRCUIT_BREAKER_EXIT"
+    EMERGENCY_STOP = "EMERGENCY_STOP"
+    NET_CONSOLIDATED = "NET_CONSOLIDATED"
 
 
 class AssetType(str, Enum):
@@ -57,6 +65,8 @@ class SignalType(str, Enum):
     BOLLINGER_BAND = "BOLLINGER_BAND"
     STOP_LOSS = "STOP_LOSS"
     TIME_EXIT = "TIME_EXIT"
+    MONEY_FLOW = "MONEY_FLOW"
+    FUNDAMENTAL_VALUE = "FUNDAMENTAL_VALUE"
 
 
 class MarketRegime(str, Enum):
@@ -114,6 +124,8 @@ class Signal:
     id: str | None = field(default_factory=lambda: uuid.uuid4().hex)
     quantity_ratio: Decimal = Decimal("1.0")
     strategy_profile_id: str | None = None
+    parameter_hash: str = ""
+    trigger_metrics: dict[str, float] = field(default_factory=dict)
 
 
 @dataclass
@@ -137,6 +149,11 @@ class Order:
     limit_price: Decimal | None = None
     stop_price: Decimal | None = None
     id: str = field(default_factory=lambda: uuid.uuid4().hex)
+    origin: OrderOrigin = OrderOrigin.TACTICAL_ALPHA
+    signal_id: str | None = None
+    strategy_profile_id: str | None = None
+    parameter_hash: str = ""
+    parent_order_ids: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -322,7 +339,7 @@ class StrategyProfile:
     taxonomy: AssetTaxonomy
     status: StrategyProfileStatus
     params: dict[str, Any]
-    created_at: datetime
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     source_study_id: str | None = None
     dsr_p_value: float | None = None
     wfe: float | None = None
@@ -330,6 +347,16 @@ class StrategyProfile:
     cliff_risk: float | None = None
     promoted_at: datetime | None = None
     promoted_by: str | None = None
+    baseline_daily_returns: list[float] = field(default_factory=list)
+
+
+@dataclass
+class ShadowHolding:
+    profile_id: str
+    asset_code: str
+    quantity: Decimal
+    cost_basis: Decimal
+    updated_at: datetime
 
 
 @dataclass
@@ -375,3 +402,16 @@ class KillSwitchState:
     tripped_at: datetime | None = None
     tripped_by: str | None = None
     reason: str | None = None
+
+
+@dataclass
+class ModelPortfolio:
+    id: str
+    name: str
+    source_study_id: str | None = None
+    taxonomy_bounds: dict[str, dict[str, float]] = field(default_factory=dict)
+    asset_weights: dict[str, dict[str, Any]] = field(default_factory=dict)
+    rebalance_drift_threshold: float = 0.05
+    is_active: bool = False
+    created_at: datetime = field(default_factory=datetime.now)
+    updated_at: datetime = field(default_factory=datetime.now)

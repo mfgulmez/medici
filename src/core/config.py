@@ -9,6 +9,11 @@ from .models import AllocationTarget, AssetType, MarketRegime
 
 
 def default_regime_targets() -> dict[MarketRegime, list[AllocationTarget]]:
+    """[DEPRECATED] Static fallback regime targets.
+
+    Superseded by dynamic ModelPortfolio records (ADR 0021).
+    Retained only as fallback for legacy tests and migrations.
+    """
     return {
         MarketRegime.BULL: [
             AllocationTarget(
@@ -174,7 +179,7 @@ class PortfolioConfig:
     initial_capital: Decimal = Decimal("3200")
     active_regime: MarketRegime = MarketRegime.NEUTRAL
     regime_targets: dict[MarketRegime, list[AllocationTarget]] = field(
-        default_factory=default_regime_targets
+        default_factory=dict
     )
     rebalance_drift_threshold: float = 0.07  # 7% drift triggers rebalance
 
