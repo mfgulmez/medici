@@ -227,14 +227,54 @@ class MonteCarloValidator:
             lambda dr: self._rng.permutation(dr),
         )
 
-    def bootstrap_returns(self, res: BacktestResult) -> MonteCarloResult:
+    def _stationary_block_bootstrap_sample(
+        self, daily_returns: npt.NDArray[Any], expected_block_length: int | None = None
+    ) -> npt.NDArray[Any]:
+        """Politis & Romano (1994) Stationary Block Bootstrap (ADR 0025 / Ticket #31).
+
+        Generates pseudo-histories preserving temporal autocorrelation, ARCH/GARCH volatility
+        clustering, and fat-tailed distribution dynamics via geometric block lengths.
         """
-        Sample daily returns with replacement to generate synthetic equity distributions and confidence intervals.
+        n = len(daily_returns)
+        if n < 2:
+            return np.array(daily_returns, copy=True)
+
+        if expected_block_length is None:
+            # Calibrate expected block length: L = max(5, floor(N^(1/3)))
+            l_block = max(5, int(n ** (1.0 / 3.0)))
+        else:
+            l_block = max(1, expected_block_length)
+
+        p = 1.0 / float(l_block)
+
+        idx = np.empty(n, dtype=np.int64)
+        idx[0] = self._rng.randint(0, n)
+
+        u = self._rng.uniform(0.0, 1.0, size=n - 1)
+        rand_idx = self._rng.randint(0, n, size=n - 1)
+
+        for k in range(1, n):
+            if u[k - 1] < p:
+                idx[k] = rand_idx[k - 1]
+            else:
+                idx[k] = (idx[k - 1] + 1) % n
+
+        return daily_returns[idx]
+
+    def bootstrap_returns(
+        self, res: BacktestResult, expected_block_length: int | None = None
+    ) -> MonteCarloResult:
+        """Politis & Romano (1994) Stationary Block Bootstrap.
+
+        Samples contiguous random blocks of returns to preserve empirical autocorrelation
+        and volatility clustering across synthetic equity distributions.
         """
         return self._run_return_sampling_simulation(
             "bootstrap",
             res,
-            lambda dr: self._rng.choice(dr, size=len(dr), replace=True),
+            lambda dr: self._stationary_block_bootstrap_sample(
+                dr, expected_block_length=expected_block_length
+            ),
         )
 
     def noise_injection(

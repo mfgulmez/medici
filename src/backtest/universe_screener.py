@@ -3,6 +3,7 @@ from decimal import Decimal
 from typing import Any
 
 import numpy as np
+import numpy.typing as npt
 
 
 class UniverseScreener:
@@ -15,26 +16,90 @@ class UniverseScreener:
     def __init__(self, data_loader: Any) -> None:
         self.data_loader = data_loader
 
+    def _get_historical_prices(
+        self, asset: str, as_of_date: date, lookback_days: int
+    ) -> list[float]:
+        prices: list[float] = []
+        for i in range(lookback_days, -1, -1):
+            d = as_of_date - timedelta(days=i)
+            p = self.data_loader.get_price(asset, d)
+            if p is not None and p > Decimal("0"):
+                prices.append(float(p))
+        return prices
+
     def rank_assets(
         self,
         candidate_assets: list[str],
         as_of_date: date,
         lookback_days: int = 90,
-        metric: str = "momentum",  # "momentum" | "sharpe" | "inverse_vol"
+        metric: str = "momentum",  # "momentum" | "sharpe" | "inverse_vol" | "composite"
         top_k: int = 5,
         min_history_days: int = 60,
+        fundamentals: dict[str, dict[str, float]] | None = None,
     ) -> list[str]:
         """Ranks candidates on historical metric up to as_of_date."""
+        if metric == "composite":
+            cand_data: list[tuple[str, float, float, float]] = []
+            for asset in candidate_assets:
+                prices = self._get_historical_prices(asset, as_of_date, lookback_days)
+                if len(prices) < min_history_days:
+                    continue
+                arr = np.array(prices)
+                returns = np.diff(arr) / arr[:-1]
+                if len(returns) == 0:
+                    continue
+
+                mom = float((arr[-1] - arr[0]) / arr[0])
+                vol_slice = returns[-60:] if len(returns) >= 60 else returns
+                std_ret = float(np.std(vol_slice))
+                low_vol = float(1.0 / (std_ret + 1e-8))
+
+                ey = 0.0
+                if fundamentals and asset in fundamentals:
+                    pe = fundamentals[asset].get("pe") or fundamentals[asset].get("pe_ratio")
+                    if pe and pe > 0:
+                        ey = 1.0 / float(pe)
+                elif hasattr(self.data_loader, "get_fundamental"):
+                    ey_val = self.data_loader.get_fundamental(asset, "earnings_yield", as_of_date)
+                    if ey_val is not None:
+                        ey = float(ey_val)
+
+                cand_data.append((asset, mom, low_vol, ey))
+
+            if not cand_data:
+                return []
+
+            # Cross-sectional Z-score calculation (ADR 0024)
+            moms = np.array([x[1] for x in cand_data], dtype=np.float64)
+            low_vols = np.array([x[2] for x in cand_data], dtype=np.float64)
+            eys = np.array([x[3] for x in cand_data], dtype=np.float64)
+
+            def zscore(arr_x: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
+                std_val = float(np.std(arr_x))
+                if std_val > 1e-8:
+                    return (arr_x - float(np.mean(arr_x))) / std_val
+                return np.zeros_like(arr_x)
+
+            z_mom = zscore(moms)
+            z_lv = zscore(low_vols)
+            z_ey = zscore(eys)
+
+            comp_scores: list[tuple[str, float]] = []
+            for idx, item in enumerate(cand_data):
+                asset = item[0]
+                composite_score = float(
+                    (1.0 / 3.0) * z_mom[idx]
+                    + (1.0 / 3.0) * z_lv[idx]
+                    + (1.0 / 3.0) * z_ey[idx]
+                )
+                comp_scores.append((asset, composite_score))
+
+            comp_scores.sort(key=lambda x: x[1], reverse=True)
+            return [asset for asset, _ in comp_scores[:top_k]]
+
         scores: list[tuple[str, float]] = []
-
         for asset in candidate_assets:
-            prices: list[float] = []
-            for i in range(lookback_days, -1, -1):
-                d = as_of_date - timedelta(days=i)
-                p = self.data_loader.get_price(asset, d)
-                if p is not None and p > Decimal("0"):
-                    prices.append(float(p))
-
+            prices = self._get_historical_prices(asset, as_of_date, lookback_days)
             if len(prices) < min_history_days:
                 continue
 
@@ -69,6 +134,7 @@ class UniverseScreener:
         lookback_days: int = 90,
         metric: str = "momentum",
         min_history_days: int = 60,
+        fundamentals: dict[str, dict[str, float]] | None = None,
     ) -> list[str]:
         """
         Applies Hysteresis Banding (MSCI/S&P standard):
@@ -83,6 +149,7 @@ class UniverseScreener:
             metric=metric,
             top_k=len(candidate_assets),
             min_history_days=min_history_days,
+            fundamentals=fundamentals,
         )
 
         if len(all_ranked) <= top_k:

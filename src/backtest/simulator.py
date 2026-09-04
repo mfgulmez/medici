@@ -189,6 +189,35 @@ class MockStorage(StoragePort):
                 if sig_id:
                     self._active_signals.pop(sig_id, None)
 
+    def deactivate_active_signals_by_taxonomy(
+        self, taxonomy: Any, exempt_profile_id: str | None = None
+    ) -> int:
+        from src.signals.engine import SignalEngine
+
+        deactivated_count = 0
+        for s in list(self._active_signals.values()):
+            if (
+                exempt_profile_id
+                and getattr(s, "strategy_profile_id", None) == exempt_profile_id
+            ):
+                continue
+            sig_type = getattr(s, "signal_type", None)
+            if sig_type and getattr(sig_type, "name", "") in (
+                "STOP_LOSS",
+                "HIGH_VOLATILITY",
+            ):
+                continue
+            asset_code = getattr(s, "asset_code", "")
+            asset_tax = SignalEngine.resolve_asset_taxonomy(asset_code)
+            if asset_tax == taxonomy:
+                if hasattr(s, "is_active"):
+                    s.is_active = False
+                sig_id = getattr(s, "id", None)
+                if sig_id:
+                    self._active_signals.pop(sig_id, None)
+                deactivated_count += 1
+        return deactivated_count
+
     def save_portfolio_snapshot(self, snapshot: Any) -> None:
         pass
 
@@ -286,6 +315,40 @@ class MockStorage(StoragePort):
         if asset_code:
             return [a for a in self.anomalies if a.asset_code == asset_code][:limit]
         return self.anomalies[:limit]
+
+    def save_model_portfolio(self, portfolio: Any) -> None:
+        if not hasattr(self, "_model_portfolios"):
+            self._model_portfolios = {}
+        self._model_portfolios[portfolio.id] = portfolio
+
+    def get_model_portfolio(self, portfolio_id: str) -> Any | None:
+        if not hasattr(self, "_model_portfolios"):
+            self._model_portfolios = {}
+        return self._model_portfolios.get(portfolio_id)
+
+    def get_active_model_portfolio(self) -> Any | None:
+        if not hasattr(self, "_model_portfolios"):
+            self._model_portfolios = {}
+        for p in self._model_portfolios.values():
+            if getattr(p, "is_active", False):
+                return p
+        return None
+
+    def list_model_portfolios(self) -> list[Any]:
+        if not hasattr(self, "_model_portfolios"):
+            self._model_portfolios = {}
+        return list(self._model_portfolios.values())
+
+    def activate_model_portfolio(self, portfolio_id: str) -> None:
+        if not hasattr(self, "_model_portfolios"):
+            self._model_portfolios = {}
+        for p in self._model_portfolios.values():
+            p.is_active = p.id == portfolio_id
+
+    def delete_model_portfolio(self, portfolio_id: str) -> None:
+        if not hasattr(self, "_model_portfolios"):
+            self._model_portfolios = {}
+        self._model_portfolios.pop(portfolio_id, None)
 
 
 class MockMarketService(MarketDataService, MarketDataPort):
