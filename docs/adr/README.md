@@ -44,5 +44,12 @@ What becomes easier or more difficult to do because of this change?
 - [0014 - Trend-Gated Alpha, Convex Payoff Scaling & Asymmetric Lockouts](./0014-trend-gated-alpha-and-convex-payoff-scaling.md)
 - [0015 - Design Token Invariance and Primitive Alignment](./0015-design-token-invariance-and-primitive-alignment.md)
 - [0016 - Production Strategy Hydration, Tiered Cache Coherence & Model Provenance](./0016-production-strategy-hydration-and-model-provenance.md)
+- [0017 - Taxonomy-Scoped Signal Retirement and Model Transition Lifecycle](./0017-signal-retirement-and-model-transition-lifecycle.md)
+- [0018 - Tactical-Strategic Signal Hierarchy, Order Netting, and Model Circuit Breakers](./0018-signal-rebalance-hierarchy-and-model-circuit-breakers.md)
+- [0019 - Valör-Synchronized Clearing, Cash Earmarking, and Partial-Fill State Machine](./0019-valor-synchronized-clearing-and-partial-fill-state-machine.md)
+- [0020 - Point-in-Time Model Auditability, Parameter Hash Stamping, and Regulatory Traceability](./0020-point-in-time-model-auditability-and-parameter-provenance.md)
+- [0021 - Dynamic Model Portfolios and Legacy Target Deprecation](./0021-dynamic-model-portfolios-and-legacy-target-deprecation.md)
+
+
 
 

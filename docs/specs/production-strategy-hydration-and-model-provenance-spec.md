@@ -104,9 +104,7 @@ class DatabaseStrategyProfileProvider(StrategyProfileProvider):
         self._cache: dict[AssetTaxonomy, StrategyProfile] = {}
         self._cache_timestamps: dict[AssetTaxonomy, float] = {}
 
-    def get_profile_for_taxonomy(
-        self, taxonomy: AssetTaxonomy
-    ) -> StrategyProfile:
+    def get_profile_for_taxonomy(self, taxonomy: AssetTaxonomy) -> StrategyProfile:
         """Fetch active strategy profile for taxonomy with TTL-aware caching and preset fallback."""
         ...
 
@@ -133,8 +131,7 @@ class SignalEngine:
         signal_ttl_days: int = 5,
         confluence_weights: dict[SignalType, float] | None = None,
         profile_provider: StrategyProfileProvider | None = None,
-    ):
-        ...
+    ): ...
 
     def get_taxonomy_for_asset(self, asset_code: str) -> AssetTaxonomy:
         """Map asset code to AssetTaxonomy enum via TaxonomyRegistry."""
