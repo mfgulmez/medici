@@ -12,7 +12,9 @@ from src.signals.indicators import TechnicalIndicators
 from src.signals.models import SignalContext
 from src.signals.protocols import IRule
 from src.signals.rules.bollinger_rule import BollingerRule
+from src.signals.rules.fundamental_rule import FundamentalValueRule
 from src.signals.rules.macd_rule import MACDRule
+from src.signals.rules.money_flow_rule import MoneyFlowRule
 from src.signals.rules.stop_loss_rule import (
     PortfolioDrawdownRule,
     TimeBasedStopRule,
@@ -86,12 +88,27 @@ class DipBuyRule(IRule):
             confidence = (
                 min(100, 50 + int((diff / target_drop) * 20)) if target_drop > 0 else 50
             )
+
+            # Volume Confirmation Gate (ADR 0024 / Ticket #29)
+            msg_suffix = ""
+            volumes = [
+                float(p.volume)
+                for p in ctx.price_history
+                if p.volume is not None
+            ]
+            if len(volumes) >= 20:
+                sma_vol = sum(volumes[-20:]) / 20.0
+                curr_vol = volumes[-1]
+                if sma_vol > 0 and curr_vol < 0.80 * sma_vol:
+                    confidence = int(round(confidence * 0.70))
+                    msg_suffix = f" (Volume unconfirmed: {int(curr_vol)} < 80% of 20d SMA {int(sma_vol)})"
+
             return Signal(
                 signal_type=SignalType.DIP_BUY,
                 asset_code=ctx.asset_code,
                 action=TradeAction.BUY,
                 confidence=confidence,
-                message=f"Price dropped to {ctx.current_price:.2f}, below ATR target {dip_target:.2f} (ref: {ref_price:.2f}). Dip buy opportunity.",
+                message=f"Price dropped to {ctx.current_price:.2f}, below ATR target {dip_target:.2f} (ref: {ref_price:.2f}). Dip buy opportunity.{msg_suffix}",
                 created_at=datetime.now(UTC),
                 is_active=True,
                 id=str(uuid.uuid4()),
@@ -199,12 +216,26 @@ class SMACrossoverRule(IRule):
         )
 
         if cross == "GOLDEN_CROSS":
+            confidence = 60
+            msg_suffix = ""
+            volumes = [
+                float(p.volume)
+                for p in ctx.price_history
+                if p.volume is not None
+            ]
+            if len(volumes) >= 20:
+                sma_vol = sum(volumes[-20:]) / 20.0
+                curr_vol = volumes[-1]
+                if sma_vol > 0 and curr_vol < 0.80 * sma_vol:
+                    confidence = int(round(confidence * 0.70))
+                    msg_suffix = f" (Volume unconfirmed: {int(curr_vol)} < 80% of 20d SMA {int(sma_vol)})"
+
             return Signal(
                 signal_type=SignalType.SMA_CROSSOVER,
                 asset_code=ctx.asset_code,
                 action=TradeAction.BUY,
-                confidence=60,
-                message=f"SMA ({self.short_period}/{self.long_period}) Golden cross detected.",
+                confidence=confidence,
+                message=f"SMA ({self.short_period}/{self.long_period}) Golden cross detected.{msg_suffix}",
                 created_at=datetime.now(UTC),
                 is_active=True,
                 id=str(uuid.uuid4()),
@@ -486,4 +517,6 @@ class StrategyRules:
             TimeBasedStopRule(
                 max_holding_days=self.max_holding_days, min_return_pct=0.0
             ),
+            MoneyFlowRule(),
+            FundamentalValueRule(),
         ]

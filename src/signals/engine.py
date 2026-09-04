@@ -1,6 +1,9 @@
+import hashlib
+import json
 import logging
 import uuid
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from typing import Any
 
 from src.core.models import (
@@ -35,6 +38,8 @@ DEFAULT_CONFLUENCE_WEIGHTS: dict[SignalType, float] = {
     SignalType.IPO_ALERT: 0.8,
     SignalType.KAP_ALERT: 1.2,
     SignalType.CEILING_BREAK: 1.5,
+    SignalType.MONEY_FLOW: 1.2,
+    SignalType.FUNDAMENTAL_VALUE: 1.2,
 }
 
 
@@ -110,6 +115,22 @@ class SignalEngine:
             ),
             cooldown_days=int(p.get("cooldown_days", base_rules.cooldown_days)),
         )
+
+    @staticmethod
+    def compute_parameter_hash(params: dict[str, Any] | None) -> str:
+        """Computes deterministic canonical SHA-256 hash over rules parameter dictionary."""
+        if not params:
+            return ""
+        sanitized = {}
+        for k, v in params.items():
+            if isinstance(v, Decimal):
+                sanitized[str(k)] = float(v)
+            elif hasattr(v, "value"):
+                sanitized[str(k)] = v.value
+            else:
+                sanitized[str(k)] = v
+        payload = json.dumps(sanitized, sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
     @staticmethod
     def resolve_asset_taxonomy(
@@ -211,6 +232,8 @@ class SignalEngine:
             else:
                 effective_rules = self._rules
                 strat_profile_id = None
+                active_profile = None
+                strat_rules = self._strategy_rules
                 effective_cooldown = self.cooldown_days
 
             # Check if asset currently has an active HIGH_VOLATILITY signal
@@ -312,6 +335,44 @@ class SignalEngine:
                         else datetime.now(UTC)
                     )
 
+                    # Compute parameter hash and trigger metrics snapshot
+                    params_to_hash: dict[str, Any] = {}
+                    if active_profile is not None and getattr(
+                        active_profile, "params", None
+                    ):
+                        params_to_hash = active_profile.params
+                    elif strat_rules is not None:
+                        params_to_hash = {
+                            "rsi_oversold": getattr(strat_rules, "rsi_oversold", 30),
+                            "dip_buy_atr_multiplier": getattr(
+                                strat_rules, "dip_buy_atr_multiplier", 1.5
+                            ),
+                            "profit_take_atr_multiplier": getattr(
+                                strat_rules, "profit_take_atr_multiplier", 2.0
+                            ),
+                            "profit_take_ratio": getattr(
+                                strat_rules, "profit_take_ratio", 0.5
+                            ),
+                            "trailing_stop_atr_multiplier": getattr(
+                                strat_rules, "trailing_stop_atr_multiplier", 2.0
+                            ),
+                            "sma_short": getattr(strat_rules, "sma_short", 20),
+                            "sma_long": getattr(strat_rules, "sma_long", 50),
+                            "cooldown_days": getattr(strat_rules, "cooldown_days", 5),
+                        }
+
+                    param_hash = self.compute_parameter_hash(params_to_hash)
+                    trigger_metrics: dict[str, float] = {
+                        "close_price": float(ctx.current_price),
+                        "drawdown": float(getattr(ctx, "portfolio_drawdown", 0.0)),
+                    }
+                    if hasattr(ctx, "_indicator_cache") and isinstance(
+                        ctx._indicator_cache, dict
+                    ):
+                        for k, v in ctx._indicator_cache.items():
+                            if isinstance(v, (int, float)):
+                                trigger_metrics[k] = float(v)
+
                     confluenced_signal = Signal(
                         signal_type=best_sig.signal_type,
                         asset_code=ctx.asset_code,
@@ -322,18 +383,58 @@ class SignalEngine:
                         is_active=True,
                         id=str(uuid.uuid4()),
                         strategy_profile_id=strat_profile_id,
+                        parameter_hash=param_hash,
+                        trigger_metrics=trigger_metrics,
                     )
 
                     new_signals.append(confluenced_signal)
                     active_pairs.add(
                         (confluenced_signal.asset_code, confluenced_signal.signal_type)
                     )
-        # Save new signals to storage and deactivate opposing directional signals
+        # Save new signals to storage with optimistic model concurrency verification
         for sig in new_signals:
+            if self._profile_provider is not None and sig.strategy_profile_id:
+                tax = self.resolve_asset_taxonomy(sig.asset_code)
+                current_active = self._profile_provider.get_profile_for_taxonomy(tax)
+                if (
+                    current_active is not None
+                    and current_active.id != sig.strategy_profile_id
+                    and sig.signal_type
+                    not in (SignalType.STOP_LOSS, SignalType.HIGH_VOLATILITY)
+                ):
+                    logger.warning(
+                        f"[STALE_MODEL_WRITE_SUPPRESSED] Signal for {sig.asset_code} "
+                        f"with profile {sig.strategy_profile_id} was suppressed because "
+                        f"active profile is now {current_active.id}."
+                    )
+                    continue
+
             self._deactivate_conflicting_signals(sig.asset_code, sig.action)
             self._storage.save_signal(sig)
 
         return new_signals
+
+    def evaluate_taxonomy(
+        self,
+        taxonomy: AssetTaxonomy,
+        contexts: list[SignalContext],
+        market_regime: MarketRegime | None = None,
+        as_of_date: Any | None = None,
+    ) -> list[Signal]:
+        """Evaluate signals exclusively for asset contexts belonging to a specific taxonomy cluster."""
+        filtered_contexts = [
+            ctx
+            for ctx in contexts
+            if self.resolve_asset_taxonomy(
+                ctx.asset_code, getattr(ctx, "asset_type", None)
+            )
+            == taxonomy
+        ]
+        return self.evaluate(
+            contexts=filtered_contexts,
+            market_regime=market_regime,
+            as_of_date=as_of_date,
+        )
 
     def _deactivate_conflicting_signals(
         self, asset_code: str, action: TradeAction
@@ -415,6 +516,23 @@ class SignalEngine:
         valid_active: list[Signal] = []
 
         for s in raw_signals:
+            # Model Governance: If profile provider exists, verify signal matches active profile for taxonomy
+            if self._profile_provider is not None and s.signal_type not in (
+                SignalType.STOP_LOSS,
+                SignalType.HIGH_VOLATILITY,
+            ):
+                tax = self.resolve_asset_taxonomy(s.asset_code)
+                active_profile = self._profile_provider.get_profile_for_taxonomy(tax)
+                if active_profile is not None:
+                    if s.strategy_profile_id != active_profile.id:
+                        s.is_active = False
+                        if s.id:
+                            try:
+                                self.deactivate_signal(s.id)
+                            except Exception:
+                                pass
+                        continue
+
             s_dt = s.created_at
             s_date = (
                 s_dt.date() if hasattr(s_dt, "date") and callable(s_dt.date) else s_dt

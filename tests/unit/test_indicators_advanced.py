@@ -51,12 +51,25 @@ def test_stochastic():
 
 
 def test_adx():
-    prices = [Decimal(str(100 + i * 2)) for i in range(30)]
-    adx_res = TechnicalIndicators.adx(prices, period=14)
+    import pytest
+    from src.core.exceptions import ValidationError
+
+    prices = [Decimal(str(100 + i * 2)) for i in range(35)]
+    highs = [p + Decimal("1.0") for p in prices]
+    lows = [p - Decimal("1.0") for p in prices]
+
+    adx_res = TechnicalIndicators.adx(prices, highs, lows, period=14)
     assert adx_res is not None
     assert "adx" in adx_res
     assert "plus_di" in adx_res
     assert "minus_di" in adx_res
     assert "trend_strength" in adx_res
 
-    assert TechnicalIndicators.adx(prices[:20], period=14) is None
+    assert TechnicalIndicators.adx(prices[:20], highs[:20], lows[:20], period=14) is None
+
+    # Missing highs/lows must raise ValidationError
+    with pytest.raises(ValidationError):
+        TechnicalIndicators.adx(prices, period=14)
+
+    with pytest.raises(ValidationError):
+        TechnicalIndicators.adx(prices, highs[:10], lows, period=14)

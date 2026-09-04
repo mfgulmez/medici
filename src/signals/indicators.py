@@ -3,6 +3,8 @@ import typing
 from decimal import Decimal
 from typing import Any
 
+from src.core.exceptions import ValidationError
+
 
 class TechnicalIndicators:
     """Pure technical indicator calculations."""
@@ -351,88 +353,224 @@ class TechnicalIndicators:
         return {"k": current_k, "d": d_val, "signal": signal}
 
     @staticmethod
-    def adx(prices: list[Decimal], period: int = 14) -> dict[str, Any] | None:
+    def vwap(
+        prices: list[Decimal] | list[float],
+        highs: list[Decimal] | list[float],
+        lows: list[Decimal] | list[float],
+        volumes: list[Decimal] | list[float],
+    ) -> float:
+        """Computes Volume-Weighted Average Price (VWAP) for the session (ADR 0024).
+
+        VWAP = sum(Typical_Price * Volume) / sum(Volume), where Typical_Price = (H + L + C) / 3.
+        """
+        if not (len(prices) == len(highs) == len(lows) == len(volumes)):
+            raise ValidationError(
+                "prices, highs, lows, and volumes must have identical length"
+            )
+        if len(prices) == 0:
+            raise ValidationError("prices array cannot be empty")
+
+        p_floats = [float(p) for p in prices]
+        h_floats = [float(h) for h in highs]
+        l_floats = [float(low_val) for low_val in lows]
+        v_floats = [float(v) for v in volumes]
+
+        total_vol = sum(v_floats)
+        typical_prices = [
+            (h_floats[i] + l_floats[i] + p_floats[i]) / 3.0 for i in range(len(p_floats))
+        ]
+
+        if total_vol <= 0.0:
+            return float(sum(typical_prices) / len(typical_prices))
+
+        cum_pv = sum(typical_prices[i] * v_floats[i] for i in range(len(p_floats)))
+        return float(cum_pv / total_vol)
+
+    @staticmethod
+    def obv(
+        prices: list[Decimal] | list[float],
+        volumes: list[Decimal] | list[float],
+    ) -> list[float]:
+        """Computes On-Balance Volume (OBV) cumulative series (ADR 0024).
+
+        OBV_t = OBV_{t-1} + V_t if C_t > C_{t-1}, - V_t if C_t < C_{t-1}, else OBV_{t-1}.
+        """
+        if len(prices) != len(volumes):
+            raise ValidationError("prices and volumes must have identical length")
+        if len(prices) == 0:
+            return []
+
+        p_floats = [float(p) for p in prices]
+        v_floats = [float(v) for v in volumes]
+
+        obv_series = [v_floats[0]]
+        for i in range(1, len(p_floats)):
+            prev_obv = obv_series[-1]
+            if p_floats[i] > p_floats[i - 1]:
+                obv_series.append(prev_obv + v_floats[i])
+            elif p_floats[i] < p_floats[i - 1]:
+                obv_series.append(prev_obv - v_floats[i])
+            else:
+                obv_series.append(prev_obv)
+
+        return obv_series
+
+    @staticmethod
+    def mfi(
+        prices: list[Decimal] | list[float],
+        highs: list[Decimal] | list[float],
+        lows: list[Decimal] | list[float],
+        volumes: list[Decimal] | list[float],
+        period: int = 14,
+    ) -> float | None:
+        """Computes 14-period Money Flow Index (0-100) (ADR 0024).
+
+        Uses positive and negative raw money flow ratios based on typical price deltas.
+        """
+        if not (len(prices) == len(highs) == len(lows) == len(volumes)):
+            raise ValidationError(
+                "prices, highs, lows, and volumes must have identical length"
+            )
+        if len(prices) <= period or period < 1:
+            return None
+
+        p_floats = [float(p) for p in prices]
+        h_floats = [float(h) for h in highs]
+        l_floats = [float(low_val) for low_val in lows]
+        v_floats = [float(v) for v in volumes]
+
+        typical_prices = [
+            (h_floats[i] + l_floats[i] + p_floats[i]) / 3.0 for i in range(len(p_floats))
+        ]
+        raw_money_flows = [
+            typical_prices[i] * v_floats[i] for i in range(len(p_floats))
+        ]
+
+        pos_flow = 0.0
+        neg_flow = 0.0
+        for i in range(len(typical_prices) - period, len(typical_prices)):
+            if typical_prices[i] > typical_prices[i - 1]:
+                pos_flow += raw_money_flows[i]
+            elif typical_prices[i] < typical_prices[i - 1]:
+                neg_flow += raw_money_flows[i]
+
+        if neg_flow == 0.0:
+            return 100.0 if pos_flow > 0.0 else 50.0
+        if pos_flow == 0.0:
+            return 0.0
+
+        mfr = pos_flow / neg_flow
+        mfi_val = 100.0 - (100.0 / (1.0 + mfr))
+        return float(mfi_val)
+
+    @staticmethod
+    def adx(
+        prices: list[Decimal] | list[float],
+        highs: list[Decimal] | list[float] | None = None,
+        lows: list[Decimal] | list[float] | None = None,
+        period: int = 14,
+    ) -> dict[str, Any] | None:
+        """Computes Welles Wilder Directional Movement Index (ADX) (ADR 0025).
+
+        Requires explicit highs and lows arrays. Raises ValidationError if missing or mismatched.
+        Returns dict with: adx, plus_di, minus_di, trend_strength.
+        """
+        if highs is None or lows is None:
+            raise ValidationError("adx requires explicit highs and lows arrays")
+        if not (len(prices) == len(highs) == len(lows)):
+            raise ValidationError("prices, highs, and lows must have identical length")
+        if len(prices) == 0:
+            raise ValidationError("input arrays cannot be empty")
         if len(prices) <= period * 2 or period < 1:
             return None
 
-        plus_dm_list = []
-        minus_dm_list = []
-        tr_list = []
+        p_floats = [float(p) for p in prices]
+        h_floats = [float(h) for h in highs]
+        l_floats = [float(low_val) for low_val in lows]
 
-        for i in range(1, len(prices)):
-            up_move = prices[i] - prices[i - 1]
-            down_move = prices[i - 1] - prices[i]
+        plus_dm_list: list[float] = []
+        minus_dm_list: list[float] = []
+        tr_list: list[float] = []
 
-            if up_move > down_move and up_move > 0:
+        for i in range(1, len(p_floats)):
+            up_move = h_floats[i] - h_floats[i - 1]
+            down_move = l_floats[i - 1] - l_floats[i]
+
+            if up_move > down_move and up_move > 0.0:
                 plus_dm = up_move
             else:
-                plus_dm = Decimal(0)
+                plus_dm = 0.0
 
-            if down_move > up_move and down_move > 0:
+            if down_move > up_move and down_move > 0.0:
                 minus_dm = down_move
             else:
-                minus_dm = Decimal(0)
+                minus_dm = 0.0
 
-            tr = abs(prices[i] - prices[i - 1])
+            tr = max(
+                h_floats[i] - l_floats[i],
+                abs(h_floats[i] - p_floats[i - 1]),
+                abs(l_floats[i] - p_floats[i - 1]),
+            )
 
             plus_dm_list.append(plus_dm)
             minus_dm_list.append(minus_dm)
             tr_list.append(tr)
 
-        def smooth(values: list[Decimal], period: int) -> list[Decimal]:
-            # sum() might return 0 (int) if the list is empty, so we cast to Decimal.
-            start_val = sum(values[:period])
-            smoothed = [Decimal(str(start_val))]
-            for val in values[period:]:
-                smoothed.append(smoothed[-1] - (smoothed[-1] / Decimal(period)) + val)
+        def wilder_smooth(values: list[float], p: int) -> list[float]:
+            if len(values) < p:
+                return []
+            first_val = sum(values[:p])
+            smoothed = [first_val]
+            for val in values[p:]:
+                smoothed.append(smoothed[-1] - (smoothed[-1] / float(p)) + val)
             return smoothed
 
-        smoothed_plus_dm = smooth(plus_dm_list, period)
-        smoothed_minus_dm = smooth(minus_dm_list, period)
-        smoothed_tr = smooth(tr_list, period)
+        smoothed_plus_dm = wilder_smooth(plus_dm_list, period)
+        smoothed_minus_dm = wilder_smooth(minus_dm_list, period)
+        smoothed_tr = wilder_smooth(tr_list, period)
 
-        dx_list = []
+        dx_list: list[float] = []
         for p, m, t in zip(
             smoothed_plus_dm, smoothed_minus_dm, smoothed_tr, strict=False
         ):
-            if t == Decimal(0):
+            if t <= 0.0:
                 continue
-            plus_di = (p / t) * Decimal(100)
-            minus_di = (m / t) * Decimal(100)
-
-            if plus_di + minus_di == Decimal(0):
-                dx = Decimal(0)
+            plus_di = (p / t) * 100.0
+            minus_di = (m / t) * 100.0
+            di_sum = plus_di + minus_di
+            if di_sum == 0.0:
+                dx = 0.0
             else:
-                dx = abs(plus_di - minus_di) / (plus_di + minus_di) * Decimal(100)
+                dx = (abs(plus_di - minus_di) / di_sum) * 100.0
             dx_list.append(dx)
 
         if len(dx_list) < period:
             return None
 
-        adx_val = sum(dx_list[:period]) / Decimal(period)
+        adx_val = sum(dx_list[:period]) / float(period)
         for dx in dx_list[period:]:
-            adx_val = (adx_val * Decimal(period - 1) + dx) / Decimal(period)
+            adx_val = (adx_val * float(period - 1) + dx) / float(period)
 
         current_plus_di = (
-            float((smoothed_plus_dm[-1] / smoothed_tr[-1]) * Decimal(100))
-            if smoothed_tr[-1] > 0
+            (smoothed_plus_dm[-1] / smoothed_tr[-1]) * 100.0
+            if smoothed_tr[-1] > 0.0
             else 0.0
         )
         current_minus_di = (
-            float((smoothed_minus_dm[-1] / smoothed_tr[-1]) * Decimal(100))
-            if smoothed_tr[-1] > 0
+            (smoothed_minus_dm[-1] / smoothed_tr[-1]) * 100.0
+            if smoothed_tr[-1] > 0.0
             else 0.0
         )
 
         trend = "MODERATE"
-        if adx_val > 25:
+        if adx_val > 25.0:
             trend = "STRONG"
-        elif adx_val < 20:
+        elif adx_val < 20.0:
             trend = "WEAK"
 
         return {
             "adx": float(adx_val),
-            "plus_di": current_plus_di,
-            "minus_di": current_minus_di,
+            "plus_di": float(current_plus_di),
+            "minus_di": float(current_minus_di),
             "trend_strength": trend,
         }

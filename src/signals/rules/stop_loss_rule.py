@@ -17,10 +17,20 @@ class TrailingStopLossRule(IRule):
         self.atr_multiplier = atr_multiplier
         self.atr_period = atr_period
         self.fixed_pct = fixed_pct
+        self.peak_prices: dict[str, Decimal] = {}
+        self.stop_prices: dict[str, Decimal] = {}
 
     def evaluate(self, ctx: SignalContext) -> Signal | None:
         if ctx.cost_basis <= Decimal("0"):
+            self.peak_prices.pop(ctx.asset_code, None)
+            self.stop_prices.pop(ctx.asset_code, None)
             return None
+
+        # Effective peak price tracks highest price achieved since entry
+        prev_peak = self.peak_prices.get(ctx.asset_code, ctx.cost_basis)
+        external_peak = ctx.peak_price if ctx.peak_price is not None else Decimal("0")
+        effective_peak = max(prev_peak, ctx.cost_basis, ctx.current_price, external_peak)
+        self.peak_prices[ctx.asset_code] = effective_peak
 
         prices = [p.price for p in ctx.price_history]
         highs = [p.high if p.high is not None else p.price for p in ctx.price_history]
@@ -34,12 +44,16 @@ class TrailingStopLossRule(IRule):
         if atr_val is not None:
             atr_stop = Decimal(str(atr_val)) * Decimal(str(self.atr_multiplier))
 
-        fixed_stop = ctx.cost_basis * Decimal(str(self.fixed_pct))
-
+        fixed_stop = effective_peak * Decimal(str(self.fixed_pct))
         stop_distance = max(atr_stop, fixed_stop)
-        stop_price = ctx.cost_basis - stop_distance
+        calculated_stop = effective_peak - stop_distance
 
-        if ctx.current_price < stop_price:
+        # Monotonic Ratchet Invariance: stops can only ratchet upward, never decline
+        prev_stop = self.stop_prices.get(ctx.asset_code, Decimal("0"))
+        stop_price = max(prev_stop, calculated_stop)
+        self.stop_prices[ctx.asset_code] = stop_price
+
+        if ctx.current_price <= stop_price:
             return Signal(
                 signal_type=SignalType.STOP_LOSS,
                 asset_code=ctx.asset_code,
