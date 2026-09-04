@@ -39,15 +39,20 @@ class MediciScheduler:
     """Manages scheduled investment tracking tasks."""
 
     def __init__(self, components: dict[typing.Any, typing.Any]):
-        self._market = components["market_service"]
-        self._tracker = components["tracker"]
-        self._valuator = components["valuator"]
-        self._rebalancer = components["rebalancer"]
-        self._signal_engine = components["signal_engine"]
-        self._notification = components["notification_service"]
-        self._storage = components["storage"]
-        self._repository = components["repository"]
-        self._config = components["config"]
+        self._components = components
+        self._market = components.get("market_service") or components.get("market")
+        self._tracker = components.get("tracker")
+        self._valuator = components.get("valuator")
+        self._rebalancer = components.get("rebalancer")
+        self._signal_engine = components.get("signal_engine")
+        self._notification = components.get("notification_service") or components.get(
+            "notification"
+        )
+        self._storage = components.get("storage")
+        self._repository = components.get("repository")
+        self._config = components.get("config")
+        self._shadow_service = components.get("shadow_service")
+        self._strategy_repo = components.get("strategy_repository")
         self._kap_adapter = components.get("kap_adapter")
         self._kap_analyzer = components.get("kap_analyzer")
         from src.portfolio.risk_manager import RiskManager
@@ -490,6 +495,92 @@ class MediciScheduler:
         except Exception as e:
             logger.error(f"Rebalance check failed: {e}")
 
+    def run_shadow_cycle(self) -> None:
+        """Run daily mark-to-market shadow valuation across STAGED strategy profiles."""
+        logger.info("Executing shadow trading evaluation cycle...")
+        try:
+            shadow_service = self._shadow_service or (
+                self._components.get("shadow_service") if self._components else None
+            )
+            if shadow_service:
+                snapshots = shadow_service.run_shadow_cycle()
+                logger.info(
+                    f"Evaluated {len(snapshots)} shadow portfolio snapshot(s)."
+                )
+            else:
+                logger.warning(
+                    "Shadow service not configured. Skipping shadow cycle."
+                )
+        except Exception as e:
+            logger.error(f"Shadow trading evaluation cycle failed: {e}")
+
+    def evaluate_model_degradation(self) -> None:
+        """Run SR 11-7 model degradation circuit breaker checks across ACTIVE strategy profiles."""
+        logger.info("Evaluating model degradation circuit breakers...")
+        try:
+            strategy_repo = self._strategy_repo or (
+                self._components.get("strategy_repository")
+                if self._components
+                else None
+            )
+            if not strategy_repo:
+                logger.warning(
+                    "Strategy repository not available. Skipping model degradation evaluation."
+                )
+                return
+
+            from src.core.models import StrategyProfileStatus
+            from src.services.strategies import ModelDegradationCircuitBreaker
+
+            breaker = ModelDegradationCircuitBreaker(
+                strategy_repository=strategy_repo,
+                storage=self._storage,
+            )
+
+            snapshots = (
+                self._storage.get_portfolio_snapshots()
+                if (self._storage and hasattr(self._storage, "get_portfolio_snapshots"))
+                else []
+            )
+            live_returns: list[float] = []
+            if len(snapshots) >= 2:
+                sorted_snaps = sorted(snapshots, key=lambda s: s.timestamp)
+                for i in range(1, len(sorted_snaps)):
+                    prev = float(sorted_snaps[i - 1].total_value)
+                    curr = float(sorted_snaps[i].total_value)
+                    if prev > 0:
+                        live_returns.append((curr - prev) / prev)
+
+            active_profiles = strategy_repo.list_profiles(
+                status=StrategyProfileStatus.ACTIVE
+            )
+            for profile in active_profiles:
+                eval_res = breaker.evaluate_profile_health(
+                    profile=profile,
+                    live_returns=live_returns,
+                    backtest_returns=profile.baseline_daily_returns or [],
+                )
+                if eval_res.is_tripped:
+                    logger.warning(
+                        f"Model degradation circuit breaker tripped for {profile.id} ({profile.name}): {eval_res.tripped_reason}"
+                    )
+                    breaker.trip_and_demote_profile(
+                        profile.id,
+                        reason=eval_res.tripped_reason or "Degradation breach",
+                    )
+                    alert_key = f"degrade_{profile.id}_{date.today().isoformat()}"
+                    if self._should_send_alert(alert_key) and self._notification:
+                        self._notification.send_system_alert(
+                            f"Model Degradation Alert: {profile.name}",
+                            f"Strategy profile {profile.id} ({profile.taxonomy.value}) has been automatically demoted to ARCHIVED due to model degradation:\n\n"
+                            f"Reason: {eval_res.tripped_reason}\n"
+                            f"Tracking Error: {eval_res.tracking_error:.4f} (Threshold: {eval_res.tracking_error_threshold:.4f})\n"
+                            f"Drawdown: {eval_res.drawdown:.2%} (Tolerance: {eval_res.max_drawdown_tolerance:.2%})\n\n"
+                            f"Active tactical signals have been purged.",
+                        )
+        except Exception as e:
+            logger.error(f"Model degradation evaluation failed: {e}")
+
     def run_all(self, include_reports: bool = False) -> None:
         """Run all tasks once (for Task Scheduler single-shot mode)."""
         logger.info("=== Running all scheduled tasks ===")
@@ -498,6 +589,8 @@ class MediciScheduler:
         self.evaluate_signals()
         self.check_kap_disclosures()
         self.check_rebalance()
+        self.run_shadow_cycle()
+        self.evaluate_model_degradation()
         if include_reports:
             self.send_daily_report()
             self.send_weekly_report()

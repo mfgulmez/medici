@@ -98,6 +98,14 @@ async def send_weekly_report(ctx: dict[str, Any]) -> None:
     get_scheduler(ctx).send_weekly_report()
 
 
+async def run_shadow_cycle(ctx: dict[str, Any]) -> None:
+    get_scheduler(ctx).run_shadow_cycle()
+
+
+async def evaluate_model_degradation(ctx: dict[str, Any]) -> None:
+    get_scheduler(ctx).evaluate_model_degradation()
+
+
 import time
 
 
@@ -151,6 +159,8 @@ class WorkerSettings:
         check_data_staleness,
         send_daily_report,
         send_weekly_report,
+        run_shadow_cycle,
+        evaluate_model_degradation,
     ]
 
     cron_jobs = [
@@ -184,6 +194,10 @@ class WorkerSettings:
         ),
         # Check rebalance post-market at 18:35 TRT on weekdays
         cron(check_rebalance, weekday={0, 1, 2, 3, 4}, hour=18, minute=35),
+        # Shadow cycle post-market at 18:40 TRT on weekdays
+        cron(run_shadow_cycle, weekday={0, 1, 2, 3, 4}, hour=18, minute=40),
+        # Model degradation evaluation post-market at 18:45 TRT on weekdays
+        cron(evaluate_model_degradation, weekday={0, 1, 2, 3, 4}, hour=18, minute=45),
         # Daily report post-market at 19:00 TRT on weekdays
         cron(send_daily_report, weekday={0, 1, 2, 3, 4}, hour=19, minute=0),
         # Weekly report on Sundays at 20:00 TRT
