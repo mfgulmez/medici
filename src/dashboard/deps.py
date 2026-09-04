@@ -96,3 +96,11 @@ def get_market_query_service(
     from src.services.market import MarketQueryService
 
     return MarketQueryService(market_service)
+
+
+def get_model_portfolio_repo(
+    storage: Any = Depends(get_storage),
+) -> Any:
+    from src.persistence.model_portfolio_repository import ModelPortfolioRepository
+
+    return ModelPortfolioRepository(storage)

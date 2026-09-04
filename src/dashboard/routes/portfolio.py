@@ -5,11 +5,19 @@ from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
-from src.dashboard.deps import get_portfolio_valuator, get_storage
+from src.core.models import ModelPortfolio
+from src.dashboard.deps import (
+    get_model_portfolio_repo,
+    get_portfolio_valuator,
+    get_storage,
+)
 from src.dashboard.schemas import (
     BalanceResponse,
     BalanceSetRequest,
     BalanceSetResponse,
+    ModelPortfolioCreateRequest,
+    ModelPortfolioListResponse,
+    ModelPortfolioResponse,
     PerformanceSnapshotResponse,
     PortfolioResponse,
     TradeItemResponse,
@@ -65,6 +73,62 @@ async def get_portfolio(
     except Exception as e:
         logger.error(f"API Error: {e}")
         raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
+
+
+@router.get("/portfolio/valor-timeline")
+async def get_valor_timeline(
+    valuator: typing.Any = Depends(get_portfolio_valuator),
+    storage: typing.Any = Depends(get_storage),
+) -> typing.Any:
+    """Get multi-day settled and unsettled valör timeline."""
+    try:
+        from datetime import date
+
+        from src.execution.valor_clearing import ValorClearingQueue, ValorEarmark
+
+        summary = valuator.get_portfolio_summary()
+
+        cash = (
+            summary.cash_balance if hasattr(summary, "cash_balance") else Decimal("0")
+        )
+        queue = ValorClearingQueue(settled_cash=cash)
+
+        if hasattr(storage, "get_pending_settlements"):
+            pending = storage.get_pending_settlements()
+            for p in pending:
+                if isinstance(p, dict):
+                    val_date_str = p.get("settlement_date", "")
+                    val_date = (
+                        date.fromisoformat(val_date_str)
+                        if val_date_str
+                        else date.today()
+                    )
+                    amt = Decimal(str(p.get("amount", 0)))
+                    p_id = str(p.get("id", ""))
+                    t_id = str(p.get("trade_id", ""))
+                    ticker = str(p.get("asset_code", ""))
+                else:
+                    val_date = getattr(p, "settlement_date", date.today())
+                    amt = getattr(p, "amount", Decimal("0"))
+                    p_id = str(getattr(p, "id", ""))
+                    t_id = str(getattr(p, "trade_id", ""))
+                    ticker = str(getattr(p, "asset_code", ""))
+
+                queue._earmarks[p_id] = ValorEarmark(
+                    id=p_id,
+                    sell_order_id=t_id,
+                    ticker=ticker,
+                    amount=amt,
+                    trade_date=date.today(),
+                    value_date=val_date,
+                )
+
+        return queue.get_valor_timeline()
+    except Exception as e:
+        logger.error(f"Error computing valor timeline: {e}")
+        raise HTTPException(
+            status_code=500, detail="Valör zaman çizelgesi hesaplanamadı."
+        )
 
 
 @router.get("/performance", response_model=list[PerformanceSnapshotResponse])
@@ -223,7 +287,6 @@ def _get_kill_switch(request: Request) -> KillSwitchManager:
     return _global_kill_switch
 
 
-
 @router.get("/portfolio/kill-switch")
 async def get_kill_switch_status(request: Request) -> dict[str, typing.Any]:
     """Get current emergency kill-switch status."""
@@ -257,3 +320,99 @@ async def set_kill_switch_status(
         "tripped_by": state.tripped_by,
         "reason": state.reason,
     }
+
+
+def _to_model_portfolio_response(mp: ModelPortfolio) -> ModelPortfolioResponse:
+    return ModelPortfolioResponse(
+        id=mp.id,
+        name=mp.name,
+        source_study_id=mp.source_study_id,
+        taxonomy_bounds=mp.taxonomy_bounds,
+        asset_weights=mp.asset_weights,
+        rebalance_drift_threshold=mp.rebalance_drift_threshold,
+        is_active=mp.is_active,
+        created_at=mp.created_at.isoformat()
+        if hasattr(mp.created_at, "isoformat")
+        else str(mp.created_at),
+        updated_at=mp.updated_at.isoformat()
+        if hasattr(mp.updated_at, "isoformat")
+        else str(mp.updated_at),
+    )
+
+
+@router.get("/portfolio/model-portfolios", response_model=ModelPortfolioListResponse)
+async def list_model_portfolios(
+    repo: typing.Any = Depends(get_model_portfolio_repo),
+) -> typing.Any:
+    """List all model portfolios with active indicator."""
+    portfolios = repo.list_all()
+    active = repo.get_active()
+    return ModelPortfolioListResponse(
+        items=[_to_model_portfolio_response(p) for p in portfolios],
+        active_portfolio_id=active.id if active else None,
+    )
+
+
+@router.post("/portfolio/model-portfolios", response_model=ModelPortfolioResponse)
+async def create_model_portfolio(
+    req: ModelPortfolioCreateRequest,
+    repo: typing.Any = Depends(get_model_portfolio_repo),
+) -> typing.Any:
+    """Create a new model portfolio."""
+    import uuid
+
+    mp = ModelPortfolio(
+        id=f"mp_{uuid.uuid4().hex[:8]}",
+        name=req.name,
+        source_study_id=req.source_study_id,
+        taxonomy_bounds=req.taxonomy_bounds,
+        asset_weights=req.asset_weights,
+        rebalance_drift_threshold=req.rebalance_drift_threshold,
+        is_active=req.is_active,
+    )
+    repo.save(mp)
+    if req.is_active:
+        repo.activate(mp.id)
+        mp = repo.get(mp.id) or mp
+
+    return _to_model_portfolio_response(mp)
+
+
+@router.get(
+    "/portfolio/model-portfolios/active",
+    response_model=ModelPortfolioResponse | None,
+)
+async def get_active_model_portfolio(
+    repo: typing.Any = Depends(get_model_portfolio_repo),
+) -> typing.Any:
+    """Get the currently active model portfolio."""
+    active = repo.get_active()
+    if not active:
+        return None
+    return _to_model_portfolio_response(active)
+
+
+@router.post("/portfolio/model-portfolios/{portfolio_id}/activate")
+async def activate_model_portfolio(
+    portfolio_id: str,
+    repo: typing.Any = Depends(get_model_portfolio_repo),
+) -> dict[str, typing.Any]:
+    """Atomically activate the specified model portfolio."""
+    existing = repo.get(portfolio_id)
+    if not existing:
+        raise HTTPException(status_code=404, detail="Model portfolio not found")
+    repo.activate(portfolio_id)
+    return {"status": "success", "active_portfolio_id": portfolio_id}
+
+
+@router.delete("/portfolio/model-portfolios/{portfolio_id}")
+async def delete_model_portfolio(
+    portfolio_id: str,
+    repo: typing.Any = Depends(get_model_portfolio_repo),
+) -> dict[str, typing.Any]:
+    """Delete a model portfolio."""
+    existing = repo.get(portfolio_id)
+    if not existing:
+        raise HTTPException(status_code=404, detail="Model portfolio not found")
+    repo.delete(portfolio_id)
+    return {"status": "success", "deleted_portfolio_id": portfolio_id}

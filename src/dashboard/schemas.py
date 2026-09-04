@@ -42,7 +42,23 @@ class SignalResponse(BaseModel):
     message: str
     created_at: str
     is_active: bool
+    strategy_profile_id: str | None = None
+    parameter_hash: str | None = None
+    trigger_metrics: dict[str, float] | None = None
     details: dict[str, Any] | None = None
+
+
+class SignalAuditTrailResponse(BaseModel):
+    signal_id: str
+    asset_code: str
+    signal_type: str
+    action: str
+    confidence: int
+    strategy_profile_id: str | None = None
+    parameter_hash: str
+    trigger_metrics: dict[str, float] = Field(default_factory=dict)
+    created_at: str
+    is_active: bool
 
 
 class MarketResponse(BaseModel):
@@ -205,3 +221,29 @@ class MarketUniverseResponse(BaseModel):
     asset_count: int
     assets: list[str]
     default_rebalance_frequency: str = "monthly"
+
+
+class ModelPortfolioCreateRequest(BaseModel):
+    name: str
+    source_study_id: str | None = None
+    taxonomy_bounds: dict[str, dict[str, float]] = Field(default_factory=dict)
+    asset_weights: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    rebalance_drift_threshold: float = 0.05
+    is_active: bool = False
+
+
+class ModelPortfolioResponse(BaseModel):
+    id: str
+    name: str
+    source_study_id: str | None = None
+    taxonomy_bounds: dict[str, dict[str, float]]
+    asset_weights: dict[str, dict[str, Any]]
+    rebalance_drift_threshold: float
+    is_active: bool
+    created_at: str
+    updated_at: str
+
+
+class ModelPortfolioListResponse(BaseModel):
+    items: list[ModelPortfolioResponse]
+    active_portfolio_id: str | None = None

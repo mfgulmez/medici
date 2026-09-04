@@ -8,7 +8,7 @@ from src.dashboard.deps import (
     get_rebalancer,
     get_signal_service,
 )
-from src.dashboard.schemas import SignalResponse
+from src.dashboard.schemas import SignalAuditTrailResponse, SignalResponse
 
 logger = logging.getLogger(__name__)
 
@@ -25,19 +25,30 @@ async def get_signals(
             signal_service.get_trading_signals_and_rebalance_orders()
         )
 
-        # Merge them (or return as a separate endpoint in the future)
-        # For backwards compatibility with the UI, we return them mixed
-        # Usually Rebalance is represented as a 'SYSTEM' signal
-        # Let's see what the old code did. It appended to the same list.
-        # So we append rebalance_results to trading_results.
-
-        # But wait! rebalance_results doesn't have signal_type. Let's make it match the schema
-        # In the original code it was appended to `results`.
-
         return trading_results + rebalance_results
 
     except Exception as e:
         logger.error(f"Error fetching signals: {e}")
+        raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
+
+
+@router.get("/signals/{signal_id}/audit-trail", response_model=SignalAuditTrailResponse)
+async def get_signal_audit_trail(
+    signal_id: str,
+    signal_service: typing.Any = Depends(get_signal_service),
+) -> typing.Any:
+    """Get cryptographic parameter hash and trigger metrics audit trail for a signal."""
+    try:
+        audit = signal_service.get_signal_audit_trail(signal_id)
+        if audit is None:
+            raise HTTPException(
+                status_code=404, detail="Sinyal denetim kaydı bulunamadı."
+            )
+        return audit
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error fetching signal audit trail: {e}")
         raise HTTPException(status_code=500, detail="Sunucu hatası oluştu.")
 
 

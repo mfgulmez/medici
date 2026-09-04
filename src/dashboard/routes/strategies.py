@@ -113,12 +113,13 @@ async def list_strategy_profiles(
 async def activate_strategy_profile(
     profile_id: str, request: Request
 ) -> dict[str, Any]:
-    """Activate a strategy profile, archiving the previous active profile for that taxonomy."""
+    """Activate a strategy profile, archiving previous profile and retiring superseded active signals."""
     service = _get_strategy_service(request)
-    activated = service.activate_profile(profile_id)
+    activated, retired_count = service.activate_profile_with_retirement(profile_id)
     return {
         "status": "success",
-        "message": f"Strategy profile '{activated.name}' is now ACTIVE.",
+        "message": f"Strategy profile '{activated.name}' is now ACTIVE. Retired {retired_count} stale signals.",
+        "retired_signals_count": retired_count,
         "profile": {
             "id": activated.id,
             "name": activated.name,
@@ -136,12 +137,13 @@ async def activate_strategy_profile(
 async def rollback_strategy_profile(
     taxonomy: AssetTaxonomy, request: Request
 ) -> dict[str, Any]:
-    """Roll back to the previous active strategy profile for taxonomy."""
+    """Roll back to the previous active strategy profile for taxonomy and retire superseded signals."""
     service = _get_strategy_service(request)
-    restored = service.rollback_profile(taxonomy)
+    restored, retired_count = service.rollback_profile_with_retirement(taxonomy)
     return {
         "status": "success",
-        "message": f"Successfully rolled back taxonomy '{taxonomy.value}' to profile '{restored.name}'.",
+        "message": f"Successfully rolled back taxonomy '{taxonomy.value}' to profile '{restored.name}'. Retired {retired_count} stale signals.",
+        "retired_signals_count": retired_count,
         "profile": {
             "id": restored.id,
             "name": restored.name,
@@ -150,3 +152,50 @@ async def rollback_strategy_profile(
             "params": restored.params,
         },
     }
+
+
+@router.get("/strategies/circuit-breakers")
+async def get_circuit_breakers_status(request: Request) -> list[dict[str, Any]]:
+    """Get real-time degradation circuit breaker health telemetry for all active strategy profiles."""
+    repo = _get_strategy_repo(request)
+    storage = getattr(request.app.state, "storage", None)
+    active_profiles = repo.list_profiles(status=StrategyProfileStatus.ACTIVE)
+
+    from src.services.strategies import ModelDegradationCircuitBreaker
+
+    breaker = ModelDegradationCircuitBreaker(strategy_repository=repo, storage=storage)
+
+    snapshots = (
+        storage.get_portfolio_snapshots()
+        if (storage and hasattr(storage, "get_portfolio_snapshots"))
+        else []
+    )
+    live_returns: list[float] = []
+    if len(snapshots) >= 2:
+        sorted_snaps = sorted(snapshots, key=lambda s: s.timestamp)
+        for i in range(1, len(sorted_snaps)):
+            prev = float(sorted_snaps[i - 1].total_value)
+            curr = float(sorted_snaps[i].total_value)
+            if prev > 0:
+                live_returns.append((curr - prev) / prev)
+
+    results = []
+    for p in active_profiles:
+        eval_res = breaker.evaluate_profile_health(
+            profile=p,
+            live_returns=live_returns,
+            backtest_returns=p.baseline_daily_returns or [],
+        )
+        results.append(
+            {
+                "profile_id": eval_res.profile_id,
+                "taxonomy": eval_res.taxonomy,
+                "is_tripped": eval_res.is_tripped,
+                "tracking_error": eval_res.tracking_error,
+                "tracking_error_threshold": eval_res.tracking_error_threshold,
+                "drawdown": eval_res.drawdown,
+                "max_drawdown_tolerance": eval_res.max_drawdown_tolerance,
+                "tripped_reason": eval_res.tripped_reason,
+            }
+        )
+    return results
