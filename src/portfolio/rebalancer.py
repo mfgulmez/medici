@@ -1,7 +1,7 @@
 from decimal import Decimal
 from typing import Any
 
-from src.core.models import AllocationTarget, AssetType, TradeAction
+from src.core.models import AllocationTarget, AssetType, ModelPortfolio, TradeAction
 from src.portfolio.models import PortfolioSummary, RebalanceOrder
 
 
@@ -13,21 +13,76 @@ class Rebalancer:
     - Level 2 (asset-class): Groups holdings by AssetType to determine
       if a non-target ticker belongs to an acceptable asset class
 
-    This prevents false SELL signals for assets whose specific ticker isn't
-    in the target list but whose asset TYPE is allocated (e.g., TI1 is EQUITY
-    and EQUITY has a target via TIE).
+    Supports dynamic ModelPortfolio records alongside backward-compatible PortfolioConfig.
+    Enforces Zero-State Drift Invariance: when no targets or active model portfolio exist,
+    rebalance operations produce zero drift and zero rebalance orders.
     """
 
-    def __init__(self, config: Any):
+    def __init__(
+        self,
+        config: Any = None,
+        model_portfolio: ModelPortfolio | None = None,
+    ):
         self._config = config
-
-    @property
-    def _targets(self) -> dict[str, AllocationTarget]:
-        return {t.asset_code: t for t in self._config.targets}
+        self._model_portfolio = model_portfolio
 
     @property
     def _drift_threshold(self) -> float:
-        return float(self._config.rebalance_drift_threshold)
+        if self._model_portfolio is not None:
+            return float(self._model_portfolio.rebalance_drift_threshold)
+        if self._config is not None and hasattr(
+            self._config, "rebalance_drift_threshold"
+        ):
+            return float(self._config.rebalance_drift_threshold)
+        return 0.05
+
+    @property
+    def _targets(self) -> dict[str, AllocationTarget]:
+        if self._model_portfolio is not None and self._model_portfolio.asset_weights:
+            from src.core.taxonomy import TaxonomyRegistry
+
+            targets: dict[str, AllocationTarget] = {}
+            for code, data in self._model_portfolio.asset_weights.items():
+                target_weight = float(data.get("target_weight", 0.0))
+                min_weight = float(
+                    data.get(
+                        "min_weight", max(0.0, target_weight - self._drift_threshold)
+                    )
+                )
+                max_weight = float(
+                    data.get(
+                        "max_weight", min(1.0, target_weight + self._drift_threshold)
+                    )
+                )
+                atype_raw = data.get("asset_type")
+                if atype_raw:
+                    try:
+                        asset_type = AssetType(atype_raw)
+                    except ValueError:
+                        asset_type = TaxonomyRegistry.classify(code)
+                else:
+                    asset_type = TaxonomyRegistry.classify(code)
+
+                targets[code] = AllocationTarget(
+                    asset_code=code,
+                    asset_type=asset_type,
+                    target_weight=target_weight,
+                    min_weight=min_weight,
+                    max_weight=max_weight,
+                    buy_valor_days=int(data.get("buy_valor_days", 0)),
+                    sell_valor_days=int(data.get("sell_valor_days", 0)),
+                    stopaj_rate=Decimal(str(data.get("stopaj_rate", "0.0"))),
+                )
+            return targets
+
+        if (
+            self._config is not None
+            and hasattr(self._config, "targets")
+            and self._config.targets
+        ):
+            return {t.asset_code: t for t in self._config.targets}
+
+        return {}
 
     # ── Asset-Class Intelligence ──────────────────────────────────────
 
@@ -39,13 +94,13 @@ class Rebalancer:
         """Build asset_code -> AssetType map using authoritative sources.
 
         Priority order:
-        1. AllocationTarget.asset_type (config — most authoritative for target tickers)
+        1. AllocationTarget.asset_type (targets — most authoritative for target tickers)
         2. PortfolioSummary.holdings.asset_type (runtime — for non-target tickers)
         3. TaxonomyRegistry.classify() (fallback — for unknown tickers)
         """
         type_map: dict[str, AssetType] = {}
         # 1. From target allocation (authoritative)
-        for t in self._config.targets:
+        for t in self._targets.values():
             type_map[t.asset_code] = t.asset_type
         # 2. From portfolio summary holdings
         if summary is not None and hasattr(summary, "holdings"):
@@ -78,7 +133,7 @@ class Rebalancer:
         weights and a list of preferred AllocationTarget tickers.
         """
         classes: dict[AssetType, dict[str, Any]] = {}
-        for t in self._config.targets:
+        for t in self._targets.values():
             if t.asset_type not in classes:
                 classes[t.asset_type] = {
                     "target_weight": 0.0,
@@ -138,6 +193,8 @@ class Rebalancer:
         self, summary: PortfolioSummary | dict[str, float]
     ) -> dict[str, float]:
         """Check how far each asset's weight has drifted from target."""
+        if not self._targets:
+            return {}
         effective_allocation = self.get_effective_allocation(summary)
         drifts = {}
         for asset_code, target in self._targets.items():
@@ -152,6 +209,8 @@ class Rebalancer:
 
     def needs_rebalance(self, summary: PortfolioSummary | dict[str, float]) -> bool:
         """Returns True if any asset has drifted beyond threshold."""
+        if not self._targets:
+            return False
         drifts = self.check_drift(summary)
         return any(abs(drift) >= self._drift_threshold for drift in drifts.values())
 
@@ -164,11 +223,10 @@ class Rebalancer:
     ) -> list[RebalanceOrder]:
         """Generate specific buy/sell orders to rebalance to targets.
 
-        Uses a two-phase approach:
-        - Phase 1: Per-ticker target min/max checks with class-level buy guard
-          (skips synthetic/event-driven envelopes like IPO_FUND which are primary-market driven)
-        - Phase 2: Non-target assets checked at asset-TYPE level (not ticker)
+        Zero-State Drift Invariance: When no targets are configured, returns [].
         """
+        if not self._targets:
+            return []
         effective_allocation = self.get_effective_allocation(summary)
         raw_tot = getattr(summary, "total_value", total_value)
         tot_val = Decimal(str(raw_tot)) if raw_tot is not None else Decimal("0")

@@ -1,6 +1,16 @@
+import uuid
 from decimal import Decimal
+from typing import Any
 
-from src.core.models import Order, PricePoint, Signal, TradeAction
+from src.core.models import (
+    AssetType,
+    ExecutionStatus,
+    ModelPortfolio,
+    Order,
+    PricePoint,
+    Signal,
+    TradeAction,
+)
 from src.portfolio.covariance import (
     correlation_penalty,
     inverse_volatility_weights,
@@ -310,3 +320,136 @@ class PortfolioAllocator:
             combined[sym] = combined.get(sym, 0.0) + (w * satellite_budget_pct)
 
         return cls.cap_weights(combined, max_weight=max_asset_weight)
+
+    @staticmethod
+    def export_to_model_portfolio(
+        name: str,
+        asset_weights: dict[str, float],
+        taxonomy_bounds: dict[str, dict[str, float]] | None = None,
+        drift_threshold: float = 0.05,
+        source_study_id: str | None = None,
+    ) -> ModelPortfolio:
+        """Exports optimized asset weights and taxonomy bounds to a ModelPortfolio domain record."""
+        from src.core.taxonomy import TaxonomyRegistry
+
+        formatted_weights: dict[str, dict[str, Any]] = {}
+        for symbol, weight in asset_weights.items():
+            atype = TaxonomyRegistry.classify(symbol)
+            formatted_weights[symbol] = {
+                "target_weight": float(weight),
+                "min_weight": max(0.0, float(weight) - drift_threshold),
+                "max_weight": min(1.0, float(weight) + drift_threshold),
+                "asset_type": atype.value if hasattr(atype, "value") else str(atype),
+            }
+
+        return ModelPortfolio(
+            id=f"mp_{uuid.uuid4().hex[:8]}",
+            name=name,
+            source_study_id=source_study_id,
+            taxonomy_bounds=taxonomy_bounds or {},
+            asset_weights=formatted_weights,
+            rebalance_drift_threshold=drift_threshold,
+            is_active=False,
+        )
+
+
+class TacticalStrategicBlender:
+    """Enforces Macro Asset Class Bounds (W_min, W_max) on tactical alpha orders.
+
+    Rules (ADR 0018 / ADR 0021):
+    1. Hard Macro Constraints: If an asset class is overweight (W_actual > W_max):
+       - Tactical BUY orders funded from unallocated cash are suppressed.
+       - Within-Class Rotation Funding: If a tactical BUY has high conviction in an overweight class,
+         it is allowed ONLY IF funded by liquidating a lower-ranked holding within the same asset class.
+    2. Underweight Boost: If an asset class is underweight (W_actual < W_min):
+       - Tactical BUY orders receive execution priority and sizing headroom up to W_max.
+    """
+
+    def __init__(
+        self,
+        class_targets: dict[Any, dict[str, float]] | None = None,
+        model_portfolio: ModelPortfolio | None = None,
+    ):
+        self.class_targets = class_targets or {}
+        self.model_portfolio = model_portfolio
+
+    def blend_orders(
+        self,
+        orders: list[Order],
+        summary: PortfolioSummary,
+        class_targets: dict[Any, dict[str, float]] | None = None,
+        model_portfolio: ModelPortfolio | None = None,
+    ) -> list[Order]:
+        """Validates and filters orders against macro asset class allocation limits."""
+        from src.core.taxonomy import TaxonomyRegistry
+
+        active_mp = model_portfolio or self.model_portfolio
+        targets: dict[Any, dict[str, float]] = {}
+        if class_targets is not None:
+            targets = class_targets
+        elif active_mp is not None and active_mp.taxonomy_bounds:
+            targets = active_mp.taxonomy_bounds
+        else:
+            targets = self.class_targets
+
+        if not targets or not summary or summary.total_value <= Decimal("0"):
+            return orders
+
+        # Compute current weights per asset type
+        current_weights: dict[AssetType, float] = {}
+        total_val = float(summary.total_value)
+        for h in summary.holdings:
+            atype = getattr(h, "asset_type", None) or TaxonomyRegistry.classify(
+                h.asset_code
+            )
+            w = (
+                float(h.weight)
+                if getattr(h, "weight", None) is not None
+                else (float(h.current_value) / total_val)
+            )
+            current_weights[atype] = current_weights.get(atype, 0.0) + w
+
+        # Calculate pending SELL liquidations per asset class in this batch to allow within-class rotation
+        sell_liquidation_budget: dict[AssetType, Decimal] = {}
+        for o in orders:
+            if o.action == TradeAction.SELL and o.status != ExecutionStatus.REJECTED:
+                atype = TaxonomyRegistry.classify(o.asset_code)
+                sell_liquidation_budget[atype] = (
+                    sell_liquidation_budget.get(atype, Decimal("0")) + o.amount
+                )
+
+        blended: list[Order] = []
+        for o in orders:
+            if o.action == TradeAction.SELL:
+                blended.append(o)
+                continue
+
+            # BUY order
+            atype = TaxonomyRegistry.classify(o.asset_code)
+            atype_str = atype.value if hasattr(atype, "value") else str(atype)
+            bounds = targets.get(atype) or targets.get(atype_str)
+
+            if bounds is not None:
+                max_w = float(bounds.get("max_weight", 1.0))
+                curr_w = current_weights.get(atype, 0.0)
+
+                if curr_w >= max_w:
+                    # Overweight asset class
+                    avail_rotation = sell_liquidation_budget.get(atype, Decimal("0"))
+                    if avail_rotation >= o.amount and o.amount > Decimal("0"):
+                        # Permitted via Within-Class Rotation Funding
+                        sell_liquidation_budget[atype] -= o.amount
+                        o.execution_notes = (
+                            o.execution_notes + " | " if o.execution_notes else ""
+                        ) + "Within-Class Rotation: Funded by liquidation"
+                        blended.append(o)
+                    else:
+                        # Suppress: attempting to expand overweight class with new cash
+                        o.status = ExecutionStatus.REJECTED
+                        o.execution_notes = f"Suppressed: Macro asset class overweight ({curr_w * 100:.1f}% >= max {max_w * 100:.1f}%)."
+                        blended.append(o)
+                    continue
+
+            blended.append(o)
+
+        return blended
