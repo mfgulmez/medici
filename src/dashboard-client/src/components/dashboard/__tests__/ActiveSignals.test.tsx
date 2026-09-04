@@ -41,4 +41,25 @@ describe('ActiveSignals Component', () => {
     fireEvent.click(screen.getByText('THYAO'));
     expect(handleClick).toHaveBeenCalledWith(mockSignals[0]);
   });
+
+  it('renders model provenance badge when strategy_profile_id is present', () => {
+    const mockSignals: Signal[] = [
+      {
+        id: 'sig_2',
+        asset_code: 'GARAN',
+        signal_type: 'RSI',
+        action: 'BUY',
+        confidence: 90,
+        message: 'RSI Oversold',
+        created_at: '2026-08-31T10:00:00Z',
+        is_active: true,
+        strategy_profile_id: 'strat_bist_v2',
+      },
+    ];
+
+    render(<ActiveSignals signals={mockSignals} isSignalsLoading={false} />);
+
+    expect(screen.getByText('GARAN')).toBeInTheDocument();
+    expect(screen.getByText(/bist_v2/)).toBeInTheDocument();
+  });
 });

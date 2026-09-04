@@ -5,7 +5,7 @@ import { Shield } from 'lucide-react';
 import { Button } from '../../ui/Button';
 import { Badge } from '../../ui/Badge';
 import { Modal } from '../../ui/Modal';
-import { strategyApi } from '../../../services/api';
+import { modelPortfolioApi, strategyApi } from '../../../services/api';
 
 export interface OptimizerResultsProps {
   optResult?: any;
@@ -19,6 +19,7 @@ export function OptimizerResults({ optResult, onApplyOptParams }: OptimizerResul
   const [taxonomy, setTaxonomy] = useState('DEFENSIVE_MACRO');
   const [selectedParams, setSelectedParams] = useState<Record<string, any> | null>(null);
   const [isPromoting, setIsPromoting] = useState(false);
+  const [isPromotingMp, setIsPromotingMp] = useState(false);
 
   if (!optResult) return null;
 
@@ -74,6 +75,46 @@ export function OptimizerResults({ optResult, onApplyOptParams }: OptimizerResul
       toast.error(`Terfi başarısız: ${err?.response?.data?.detail || err.message}`);
     } finally {
       setIsPromoting(false);
+    }
+  };
+
+  const handlePromoteModelPortfolio = async () => {
+    if (!optResult?.optimal_weights) return;
+    try {
+      setIsPromotingMp(true);
+      const formattedWeights: Record<string, any> = {};
+      for (const [code, w] of Object.entries(optResult.optimal_weights as Record<string, number>)) {
+        formattedWeights[code] = {
+          target_weight: Number(w),
+          min_weight: Math.max(0, Number(w) - 0.05),
+          max_weight: Math.min(1, Number(w) + 0.05),
+        };
+      }
+      await modelPortfolioApi.create({
+        name: `HRP Portföy ${effectiveStudyId.slice(-8)}`,
+        source_study_id: effectiveStudyId,
+        asset_weights: formattedWeights,
+        rebalance_drift_threshold: 0.05,
+        is_active: false,
+      });
+      toast.success(
+        <div>
+          <p className="font-semibold">Model Portföy Kaydedildi! ⚖️</p>
+          <p className="mt-0.5 text-xs text-text-secondary">
+            Strateji Yönetimi ekranından aktif edebilirsiniz.
+          </p>
+          <button
+            onClick={() => navigate('/strategies')}
+            className="mt-2 text-xs font-bold text-success underline cursor-pointer"
+          >
+            Strateji Yönetimine Git &rarr;
+          </button>
+        </div>
+      );
+    } catch (err: any) {
+      toast.error(`Model portföy kaydı başarısız: ${err?.response?.data?.detail || err.message}`);
+    } finally {
+      setIsPromotingMp(false);
     }
   };
 
@@ -148,9 +189,20 @@ export function OptimizerResults({ optResult, onApplyOptParams }: OptimizerResul
 
       {optResult.optimal_weights && (
         <div className="mb-6 rounded-xl border border-border-card bg-surface-card p-4">
-          <h4 className="mb-3 flex items-center gap-2 font-heading text-sm font-semibold text-text-main">
-            <span>⚖️</span> HRP Optimal Portföy Ağırlıkları (Hierarchical Risk Parity)
-          </h4>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h4 className="flex items-center gap-2 font-heading text-sm font-semibold text-text-main">
+              <span>⚖️</span> HRP Optimal Portföy Ağırlıkları (Hierarchical Risk Parity)
+            </h4>
+            <Button
+              size="sm"
+              variant="primary"
+              isLoading={isPromotingMp}
+              onClick={handlePromoteModelPortfolio}
+              className="flex items-center gap-1.5 text-2xs"
+            >
+              <span>⚖️ Model Portföy Olarak Terfi Et</span>
+            </Button>
+          </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
             {Object.entries((optResult.optimal_weights || {}) as Record<string, number>).map(
               ([asset, weight]) => (

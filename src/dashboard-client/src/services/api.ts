@@ -82,6 +82,25 @@ export const portfolioApi = {
   getKillSwitch: () => api.get('/portfolio/kill-switch'),
   setKillSwitch: (tripped: boolean, reason?: string, trippedBy?: string) =>
     api.post('/portfolio/kill-switch', { tripped, reason, tripped_by: trippedBy }),
+  getModelPortfolios: () => api.get('/portfolio/model-portfolios'),
+  getActiveModelPortfolio: () => api.get('/portfolio/model-portfolios/active'),
+  createModelPortfolio: (data: Record<string, any>) =>
+    api.post('/portfolio/model-portfolios', data),
+  activateModelPortfolio: (portfolioId: string) =>
+    api.post(`/portfolio/model-portfolios/${portfolioId}/activate`),
+  deleteModelPortfolio: (portfolioId: string) =>
+    api.delete(`/portfolio/model-portfolios/${portfolioId}`),
+};
+
+export const modelPortfolioApi = {
+  list: () => api.get('/portfolio/model-portfolios'),
+  getActive: () => api.get('/portfolio/model-portfolios/active'),
+  create: (data: Record<string, any>) =>
+    api.post('/portfolio/model-portfolios', data),
+  activate: (portfolioId: string) =>
+    api.post(`/portfolio/model-portfolios/${portfolioId}/activate`),
+  delete: (portfolioId: string) =>
+    api.delete(`/portfolio/model-portfolios/${portfolioId}`),
 };
 
 export default api;

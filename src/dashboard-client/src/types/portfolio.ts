@@ -46,3 +46,25 @@ export const PortfolioResponseSchema = z.object({
 });
 
 export type PortfolioData = z.infer<typeof PortfolioResponseSchema>;
+
+export const ModelPortfolioSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  source_study_id: z.string().nullable().optional(),
+  taxonomy_bounds: z.record(z.string(), z.record(z.string(), z.number())).default({}),
+  asset_weights: z.record(z.string(), z.record(z.string(), z.any())).default({}),
+  rebalance_drift_threshold: z.number().default(0.05),
+  is_active: z.boolean().default(false),
+  created_at: z.string().optional(),
+  updated_at: z.string().optional(),
+});
+
+export type ModelPortfolio = z.infer<typeof ModelPortfolioSchema>;
+
+export const ModelPortfolioListSchema = z.object({
+  items: z.array(ModelPortfolioSchema),
+  active_portfolio_id: z.string().nullable().optional(),
+});
+
+export type ModelPortfolioList = z.infer<typeof ModelPortfolioListSchema>;
+

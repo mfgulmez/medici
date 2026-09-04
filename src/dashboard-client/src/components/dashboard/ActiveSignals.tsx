@@ -73,7 +73,7 @@ export function ActiveSignals({
 
         <div className="mb-3 flex items-start justify-between pl-1">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="font-heading text-lg font-bold tracking-tight text-text-main group-hover:text-white transition-colors">
                 {sig.asset_code || 'BİLİNMEYEN'}
               </span>
@@ -85,6 +85,21 @@ export function ActiveSignals({
                   <Zap size={11} className="text-primary" aria-hidden="true" />%{sig.confidence}
                 </span>
               )}
+              {sig.strategy_profile_id ? (
+                <span
+                  className="rounded border border-primary/30 bg-primary-muted px-1.5 py-0.5 font-mono text-2xs text-primary"
+                  title={`Model: ${sig.strategy_profile_id}`}
+                >
+                  🛡️ {sig.strategy_profile_id.replace('strat_', '').slice(0, 10)}
+                </span>
+              ) : sig.signal_type === 'REBALANCE' ? (
+                <span
+                  className="rounded border border-warning/30 bg-warning-muted px-1.5 py-0.5 font-mono text-2xs text-warning"
+                  title="Portföy hedef dağılım sapması"
+                >
+                  ⚖️ Hedef Dağılım
+                </span>
+              ) : null}
             </div>
             <div className="mt-0.5 text-2xs font-medium tracking-wider text-text-secondary uppercase">
               {new Date(sig.created_at || Date.now()).toLocaleString('tr-TR')}

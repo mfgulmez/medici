@@ -1,16 +1,26 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Shield, Layers, Activity, RefreshCw } from 'lucide-react';
+import { Activity, Layers, PieChart, RefreshCw, Shield } from 'lucide-react';
 
-import { strategyApi, shadowApi, portfolioApi } from '../services/api';
 import { KillSwitchControl } from '../components/strategies/KillSwitchControl';
-import { StrategyProfileList, StrategyProfileItem } from '../components/strategies/StrategyProfileList';
-import { ShadowTelemetryView, ModelDriftReportData, ShadowSnapshotData } from '../components/strategies/ShadowTelemetryView';
+import { ModelPortfolioManager } from '../components/strategies/ModelPortfolioManager';
+import {
+  ModelDriftReportData,
+  ShadowSnapshotData,
+  ShadowTelemetryView,
+} from '../components/strategies/ShadowTelemetryView';
+import {
+  StrategyProfileItem,
+  StrategyProfileList,
+} from '../components/strategies/StrategyProfileList';
 import { Button } from '../components/ui/Button';
+import { Tabs } from '../components/ui/Tabs';
+import { portfolioApi, shadowApi, strategyApi } from '../services/api';
 
 export default function Strategies() {
   const queryClient = useQueryClient();
+  const [activeTab, setActiveTab] = useState<'signals' | 'portfolios'>('signals');
   const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null);
 
   // 1. Fetch Kill-Switch Status
@@ -145,66 +155,89 @@ export default function Strategies() {
         isLoading={toggleKillSwitchMutation.isPending}
       />
 
-      {/* Main Grid: Profiles List + Shadow Telemetry */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left Column: Model Registry List */}
-        <div className="lg:col-span-7 space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="font-heading text-sm font-semibold text-text-main flex items-center gap-2">
-              <Layers className="h-4 w-4 text-primary" />
-              <span>Model Kayıt Defteri (Model Registry)</span>
-            </h3>
-            <span className="text-2xs font-mono text-text-muted">
-              Toplam: {profiles.length} Profil
-            </span>
-          </div>
+      {/* Navigation Tabs */}
+      <Tabs
+        value={activeTab}
+        onValueChange={(val) => setActiveTab(val as 'signals' | 'portfolios')}
+        tabs={[
+          {
+            id: 'signals',
+            label: 'Sinyal Modelleri & Gölge Defter',
+            icon: <Layers className="h-4 w-4" />,
+            count: profiles.length,
+          },
+          {
+            id: 'portfolios',
+            label: 'Model Portföyler (Varlık Dağılımı)',
+            icon: <PieChart className="h-4 w-4" />,
+          },
+        ]}
+      />
 
-          <StrategyProfileList
-            profiles={profiles}
-            onActivate={async (id) => {
-              await activateProfileMutation.mutateAsync(id);
-            }}
-            onRollback={async (tax) => {
-              await rollbackProfileMutation.mutateAsync(tax);
-            }}
-            isLoading={activateProfileMutation.isPending || rollbackProfileMutation.isPending}
-          />
-        </div>
-
-        {/* Right Column: Shadow Execution Telemetry */}
-        <div className="lg:col-span-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="font-heading text-sm font-semibold text-text-main flex items-center gap-2">
-              <Activity className="h-4 w-4 text-success" />
-              <span>Gölge İşlem Telemetrisi (Canary Drift)</span>
-            </h3>
-          </div>
-
-          {profiles.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {profiles.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => setSelectedProfileId(p.id)}
-                  className={`cursor-pointer rounded-lg border px-2.5 py-1 text-2xs font-mono transition-colors ${
-                    activeSelectedId === p.id
-                      ? 'border-primary bg-primary text-white font-bold shadow-sm'
-                      : 'border-border-subtle bg-surface-subtle text-text-secondary hover:bg-surface-subtle-hover hover:text-text-main'
-                  }`}
-                >
-                  {p.name.slice(0, 20)}...
-                </button>
-              ))}
+      {activeTab === 'signals' ? (
+        /* Main Grid: Profiles List + Shadow Telemetry */
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          {/* Left Column: Model Registry List */}
+          <div className="lg:col-span-7 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-heading text-sm font-semibold text-text-main flex items-center gap-2">
+                <Layers className="h-4 w-4 text-primary" />
+                <span>Model Kayıt Defteri (Model Registry)</span>
+              </h3>
+              <span className="text-2xs font-mono text-text-muted">
+                Toplam: {profiles.length} Profil
+              </span>
             </div>
-          )}
 
-          <ShadowTelemetryView
-            driftReport={telemetryData?.drift_report}
-            snapshots={telemetryData?.snapshots}
-          />
+            <StrategyProfileList
+              profiles={profiles}
+              onActivate={async (id) => {
+                await activateProfileMutation.mutateAsync(id);
+              }}
+              onRollback={async (tax) => {
+                await rollbackProfileMutation.mutateAsync(tax);
+              }}
+              isLoading={activateProfileMutation.isPending || rollbackProfileMutation.isPending}
+            />
+          </div>
+
+          {/* Right Column: Shadow Execution Telemetry */}
+          <div className="lg:col-span-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-heading text-sm font-semibold text-text-main flex items-center gap-2">
+                <Activity className="h-4 w-4 text-success" />
+                <span>Gölge İşlem Telemetrisi (Canary Drift)</span>
+              </h3>
+            </div>
+
+            {profiles.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {profiles.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => setSelectedProfileId(p.id)}
+                    className={`cursor-pointer rounded-lg border px-2.5 py-1 text-2xs font-mono transition-colors ${
+                      activeSelectedId === p.id
+                        ? 'border-primary bg-primary text-white font-bold shadow-sm'
+                        : 'border-border-subtle bg-surface-subtle text-text-secondary hover:bg-surface-subtle-hover hover:text-text-main'
+                    }`}
+                  >
+                    {p.name.slice(0, 20)}...
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <ShadowTelemetryView
+              driftReport={telemetryData?.drift_report}
+              snapshots={telemetryData?.snapshots}
+            />
+          </div>
         </div>
-      </div>
+      ) : (
+        <ModelPortfolioManager />
+      )}
     </div>
   );
 }

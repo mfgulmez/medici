@@ -1,6 +1,7 @@
 import React from 'react';
-import { TrendingUp, TrendingDown, Zap, CreditCard, BarChart2 } from 'lucide-react';
+import { TrendingUp, TrendingDown, Zap, CreditCard, BarChart2, Shield } from 'lucide-react';
 import { Modal } from '../ui/Modal';
+
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
 
@@ -87,7 +88,59 @@ export function SignalDetailModal({
           </div>
         </div>
 
+        {/* Model Provenance & Cryptographic Parameter Audit (MiFID II / SR 11-7) */}
+        {(signalData.strategy_profile_id || signalData.parameter_hash || signalData.trigger_metrics) && (
+          <div className="rounded-xl border border-primary/20 bg-surface-card p-3.5">
+            <h4 className="mb-2.5 flex items-center gap-1.5 text-2xs font-bold tracking-widest text-primary uppercase">
+              <Shield className="h-3.5 w-3.5 text-primary" />
+              Model Kökeni & Kriptografik Denetim İzi (SR 11-7)
+            </h4>
+            <div className="space-y-2 text-xs">
+              {signalData.strategy_profile_id && (
+                <div className="flex items-center justify-between border-b border-border-subtle pb-1.5">
+                  <span className="text-text-secondary">Strateji Modeli</span>
+                  <span className="font-mono font-semibold text-primary">
+                    {signalData.strategy_profile_id}
+                  </span>
+                </div>
+              )}
+              {signalData.parameter_hash && (
+                <div className="flex items-center justify-between border-b border-border-subtle pb-1.5">
+                  <span className="text-text-secondary">SHA-256 Parametre Özeti</span>
+                  <span
+                    className="cursor-pointer font-mono text-2xs text-text-muted transition-colors hover:text-text-main"
+                    title={signalData.parameter_hash}
+                    onClick={() => {
+                      navigator.clipboard?.writeText(signalData.parameter_hash);
+                    }}
+                  >
+                    🛡️ {signalData.parameter_hash.slice(0, 12)}...{signalData.parameter_hash.slice(-8)}
+                  </span>
+                </div>
+              )}
+              {signalData.trigger_metrics && Object.keys(signalData.trigger_metrics).length > 0 && (
+                <div className="pt-1">
+                  <span className="mb-1.5 block text-2xs font-semibold tracking-wider text-text-muted uppercase">
+                    Tetiklenme Anı Gösterge Değerleri
+                  </span>
+                  <div className="grid grid-cols-2 gap-2 rounded-lg bg-surface-subtle p-2 font-mono text-2xs">
+                    {Object.entries(signalData.trigger_metrics).map(([key, val]) => (
+                      <div key={key} className="flex justify-between">
+                        <span className="text-text-secondary">{key}:</span>
+                        <span className="font-bold text-text-main">
+                          {typeof val === 'number' ? val.toFixed(2) : String(val)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
         {Object.keys(details).length > 0 && (
+
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <div className="rounded-xl border border-border-card bg-surface-card p-3.5">
               <h4 className="mb-3 flex items-center gap-1.5 text-2xs font-bold tracking-widest text-primary uppercase">

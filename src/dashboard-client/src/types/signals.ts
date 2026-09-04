@@ -9,8 +9,12 @@ export const SignalSchema = z.object({
   message: z.string(),
   created_at: z.string(),
   is_active: z.boolean(),
+  strategy_profile_id: z.string().nullable().optional(),
+  parameter_hash: z.string().nullable().optional(),
+  trigger_metrics: z.record(z.string(), z.number()).nullable().optional(),
   details: z.record(z.string(), z.any()).nullable().optional(),
 });
+
 
 export type Signal = z.infer<typeof SignalSchema>;
 
