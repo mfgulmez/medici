@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -10,6 +10,7 @@ import numpy as np
 
 from src.core.models import (
     ModelDriftReport,
+    ShadowHolding,
     ShadowSnapshot,
     ShadowTrade,
     StrategyProfileStatus,
@@ -68,6 +69,60 @@ class ShadowTradingService:
             amount=amount,
         )
         self.shadow_repo.save_trade(trade)
+
+        if hasattr(self.shadow_repo, "get_shadow_holdings"):
+            current_holdings = self.shadow_repo.get_shadow_holdings(profile_id)
+            existing = next(
+                (h for h in current_holdings if h.asset_code == asset_code), None
+            )
+            now = datetime.now(UTC)
+            dec_qty = Decimal(str(quantity))
+            dec_amt = Decimal(str(amount))
+            dec_price = Decimal(str(price))
+
+            if action.upper() == "BUY":
+                if existing:
+                    new_qty = existing.quantity + dec_qty
+                    old_cost = existing.quantity * existing.cost_basis
+                    new_cost = (
+                        (old_cost + dec_amt) / new_qty
+                        if new_qty > Decimal("0")
+                        else dec_price
+                    )
+                    self.shadow_repo.save_shadow_holding(
+                        ShadowHolding(
+                            profile_id=profile_id,
+                            asset_code=asset_code,
+                            quantity=new_qty,
+                            cost_basis=new_cost,
+                            updated_at=now,
+                        )
+                    )
+                else:
+                    self.shadow_repo.save_shadow_holding(
+                        ShadowHolding(
+                            profile_id=profile_id,
+                            asset_code=asset_code,
+                            quantity=dec_qty,
+                            cost_basis=dec_price,
+                            updated_at=now,
+                        )
+                    )
+            elif action.upper() == "SELL" and existing:
+                rem_qty = existing.quantity - dec_qty
+                if rem_qty <= Decimal("0"):
+                    self.shadow_repo.delete_shadow_holding(profile_id, asset_code)
+                else:
+                    self.shadow_repo.save_shadow_holding(
+                        ShadowHolding(
+                            profile_id=profile_id,
+                            asset_code=asset_code,
+                            quantity=rem_qty,
+                            cost_basis=existing.cost_basis,
+                            updated_at=now,
+                        )
+                    )
+
         return trade
 
     def evaluate_tracking_drift(
@@ -133,17 +188,75 @@ class ShadowTradingService:
 
         for profile in staged_profiles:
             try:
-                prev_snaps = self.shadow_repo.get_snapshots(profile.id, limit=2)
+                prev_snaps = self.shadow_repo.get_snapshots(profile.id, limit=30)
                 prev_val = (
                     prev_snaps[-1].portfolio_value
                     if prev_snaps
                     else Decimal("100000.0")
                 )
+                prev_cash = (
+                    prev_snaps[-1].cash_balance
+                    if prev_snaps
+                    else Decimal("100000.0")
+                )
 
-                # Fetch market performance proxy for daily return estimation
-                daily_ret = 0.001
-                curr_val = prev_val * Decimal(str(1.0 + daily_ret))
-                te = 0.002
+                holdings = (
+                    self.shadow_repo.get_shadow_holdings(profile.id)
+                    if hasattr(self.shadow_repo, "get_shadow_holdings")
+                    else []
+                )
+
+                holdings_val = Decimal("0.0")
+                for h in holdings:
+                    price: float | None = None
+                    if hasattr(self.market_service, "get_fund_price"):
+                        try:
+                            price = self.market_service.get_fund_price(h.asset_code)
+                        except Exception:
+                            price = None
+                    if price is None and hasattr(self.market_service, "get_price"):
+                        try:
+                            price = self.market_service.get_price(h.asset_code)
+                        except Exception:
+                            price = None
+
+                    effective_price = (
+                        Decimal(str(price))
+                        if (price is not None and price > 0)
+                        else h.cost_basis
+                    )
+                    holdings_val += h.quantity * effective_price
+
+                if not prev_snaps:
+                    initial_cost = sum(h.quantity * h.cost_basis for h in holdings)
+                    cash_bal = max(Decimal("0.0"), Decimal("100000.0") - initial_cost)
+                    curr_val = cash_bal + holdings_val
+                    daily_ret = 0.0
+                else:
+                    cash_bal = prev_cash
+                    curr_val = cash_bal + holdings_val
+                    daily_ret = (
+                        float((curr_val - prev_val) / prev_val)
+                        if prev_val > Decimal("0")
+                        else 0.0
+                    )
+
+                # Dynamic tracking error against baseline_daily_returns
+                te = 0.0
+                baseline_returns = profile.baseline_daily_returns or []
+                recent_returns = [s.daily_return for s in prev_snaps] + [daily_ret]
+                min_len = min(len(recent_returns), len(baseline_returns))
+                if min_len >= 2:
+                    diffs = [
+                        recent_returns[-(min_len - i)]
+                        - baseline_returns[-(min_len - i)]
+                        for i in range(min_len)
+                    ]
+                    mean_d = sum(diffs) / min_len
+                    var_d = sum((d - mean_d) ** 2 for d in diffs) / (min_len - 1)
+                    te = float(np.sqrt(max(0.0, var_d)))
+                elif len(recent_returns) >= 2:
+                    te = float(np.std(recent_returns, ddof=1))
 
                 drift_rep = self.evaluate_tracking_drift(
                     profile.id,
@@ -154,9 +267,9 @@ class ShadowTradingService:
                     profile_id=profile.id,
                     snapshot_date=eval_date,
                     portfolio_value=curr_val.quantize(Decimal("0.01")),
-                    cash_balance=Decimal("20000.0"),
-                    daily_return=daily_ret,
-                    tracking_error=te,
+                    cash_balance=cash_bal.quantize(Decimal("0.01")),
+                    daily_return=round(daily_ret, 6),
+                    tracking_error=round(te, 6),
                     is_drift_detected=drift_rep.is_drift_detected,
                 )
                 self.shadow_repo.save_snapshot(snap)

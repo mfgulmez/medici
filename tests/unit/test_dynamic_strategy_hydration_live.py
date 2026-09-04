@@ -84,9 +84,31 @@ def test_signal_engine_dynamic_taxonomy_rule_evaluation(memory_db):
     # 3. Build price history with RSI ~ 28
     base_date = date.today() - timedelta(days=25)
     raw_vals = [
-        100.0, 99.0, 98.0, 99.0, 98.0, 97.0, 98.0, 97.0, 96.0, 97.0,
-        96.0, 95.0, 96.0, 95.0, 94.0, 95.0, 94.0, 93.0, 94.0, 93.0,
-        92.0, 93.0, 92.0, 91.0, 90.0,
+        100.0,
+        99.0,
+        98.0,
+        99.0,
+        98.0,
+        97.0,
+        98.0,
+        97.0,
+        96.0,
+        97.0,
+        96.0,
+        95.0,
+        96.0,
+        95.0,
+        94.0,
+        95.0,
+        94.0,
+        93.0,
+        94.0,
+        93.0,
+        92.0,
+        93.0,
+        92.0,
+        91.0,
+        90.0,
     ]
     prices = [
         PricePoint(date=base_date + timedelta(days=i), price=Decimal(str(v)))
@@ -120,16 +142,18 @@ def test_signal_engine_dynamic_taxonomy_rule_evaluation(memory_db):
 
     # BIST (THYAO) with oversold=40 should generate RSI BUY signal with strat_bist_active_v1 provenance
     bist_rsi_sigs = [
-        s for s in signals
-        if s.asset_code == "THYAO" and s.signal_type == SignalType.RSI and s.action == TradeAction.BUY
+        s
+        for s in signals
+        if s.asset_code == "THYAO"
+        and s.signal_type == SignalType.RSI
+        and s.action == TradeAction.BUY
     ]
     assert len(bist_rsi_sigs) == 1
     assert bist_rsi_sigs[0].strategy_profile_id == "strat_bist_active_v1"
 
     # TEFAS (TI3) with oversold=15 should NOT trigger RSI BUY because RSI is ~28 > 15
     tefas_rsi_sigs = [
-        s for s in signals
-        if s.asset_code == "TI3" and s.signal_type == SignalType.RSI
+        s for s in signals if s.asset_code == "TI3" and s.signal_type == SignalType.RSI
     ]
     assert len(tefas_rsi_sigs) == 0
 
@@ -151,8 +175,26 @@ def test_emergency_rules_priority_and_suppression(memory_db):
     # Build volatile price series (>25% annualized volatility)
     base_date = date.today() - timedelta(days=30)
     raw_vals = [
-        100.0, 110.0, 95.0, 112.0, 92.0, 115.0, 88.0, 118.0, 85.0, 120.0,
-        80.0, 122.0, 78.0, 125.0, 75.0, 128.0, 72.0, 130.0, 70.0, 135.0,
+        100.0,
+        110.0,
+        95.0,
+        112.0,
+        92.0,
+        115.0,
+        88.0,
+        118.0,
+        85.0,
+        120.0,
+        80.0,
+        122.0,
+        78.0,
+        125.0,
+        75.0,
+        128.0,
+        72.0,
+        130.0,
+        70.0,
+        135.0,
         65.0,
     ]
     prices = [

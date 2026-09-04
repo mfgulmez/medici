@@ -92,6 +92,9 @@ class SignalApplicationService:
                 "message": s.message,
                 "created_at": s.created_at.isoformat(),
                 "is_active": s.is_active,
+                "strategy_profile_id": s.strategy_profile_id,
+                "parameter_hash": getattr(s, "parameter_hash", None),
+                "trigger_metrics": getattr(s, "trigger_metrics", None),
                 "details": {"reasons": reasons},
             }
 
@@ -166,6 +169,13 @@ class SignalApplicationService:
             trading_results.append(item)
 
         # 1.5. Post-process: adjust trading signal confidence based on asset-class allocation state
+        active_mp = (
+            self.storage.get_active_model_portfolio()
+            if hasattr(self.storage, "get_active_model_portfolio")
+            else None
+        )
+        self.rebalancer._model_portfolio = active_mp
+
         raw_targets = (
             self.rebalancer.get_class_targets()
             if hasattr(self.rebalancer, "get_class_targets")
@@ -318,3 +328,26 @@ class SignalApplicationService:
             )
 
         return trading_results, rebalance_results
+
+    def get_signal_audit_trail(self, signal_id: str) -> dict[str, Any] | None:
+        """Fetch audit trail and parameter provenance for a specific signal."""
+        sig = self.storage.get_signal(signal_id)
+        if sig is None:
+            return None
+        sig_conf = (
+            int(sig.confidence)
+            if sig.confidence is not None and str(sig.confidence).lstrip("-").isdigit()
+            else 50
+        )
+        return {
+            "signal_id": str(sig.id),
+            "asset_code": sig.asset_code,
+            "signal_type": sig.signal_type.value,
+            "action": sig.action.value,
+            "confidence": sig_conf,
+            "strategy_profile_id": getattr(sig, "strategy_profile_id", None),
+            "parameter_hash": getattr(sig, "parameter_hash", ""),
+            "trigger_metrics": getattr(sig, "trigger_metrics", {}),
+            "created_at": sig.created_at.isoformat(),
+            "is_active": bool(sig.is_active),
+        }
