@@ -1,0 +1,34 @@
+{
+  "form": {
+    "title": "Backtest Simülasyonu",
+    "strategySelect": "Strateji Seçimi",
+    "symbol": "Sembol / Varlık Kodu",
+    "dateRange": "Tarih Aralığı",
+    "initialCapital": "Başlangıç Sermayesi",
+    "commissionRate": "Komisyon Oranı",
+    "slippage": "Fiyat Kayması (Slippage)",
+    "runBacktest": "Backtest Çalıştır",
+    "optimize": "Parametre Optimize Et",
+    "running": "Simülasyon Çalışıyor..."
+  },
+  "results": {
+    "summary": "Performans Özeti",
+    "totalReturn": "Toplam Kümülatif Getiri",
+    "annualizedReturn": "Yıllıklandırılmış Getiri (CAGR)",
+    "sharpeRatio": "Sharpe Oranı",
+    "maxDrawdown": "Maksimum Değer Kaybı (Max DD)",
+    "winRate": "Başarılı İşlem Oranı",
+    "profitFactor": "Kâr Faktörü",
+    "totalTrades": "Toplam İşlem Sayısı",
+    "underwaterTitle": "Underwater (Değer Kaybı) Grafiği",
+    "equityCurveTitle": "Portföy Büyüme Eğrisi"
+  },
+  "history": {
+    "title": "Geçmiş Simülasyon Kayıtları",
+    "savedResults": "Kaydedilen Sonuçlar",
+    "compare": "Karşılaştır",
+    "delete": "Kaydı Sil",
+    "rename": "İsmi Değiştir",
+    "emptyState": "Henüz kaydedilmiş bir backtest sonucu bulunmuyor."
+  }
+}

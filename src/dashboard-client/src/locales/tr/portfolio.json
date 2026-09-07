@@ -1,0 +1,44 @@
+{
+  "overview": {
+    "title": "Portföy Genel Bakış",
+    "netAssetValue": "Net Portföy Değeri",
+    "dailyPnL": "Günlük Kâr / Zarar",
+    "cashBalance": "Nakit Bakiye",
+    "invested": "Yatırımdaki Tutar",
+    "totalReturn": "Toplam Getiri",
+    "holdingsCount": "Pozisyon Sayısı",
+    "emergencyFund": "Acil Fon",
+    "goldShare": "Altın Oranı"
+  },
+  "holdings": {
+    "title": "Varlık Dağılımı ve Pozisyonlar",
+    "searchPlaceholder": "Hisse, fon veya döviz ara...",
+    "assetCode": "Varlık Kodu",
+    "assetType": "Tür",
+    "quantity": "Adet / Lot",
+    "avgCost": "Maliyet",
+    "currentPrice": "Son Fiyat",
+    "marketValue": "Piyasa Değeri",
+    "dailyReturn": "Günlük",
+    "totalReturn": "Toplam",
+    "actions": "İşlemler",
+    "emptyState": "Portföyünüzde henüz açık pozisyon bulunmuyor."
+  },
+  "valor": {
+    "title": "Valör ve Takas Çizelgesi",
+    "subtitle": "T+1 ve T+2 takas vadesindeki nakit ve pay girişleri",
+    "pendingSettlements": "Bekleyen Takaslar",
+    "t0Cash": "Kullanılabilir Nakit (T+0)",
+    "t1Receivables": "Yarın Gelecek (T+1)",
+    "t2Receivables": "Sonraki Gün (T+2)",
+    "earmarkedCash": "Blokeli / Ayrılmış Nakit"
+  },
+  "history": {
+    "title": "Son İşlem Geçmişi",
+    "orderType": "İşlem Tipi",
+    "price": "Fiyat",
+    "status": "Durum",
+    "date": "Tarih",
+    "emptyState": "Henüz gerçekleşmiş bir emir geçmişi yok."
+  }
+}

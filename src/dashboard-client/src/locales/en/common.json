@@ -1,0 +1,59 @@
+{
+  "nav": {
+    "portfolio": "Portfolio",
+    "signals": "Signals",
+    "backtest": "Backtest",
+    "strategies": "Strategies",
+    "login": "Log In",
+    "register": "Register",
+    "logout": "Log Out"
+  },
+  "actions": {
+    "buy": "Buy",
+    "sell": "Sell",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "retry": "Retry",
+    "save": "Save",
+    "delete": "Delete",
+    "rename": "Rename",
+    "sync": "Sync",
+    "close": "Close",
+    "deposit": "Deposit",
+    "withdraw": "Withdraw",
+    "upgrade": "Upgrade"
+  },
+  "status": {
+    "active": "Active",
+    "inactive": "Inactive",
+    "loading": "Loading...",
+    "error": "An error occurred",
+    "empty": "No records found",
+    "connected": "Connected",
+    "disconnected": "Disconnected"
+  },
+  "aria": {
+    "brandHome": "Medici Home",
+    "mainNav": "Main Navigation",
+    "killSwitchTrigger": "Emergency Kill-Switch Control",
+    "syncTrigger": "Portfolio Synchronization",
+    "languageToggle": "Language Switcher (TR/EN)",
+    "notifications": "Notifications",
+    "quickActionFAB": "Quick Action Menu",
+    "bottomTabs": "Mobile Bottom Tabs",
+    "retryButton": "Retry action",
+    "chartCanvas": "Financial Price Chart",
+    "searchMarketData": "Search market data"
+  },
+  "units": {
+    "try": "TRY",
+    "lot": "Lot",
+    "percentage": "%",
+    "share": "Share"
+  },
+  "feedback": {
+    "copied": "Copied",
+    "success": "Operation completed successfully",
+    "error": "An error occurred during operation"
+  }
+}

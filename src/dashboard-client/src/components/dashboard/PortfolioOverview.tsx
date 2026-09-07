@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { Line, Doughnut } from 'react-chartjs-2';
 import { Clock } from 'lucide-react';
 import { Card, CardValue } from '../ui/Card';
@@ -36,13 +37,14 @@ export function PortfolioOverview({
   onRetryPerf,
   onActionClick,
 }: PortfolioOverviewProps) {
+  const { t } = useTranslation(['portfolio', 'common']);
   const chartTheme = useChartTheme();
   const takasHolding = portfolio?.holdings?.find((h: any) => h.asset_code === 'TAKAS');
   const takasTutar = takasHolding ? parseFloat((takasHolding as any).current_value || '0') : 0;
 
   return (
     <>
-      <Card title="Total Value">
+      <Card title={t('portfolio:overview.netAssetValue', 'Net Portföy Değeri')}>
         <StateView
           isLoading={isPortfolioLoading}
           loadingSkeleton={<Skeleton variant="line" width="128px" height="32px" />}
@@ -59,7 +61,7 @@ export function PortfolioOverview({
         </StateView>
       </Card>
 
-      <Card title="Total Return">
+      <Card title={t('portfolio:overview.totalReturn', 'Toplam Getiri')}>
         <StateView
           isLoading={isPortfolioLoading}
           loadingSkeleton={<Skeleton variant="line" width="128px" height="32px" />}
@@ -86,10 +88,10 @@ export function PortfolioOverview({
       </Card>
 
       <Card
-        title="Cash Balance"
+        title={t('portfolio:overview.cashBalance', 'Nakit Bakiye')}
         titleAction={
           <Button variant="primary" size="sm" onClick={onActionClick}>
-            İşlem
+            {t('common:actions.confirm', 'İşlem')}
           </Button>
         }
       >
@@ -101,7 +103,7 @@ export function PortfolioOverview({
           onRetry={onRetryPortfolio}
         >
           <div className="flex flex-col gap-3">
-            <CardValue subtitle="Kullanılabilir Serbest Bakiye">
+            <CardValue subtitle={t('portfolio:valor.t0Cash', 'Kullanılabilir Serbest Bakiye')}>
               {parseFloat(portfolio?.cash_balance || '0').toLocaleString('tr-TR', {
                 style: 'currency',
                 currency: 'TRY',
@@ -112,7 +114,7 @@ export function PortfolioOverview({
               <div className="border-warning-border bg-warning-subtle mt-1 flex items-center justify-between rounded-xl border p-2.5">
                 <span className="text-2xs text-warning flex items-center gap-1.5 font-semibold tracking-wider uppercase">
                   <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                  Takas Alacağı (Valörlü)
+                  {t('portfolio:valor.pendingSettlements', 'Takas Alacağı (Valörlü)')}
                 </span>
                 <span className="text-text-main font-mono text-sm font-bold">
                   {takasTutar.toLocaleString('tr-TR', { style: 'currency', currency: 'TRY' })}
@@ -123,7 +125,10 @@ export function PortfolioOverview({
         </StateView>
       </Card>
 
-      <Card title="Performance History (30 Days)" className="min-h-[300px] md:col-span-2">
+      <Card
+        title={t('portfolio:overview.title', 'Performans Geçmişi')}
+        className="min-h-[300px] md:col-span-2"
+      >
         <StateView
           isLoading={isPerfLoading}
           loadingSkeleton={<Skeleton variant="card" className="mt-4 h-48 w-full sm:h-64" />}
@@ -131,14 +136,17 @@ export function PortfolioOverview({
           error={perfError}
           onRetry={onRetryPerf}
           isEmpty={!isPerfLoading && !isPerfError && (!performance || performance.length === 0)}
-          emptyTitle="Performans Geçmişi Yok"
-          emptyMessage="Portföyünüzün 30 günlük getiri eğrisi işlem yaptıkça burada çizilecektir."
+          emptyTitle={t('common:status.empty', 'Performans Geçmişi Yok')}
+          emptyMessage={t(
+            'portfolio:history.emptyState',
+            'Portföyünüzün 30 günlük getiri eğrisi işlem yaptıkça burada çizilecektir.'
+          )}
         >
           <div className="mt-4 h-48 w-full sm:h-64">
             {performance && performance.length > 0 && (
               <div
                 role="img"
-                aria-label="30-day portfolio performance trend"
+                aria-label={t('common:aria.chartCanvas', '30 Günlük Portföy Performans Grafiği')}
                 className="h-full w-full"
               >
                 <Line

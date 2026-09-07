@@ -1,5 +1,6 @@
 import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { PieChart, Zap, Plus, FlaskConical, Shield } from 'lucide-react';
 
 export interface BottomTabBarProps {
@@ -11,6 +12,7 @@ export interface BottomTabBarProps {
  * Compliant with ADR 0026 & WCAG 2.5.5 touch target size standards.
  */
 export function BottomTabBar({ onQuickTradeClick }: BottomTabBarProps) {
+  const { t } = useTranslation(['common', 'strategies']);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -20,14 +22,14 @@ export function BottomTabBar({ onQuickTradeClick }: BottomTabBarProps) {
   const tabs = [
     {
       id: 'dashboard',
-      label: 'Portföy',
+      label: t('common:nav.portfolio', 'Portföy'),
       icon: PieChart,
       path: '/',
       isActive: location.pathname === '/',
     },
     {
       id: 'signals',
-      label: 'Sinyaller',
+      label: t('common:nav.signals', 'Sinyaller'),
       icon: Zap,
       onClick: () => {
         if (location.pathname !== '/') {
@@ -42,14 +44,14 @@ export function BottomTabBar({ onQuickTradeClick }: BottomTabBarProps) {
     },
     {
       id: 'backtest',
-      label: 'Backtest',
+      label: t('common:nav.backtest', 'Backtest'),
       icon: FlaskConical,
       path: '/backtest',
       isActive: location.pathname === '/backtest',
     },
     {
       id: 'strategies',
-      label: 'Strateji',
+      label: t('common:nav.strategies', 'Strateji'),
       icon: Shield,
       path: '/strategies',
       isActive: location.pathname === '/strategies',
@@ -58,7 +60,7 @@ export function BottomTabBar({ onQuickTradeClick }: BottomTabBarProps) {
 
   return (
     <nav
-      aria-label="Mobil Alt Navigasyon"
+      aria-label={t('common:aria.bottomTabs', 'Mobil Alt Navigasyon')}
       className="border-border-card bg-surface-card/95 pb-safe fixed right-0 bottom-0 left-0 z-40 block border-t shadow-[0_-4px_20px_rgba(0,0,0,0.3)] backdrop-blur-xl md:hidden"
     >
       <div className="relative mx-auto flex h-16 max-w-md items-center justify-around px-2">
@@ -89,7 +91,10 @@ export function BottomTabBar({ onQuickTradeClick }: BottomTabBarProps) {
           <button
             onClick={onQuickTradeClick}
             className="from-primary to-accent-purple shadow-glow-primary focus-visible:ring-primary flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-tr text-white transition-all duration-200 hover:scale-105 focus-visible:ring-2 focus-visible:outline-none active:scale-95"
-            aria-label="Hızlı İşlem — Hızlı Emir İletimi (Quick Log Trade)"
+            aria-label={t(
+              'common:aria.quickActionFAB',
+              'Hızlı İşlem — Hızlı Emir İletimi (Quick Log Trade)'
+            )}
             data-testid="bottom-tab-fab"
           >
             <Plus className="h-7 w-7 stroke-[2.5]" />

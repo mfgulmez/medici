@@ -2,7 +2,9 @@ import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { LogOut, User, LogIn, Sparkles, Crown, Zap } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { Button } from '../ui/Button';
+import { LanguageToggle } from '../ui/LanguageToggle';
 import { useModalStore } from '../../stores/useModalStore';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useLogout } from '../../hooks/useAuth';
@@ -11,6 +13,7 @@ import { KillSwitchControl } from '../strategies/KillSwitchControl';
 import { subscriptionApi } from '../../services/api';
 
 export function Header() {
+  const { t } = useTranslation('common');
   const location = useLocation();
   const navigate = useNavigate();
   const { activeModal, openModal } = useModalStore();
@@ -78,32 +81,35 @@ export function Header() {
 
       {/* 2. Desktop Navigation (Hidden on mobile; bottom tab bar handles mobile navigation) */}
       {!isAuthPage && (
-        <nav className="hidden items-center gap-1.5 md:flex" aria-label="Masaüstü Navigasyon">
+        <nav
+          className="hidden items-center gap-1.5 md:flex"
+          aria-label={t('aria.mainNav', 'Ana Navigasyon')}
+        >
           <Button
             variant={location.pathname === '/' ? 'primary' : 'secondary'}
             size="sm"
             onClick={() => navigate('/')}
           >
-            📊 Dashboard
+            📊 {t('nav.portfolio', 'Portföy')}
           </Button>
           <Button
             variant={location.pathname === '/backtest' ? 'primary' : 'secondary'}
             size="sm"
             onClick={() => navigate('/backtest')}
           >
-            🧪 Backtest
+            🧪 {t('nav.backtest', 'Backtest')}
           </Button>
           <Button
             variant={location.pathname === '/strategies' ? 'primary' : 'secondary'}
             size="sm"
             onClick={() => navigate('/strategies')}
           >
-            🛡️ Strateji & Risk
+            🛡️ {t('nav.strategies', 'Stratejiler')}
           </Button>
         </nav>
       )}
 
-      {/* 3. Right Actions: Safety Pill + Quick Actions + User */}
+      {/* 3. Right Actions: Safety Pill + Quick Actions + Language + User */}
       <div className="flex items-center gap-2">
         {!isAuthPage && (
           <KillSwitchControl
@@ -113,6 +119,8 @@ export function Header() {
             isLoading={isToggling}
           />
         )}
+
+        <LanguageToggle />
 
         {!isAuthPage && (
           <>
@@ -161,7 +169,7 @@ export function Header() {
               onClick={() => logoutMutation.mutate()}
               disabled={logoutMutation.isPending}
               className="text-danger hover:bg-danger-muted hover:text-danger min-h-[38px] min-w-[38px] p-2"
-              aria-label="Oturumu Kapat"
+              aria-label={t('nav.logout', 'Çıkış Yap')}
             >
               <LogOut className="h-4 w-4" />
             </Button>
@@ -175,7 +183,7 @@ export function Header() {
               className="ml-1 gap-1.5"
             >
               <LogIn className="h-4 w-4" />
-              <span className="hidden sm:inline">Giriş Yap</span>
+              <span className="hidden sm:inline">{t('nav.login', 'Giriş Yap')}</span>
             </Button>
           )
         )}

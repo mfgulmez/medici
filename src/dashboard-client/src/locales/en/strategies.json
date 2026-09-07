@@ -1,0 +1,35 @@
+{
+  "killSwitch": {
+    "title": "Emergency Kill-Switch",
+    "active": "System Active",
+    "tripped": "EMERGENCY: System Locked Out",
+    "resetPrompt": "Slide to restore normal operation",
+    "tripPrompt": "Slide to emergency stop",
+    "emergencyLockout": "Automated order dispatch and rebalance halted.",
+    "successToast": "Emergency mode engaged. All pending orders canceled.",
+    "resetSuccessToast": "System restored to normal operating state."
+  },
+  "model": {
+    "title": "Model Portfolio & Allocation Policy",
+    "activeAllocation": "Active Target Allocation",
+    "rebalanceNeeded": "Rebalance Required",
+    "oneClickActivate": "Apply Policy",
+    "driftAlert": "Target drift tolerance breached",
+    "circuitBreakerStatus": "Circuit Breaker Status"
+  },
+  "signals": {
+    "title": "Model & Rebalancing Signals",
+    "buySignals": "Buy Signals",
+    "sellSignals": "Sell Signals",
+    "confidence": "Confidence Score",
+    "modelAudit": "SR 11-7 Model Audit Hash",
+    "noSignals": "No active rebalancing signals at this time."
+  },
+  "telemetry": {
+    "title": "Shadow Portfolio & Telemetry",
+    "circuitBreakerActive": "Model Degradation Circuit Breaker",
+    "shadowPerformance": "Shadow Tracking Performance",
+    "benchmarkParity": "BIST 100 Relative Alpha",
+    "driftZScore": "Drift Z-Score"
+  }
+}

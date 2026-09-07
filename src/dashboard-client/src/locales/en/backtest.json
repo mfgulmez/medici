@@ -1,0 +1,34 @@
+{
+  "form": {
+    "title": "Backtest Simulation",
+    "strategySelect": "Select Strategy",
+    "symbol": "Symbol / Asset Code",
+    "dateRange": "Date Range",
+    "initialCapital": "Initial Capital",
+    "commissionRate": "Commission Rate",
+    "slippage": "Slippage Rate",
+    "runBacktest": "Run Backtest",
+    "optimize": "Optimize Parameters",
+    "running": "Simulating..."
+  },
+  "results": {
+    "summary": "Performance Summary",
+    "totalReturn": "Cumulative Total Return",
+    "annualizedReturn": "Annualized Return (CAGR)",
+    "sharpeRatio": "Sharpe Ratio",
+    "maxDrawdown": "Maximum Drawdown (Max DD)",
+    "winRate": "Win Rate",
+    "profitFactor": "Profit Factor",
+    "totalTrades": "Total Trades",
+    "underwaterTitle": "Underwater Drawdown Chart",
+    "equityCurveTitle": "Equity Growth Curve"
+  },
+  "history": {
+    "title": "Saved Simulation Records",
+    "savedResults": "Saved Results",
+    "compare": "Compare",
+    "delete": "Delete Record",
+    "rename": "Rename",
+    "emptyState": "No backtest results saved yet."
+  }
+}

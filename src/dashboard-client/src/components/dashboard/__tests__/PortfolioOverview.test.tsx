@@ -30,8 +30,8 @@ describe('PortfolioOverview Component', () => {
 
     render(<PortfolioOverview portfolio={mockData} isPortfolioLoading={false} />);
 
-    expect(screen.getByText('Total Value')).toBeInTheDocument();
-    expect(screen.getByText('Total Return')).toBeInTheDocument();
+    expect(screen.getByText(/Net Portföy Değeri|Total Value/i)).toBeInTheDocument();
+    expect(screen.getByText(/Toplam Getiri|Total Return/i)).toBeInTheDocument();
     expect(screen.getByText('+23.78%')).toBeInTheDocument();
   });
 });

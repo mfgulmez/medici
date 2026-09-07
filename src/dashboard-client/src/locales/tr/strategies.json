@@ -1,0 +1,35 @@
+{
+  "killSwitch": {
+    "title": "Acil Durum Kill-Switch",
+    "active": "Sistem Aktif",
+    "tripped": "ACİL DURUM: Sistem Kilitlendi",
+    "resetPrompt": "Sistemi normale döndürmek için kaydırın",
+    "tripPrompt": "Acil durdurma için kaydırın",
+    "emergencyLockout": "Otomatik emir iletimi ve rebalance durduruldu.",
+    "successToast": "Acil durum modu devreye alındı. Tüm emirler iptal edildi.",
+    "resetSuccessToast": "Sistem normal çalışma moduna döndürüldü."
+  },
+  "model": {
+    "title": "Model Portföy ve Dağılım Politikası",
+    "activeAllocation": "Aktif Varlık Dağılımı",
+    "rebalanceNeeded": "Rebalance Gerekli",
+    "oneClickActivate": "Politikayı Uygula",
+    "driftAlert": "Hedef sapma toleransı aşıldı",
+    "circuitBreakerStatus": "Devre Kesici Durumu"
+  },
+  "signals": {
+    "title": "Model ve Rebalance Sinyalleri",
+    "buySignals": "Alış Sinyalleri",
+    "sellSignals": "Satış Sinyalleri",
+    "confidence": "Güven Skoru",
+    "modelAudit": "SR 11-7 Model Denetim Özeti",
+    "noSignals": "Şu anda tetiklenen aktif bir sinyal bulunmuyor."
+  },
+  "telemetry": {
+    "title": "Gölge Portföy ve Telemetri",
+    "circuitBreakerActive": "Model Degrade Devre Kesici",
+    "shadowPerformance": "Gölge Portföy Takibi",
+    "benchmarkParity": "BIST 100 Göreceli Performans",
+    "driftZScore": "Dağılım Sapma Z-Skoru"
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "overview": {
+    "title": "Portfolio Overview",
+    "netAssetValue": "Net Asset Value",
+    "dailyPnL": "Daily P&L",
+    "cashBalance": "Cash Balance",
+    "invested": "Invested Amount",
+    "totalReturn": "Total Return",
+    "holdingsCount": "Holdings Count",
+    "emergencyFund": "Emergency Fund",
+    "goldShare": "Gold Share"
+  },
+  "holdings": {
+    "title": "Asset Allocation & Holdings",
+    "searchPlaceholder": "Search equities, funds or fx...",
+    "assetCode": "Asset Code",
+    "assetType": "Type",
+    "quantity": "Quantity / Lots",
+    "avgCost": "Avg Cost",
+    "currentPrice": "Current Price",
+    "marketValue": "Market Value",
+    "dailyReturn": "Daily",
+    "totalReturn": "Total",
+    "actions": "Actions",
+    "emptyState": "No open positions in your portfolio yet."
+  },
+  "valor": {
+    "title": "Settlement & Valor Timeline",
+    "subtitle": "Cash and share settlements due across T+1 and T+2 windows",
+    "pendingSettlements": "Pending Settlements",
+    "t0Cash": "Available Cash (T+0)",
+    "t1Receivables": "Due Tomorrow (T+1)",
+    "t2Receivables": "Due T+2",
+    "earmarkedCash": "Earmarked / Blocked Cash"
+  },
+  "history": {
+    "title": "Recent Trade History",
+    "orderType": "Order Type",
+    "price": "Price",
+    "status": "Status",
+    "date": "Date",
+    "emptyState": "No executed trades found in history."
+  }
+}

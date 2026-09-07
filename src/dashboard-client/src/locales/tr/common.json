@@ -1,0 +1,59 @@
+{
+  "nav": {
+    "portfolio": "Portföy",
+    "signals": "Sinyaller",
+    "backtest": "Backtest",
+    "strategies": "Stratejiler",
+    "login": "Giriş Yap",
+    "register": "Kayıt Ol",
+    "logout": "Çıkış Yap"
+  },
+  "actions": {
+    "buy": "Satın Al",
+    "sell": "Sat",
+    "cancel": "İptal",
+    "confirm": "Onayla",
+    "retry": "Tekrar Dene",
+    "save": "Kaydet",
+    "delete": "Sil",
+    "rename": "Yeniden Adlandır",
+    "sync": "Senkronize Et",
+    "close": "Kapat",
+    "deposit": "Para Yatır",
+    "withdraw": "Para Çek",
+    "upgrade": "Yükselt"
+  },
+  "status": {
+    "active": "Aktif",
+    "inactive": "Pasif",
+    "loading": "Yükleniyor...",
+    "error": "Bir hata oluştu",
+    "empty": "Kayıt bulunamadı",
+    "connected": "Bağlandı",
+    "disconnected": "Bağlantı Kesildi"
+  },
+  "aria": {
+    "brandHome": "Medici Ana Sayfa",
+    "mainNav": "Ana Navigasyon",
+    "killSwitchTrigger": "Acil Durum Kill-Switch Kontrolü",
+    "syncTrigger": "Portföy Senkronizasyonu",
+    "languageToggle": "Dil Değiştirici (TR/EN)",
+    "notifications": "Bildirimler",
+    "quickActionFAB": "Hızlı İşlem Menüsü",
+    "bottomTabs": "Mobil Alt Menü",
+    "retryButton": "İşlemi tekrar dene",
+    "chartCanvas": "Finansal Fiyat Grafiği",
+    "searchMarketData": "Piyasa verisi ara"
+  },
+  "units": {
+    "try": "TL",
+    "lot": "Lot",
+    "percentage": "%",
+    "share": "Pay"
+  },
+  "feedback": {
+    "copied": "Kopyalandı",
+    "success": "İşlem başarıyla tamamlandı",
+    "error": "İşlem sırasında bir hata meydana geldi"
+  }
+}
