@@ -79,11 +79,13 @@ export function BalanceModal({ isOpen, onClose }: BalanceModalProps) {
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Nakit Bakiye İşlemi">
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-        <div className="flex rounded-lg border border-border-card bg-surface-input p-1">
+        <div className="border-border-card bg-surface-input flex rounded-lg border p-1">
           <button
             type="button"
             className={`flex-1 cursor-pointer rounded-md py-1.5 text-xs font-bold uppercase transition-colors ${
-              action === 'DEPOSIT' ? 'bg-success text-white shadow-glow-success' : 'text-text-muted hover:text-text-main'
+              action === 'DEPOSIT'
+                ? 'bg-success shadow-glow-success text-white'
+                : 'text-text-muted hover:text-text-main'
             }`}
             onClick={() => setValue('action', 'DEPOSIT')}
           >
@@ -92,7 +94,9 @@ export function BalanceModal({ isOpen, onClose }: BalanceModalProps) {
           <button
             type="button"
             className={`flex-1 cursor-pointer rounded-md py-1.5 text-xs font-bold uppercase transition-colors ${
-              action === 'WITHDRAW' ? 'bg-danger text-white shadow-glow-danger' : 'text-text-muted hover:text-text-main'
+              action === 'WITHDRAW'
+                ? 'bg-danger shadow-glow-danger text-white'
+                : 'text-text-muted hover:text-text-main'
             }`}
             onClick={() => setValue('action', 'WITHDRAW')}
           >
@@ -101,7 +105,10 @@ export function BalanceModal({ isOpen, onClose }: BalanceModalProps) {
         </div>
 
         <div>
-          <label htmlFor="balance-amount" className="mb-1 block text-xs font-semibold text-text-secondary uppercase">
+          <label
+            htmlFor="balance-amount"
+            className="text-text-secondary mb-1 block text-xs font-semibold uppercase"
+          >
             Tutar (TRY)
           </label>
           <input
@@ -111,26 +118,25 @@ export function BalanceModal({ isOpen, onClose }: BalanceModalProps) {
             step="0.01"
             placeholder="0.00"
             {...register('amount')}
-            className="w-full rounded-lg border border-border-card bg-surface-input px-3 py-2 text-sm text-text-main transition-colors focus:border-border-focus focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="border-border-card bg-surface-input text-text-main focus:border-border-focus focus-visible:ring-primary w-full rounded-lg border px-3 py-2 text-sm transition-colors focus:outline-none focus-visible:ring-2"
           />
-          {errors.amount && (
-            <p className="mt-1 text-2xs text-danger">{errors.amount.message}</p>
-          )}
+          {errors.amount && <p className="text-2xs text-danger mt-1">{errors.amount.message}</p>}
         </div>
 
         <div>
-          <label htmlFor="balance-date" className="mb-1 block text-xs font-semibold text-text-secondary uppercase">
+          <label
+            htmlFor="balance-date"
+            className="text-text-secondary mb-1 block text-xs font-semibold uppercase"
+          >
             İşlem Tarihi
           </label>
           <input
             id="balance-date"
             type="date"
             {...register('date')}
-            className="w-full rounded-lg border border-border-card bg-surface-input px-3 py-2 text-sm text-text-main transition-colors focus:border-border-focus focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="border-border-card bg-surface-input text-text-main focus:border-border-focus focus-visible:ring-primary w-full rounded-lg border px-3 py-2 text-sm transition-colors focus:outline-none focus-visible:ring-2"
           />
-          {errors.date && (
-            <p className="mt-1 text-2xs text-danger">{errors.date.message}</p>
-          )}
+          {errors.date && <p className="text-2xs text-danger mt-1">{errors.date.message}</p>}
         </div>
 
         <Button

@@ -14,6 +14,7 @@ export default defineConfig({
       reporter: ['text', 'json', 'html', 'lcov'],
       include: [
         'src/components/ui/**/*.tsx',
+        'src/components/modals/**/*.tsx',
         'src/hooks/**/*.ts',
         'src/stores/**/*.ts',
         'src/lib/**/*.ts',
@@ -25,10 +26,10 @@ export default defineConfig({
         'src/vite-env.d.ts',
       ],
       thresholds: {
-        lines: 70,
-        statements: 70,
-        functions: 70,
-        branches: 60,
+        lines: 80,
+        statements: 80,
+        functions: 80,
+        branches: 70,
       },
     },
   },

@@ -131,7 +131,7 @@ async def auth_login(data: LoginData, request: Request) -> Any:
             max_age=_SESSION_MAX_AGE,
             httponly=True,
             secure=is_secure,
-            samesite="lax",
+            samesite="strict",
             path="/",
         )
         response.set_cookie(
@@ -140,7 +140,7 @@ async def auth_login(data: LoginData, request: Request) -> Any:
             max_age=_SESSION_MAX_AGE,
             httponly=False,
             secure=is_secure,
-            samesite="lax",
+            samesite="strict",
             path="/",
         )
         return response
@@ -218,7 +218,7 @@ async def auth_register(data: RegisterData, request: Request) -> Any:
         max_age=_SESSION_MAX_AGE,
         httponly=True,
         secure=is_secure,
-        samesite="lax",
+        samesite="strict",
         path="/",
     )
     response.set_cookie(
@@ -227,7 +227,7 @@ async def auth_register(data: RegisterData, request: Request) -> Any:
         max_age=_SESSION_MAX_AGE,
         httponly=False,
         secure=is_secure,
-        samesite="lax",
+        samesite="strict",
         path="/",
     )
     return response
@@ -239,7 +239,12 @@ async def auth_logout(request: Request) -> Any:
     if token and token in _SESSION_STORE:
         del _SESSION_STORE[token]
     response = JSONResponse({"status": "ok"})
-    response.delete_cookie(key="medici_session", path="/")
+    response.delete_cookie(
+        key="medici_session", path="/", httponly=True, samesite="strict"
+    )
+    response.delete_cookie(
+        key="medici_csrf", path="/", httponly=False, samesite="strict"
+    )
     return response
 
 

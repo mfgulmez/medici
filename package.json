@@ -2,14 +2,21 @@
   "name": "medici-monorepo",
   "version": "1.0.0",
   "private": true,
+  "packageManager": "pnpm@12.3.4",
   "description": "Medici Investment Dashboard Process Manager",
   "scripts": {
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint",
+    "format": "prettier --write \"packages/*/src/**/*.{ts,tsx}\" \"src/dashboard-client/src/**/*.{ts,tsx}\"",
     "dev": "concurrently -n \"VITE,FASTAPI\" -c \"yellow,blue\" \"npm run dev:frontend\" \"npm run dev:backend\"",
     "dev:frontend": "cd src/dashboard-client && npm run dev",
     "dev:backend": "python main.py",
-    "install:all": "npm install && cd src/dashboard-client && npm install"
+    "install:all": "pnpm install"
   },
   "devDependencies": {
-    "concurrently": "^10.0.4"
+    "concurrently": "^10.0.4",
+    "turbo": "^2.10.12"
   }
 }

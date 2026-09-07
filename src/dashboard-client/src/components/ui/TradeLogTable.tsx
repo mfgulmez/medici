@@ -78,7 +78,7 @@ export function TradeLogTable({ trades, isLoading = false }: TradeLogTableProps)
     <div className="w-full">
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
-          <thead className="border-b border-border-card bg-surface-subtle text-2xs font-bold text-text-secondary uppercase">
+          <thead className="border-border-card bg-surface-subtle text-2xs text-text-secondary border-b font-bold uppercase">
             <tr>
               <th className="px-3 py-2.5">İşlem Tarihi</th>
               <th className="px-3 py-2.5">Valör (Takas)</th>
@@ -122,50 +122,52 @@ export function TradeLogTable({ trades, isLoading = false }: TradeLogTableProps)
               return (
                 <tr
                   key={idx}
-                  className="border-b border-border-subtle transition-colors hover:bg-surface-subtle-hover"
+                  className="border-border-subtle hover:bg-surface-subtle-hover border-b transition-colors"
                 >
-                  <td className="px-3 py-2 font-mono text-text-secondary">{t.trade_date}</td>
+                  <td className="text-text-secondary px-3 py-2 font-mono">{t.trade_date}</td>
                   <td className="px-3 py-2">
                     {lag === 0 || !t.settlement_date ? (
-                      <span className="rounded border border-success-border bg-success-muted px-1.5 py-0.5 font-mono text-2xs font-semibold text-success">
+                      <span className="border-success-border bg-success-muted text-2xs text-success rounded border px-1.5 py-0.5 font-mono font-semibold">
                         T+0
                       </span>
                     ) : (
                       <div className="flex items-center gap-1.5">
-                        <span className="font-mono text-text-secondary">{t.settlement_date}</span>
-                        <span className="rounded bg-surface-subtle px-1 py-0.5 font-mono text-2xs text-text-muted">
+                        <span className="text-text-secondary font-mono">{t.settlement_date}</span>
+                        <span className="bg-surface-subtle text-2xs text-text-muted rounded px-1 py-0.5 font-mono">
                           T+{lag}
                         </span>
                       </div>
                     )}
                   </td>
-                  <td className="px-3 py-2 font-bold tracking-wide text-text-main">{t.asset_code}</td>
+                  <td className="text-text-main px-3 py-2 font-bold tracking-wide">
+                    {t.asset_code}
+                  </td>
                   <td className="px-3 py-2">
                     {isBuy ? (
-                      <span className="font-semibold text-success">ALIM</span>
+                      <span className="text-success font-semibold">ALIM</span>
                     ) : t.reason === 'TRAILING_STOP' ? (
                       <div className="flex items-center gap-1.5">
-                        <span className="font-semibold text-danger">SATIM</span>
-                        <span className="rounded border border-warning-border bg-warning-muted px-1.5 py-0.5 text-2xs font-medium text-warning">
+                        <span className="text-danger font-semibold">SATIM</span>
+                        <span className="border-warning-border bg-warning-muted text-2xs text-warning rounded border px-1.5 py-0.5 font-medium">
                           İzsüren Stop
                         </span>
                       </div>
                     ) : t.reason === 'HARD_STOP' ? (
                       <div className="flex items-center gap-1.5">
-                        <span className="font-semibold text-danger">SATIM</span>
-                        <span className="rounded border border-danger-border bg-danger-muted px-1.5 py-0.5 text-2xs font-medium text-danger">
+                        <span className="text-danger font-semibold">SATIM</span>
+                        <span className="border-danger-border bg-danger-muted text-2xs text-danger rounded border px-1.5 py-0.5 font-medium">
                           ATR Stop
                         </span>
                       </div>
                     ) : (
-                      <span className="font-semibold text-danger">SATIM</span>
+                      <span className="text-danger font-semibold">SATIM</span>
                     )}
                   </td>
                   <td className="px-3 py-2 text-right font-mono">{formatQuantity(t.quantity)}</td>
                   <td className="px-3 py-2 text-right font-mono">
                     ₺{parseFloat(String(t.execution_price || t.price || 0)).toFixed(2)}
                   </td>
-                  <td className="px-3 py-2 text-right font-mono text-text-muted">
+                  <td className="text-text-muted px-3 py-2 text-right font-mono">
                     ₺{parseFloat(String(t.commission || 0)).toFixed(2)}
                   </td>
                   <td className="px-3 py-2 text-right font-mono">
@@ -196,7 +198,7 @@ export function TradeLogTable({ trades, isLoading = false }: TradeLogTableProps)
           </tbody>
         </table>
       </div>
-      <div className="flex items-center justify-between border-t border-border-card bg-surface-subtle p-3 text-xs">
+      <div className="border-border-card bg-surface-subtle flex items-center justify-between border-t p-3 text-xs">
         <Button
           variant="secondary"
           size="sm"

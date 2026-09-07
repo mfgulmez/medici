@@ -128,8 +128,25 @@ This document defines the shared vocabulary for the Medici project. Agents and d
 | **Stationary Block Bootstrap (Durağan Blok Örnekleme)** | Resampling method (Politis & Romano) using geometric random block lengths to preserve volatility clustering and autocorrelation in financial return simulations. |
 | **Directional Movement Invariance (Yönsel Hareket Değişmezliği)** | Strict mathematical enforcement of Welles Wilder's $+DM / -DM$ true high/low directional movement deltas, rejecting synthetic close-price approximations. |
 | **Monotonic Ratchet Invariance (Tekdüze Kilitlenme Değişmezliği)** | Trailing stop loss rule guaranteeing that the active liquidation price threshold can only monotonically increase with peak asset prices and never regress downwards. |
-
-
+| **Persistent Header Safety Pill (Kompakt Emniyet Rozeti)** | A global, non-intrusive status indicator in the top navbar displaying nominal system state (green/slate) while permitting 1-click emergency intervention with slide-to-confirm protection, eliminating alert fatigue. |
+| **Thumb Zone Ergonomics (Başparmak Bölgesi Ergonomisi)** | Mobile layout design pattern prioritizing primary navigation (bottom tab bar) and high-frequency actions (Quick Trade FAB) in the lower half of the screen reachable by one-handed thumb navigation. |
+| **Slide-to-Confirm (Kaydırarak Onay)** | A deliberate, non-fat-finger physical interaction pattern required for high-impact or destructive operations (e.g. tripping an algorithmic kill switch or routing bulk orders) preventing accidental clicks. |
+| **Asset-Taxonomy Driven Precision Formatter (Taksonomiye Duyarlı Ondalık Biçimlendirici)** | Display formatting standard applying asset-class specific fractional precision (e.g. 2 decimals for BIST equities/FX, 4 decimals for TEFAS mutual funds), eliminating cognitive visual clutter. |
+| **Progressive Disclosure List (Aşamalı Açılımlı Kart Listesi)** | Responsive mobile layout pattern replacing multi-column financial tables with stacked two-line cards showing critical metrics (Ticker, Total Value, PnL %) above the fold and secondary details upon expansion. |
+| **Localized Degraded Fallback (Yerel Korumalı Boş Durum)** | A component resilience pattern where failed or corrupt telemetry falls back to clean contextual empty states and localized refetch triggers instead of throwing runtime exceptions. |
+| **Annual Billing Anchor (Yıllık Faturalama Çapası)** | A conversion optimization pattern presenting discounted annual subscription pricing as the default billing cycle, anchoring customer perception to a lower monthly-equivalent cost. |
+| **Hardware-Accelerated Time-Series (Donanım Hızlandırmalı Zaman Serisi)** | Standardizing financial equity curves and tick charts on TradingView's Lightweight Charts canvas engine to guarantee 60 FPS, multi-touch pinch-to-zoom, and minimal mobile battery consumption. |
+| **Visibility-Aware Polling (Görünürlüğe Duyarlı Sorgulama)** | Polling governance policy suspending background API polling when the application tab is unfocused (`document.hidden = true`) and triggering immediate revalidation upon window focus. |
+| **Zero Horizontal Overflow Invariance (Sıfır Yatay Taşma Değişmezliği)** | E2E layout testing requirement asserting `document.documentElement.scrollWidth <= document.documentElement.clientWidth` across all supported viewports, preventing horizontal scroll leakage. |
+| **Minimum Touch Target Boundary (Asgari Dokunmatik Alan Sınırı)** | Accessibility standard (WCAG 2.5.5 / Apple HIG) requiring all interactive controls on touch devices to measure at least $44 \times 44\text{ px}$. |
+| **HttpOnly Session Invariance (Salt-Sunucu Oturum Değişmezliği)** | Security architecture principle where authentication tokens are stored exclusively in HttpOnly, Secure, SameSite=Strict cookies managed by the server, ensuring JavaScript (and XSS payloads) can never read or exfiltrate session credentials. |
+| **Agentic Chat Streaming (Yapay Zekâ Sohbet Akışı)** | Real-time streaming pattern using Server-Sent Events (SSE) where an LLM agent progressively emits text tokens, tool-call invocations, and structured Zod-validated responses to the frontend via Vercel AI SDK's `useChat` hook. |
+| **Tool-Call Visualization (Araç Çağrısı Görselleştirmesi)** | UI pattern rendering real-time progress indicators when an agentic backend invokes internal tools (e.g., "Analyzing RSI for THYAO…"), providing transparency into agent reasoning before presenting final results. |
+| **Agent Confirmation Gate (Yapay Zekâ Onay Kapısı)** | Interaction pattern requiring explicit user approval (via Slide-to-Confirm) before executing agent-proposed high-impact actions such as trade placement, portfolio rebalancing, or strategy activation. |
+| **Portable Shared Package (Taşınabilir Ortak Paket)** | Monorepo architecture layer (`packages/shared/` or `@medici/shared`) containing platform-agnostic code (Zustand stores, TanStack Query hooks, Zod schemas, API client, TypeScript types, formatters) consumed by both web and mobile packages. |
+| **Bundle Size Budget Gate (Paket Boyut Bütçe Kapısı)** | CI pipeline quality gate using `size-limit` that fails the build when any JavaScript chunk exceeds a predefined byte budget, preventing silent bundle bloat from dependency additions or code changes. |
+| **Auto-Memoization Compiler (Otomatik Önbellekleme Derleyicisi)** | The React 19 Compiler (`babel-plugin-react-compiler`) that statically analyzes component render paths and automatically injects optimal `useMemo`/`useCallback`/`React.memo` boundaries, eliminating manual memoization boilerplate. |
+| **Namespace-Scoped Translation (Ad Alanı Kapsamlı Çeviri)** | i18n string extraction pattern organizing translation keys into per-feature JSON namespaces (e.g., `portfolio.json`, `backtest.json`) aligned with the application's module boundaries, enabling independent translation workflows. |
 
 
 
@@ -171,3 +188,9 @@ This document defines the shared vocabulary for the Medici project. Agents and d
 | EVDS | Elektronik Veri Dağıtım Sistemi (TCMB Statistical System) |
 | CPI | Consumer Price Index (TÜFE) |
 | TÜİK | Türkiye İstatistik Kurumu (Turkish Statistical Institute) |
+| SSE | Server-Sent Events |
+| RN | React Native |
+| PWA | Progressive Web App |
+| HMR | Hot Module Replacement |
+| MSW | Mock Service Worker |
+| i18n | Internationalization |

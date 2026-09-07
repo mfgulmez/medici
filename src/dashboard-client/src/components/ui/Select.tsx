@@ -5,9 +5,7 @@ export const tokenizedSelectStyles: StylesConfig<any, boolean> = {
   control: (base, state) => ({
     ...base,
     backgroundColor: 'var(--color-surface-input)',
-    borderColor: state.isFocused
-      ? 'var(--color-border-focus)'
-      : 'var(--color-border-card)',
+    borderColor: state.isFocused ? 'var(--color-border-focus)' : 'var(--color-border-card)',
     boxShadow: state.isFocused ? '0 0 0 2px var(--color-primary-muted)' : 'none',
     borderRadius: 'var(--radius-md)',
     minHeight: '38px',
@@ -37,9 +35,7 @@ export const tokenizedSelectStyles: StylesConfig<any, boolean> = {
       : state.isFocused
         ? 'var(--color-surface-subtle-hover)'
         : 'transparent',
-    color: state.isSelected
-      ? '#ffffff'
-      : 'var(--color-text-main)',
+    color: state.isSelected ? '#ffffff' : 'var(--color-text-main)',
     fontSize: 'var(--text-xs)',
     borderRadius: 'var(--radius-sm)',
     padding: '6px 10px',

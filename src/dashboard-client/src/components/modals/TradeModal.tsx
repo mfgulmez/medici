@@ -130,7 +130,10 @@ export function TradeModal({ isOpen, onClose, initialData = null }: TradeModalPr
     <Modal isOpen={isOpen} onClose={onClose} title="Hızlı İşlem (Emir İletimi)">
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         <div>
-          <label htmlFor="trade-asset" className="mb-1 block text-xs font-semibold text-text-secondary uppercase">
+          <label
+            htmlFor="trade-asset"
+            className="text-text-secondary mb-1 block text-xs font-semibold uppercase"
+          >
             Varlık (Hisse / Fon Kodu)
           </label>
           <input
@@ -138,18 +141,20 @@ export function TradeModal({ isOpen, onClose, initialData = null }: TradeModalPr
             type="text"
             placeholder="örn: THYAO, TI2, USD"
             {...register('assetCode')}
-            className="w-full rounded-lg border border-border-card bg-surface-input px-3 py-2 text-sm text-text-main uppercase transition-colors focus:border-border-focus focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="border-border-card bg-surface-input text-text-main focus:border-border-focus focus-visible:ring-primary w-full rounded-lg border px-3 py-2 text-sm uppercase transition-colors focus:outline-none focus-visible:ring-2"
           />
           {errors.assetCode && (
-            <p className="mt-1 text-2xs text-danger">{errors.assetCode.message}</p>
+            <p className="text-2xs text-danger mt-1">{errors.assetCode.message}</p>
           )}
         </div>
 
-        <div className="flex rounded-lg border border-border-card bg-surface-input p-1">
+        <div className="border-border-card bg-surface-input flex rounded-lg border p-1">
           <button
             type="button"
             className={`flex-1 cursor-pointer rounded-md py-1.5 text-xs font-bold uppercase transition-colors ${
-              action === 'BUY' ? 'bg-success text-white shadow-glow-success' : 'text-text-muted hover:text-text-main'
+              action === 'BUY'
+                ? 'bg-success shadow-glow-success text-white'
+                : 'text-text-muted hover:text-text-main'
             }`}
             onClick={() => setValue('action', 'BUY')}
           >
@@ -158,7 +163,9 @@ export function TradeModal({ isOpen, onClose, initialData = null }: TradeModalPr
           <button
             type="button"
             className={`flex-1 cursor-pointer rounded-md py-1.5 text-xs font-bold uppercase transition-colors ${
-              action === 'SELL' ? 'bg-danger text-white shadow-glow-danger' : 'text-text-muted hover:text-text-main'
+              action === 'SELL'
+                ? 'bg-danger shadow-glow-danger text-white'
+                : 'text-text-muted hover:text-text-main'
             }`}
             onClick={() => setValue('action', 'SELL')}
           >
@@ -170,7 +177,7 @@ export function TradeModal({ isOpen, onClose, initialData = null }: TradeModalPr
           <button
             type="button"
             onClick={() => setTradeMode('AMOUNT')}
-            className={`flex-1 cursor-pointer rounded-md border py-1 text-2xs font-semibold transition-colors ${
+            className={`text-2xs flex-1 cursor-pointer rounded-md border py-1 font-semibold transition-colors ${
               tradeMode === 'AMOUNT'
                 ? 'border-primary bg-primary-muted text-primary'
                 : 'border-border-subtle bg-surface-subtle text-text-muted'
@@ -181,7 +188,7 @@ export function TradeModal({ isOpen, onClose, initialData = null }: TradeModalPr
           <button
             type="button"
             onClick={() => setTradeMode('QUANTITY')}
-            className={`flex-1 cursor-pointer rounded-md border py-1 text-2xs font-semibold transition-colors ${
+            className={`text-2xs flex-1 cursor-pointer rounded-md border py-1 font-semibold transition-colors ${
               tradeMode === 'QUANTITY'
                 ? 'border-primary bg-primary-muted text-primary'
                 : 'border-border-subtle bg-surface-subtle text-text-muted'
@@ -193,7 +200,10 @@ export function TradeModal({ isOpen, onClose, initialData = null }: TradeModalPr
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label htmlFor="trade-price" className="mb-1 block text-xs font-semibold text-text-secondary uppercase">
+            <label
+              htmlFor="trade-price"
+              className="text-text-secondary mb-1 block text-xs font-semibold uppercase"
+            >
               Birim Fiyat (₺)
             </label>
             <input
@@ -203,17 +213,18 @@ export function TradeModal({ isOpen, onClose, initialData = null }: TradeModalPr
               step="0.0001"
               placeholder="0.00"
               {...register('price')}
-              className="w-full rounded-lg border border-border-card bg-surface-input px-3 py-2 text-sm text-text-main transition-colors focus:border-border-focus focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="border-border-card bg-surface-input text-text-main focus:border-border-focus focus-visible:ring-primary w-full rounded-lg border px-3 py-2 text-sm transition-colors focus:outline-none focus-visible:ring-2"
             />
-            {errors.price && (
-              <p className="mt-1 text-2xs text-danger">{errors.price.message}</p>
-            )}
+            {errors.price && <p className="text-2xs text-danger mt-1">{errors.price.message}</p>}
           </div>
 
           <div>
             {tradeMode === 'AMOUNT' ? (
               <>
-                <label htmlFor="trade-amount" className="mb-1 block text-xs font-semibold text-text-secondary uppercase">
+                <label
+                  htmlFor="trade-amount"
+                  className="text-text-secondary mb-1 block text-xs font-semibold uppercase"
+                >
                   Toplam Tutar (₺)
                 </label>
                 <input
@@ -223,12 +234,15 @@ export function TradeModal({ isOpen, onClose, initialData = null }: TradeModalPr
                   step="0.01"
                   placeholder="0.00"
                   {...register('amount')}
-                  className="w-full rounded-lg border border-border-card bg-surface-input px-3 py-2 text-sm text-text-main transition-colors focus:border-border-focus focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="border-border-card bg-surface-input text-text-main focus:border-border-focus focus-visible:ring-primary w-full rounded-lg border px-3 py-2 text-sm transition-colors focus:outline-none focus-visible:ring-2"
                 />
               </>
             ) : (
               <>
-                <label htmlFor="trade-qty" className="mb-1 block text-xs font-semibold text-text-secondary uppercase">
+                <label
+                  htmlFor="trade-qty"
+                  className="text-text-secondary mb-1 block text-xs font-semibold uppercase"
+                >
                   İşlem Adedi (Lot)
                 </label>
                 <input
@@ -238,7 +252,7 @@ export function TradeModal({ isOpen, onClose, initialData = null }: TradeModalPr
                   step="1"
                   placeholder="1"
                   {...register('quantity')}
-                  className="w-full rounded-lg border border-border-card bg-surface-input px-3 py-2 text-sm text-text-main transition-colors focus:border-border-focus focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="border-border-card bg-surface-input text-text-main focus:border-border-focus focus-visible:ring-primary w-full rounded-lg border px-3 py-2 text-sm transition-colors focus:outline-none focus-visible:ring-2"
                 />
               </>
             )}
@@ -246,7 +260,7 @@ export function TradeModal({ isOpen, onClose, initialData = null }: TradeModalPr
         </div>
 
         {calculatedEstimate() && (
-          <div className="rounded-md border border-border-subtle bg-surface-subtle p-2 text-center text-xs font-mono text-text-secondary">
+          <div className="border-border-subtle bg-surface-subtle text-text-secondary rounded-md border p-2 text-center font-mono text-xs">
             {calculatedEstimate()}
           </div>
         )}

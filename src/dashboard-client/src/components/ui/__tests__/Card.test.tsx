@@ -1,7 +1,15 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
-import { Card, CardValue } from '../Card';
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+  CardFooter,
+  CardValue,
+} from '../Card';
 
 describe('Card Component', () => {
   it('renders title and title action slot', () => {
@@ -25,5 +33,26 @@ describe('Card Component', () => {
   it('merges custom className with default styles', () => {
     const { container } = render(<Card className="my-custom-card">Content</Card>);
     expect(container.firstChild).toHaveClass('my-custom-card');
+  });
+
+  it('renders CardHeader, CardTitle, CardDescription, CardContent, CardFooter, and CardValue without subtitle', () => {
+    render(
+      <Card>
+        <CardHeader className="header-cls">
+          <CardTitle className="title-cls">Başlık</CardTitle>
+          <CardDescription className="desc-cls">Açıklama</CardDescription>
+        </CardHeader>
+        <CardContent className="body-cls">
+          <CardValue>100 TL</CardValue>
+        </CardContent>
+        <CardFooter className="footer-cls">
+          <span>Alt bilgi</span>
+        </CardFooter>
+      </Card>
+    );
+    expect(screen.getByText('Başlık')).toBeInTheDocument();
+    expect(screen.getByText('Açıklama')).toBeInTheDocument();
+    expect(screen.getByText('100 TL')).toBeInTheDocument();
+    expect(screen.getByText('Alt bilgi')).toBeInTheDocument();
   });
 });

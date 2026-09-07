@@ -203,58 +203,102 @@ export function BacktestForm({
   const handleLoadPlateauPreset = () => {
     setValue('rsi_oversold_range', '19,21,23', { shouldValidate: true, shouldDirty: true });
     setValue('dip_buy_atr_range', '2.30,2.45,2.55', { shouldValidate: true, shouldDirty: true });
-    setValue('profit_take_atr_range', '4.10,4.35,4.60', { shouldValidate: true, shouldDirty: true });
+    setValue('profit_take_atr_range', '4.10,4.35,4.60', {
+      shouldValidate: true,
+      shouldDirty: true,
+    });
     setValue('sma_short_range', '85,95,100', { shouldValidate: true, shouldDirty: true });
     setValue('sma_long_range', '150,160,170', { shouldValidate: true, shouldDirty: true });
-    setValue('profit_take_ratio_range', '0.75,0.85,0.95', { shouldValidate: true, shouldDirty: true });
+    setValue('profit_take_ratio_range', '0.75,0.85,0.95', {
+      shouldValidate: true,
+      shouldDirty: true,
+    });
     setValue('cooldown_days_range', '2,3,4', { shouldValidate: true, shouldDirty: true });
-    setValue('trailing_stop_atr_range', '2.10,2.35,2.50', { shouldValidate: true, shouldDirty: true });
+    setValue('trailing_stop_atr_range', '2.10,2.35,2.50', {
+      shouldValidate: true,
+      shouldDirty: true,
+    });
   };
 
   const handleLoadBistPreset = () => {
     setValue('rsi_oversold_range', '19,20,21', { shouldValidate: true, shouldDirty: true });
     setValue('dip_buy_atr_range', '2.35,2.42,2.50', { shouldValidate: true, shouldDirty: true });
-    setValue('profit_take_atr_range', '4.20,4.35,4.50', { shouldValidate: true, shouldDirty: true });
+    setValue('profit_take_atr_range', '4.20,4.35,4.50', {
+      shouldValidate: true,
+      shouldDirty: true,
+    });
     setValue('sma_short_range', '85,90,95', { shouldValidate: true, shouldDirty: true });
     setValue('sma_long_range', '155,165,170', { shouldValidate: true, shouldDirty: true });
-    setValue('profit_take_ratio_range', '0.75,0.80,0.85', { shouldValidate: true, shouldDirty: true });
+    setValue('profit_take_ratio_range', '0.75,0.80,0.85', {
+      shouldValidate: true,
+      shouldDirty: true,
+    });
     setValue('cooldown_days_range', '2,3,4', { shouldValidate: true, shouldDirty: true });
-    setValue('trailing_stop_atr_range', '2.15,2.25,2.35', { shouldValidate: true, shouldDirty: true });
+    setValue('trailing_stop_atr_range', '2.15,2.25,2.35', {
+      shouldValidate: true,
+      shouldDirty: true,
+    });
   };
 
   const handleLoadTefasPreset = () => {
     setValue('rsi_oversold_range', '18,19,20', { shouldValidate: true, shouldDirty: true });
     setValue('dip_buy_atr_range', '2.40,2.45,2.55', { shouldValidate: true, shouldDirty: true });
-    setValue('profit_take_atr_range', '4.40,4.55,4.70', { shouldValidate: true, shouldDirty: true });
+    setValue('profit_take_atr_range', '4.40,4.55,4.70', {
+      shouldValidate: true,
+      shouldDirty: true,
+    });
     setValue('sma_short_range', '90,95,100', { shouldValidate: true, shouldDirty: true });
     setValue('sma_long_range', '150,160,165', { shouldValidate: true, shouldDirty: true });
-    setValue('profit_take_ratio_range', '0.85,0.90,0.95', { shouldValidate: true, shouldDirty: true });
+    setValue('profit_take_ratio_range', '0.85,0.90,0.95', {
+      shouldValidate: true,
+      shouldDirty: true,
+    });
     setValue('cooldown_days_range', '3,4,5', { shouldValidate: true, shouldDirty: true });
-    setValue('trailing_stop_atr_range', '2.30,2.40,2.50', { shouldValidate: true, shouldDirty: true });
+    setValue('trailing_stop_atr_range', '2.30,2.40,2.50', {
+      shouldValidate: true,
+      shouldDirty: true,
+    });
   };
 
   const handleLoadDefensivePreset = () => {
     setValue('rsi_oversold_range', '21,22,23', { shouldValidate: true, shouldDirty: true });
     setValue('dip_buy_atr_range', '2.30,2.40,2.50', { shouldValidate: true, shouldDirty: true });
-    setValue('profit_take_atr_range', '4.40,4.60,4.75', { shouldValidate: true, shouldDirty: true });
+    setValue('profit_take_atr_range', '4.40,4.60,4.75', {
+      shouldValidate: true,
+      shouldDirty: true,
+    });
     setValue('sma_short_range', '80,85,90', { shouldValidate: true, shouldDirty: true });
     setValue('sma_long_range', '155,165,170', { shouldValidate: true, shouldDirty: true });
-    setValue('profit_take_ratio_range', '0.80,0.85,0.90', { shouldValidate: true, shouldDirty: true });
+    setValue('profit_take_ratio_range', '0.80,0.85,0.90', {
+      shouldValidate: true,
+      shouldDirty: true,
+    });
     setValue('cooldown_days_range', '3,4,5', { shouldValidate: true, shouldDirty: true });
-    setValue('trailing_stop_atr_range', '2.10,2.20,2.30', { shouldValidate: true, shouldDirty: true });
+    setValue('trailing_stop_atr_range', '2.10,2.20,2.30', {
+      shouldValidate: true,
+      shouldDirty: true,
+    });
   };
 
   const handleLoadMetalsPreset = () => {
     setValue('rsi_oversold_range', '20,21,22', { shouldValidate: true, shouldDirty: true });
     setValue('dip_buy_atr_range', '2.35,2.42,2.50', { shouldValidate: true, shouldDirty: true });
-    setValue('profit_take_atr_range', '4.40,4.60,4.75', { shouldValidate: true, shouldDirty: true });
+    setValue('profit_take_atr_range', '4.40,4.60,4.75', {
+      shouldValidate: true,
+      shouldDirty: true,
+    });
     setValue('sma_short_range', '85,90,95', { shouldValidate: true, shouldDirty: true });
     setValue('sma_long_range', '145,150,155', { shouldValidate: true, shouldDirty: true });
-    setValue('profit_take_ratio_range', '0.80,0.85,0.90', { shouldValidate: true, shouldDirty: true });
+    setValue('profit_take_ratio_range', '0.80,0.85,0.90', {
+      shouldValidate: true,
+      shouldDirty: true,
+    });
     setValue('cooldown_days_range', '3,4,5', { shouldValidate: true, shouldDirty: true });
-    setValue('trailing_stop_atr_range', '2.05,2.15,2.25', { shouldValidate: true, shouldDirty: true });
+    setValue('trailing_stop_atr_range', '2.05,2.15,2.25', {
+      shouldValidate: true,
+      shouldDirty: true,
+    });
   };
-
 
   // Hydrate form when externalParams (from optimizer candidate) are passed
   React.useEffect(() => {
@@ -1134,7 +1178,6 @@ export function BacktestForm({
                     </button>
                   </div>
                 </div>
-
 
                 {/* Trend & Timing Block */}
                 <div className="rounded-md border border-white/5 bg-black/10 p-3">

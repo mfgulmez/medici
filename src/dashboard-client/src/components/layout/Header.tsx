@@ -6,6 +6,8 @@ import { Button } from '../ui/Button';
 import { useModalStore } from '../../stores/useModalStore';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useLogout } from '../../hooks/useAuth';
+import { useKillSwitch } from '../../hooks/useKillSwitch';
+import { KillSwitchControl } from '../strategies/KillSwitchControl';
 import { subscriptionApi } from '../../services/api';
 
 export function Header() {
@@ -14,6 +16,9 @@ export function Header() {
   const { activeModal, openModal } = useModalStore();
   const { isAuthenticated, user } = useAuthStore();
   const logoutMutation = useLogout();
+  const { isTripped, toggleKillSwitch, isToggling } = useKillSwitch();
+
+  const isAuthPage = location.pathname === '/login' || location.pathname === '/register';
 
   const { data: subscription } = useQuery<{ tier?: string; is_active?: boolean }>({
     queryKey: ['subscriptionStatus'],
@@ -28,18 +33,20 @@ export function Header() {
   const tier = subscription?.tier || user?.tier || 'admin';
 
   return (
-    <header className="border-border-card bg-surface-card shadow-card mb-8 flex items-center justify-between rounded-xl border px-6 py-4 backdrop-blur-md">
-      <div className="logo flex items-center gap-3">
+    <header className="border-border-card bg-surface-card shadow-card mb-6 flex items-center justify-between rounded-xl border px-3 py-2.5 backdrop-blur-md transition-all sm:px-6 sm:py-3.5 md:mb-8">
+      {/* 1. Brand Logo & Subscription Badge */}
+      <div className="flex items-center gap-2 sm:gap-3">
         <Link
           to="/"
-          className="font-heading bg-gradient-to-br from-text-main to-indigo-300 bg-clip-text text-2xl font-bold tracking-tight text-transparent drop-shadow-[0_2px_10px_rgba(255,255,255,0.1)]"
+          className="font-heading from-text-main bg-gradient-to-br to-indigo-300 bg-clip-text text-xl font-bold tracking-tight text-transparent drop-shadow-[0_2px_10px_rgba(255,255,255,0.1)] sm:text-2xl"
         >
           Medici
         </Link>
-        {isAuthenticated && (
+
+        {isAuthenticated && !isAuthPage && (
           <button
             onClick={() => openModal('upgrade')}
-            className={`hidden cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 text-2xs font-bold tracking-wider uppercase shadow-sm transition-all sm:flex ${
+            className={`text-2xs inline-flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 font-bold tracking-wider uppercase shadow-sm transition-all sm:px-2.5 sm:py-1 ${
               tier === 'admin'
                 ? 'border-warning-border bg-warning-muted text-warning hover:bg-warning-subtle'
                 : tier === 'pro'
@@ -47,70 +54,95 @@ export function Header() {
                   : 'border-success-border bg-success-muted text-success hover:bg-success-subtle'
             }`}
             title="Üyelik ve Plan Detayları"
+            aria-label="Üyelik Planı"
           >
             {tier === 'admin' ? (
               <>
-                <Crown className="h-3 w-3 text-warning" />
-                <span>Admin</span>
+                <Crown className="text-warning h-3 w-3" />
+                <span className="hidden sm:inline">Admin</span>
               </>
             ) : tier === 'pro' ? (
               <>
-                <Sparkles className="h-3 w-3 text-primary" />
-                <span>Pro Trader</span>
+                <Sparkles className="text-primary h-3 w-3" />
+                <span>Pro</span>
               </>
             ) : (
               <>
-                <Zap className="h-3 w-3 text-success" />
-                <span>Free Plan</span>
+                <Zap className="text-success h-3 w-3" />
+                <span>Free</span>
               </>
             )}
           </button>
         )}
       </div>
 
-      <div className="flex items-center gap-2">
-        <Button
-          variant={location.pathname === '/' ? 'primary' : 'secondary'}
-          onClick={() => navigate('/')}
-        >
-          📊 Dashboard
-        </Button>
-        <Button
-          variant={location.pathname === '/backtest' ? 'primary' : 'secondary'}
-          onClick={() => navigate('/backtest')}
-        >
-          🧪 Backtest
-        </Button>
-        <Button
-          variant={location.pathname === '/strategies' ? 'primary' : 'secondary'}
-          onClick={() => navigate('/strategies')}
-        >
-          🛡️ Strateji & Risk
-        </Button>
+      {/* 2. Desktop Navigation (Hidden on mobile; bottom tab bar handles mobile navigation) */}
+      {!isAuthPage && (
+        <nav className="hidden items-center gap-1.5 md:flex" aria-label="Masaüstü Navigasyon">
+          <Button
+            variant={location.pathname === '/' ? 'primary' : 'secondary'}
+            size="sm"
+            onClick={() => navigate('/')}
+          >
+            📊 Dashboard
+          </Button>
+          <Button
+            variant={location.pathname === '/backtest' ? 'primary' : 'secondary'}
+            size="sm"
+            onClick={() => navigate('/backtest')}
+          >
+            🧪 Backtest
+          </Button>
+          <Button
+            variant={location.pathname === '/strategies' ? 'primary' : 'secondary'}
+            size="sm"
+            onClick={() => navigate('/strategies')}
+          >
+            🛡️ Strateji & Risk
+          </Button>
+        </nav>
+      )}
 
-        {location.pathname !== '/login' && location.pathname !== '/register' && (
+      {/* 3. Right Actions: Safety Pill + Quick Actions + User */}
+      <div className="flex items-center gap-2">
+        {!isAuthPage && (
+          <KillSwitchControl
+            variant="pill"
+            isTripped={isTripped}
+            onToggle={toggleKillSwitch}
+            isLoading={isToggling}
+          />
+        )}
+
+        {!isAuthPage && (
           <>
             <Button
               variant="secondary"
+              size="sm"
               onClick={() => openModal('sync')}
               aria-haspopup="dialog"
               aria-expanded={activeModal === 'sync'}
+              className="hidden xl:inline-flex"
             >
               🔄 İşCep Sync
             </Button>
             <Button
               variant="secondary"
+              size="sm"
               onClick={() => openModal('upgrade')}
               aria-haspopup="dialog"
               aria-expanded={activeModal === 'upgrade'}
+              className="hidden lg:inline-flex"
             >
               💎 Planlar
             </Button>
             <Button
               variant="primary"
+              size="sm"
               onClick={() => openModal('trade')}
               aria-haspopup="dialog"
               aria-expanded={activeModal === 'trade'}
+              className="hidden sm:inline-flex"
             >
               + Quick Log Trade
             </Button>
@@ -118,8 +150,8 @@ export function Header() {
         )}
 
         {isAuthenticated ? (
-          <div className="border-border-card ml-2 flex items-center gap-2 border-l pl-2">
-            <span className="border-border-subtle text-text-secondary hidden items-center gap-1.5 rounded-lg border bg-surface-subtle px-2.5 py-1.5 text-xs font-medium sm:inline-flex">
+          <div className="border-border-card ml-1 flex items-center gap-1.5 border-l pl-2 sm:gap-2">
+            <span className="border-border-subtle text-text-secondary bg-surface-subtle hidden items-center gap-1.5 rounded-lg border px-2 py-1 text-xs font-medium xl:inline-flex">
               <User className="text-primary h-3.5 w-3.5" />
               {user?.username || user?.email?.split('@')[0] || 'Kullanıcı'}
             </span>
@@ -128,18 +160,22 @@ export function Header() {
               size="sm"
               onClick={() => logoutMutation.mutate()}
               disabled={logoutMutation.isPending}
-              className="text-danger hover:bg-danger-muted hover:text-danger"
+              className="text-danger hover:bg-danger-muted hover:text-danger min-h-[38px] min-w-[38px] p-2"
               aria-label="Oturumu Kapat"
             >
               <LogOut className="h-4 w-4" />
             </Button>
           </div>
         ) : (
-          location.pathname !== '/login' &&
-          location.pathname !== '/register' && (
-            <Button variant="secondary" onClick={() => navigate('/login')} className="ml-2 gap-1.5">
+          !isAuthPage && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => navigate('/login')}
+              className="ml-1 gap-1.5"
+            >
               <LogIn className="h-4 w-4" />
-              Giriş Yap
+              <span className="hidden sm:inline">Giriş Yap</span>
             </Button>
           )
         )}

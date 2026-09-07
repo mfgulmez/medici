@@ -64,7 +64,7 @@ export function KapDisclosures({
                 role="button"
                 tabIndex={0}
                 aria-label={`View KAP disclosure for ${kap.stock_code}`}
-                className="group flex cursor-pointer flex-col rounded-xl border border-border-card bg-surface-card p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-border-card-hover hover:bg-surface-card-hover focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                className="group border-border-card bg-surface-card hover:border-border-card-hover hover:bg-surface-card-hover focus-visible:ring-primary flex cursor-pointer flex-col rounded-xl border p-3.5 transition-all duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:outline-none"
                 onClick={() => onKapClick?.(kap)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
@@ -74,7 +74,7 @@ export function KapDisclosures({
                 }}
               >
                 <div className="mb-2 flex items-start justify-between">
-                  <div className="font-heading font-bold tracking-tight text-text-main group-hover:text-primary transition-colors">
+                  <div className="font-heading text-text-main group-hover:text-primary font-bold tracking-tight transition-colors">
                     {kap.stock_code}
                   </div>
                   <span className="text-2xs text-text-muted">
@@ -91,8 +91,8 @@ export function KapDisclosures({
                     {kap.sentiment}
                   </Badge>
                 )}
-                <div className="mt-2 text-sm font-semibold text-text-main">{kap.subject}</div>
-                <p className="mt-1 line-clamp-2 text-xs text-text-muted">
+                <div className="text-text-main mt-2 text-sm font-semibold">{kap.subject}</div>
+                <p className="text-text-muted mt-1 line-clamp-2 text-xs">
                   {kap.summary_tr || kap.summary}
                 </p>
               </div>

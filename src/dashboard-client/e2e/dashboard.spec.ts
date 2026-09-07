@@ -16,9 +16,9 @@ test.describe('Dashboard & Core Flows', () => {
   test('displays holdings table with mock positions', async ({ page }) => {
     await page.goto('/');
 
-    // Check THYAO and TI2 presence
-    await expect(page.getByRole('cell', { name: 'THYAO' })).toBeVisible({ timeout: 10000 });
-    await expect(page.getByRole('cell', { name: 'TI2' })).toBeVisible({ timeout: 10000 });
+    // Check THYAO and TI2 presence across viewports
+    await expect(page.locator('text=THYAO').first()).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('text=TI2').first()).toBeVisible({ timeout: 10000 });
   });
 
   test('displays active signal badges', async ({ page }) => {

@@ -92,7 +92,6 @@ export async function setupAuthMocks(page: Page) {
       'medici_auth',
       JSON.stringify({
         user: { id: 'usr_mock_123', email: 'investor@medici.local', name: 'Medici Yatırımcı', tier: 'pro' },
-        token: 'mock_jwt_token_123',
         isAuthenticated: true,
       })
     );
@@ -115,6 +114,19 @@ export async function setupAuthMocks(page: Page) {
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({ status: 'ok' }),
+      });
+    }
+
+    if (url.includes('/api/portfolio/kill-switch')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          is_tripped: false,
+          tripped_at: null,
+          tripped_by: null,
+          reason: null,
+        }),
       });
     }
 

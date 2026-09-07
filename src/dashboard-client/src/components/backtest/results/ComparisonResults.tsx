@@ -16,8 +16,14 @@ export function ComparisonResults({ compareResult }: ComparisonResultsProps) {
     if (!compareResult || !chartContainerRef.current) return;
 
     const chart = createChart(chartContainerRef.current, {
-      layout: { background: { type: 'solid' as any, color: 'transparent' }, textColor: chartTheme.textColor },
-      grid: { vertLines: { color: chartTheme.gridColorSubtle }, horzLines: { color: chartTheme.gridColorSubtle } },
+      layout: {
+        background: { type: 'solid' as any, color: 'transparent' },
+        textColor: chartTheme.textColor,
+      },
+      grid: {
+        vertLines: { color: chartTheme.gridColorSubtle },
+        horzLines: { color: chartTheme.gridColorSubtle },
+      },
       timeScale: { timeVisible: true, borderColor: chartTheme.gridColor },
       rightPriceScale: { borderColor: chartTheme.gridColor },
       crosshair: { mode: 1 },
@@ -149,14 +155,14 @@ export function ComparisonResults({ compareResult }: ComparisonResultsProps) {
       <Card title="Portföy Değeri Karşılaştırması (Equity Curve)">
         <div className="mb-3 flex items-center gap-6 text-xs">
           <div className="flex items-center gap-2">
-            <span className="h-3 w-3 rounded-full bg-primary" />
-            <span className="font-semibold text-text-main">
+            <span className="bg-primary h-3 w-3 rounded-full" />
+            <span className="text-text-main font-semibold">
               A: {resA.label || resA.strategy || 'Test A'}
             </span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="h-3 w-3 rounded-full bg-accent-purple" />
-            <span className="font-semibold text-text-main">
+            <span className="bg-accent-purple h-3 w-3 rounded-full" />
+            <span className="text-text-main font-semibold">
               B: {resB.label || resB.strategy || 'Test B'}
             </span>
           </div>
@@ -166,21 +172,21 @@ export function ComparisonResults({ compareResult }: ComparisonResultsProps) {
 
       {/* Side-by-side Metrics Comparison Table */}
       <Card title="Performans & Risk Metrikleri Karşılaştırma Tablosu">
-        <div className="overflow-x-auto rounded-xl border border-border-subtle">
+        <div className="border-border-subtle overflow-x-auto rounded-xl border">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-border-card bg-surface-subtle text-2xs font-semibold tracking-wider uppercase">
+            <thead className="border-border-card bg-surface-subtle text-2xs border-b font-semibold tracking-wider uppercase">
               <tr>
-                <th className="px-4 py-3 text-text-secondary">Metrik</th>
-                <th className="px-4 py-3 text-primary">
+                <th className="text-text-secondary px-4 py-3">Metrik</th>
+                <th className="text-primary px-4 py-3">
                   A: {resA.label || resA.strategy || 'Test A'}
                 </th>
-                <th className="px-4 py-3 text-accent-purple">
+                <th className="text-accent-purple px-4 py-3">
                   B: {resB.label || resB.strategy || 'Test B'}
                 </th>
-                <th className="px-4 py-3 text-right text-text-secondary">Fark / Kazanan</th>
+                <th className="text-text-secondary px-4 py-3 text-right">Fark / Kazanan</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border-subtle font-mono">
+            <tbody className="divide-border-subtle divide-y font-mono">
               {metrics.map((m, idx) => {
                 let winner = null;
                 if (m.higherIsBetter === true) {
@@ -192,15 +198,17 @@ export function ComparisonResults({ compareResult }: ComparisonResultsProps) {
                 }
 
                 return (
-                  <tr key={idx} className="transition-colors hover:bg-surface-subtle-hover">
-                    <td className="px-4 py-3 font-sans font-medium text-text-secondary">{m.label}</td>
+                  <tr key={idx} className="hover:bg-surface-subtle-hover transition-colors">
+                    <td className="text-text-secondary px-4 py-3 font-sans font-medium">
+                      {m.label}
+                    </td>
                     <td
-                      className={`px-4 py-3 ${winner === 'A' ? 'font-bold text-primary' : 'text-text-main'}`}
+                      className={`px-4 py-3 ${winner === 'A' ? 'text-primary font-bold' : 'text-text-main'}`}
                     >
                       {m.valA}
                     </td>
                     <td
-                      className={`px-4 py-3 ${winner === 'B' ? 'font-bold text-accent-purple' : 'text-text-main'}`}
+                      className={`px-4 py-3 ${winner === 'B' ? 'text-accent-purple font-bold' : 'text-text-main'}`}
                     >
                       {m.valB}
                     </td>

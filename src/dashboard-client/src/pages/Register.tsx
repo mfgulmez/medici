@@ -103,29 +103,29 @@ export default function Register() {
           <motion.div
             initial={{ scale: 0.9 }}
             animate={{ scale: 1 }}
-            className="mb-2 inline-flex items-center justify-center rounded-2xl border border-success/30 bg-gradient-to-tr from-success/20 to-primary/20 p-3 shadow-glow-success backdrop-blur-md"
+            className="border-success/30 from-success/20 to-primary/20 shadow-glow-success mb-2 inline-flex items-center justify-center rounded-2xl border bg-gradient-to-tr p-3 backdrop-blur-md"
           >
-            <TrendingUp className="h-8 w-8 text-success" />
+            <TrendingUp className="text-success h-8 w-8" />
           </motion.div>
-          <h1 className="font-heading bg-gradient-to-r from-text-main via-slate-100 to-emerald-300 bg-clip-text text-3xl font-bold tracking-tight text-transparent">
+          <h1 className="font-heading from-text-main bg-gradient-to-r via-slate-100 to-emerald-300 bg-clip-text text-3xl font-bold tracking-tight text-transparent">
             Hesap Oluşturun
           </h1>
-          <p className="text-sm text-text-muted">
+          <p className="text-text-muted text-sm">
             Medici Quant platformuna katılarak yatırımlarınızı yönetin
           </p>
         </div>
 
         {/* Register Card */}
-        <div className="relative overflow-hidden rounded-2xl border border-border-card bg-surface-card p-6 shadow-modal backdrop-blur-xl sm:p-8">
+        <div className="border-border-card bg-surface-card shadow-modal relative overflow-hidden rounded-2xl border p-6 backdrop-blur-xl sm:p-8">
           {/* Subtle Ambient Background Gradient */}
-          <div className="pointer-events-none absolute -top-24 -right-24 h-48 w-48 rounded-full bg-success/10 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-24 -left-24 h-48 w-48 rounded-full bg-primary/10 blur-3xl" />
+          <div className="bg-success/10 pointer-events-none absolute -top-24 -right-24 h-48 w-48 rounded-full blur-3xl" />
+          <div className="bg-primary/10 pointer-events-none absolute -bottom-24 -left-24 h-48 w-48 rounded-full blur-3xl" />
 
           {registerMutation.isError && (
             <motion.div
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
-              className="mb-6 flex items-start gap-3 rounded-xl border border-danger-border bg-danger-muted p-4 text-sm text-danger"
+              className="border-danger-border bg-danger-muted text-danger mb-6 flex items-start gap-3 rounded-xl border p-4 text-sm"
             >
               <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
               <span>
@@ -141,28 +141,28 @@ export default function Register() {
             <div>
               <label
                 htmlFor="name"
-                className="mb-1.5 block text-xs font-semibold tracking-wider text-text-secondary uppercase"
+                className="text-text-secondary mb-1.5 block text-xs font-semibold tracking-wider uppercase"
               >
                 Ad Soyad
               </label>
               <div className="relative">
-                <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-text-muted">
+                <div className="text-text-muted pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
                   <User className="h-4 w-4" />
                 </div>
                 <input
                   id="name"
                   type="text"
                   placeholder="Ahmet Yılmaz"
-                  className={`w-full rounded-lg border bg-surface-input py-2.5 pr-4 pl-10 ${
+                  className={`bg-surface-input w-full rounded-lg border py-2.5 pr-4 pl-10 ${
                     errors.name
                       ? 'border-danger focus:ring-danger'
                       : 'border-border-card focus:border-primary'
-                  } text-sm text-text-main placeholder-text-muted transition-all focus:ring-2 focus:ring-primary/40 focus:outline-none`}
+                  } text-text-main placeholder-text-muted focus:ring-primary/40 text-sm transition-all focus:ring-2 focus:outline-none`}
                   {...register('name')}
                 />
               </div>
               {errors.name && (
-                <p className="mt-1 text-xs font-medium text-danger">{errors.name.message}</p>
+                <p className="text-danger mt-1 text-xs font-medium">{errors.name.message}</p>
               )}
             </div>
 
@@ -170,28 +170,28 @@ export default function Register() {
             <div>
               <label
                 htmlFor="email"
-                className="mb-1.5 block text-xs font-semibold tracking-wider text-text-secondary uppercase"
+                className="text-text-secondary mb-1.5 block text-xs font-semibold tracking-wider uppercase"
               >
                 E-posta Adresi
               </label>
               <div className="relative">
-                <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-text-muted">
+                <div className="text-text-muted pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
                   <Mail className="h-4 w-4" />
                 </div>
                 <input
                   id="email"
                   type="email"
                   placeholder="ahmet@example.com"
-                  className={`w-full rounded-lg border bg-surface-input py-2.5 pr-4 pl-10 ${
+                  className={`bg-surface-input w-full rounded-lg border py-2.5 pr-4 pl-10 ${
                     errors.email
                       ? 'border-danger focus:ring-danger'
                       : 'border-border-card focus:border-primary'
-                  } text-sm text-text-main placeholder-text-muted transition-all focus:ring-2 focus:ring-primary/40 focus:outline-none`}
+                  } text-text-main placeholder-text-muted focus:ring-primary/40 text-sm transition-all focus:ring-2 focus:outline-none`}
                   {...register('email')}
                 />
               </div>
               {errors.email && (
-                <p className="mt-1 text-xs font-medium text-danger">{errors.email.message}</p>
+                <p className="text-danger mt-1 text-xs font-medium">{errors.email.message}</p>
               )}
             </div>
 
@@ -199,29 +199,29 @@ export default function Register() {
             <div>
               <label
                 htmlFor="password"
-                className="mb-1.5 block text-xs font-semibold tracking-wider text-text-secondary uppercase"
+                className="text-text-secondary mb-1.5 block text-xs font-semibold tracking-wider uppercase"
               >
                 Şifre
               </label>
               <div className="relative">
-                <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-text-muted">
+                <div className="text-text-muted pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
                   <Lock className="h-4 w-4" />
                 </div>
                 <input
                   id="password"
                   type={showPassword ? 'text' : 'password'}
                   placeholder="••••••••"
-                  className={`w-full rounded-lg border bg-surface-input py-2.5 pr-10 pl-10 ${
+                  className={`bg-surface-input w-full rounded-lg border py-2.5 pr-10 pl-10 ${
                     errors.password
                       ? 'border-danger focus:ring-danger'
                       : 'border-border-card focus:border-primary'
-                  } text-sm text-text-main placeholder-text-muted transition-all focus:ring-2 focus:ring-primary/40 focus:outline-none`}
+                  } text-text-main placeholder-text-muted focus:ring-primary/40 text-sm transition-all focus:ring-2 focus:outline-none`}
                   {...register('password')}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 flex items-center pr-3 text-text-muted transition-colors hover:text-text-main cursor-pointer"
+                  className="text-text-muted hover:text-text-main absolute inset-y-0 right-0 flex cursor-pointer items-center pr-3 transition-colors"
                   aria-label={showPassword ? 'Şifreyi gizle' : 'Şifreyi göster'}
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -231,11 +231,11 @@ export default function Register() {
               {/* Password Strength Indicator */}
               {passwordValue && (
                 <div className="mt-2 space-y-1">
-                  <div className="flex items-center justify-between text-2xs font-medium text-text-muted">
+                  <div className="text-2xs text-text-muted flex items-center justify-between font-medium">
                     <span>Şifre Gücü</span>
                     <span className="capitalize">{strength.label}</span>
                   </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-subtle">
+                  <div className="bg-surface-subtle h-1.5 w-full overflow-hidden rounded-full">
                     <div
                       className={`h-full ${strength.color} transition-all duration-300`}
                       style={{ width: `${strength.score}%` }}
@@ -244,7 +244,7 @@ export default function Register() {
                 </div>
               )}
               {errors.password && (
-                <p className="mt-1 text-xs font-medium text-danger">{errors.password.message}</p>
+                <p className="text-danger mt-1 text-xs font-medium">{errors.password.message}</p>
               )}
             </div>
 
@@ -252,29 +252,29 @@ export default function Register() {
             <div>
               <label
                 htmlFor="confirmPassword"
-                className="mb-1.5 block text-xs font-semibold tracking-wider text-text-secondary uppercase"
+                className="text-text-secondary mb-1.5 block text-xs font-semibold tracking-wider uppercase"
               >
                 Şifre Tekrarı
               </label>
               <div className="relative">
-                <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-text-muted">
+                <div className="text-text-muted pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
                   <Lock className="h-4 w-4" />
                 </div>
                 <input
                   id="confirmPassword"
                   type={showConfirmPassword ? 'text' : 'password'}
                   placeholder="••••••••"
-                  className={`w-full rounded-lg border bg-surface-input py-2.5 pr-10 pl-10 ${
+                  className={`bg-surface-input w-full rounded-lg border py-2.5 pr-10 pl-10 ${
                     errors.confirmPassword
                       ? 'border-danger focus:ring-danger'
                       : 'border-border-card focus:border-primary'
-                  } text-sm text-text-main placeholder-text-muted transition-all focus:ring-2 focus:ring-primary/40 focus:outline-none`}
+                  } text-text-main placeholder-text-muted focus:ring-primary/40 text-sm transition-all focus:ring-2 focus:outline-none`}
                   {...register('confirmPassword')}
                 />
                 <button
                   type="button"
                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  className="absolute inset-y-0 right-0 flex items-center pr-3 text-text-muted transition-colors hover:text-text-main cursor-pointer"
+                  className="text-text-muted hover:text-text-main absolute inset-y-0 right-0 flex cursor-pointer items-center pr-3 transition-colors"
                   aria-label={
                     showConfirmPassword ? 'Şifre tekrarını gizle' : 'Şifre tekrarını göster'
                   }
@@ -287,7 +287,7 @@ export default function Register() {
                 </button>
               </div>
               {errors.confirmPassword && (
-                <p className="mt-1 text-xs font-medium text-danger">
+                <p className="text-danger mt-1 text-xs font-medium">
                   {errors.confirmPassword.message}
                 </p>
               )}
@@ -295,18 +295,18 @@ export default function Register() {
 
             {/* Terms Checkbox */}
             <div className="pt-1">
-              <label className="flex cursor-pointer items-start gap-2.5 text-text-secondary select-none">
+              <label className="text-text-secondary flex cursor-pointer items-start gap-2.5 select-none">
                 <input
                   type="checkbox"
-                  className="mt-0.5 h-4 w-4 cursor-pointer rounded border-border-card bg-surface-input text-primary focus:ring-primary/40"
+                  className="border-border-card bg-surface-input text-primary focus:ring-primary/40 mt-0.5 h-4 w-4 cursor-pointer rounded"
                   {...register('terms')}
                 />
-                <span className="text-xs leading-snug text-text-muted">
+                <span className="text-text-muted text-xs leading-snug">
                   Kullanım şartlarını ve gizlilik politikasını okudum, kabul ediyorum.
                 </span>
               </label>
               {errors.terms && (
-                <p className="mt-1 text-xs font-medium text-danger">{errors.terms.message}</p>
+                <p className="text-danger mt-1 text-xs font-medium">{errors.terms.message}</p>
               )}
             </div>
 
@@ -322,11 +322,11 @@ export default function Register() {
             </Button>
           </form>
 
-          <div className="mt-6 border-t border-border-subtle pt-6 text-center text-xs text-text-muted">
+          <div className="border-border-subtle text-text-muted mt-6 border-t pt-6 text-center text-xs">
             Zaten hesabınız var mı?{' '}
             <Link
               to="/login"
-              className="ml-1 font-semibold text-primary transition-colors hover:underline"
+              className="text-primary ml-1 font-semibold transition-colors hover:underline"
             >
               Giriş Yapın
             </Link>
@@ -334,8 +334,8 @@ export default function Register() {
         </div>
 
         {/* Security Badge Footer */}
-        <div className="flex items-center justify-center gap-2 text-xs text-text-muted">
-          <ShieldCheck className="h-4 w-4 text-success" />
+        <div className="text-text-muted flex items-center justify-center gap-2 text-xs">
+          <ShieldCheck className="text-success h-4 w-4" />
           <span>KVKK ve Güvenli Veri Muhafazası Standartlarına Uygundur</span>
         </div>
       </motion.div>

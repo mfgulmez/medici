@@ -67,4 +67,3 @@ export const ModelPortfolioListSchema = z.object({
 });
 
 export type ModelPortfolioList = z.infer<typeof ModelPortfolioListSchema>;
-

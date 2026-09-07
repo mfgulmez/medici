@@ -1,0 +1,32 @@
+[
+  {
+    "name": "Initial Entry Bundle (index.js)",
+    "path": "dist/assets/index-*.js",
+    "limit": "110 KB"
+  },
+  {
+    "name": "Chart Engine Vendor (Lightweight Charts + Chart.js)",
+    "path": "dist/assets/vendor-charts-*.js",
+    "limit": "150 KB"
+  },
+  {
+    "name": "Animation Vendor (Framer Motion)",
+    "path": "dist/assets/vendor-motion-*.js",
+    "limit": "50 KB"
+  },
+  {
+    "name": "Forms & Validation Vendor (Zod + React Hook Form)",
+    "path": "dist/assets/vendor-forms-*.js",
+    "limit": "40 KB"
+  },
+  {
+    "name": "Data Query Vendor (TanStack Query)",
+    "path": "dist/assets/vendor-query-*.js",
+    "limit": "25 KB"
+  },
+  {
+    "name": "Telemetry Vendor (Sentry)",
+    "path": "dist/assets/vendor-sentry-*.js",
+    "limit": "85 KB"
+  }
+]

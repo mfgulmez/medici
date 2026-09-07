@@ -146,4 +146,3 @@ describe('BacktestHistoryList Component', () => {
     expect(screen.queryByText(/130201 \|/i)).toBeNull();
   });
 });
-

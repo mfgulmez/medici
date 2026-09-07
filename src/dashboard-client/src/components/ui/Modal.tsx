@@ -23,24 +23,24 @@ export function Modal({
   return (
     <Dialog.Root open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-modal-backdrop bg-black/70 backdrop-blur-sm animate-in fade-in duration-200" />
-        <div className="pointer-events-none fixed inset-0 z-modal flex items-center justify-center overflow-hidden p-2 sm:p-4">
+        <Dialog.Overlay className="z-modal-backdrop animate-in fade-in fixed inset-0 bg-black/70 backdrop-blur-sm duration-200" />
+        <div className="z-modal pointer-events-none fixed inset-0 flex items-center justify-center overflow-hidden p-2 sm:p-4">
           <Dialog.Content
             className={cn(
-              'pointer-events-auto relative flex w-full max-h-[90dvh] flex-col overflow-hidden rounded-2xl border border-border-card bg-surface-elevated p-4 shadow-modal duration-200 sm:p-5 animate-in zoom-in-95',
+              'border-border-card bg-surface-elevated shadow-modal animate-in zoom-in-95 pointer-events-auto relative flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-2xl border p-4 duration-200 sm:p-5',
               maxWidth
             )}
           >
             <Dialog.Description className="sr-only">
               {description || `${title} modal`}
             </Dialog.Description>
-            <div className="mb-3 flex shrink-0 items-center justify-between border-b border-border-subtle pb-2.5">
-              <Dialog.Title className="font-heading text-base font-bold text-text-main">
+            <div className="border-border-subtle mb-3 flex shrink-0 items-center justify-between border-b pb-2.5">
+              <Dialog.Title className="font-heading text-text-main text-base font-bold">
                 {title}
               </Dialog.Title>
               <Dialog.Close asChild>
                 <button
-                  className="cursor-pointer rounded-lg p-1.5 text-text-muted transition-colors hover:bg-surface-subtle-hover hover:text-text-main focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="text-text-muted hover:bg-surface-subtle-hover hover:text-text-main focus-visible:ring-primary cursor-pointer rounded-lg p-1.5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
                   aria-label="Kapat"
                 >
                   <X className="h-4 w-4" />

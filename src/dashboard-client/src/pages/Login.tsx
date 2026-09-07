@@ -66,29 +66,29 @@ export default function Login() {
           <motion.div
             initial={{ scale: 0.9 }}
             animate={{ scale: 1 }}
-            className="mb-2 inline-flex items-center justify-center rounded-2xl border border-primary/30 bg-gradient-to-tr from-primary/20 to-accent-purple/20 p-3 shadow-glow-primary backdrop-blur-md"
+            className="border-primary/30 from-primary/20 to-accent-purple/20 shadow-glow-primary mb-2 inline-flex items-center justify-center rounded-2xl border bg-gradient-to-tr p-3 backdrop-blur-md"
           >
-            <TrendingUp className="h-8 w-8 text-primary" />
+            <TrendingUp className="text-primary h-8 w-8" />
           </motion.div>
-          <h1 className="font-heading bg-gradient-to-r from-text-main via-slate-100 to-indigo-300 bg-clip-text text-3xl font-bold tracking-tight text-transparent">
+          <h1 className="font-heading from-text-main bg-gradient-to-r via-slate-100 to-indigo-300 bg-clip-text text-3xl font-bold tracking-tight text-transparent">
             Medici Quant
           </h1>
-          <p className="text-sm text-text-muted">
+          <p className="text-text-muted text-sm">
             Algoritmik Portföy Yönetim Platformuna Giriş Yapın
           </p>
         </div>
 
         {/* Login Card */}
-        <div className="relative overflow-hidden rounded-2xl border border-border-card bg-surface-card p-6 shadow-modal backdrop-blur-xl sm:p-8">
+        <div className="border-border-card bg-surface-card shadow-modal relative overflow-hidden rounded-2xl border p-6 backdrop-blur-xl sm:p-8">
           {/* Subtle Ambient Background Gradient */}
-          <div className="pointer-events-none absolute -top-24 -right-24 h-48 w-48 rounded-full bg-primary/10 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-24 -left-24 h-48 w-48 rounded-full bg-accent-purple/10 blur-3xl" />
+          <div className="bg-primary/10 pointer-events-none absolute -top-24 -right-24 h-48 w-48 rounded-full blur-3xl" />
+          <div className="bg-accent-purple/10 pointer-events-none absolute -bottom-24 -left-24 h-48 w-48 rounded-full blur-3xl" />
 
           {loginMutation.isError && (
             <motion.div
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
-              className="mb-6 flex items-start gap-3 rounded-xl border border-danger-border bg-danger-muted p-4 text-sm text-danger"
+              className="border-danger-border bg-danger-muted text-danger mb-6 flex items-start gap-3 rounded-xl border p-4 text-sm"
             >
               <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
               <span>
@@ -104,12 +104,12 @@ export default function Login() {
             <div>
               <label
                 htmlFor="email"
-                className="mb-2 block text-xs font-semibold tracking-wider text-text-secondary uppercase"
+                className="text-text-secondary mb-2 block text-xs font-semibold tracking-wider uppercase"
               >
                 E-posta veya Kullanıcı Adı
               </label>
               <div className="relative">
-                <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-text-muted">
+                <div className="text-text-muted pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
                   <Mail className="h-4 w-4" />
                 </div>
                 <input
@@ -117,16 +117,16 @@ export default function Login() {
                   type="text"
                   autoComplete="username"
                   placeholder="ornek@medici.quant"
-                  className={`w-full rounded-lg border bg-surface-input py-2.5 pr-4 pl-10 ${
+                  className={`bg-surface-input w-full rounded-lg border py-2.5 pr-4 pl-10 ${
                     errors.email
                       ? 'border-danger focus:ring-danger'
                       : 'border-border-card focus:border-primary'
-                  } text-sm text-text-main placeholder-text-muted transition-all focus:ring-2 focus:ring-primary/40 focus:outline-none`}
+                  } text-text-main placeholder-text-muted focus:ring-primary/40 text-sm transition-all focus:ring-2 focus:outline-none`}
                   {...register('email')}
                 />
               </div>
               {errors.email && (
-                <p className="mt-1.5 text-xs font-medium text-danger">{errors.email.message}</p>
+                <p className="text-danger mt-1.5 text-xs font-medium">{errors.email.message}</p>
               )}
             </div>
 
@@ -135,13 +135,13 @@ export default function Login() {
               <div className="mb-2 flex items-center justify-between">
                 <label
                   htmlFor="password"
-                  className="block text-xs font-semibold tracking-wider text-text-secondary uppercase"
+                  className="text-text-secondary block text-xs font-semibold tracking-wider uppercase"
                 >
                   Şifre
                 </label>
               </div>
               <div className="relative">
-                <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-text-muted">
+                <div className="text-text-muted pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
                   <Lock className="h-4 w-4" />
                 </div>
                 <input
@@ -149,33 +149,33 @@ export default function Login() {
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
                   placeholder="••••••••"
-                  className={`w-full rounded-lg border bg-surface-input py-2.5 pr-10 pl-10 ${
+                  className={`bg-surface-input w-full rounded-lg border py-2.5 pr-10 pl-10 ${
                     errors.password
                       ? 'border-danger focus:ring-danger'
                       : 'border-border-card focus:border-primary'
-                  } text-sm text-text-main placeholder-text-muted transition-all focus:ring-2 focus:ring-primary/40 focus:outline-none`}
+                  } text-text-main placeholder-text-muted focus:ring-primary/40 text-sm transition-all focus:ring-2 focus:outline-none`}
                   {...register('password')}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 flex items-center pr-3 text-text-muted transition-colors hover:text-text-main cursor-pointer"
+                  className="text-text-muted hover:text-text-main absolute inset-y-0 right-0 flex cursor-pointer items-center pr-3 transition-colors"
                   aria-label={showPassword ? 'Şifreyi gizle' : 'Şifreyi göster'}
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
               {errors.password && (
-                <p className="mt-1.5 text-xs font-medium text-danger">{errors.password.message}</p>
+                <p className="text-danger mt-1.5 text-xs font-medium">{errors.password.message}</p>
               )}
             </div>
 
             {/* Options Row */}
             <div className="flex items-center justify-between text-sm">
-              <label className="flex cursor-pointer items-center gap-2 text-text-secondary select-none">
+              <label className="text-text-secondary flex cursor-pointer items-center gap-2 select-none">
                 <input
                   type="checkbox"
-                  className="h-4 w-4 cursor-pointer rounded border-border-card bg-surface-input text-primary focus:ring-primary/40"
+                  className="border-border-card bg-surface-input text-primary focus:ring-primary/40 h-4 w-4 cursor-pointer rounded"
                   {...register('rememberMe')}
                 />
                 <span className="text-xs">Beni Hatırla</span>
@@ -194,11 +194,11 @@ export default function Login() {
             </Button>
           </form>
 
-          <div className="mt-6 border-t border-border-subtle pt-6 text-center text-xs text-text-muted">
+          <div className="border-border-subtle text-text-muted mt-6 border-t pt-6 text-center text-xs">
             Hesabınız yok mu?{' '}
             <Link
               to="/register"
-              className="ml-1 font-semibold text-primary transition-colors hover:underline"
+              className="text-primary ml-1 font-semibold transition-colors hover:underline"
             >
               Hemen Kaydolun
             </Link>
@@ -206,8 +206,8 @@ export default function Login() {
         </div>
 
         {/* Security Badge Footer */}
-        <div className="flex items-center justify-center gap-2 text-xs text-text-muted">
-          <ShieldCheck className="h-4 w-4 text-success" />
+        <div className="text-text-muted flex items-center justify-center gap-2 text-xs">
+          <ShieldCheck className="text-success h-4 w-4" />
           <span>256-bit SSL Güvenli Bağlantı & Şifreli Oturum</span>
         </div>
       </motion.div>

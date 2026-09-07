@@ -43,8 +43,7 @@ export function Button({
       'bg-danger hover:bg-danger-hover text-white shadow-glow-danger hover:shadow-[0_0_25px_rgba(239,68,68,0.45)]',
     warning:
       'bg-warning hover:bg-warning-hover text-white shadow-glow-warning hover:shadow-[0_0_25px_rgba(245,158,11,0.45)]',
-    ghost:
-      'bg-transparent hover:bg-surface-subtle-hover text-text-muted hover:text-text-main',
+    ghost: 'bg-transparent hover:bg-surface-subtle-hover text-text-muted hover:text-text-main',
   };
 
   const sizes = {

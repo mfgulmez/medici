@@ -88,13 +88,13 @@ export function Heatmap({ data, isLoading = false }: HeatmapProps) {
 
   return (
     <div className="w-full overflow-x-auto">
-      <table role="table" className="w-full border-collapse text-center text-xs font-mono">
+      <table role="table" className="w-full border-collapse text-center font-mono text-xs">
         <caption className="sr-only">Monthly returns heatmap by year</caption>
         <thead>
           <tr>
             <th
               scope="col"
-              className="w-16 border-b border-border-card bg-surface-subtle p-2 text-left text-2xs font-sans font-bold text-text-secondary uppercase"
+              className="border-border-card bg-surface-subtle text-2xs text-text-secondary w-16 border-b p-2 text-left font-sans font-bold uppercase"
             >
               Yıl
             </th>
@@ -102,7 +102,7 @@ export function Heatmap({ data, isLoading = false }: HeatmapProps) {
               <th
                 scope="col"
                 key={m}
-                className="w-16 border-b border-border-card bg-surface-subtle p-2 text-2xs font-sans font-bold text-text-secondary uppercase"
+                className="border-border-card bg-surface-subtle text-2xs text-text-secondary w-16 border-b p-2 font-sans font-bold uppercase"
               >
                 {m}
               </th>
@@ -112,14 +112,14 @@ export function Heatmap({ data, isLoading = false }: HeatmapProps) {
         <tbody>
           {years.map((yr) => (
             <tr key={yr} className="hover:bg-surface-subtle-hover transition-colors">
-              <th scope="row" className="p-2 text-left font-bold text-text-main">
+              <th scope="row" className="text-text-main p-2 text-left font-bold">
                 {yr}
               </th>
               {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map((mo) => {
                 const val = data[yr]?.[mo];
                 const style = getColorStyle(val, mo === 13);
                 return (
-                  <td key={mo} className="border border-border-subtle p-2" style={style}>
+                  <td key={mo} className="border-border-subtle border p-2" style={style}>
                     {val !== null && val !== undefined
                       ? `${val > 0 ? '+' : ''}${val.toFixed(1)}%`
                       : '-'}

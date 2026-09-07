@@ -104,3 +104,49 @@ def get_model_portfolio_repo(
     from src.persistence.model_portfolio_repository import ModelPortfolioRepository
 
     return ModelPortfolioRepository(storage)
+
+
+def get_authenticated_user(request: Request) -> Any:
+    """Dependency helper extracting authenticated user from HttpOnly cookie or Bearer fallback."""
+    from fastapi import HTTPException
+
+    from src.core.models import SubscriptionStatus, User, UserTier
+
+    # 1. Check session cookie
+    token = request.cookies.get("medici_session", "").strip()
+
+    # 2. Fallback to Authorization: Bearer <token>
+    if not token:
+        auth_header = request.headers.get("Authorization", "").strip()
+        if auth_header.startswith("Bearer "):
+            token = auth_header[7:].strip()
+
+    if not token:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    from src.dashboard.server import _SESSION_STORE, _validate_session
+
+    if not _validate_session(token):
+        raise HTTPException(status_code=401, detail="Invalid or expired session")
+
+    session = _SESSION_STORE.get(token)
+    if not session:
+        raise HTTPException(status_code=401, detail="Session not found")
+
+    user_id = session.get("user_id")
+    storage = getattr(request.app.state, "storage", None)
+    if storage and user_id:
+        db_user = storage.get_user_by_id(user_id)
+        if db_user and isinstance(db_user, User):
+            return db_user
+
+    return User(
+        id=str(user_id or "usr_session"),
+        email=str(session.get("email", "")),
+        password_hash="",
+        name=str(session.get("name", "System Operator")),
+        tier=UserTier(session.get("tier", "admin")),
+        subscription_status=SubscriptionStatus(
+            session.get("subscription_status", "active")
+        ),
+    )

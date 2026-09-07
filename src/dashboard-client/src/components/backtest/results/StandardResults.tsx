@@ -77,62 +77,62 @@ export function StandardResults({ activeResult }: StandardResultsProps) {
       {activeResult.config && (
         <motion.div
           variants={item}
-          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-card bg-surface-card p-3.5 text-xs"
+          className="border-border-card bg-surface-card flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3.5 text-xs"
         >
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-medium text-text-secondary">Strateji:</span>
+            <span className="text-text-secondary font-medium">Strateji:</span>
             {activeResult.config.rsi_oversold && (
-              <span className="rounded-md border border-border-subtle bg-surface-subtle px-2 py-0.5 font-mono text-text-main">
+              <span className="border-border-subtle bg-surface-subtle text-text-main rounded-md border px-2 py-0.5 font-mono">
                 RSI: {activeResult.config.rsi_oversold}
               </span>
             )}
             {activeResult.config.dip_buy_atr_multiplier && (
-              <span className="rounded-md border border-border-subtle bg-surface-subtle px-2 py-0.5 font-mono text-text-main">
+              <span className="border-border-subtle bg-surface-subtle text-text-main rounded-md border px-2 py-0.5 font-mono">
                 Dip ATR: {activeResult.config.dip_buy_atr_multiplier}x
               </span>
             )}
             {activeResult.config.profit_take_atr_multiplier && (
-              <span className="rounded-md border border-border-subtle bg-surface-subtle px-2 py-0.5 font-mono text-text-main">
+              <span className="border-border-subtle bg-surface-subtle text-text-main rounded-md border px-2 py-0.5 font-mono">
                 Kâr ATR: {activeResult.config.profit_take_atr_multiplier}x
               </span>
             )}
             {activeResult.config.enable_trend_filter && (
-              <span className="rounded-md border border-border-subtle bg-surface-subtle px-2 py-0.5 font-mono text-text-main">
+              <span className="border-border-subtle bg-surface-subtle text-text-main rounded-md border px-2 py-0.5 font-mono">
                 SMA: {activeResult.config.sma_short ?? 50}/{activeResult.config.sma_long ?? 200}
               </span>
             )}
             {activeResult.config.enable_trailing_stop && (
-              <span className="rounded-md border border-border-subtle bg-surface-subtle px-2 py-0.5 font-mono text-text-main">
+              <span className="border-border-subtle bg-surface-subtle text-text-main rounded-md border px-2 py-0.5 font-mono">
                 İzleyen Stop: {activeResult.config.trailing_stop_atr_multiplier ?? 2.5}x
               </span>
             )}
             {activeResult.config.profit_take_ratio !== null &&
               activeResult.config.profit_take_ratio !== undefined && (
-                <span className="rounded-md border border-border-subtle bg-surface-subtle px-2 py-0.5 font-mono text-text-main">
+                <span className="border-border-subtle bg-surface-subtle text-text-main rounded-md border px-2 py-0.5 font-mono">
                   Kâr Oranı: %{(activeResult.config.profit_take_ratio * 100).toFixed(0)}
                 </span>
               )}
             {activeResult.config.cooldown_days && (
-              <span className="rounded-md border border-border-subtle bg-surface-subtle px-2 py-0.5 font-mono text-text-main">
+              <span className="border-border-subtle bg-surface-subtle text-text-main rounded-md border px-2 py-0.5 font-mono">
                 Bekleme: {activeResult.config.cooldown_days}g
               </span>
             )}
             {activeResult.config.risk_free_rate !== null &&
               activeResult.config.risk_free_rate !== undefined && (
-                <span className="rounded-md border border-border-subtle bg-surface-subtle px-2 py-0.5 font-mono text-text-main">
+                <span className="border-border-subtle bg-surface-subtle text-text-main rounded-md border px-2 py-0.5 font-mono">
                   Faiz: %{(Number(activeResult.config.risk_free_rate) * 100).toFixed(1)} (Dinamik
                   TCMB)
                 </span>
               )}
             {activeResult.config.inflation_annual_rate !== null &&
               activeResult.config.inflation_annual_rate !== undefined && (
-                <span className="rounded-md border border-border-subtle bg-surface-subtle px-2 py-0.5 font-mono text-text-main">
+                <span className="border-border-subtle bg-surface-subtle text-text-main rounded-md border px-2 py-0.5 font-mono">
                   Enflasyon: %{(Number(activeResult.config.inflation_annual_rate) * 100).toFixed(1)}
                 </span>
               )}
           </div>
           {activeResult.config.source_optimization_id && (
-            <span className="flex items-center gap-1.5 rounded-md border border-warning-border bg-warning-muted px-2.5 py-1 font-mono font-medium text-warning">
+            <span className="border-warning-border bg-warning-muted text-warning flex items-center gap-1.5 rounded-md border px-2.5 py-1 font-mono font-medium">
               <span>⚡</span>
               <span>Kaynak Optimizasyon: {activeResult.config.source_optimization_id}</span>
             </span>
@@ -162,9 +162,7 @@ export function StandardResults({ activeResult }: StandardResultsProps) {
           <Card title="Real Return (Inflation Adj)">
             <CardValue
               className={
-                (activeResult.real_total_return_pct ?? 0) >= 0
-                  ? 'text-success'
-                  : 'text-danger'
+                (activeResult.real_total_return_pct ?? 0) >= 0 ? 'text-success' : 'text-danger'
               }
             >
               {(activeResult.real_total_return_pct ?? 0) >= 0 ? '+' : ''}
@@ -254,42 +252,42 @@ export function StandardResults({ activeResult }: StandardResultsProps) {
       <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
         <motion.div variants={item}>
           <Card title="Sharpe">
-            <CardValue className="text-base font-bold text-primary">
+            <CardValue className="text-primary text-base font-bold">
               {(activeResult.sharpe_ratio ?? 0).toFixed(2)}
             </CardValue>
           </Card>
         </motion.div>
         <motion.div variants={item}>
           <Card title="Sortino">
-            <CardValue className="text-base font-bold text-success">
+            <CardValue className="text-success text-base font-bold">
               {(activeResult.sortino_ratio ?? 0).toFixed(2)}
             </CardValue>
           </Card>
         </motion.div>
         <motion.div variants={item}>
           <Card title="Calmar">
-            <CardValue className="text-base font-bold text-info">
+            <CardValue className="text-info text-base font-bold">
               {(activeResult.calmar_ratio ?? 0).toFixed(2)}
             </CardValue>
           </Card>
         </motion.div>
         <motion.div variants={item}>
           <Card title="Profit Factor">
-            <CardValue className="text-base font-bold text-accent-purple">
+            <CardValue className="text-accent-purple text-base font-bold">
               {(activeResult.profit_factor ?? 0).toFixed(2)}
             </CardValue>
           </Card>
         </motion.div>
         <motion.div variants={item}>
           <Card title="Kazanma Oranı">
-            <CardValue className="text-base font-bold text-warning">
+            <CardValue className="text-warning text-base font-bold">
               %{((activeResult.win_rate ?? 0) * 100).toFixed(1)}
             </CardValue>
           </Card>
         </motion.div>
         <motion.div variants={item}>
           <Card title="Toplam İşlem">
-            <CardValue className="font-mono text-base text-text-main">
+            <CardValue className="text-text-main font-mono text-base">
               {activeResult.total_trades ?? activeResult.total_trades_executed ?? '-'}
             </CardValue>
           </Card>
@@ -300,20 +298,16 @@ export function StandardResults({ activeResult }: StandardResultsProps) {
         <div className="mt-4 h-auto w-full">
           {snapshots && snapshots.length > 0 ? (
             <>
-              <TradingChart
-                data={snapshots}
-                trades={activeResult.trade_log || []}
-                height={350}
-              />
-              <div className="mt-4 border-t border-border-subtle pt-4">
-                <h4 className="mb-2 text-2xs font-semibold tracking-wider text-text-secondary uppercase">
+              <TradingChart data={snapshots} trades={activeResult.trade_log || []} height={350} />
+              <div className="border-border-subtle mt-4 border-t pt-4">
+                <h4 className="text-2xs text-text-secondary mb-2 font-semibold tracking-wider uppercase">
                   Drawdown (Underwater)
                 </h4>
                 <UnderwaterChart data={snapshots} height={150} />
               </div>
             </>
           ) : (
-            <div className="flex h-full w-full items-center justify-center text-xs text-text-muted">
+            <div className="text-text-muted flex h-full w-full items-center justify-center text-xs">
               Grafik verisi bulunamadı
             </div>
           )}

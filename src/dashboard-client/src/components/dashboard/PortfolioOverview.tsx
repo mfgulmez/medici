@@ -6,6 +6,7 @@ import { Button } from '../ui/Button';
 import { Skeleton } from '../ui/Skeleton';
 import { StateView } from '../ui/StateView';
 import { useChartTheme } from '../../hooks/useChartTheme';
+import { formatDateSafe } from '../../lib/formatters';
 import type { PortfolioData } from '../../types/portfolio';
 
 export interface PortfolioOverviewProps {
@@ -108,12 +109,12 @@ export function PortfolioOverview({
             </CardValue>
 
             {takasTutar > 0 && (
-              <div className="mt-1 flex items-center justify-between rounded-xl border border-warning-border bg-warning-subtle p-2.5">
-                <span className="flex items-center gap-1.5 text-2xs font-semibold tracking-wider text-warning uppercase">
+              <div className="border-warning-border bg-warning-subtle mt-1 flex items-center justify-between rounded-xl border p-2.5">
+                <span className="text-2xs text-warning flex items-center gap-1.5 font-semibold tracking-wider uppercase">
                   <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                   Takas Alacağı (Valörlü)
                 </span>
-                <span className="font-mono text-sm font-bold text-text-main">
+                <span className="text-text-main font-mono text-sm font-bold">
                   {takasTutar.toLocaleString('tr-TR', { style: 'currency', currency: 'TRY' })}
                 </span>
               </div>
@@ -129,9 +130,12 @@ export function PortfolioOverview({
           isError={isPerfError}
           error={perfError}
           onRetry={onRetryPerf}
+          isEmpty={!isPerfLoading && !isPerfError && (!performance || performance.length === 0)}
+          emptyTitle="Performans Geçmişi Yok"
+          emptyMessage="Portföyünüzün 30 günlük getiri eğrisi işlem yaptıkça burada çizilecektir."
         >
           <div className="mt-4 h-48 w-full sm:h-64">
-            {performance && performance.length > 0 ? (
+            {performance && performance.length > 0 && (
               <div
                 role="img"
                 aria-label="30-day portfolio performance trend"
@@ -140,12 +144,19 @@ export function PortfolioOverview({
                 <Line
                   data={{
                     labels: performance.map((p) =>
-                      new Date(p.timestamp).toLocaleDateString('tr-TR')
+                      formatDateSafe(p.timestamp || p.date || p.created_at, {
+                        day: '2-digit',
+                        month: 'short',
+                      })
                     ),
                     datasets: [
                       {
                         label: 'Total Value',
-                        data: performance.map((p) => parseFloat(p.total_value)),
+                        data: performance.map((p) => {
+                          const val = p.total_value ?? p.portfolio_value ?? 0;
+                          const num = typeof val === 'number' ? val : parseFloat(String(val || 0));
+                          return isNaN(num) ? 0 : num;
+                        }),
                         borderColor: chartTheme.primary,
                         backgroundColor: chartTheme.primaryFill,
                         fill: true,
@@ -166,10 +177,6 @@ export function PortfolioOverview({
                     },
                   }}
                 />
-              </div>
-            ) : (
-              <div className="flex h-full w-full items-center justify-center text-xs text-text-muted">
-                Veri bulunmuyor
               </div>
             )}
           </div>
@@ -224,7 +231,7 @@ export function PortfolioOverview({
                 />
               </div>
             ) : (
-              <div className="mt-8 flex flex-col items-center justify-center space-y-4 text-text-muted">
+              <div className="text-text-muted mt-8 flex flex-col items-center justify-center space-y-4">
                 <span className="text-sm">Portföyünüz şu an boş.</span>
                 <Button variant="primary" size="sm" onClick={onActionClick}>
                   İlk İşleminizi Yapın

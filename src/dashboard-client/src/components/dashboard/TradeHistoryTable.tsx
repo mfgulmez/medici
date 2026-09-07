@@ -4,15 +4,19 @@ import { Button } from '../ui/Button';
 import { Skeleton } from '../ui/Skeleton';
 import { StateView } from '../ui/StateView';
 import { Badge } from '../ui/Badge';
+import { formatDateSafe, formatAssetPrice } from '../../lib/formatters';
 
 export interface TradeItem {
   timestamp?: string;
   trade_date?: string;
+  date?: string;
+  created_at?: string;
   asset_code?: string;
   symbol?: string;
   action: string;
   quantity: string | number;
   price: string | number;
+  total_amount?: string | number;
 }
 
 export interface TradeHistoryTableProps {
@@ -51,68 +55,116 @@ export function TradeHistoryTable({
         emptyTitle="İşlem Geçmişi Yok"
         emptyMessage="Henüz gerçekleşmiş bir alım-satım işlemi bulunmamaktadır."
       >
-        <div className="max-h-[400px] overflow-x-auto overflow-y-auto overscroll-contain rounded-lg border border-border-subtle">
+        {/* 1. Mobile View: Compact Trade Cards (sm:hidden) */}
+        <div className="space-y-2.5 sm:hidden" role="list">
+          {paginatedTrades.map((t, i) => {
+            const qtyNum = parseFloat(String(t.quantity || 0));
+            const priceNum = parseFloat(String(t.price || 0));
+            const isBuy = t.action?.toUpperCase() === 'BUY';
+            const totalAmount = t.total_amount
+              ? parseFloat(String(t.total_amount))
+              : qtyNum * priceNum;
+
+            return (
+              <div
+                key={`trade-card-${i}`}
+                role="listitem"
+                className="border-border-card bg-surface-subtle rounded-xl border p-3 shadow-sm transition-all"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Badge variant={isBuy ? 'success' : 'danger'} size="sm">
+                      {t.action}
+                    </Badge>
+                    <span className="text-text-main text-sm font-bold">
+                      {t.asset_code || t.symbol}
+                    </span>
+                  </div>
+                  <div className="text-text-main font-mono text-sm font-bold">
+                    {formatAssetPrice(totalAmount, { includeSymbol: true })}
+                  </div>
+                </div>
+
+                <div className="text-text-secondary mt-1.5 flex items-center justify-between text-xs">
+                  <span className="font-mono">
+                    {qtyNum.toLocaleString('tr-TR')} adet @{' '}
+                    {formatAssetPrice(priceNum, { includeSymbol: true })}
+                  </span>
+                  <span className="text-2xs text-text-muted font-mono">
+                    {formatDateSafe(t.timestamp || t.trade_date || t.date || t.created_at, {
+                      day: '2-digit',
+                      month: 'short',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* 2. Desktop View: Scrollable Table (hidden sm:block) */}
+        <div className="border-border-subtle hidden max-h-[400px] overflow-x-auto overflow-y-auto overscroll-contain rounded-lg border sm:block">
           <table className="w-full border-collapse text-left" role="table">
-            <thead className="sticky top-0 z-10 bg-surface-elevated/95 backdrop-blur-md">
-              <tr className="border-b border-border-card">
+            <thead className="bg-surface-elevated/95 sticky top-0 z-10 backdrop-blur-md">
+              <tr className="border-border-card border-b">
                 <th
                   scope="col"
-                  className="px-4 py-3 text-2xs font-semibold tracking-widest text-text-secondary uppercase"
+                  className="text-2xs text-text-secondary px-4 py-3 font-semibold tracking-widest uppercase"
                 >
                   Tarih
                 </th>
                 <th
                   scope="col"
-                  className="px-4 py-3 text-2xs font-semibold tracking-widest text-text-secondary uppercase"
+                  className="text-2xs text-text-secondary px-4 py-3 font-semibold tracking-widest uppercase"
                 >
                   Varlık
                 </th>
                 <th
                   scope="col"
-                  className="px-4 py-3 text-2xs font-semibold tracking-widest text-text-secondary uppercase"
+                  className="text-2xs text-text-secondary px-4 py-3 font-semibold tracking-widest uppercase"
                 >
                   İşlem
                 </th>
                 <th
                   scope="col"
-                  className="px-4 py-3 text-right text-2xs font-semibold tracking-widest text-text-secondary uppercase"
+                  className="text-2xs text-text-secondary px-4 py-3 text-right font-semibold tracking-widest uppercase"
                 >
                   Miktar
                 </th>
                 <th
                   scope="col"
-                  className="px-4 py-3 text-right text-2xs font-semibold tracking-widest text-text-secondary uppercase"
+                  className="text-2xs text-text-secondary px-4 py-3 text-right font-semibold tracking-widest uppercase"
                 >
                   Fiyat
                 </th>
                 <th
                   scope="col"
-                  className="px-4 py-3 text-right text-2xs font-semibold tracking-widest text-text-secondary uppercase"
+                  className="text-2xs text-text-secondary px-4 py-3 text-right font-semibold tracking-widest uppercase"
                 >
                   Toplam (Hacim)
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border-subtle">
+            <tbody className="divide-border-subtle divide-y">
               {paginatedTrades.map((t, i) => {
                 const qtyNum = parseFloat(String(t.quantity || 0));
                 const priceNum = parseFloat(String(t.price || 0));
                 const isBuy = t.action?.toUpperCase() === 'BUY';
 
                 return (
-                  <tr key={i} className="transition-colors hover:bg-surface-subtle-hover">
-                    <td className="px-4 py-2 text-xs text-text-secondary font-mono">
-                      {t.timestamp || t.trade_date
-                        ? new Date(t.timestamp || t.trade_date || '').toLocaleString('tr-TR', {
-                            day: '2-digit',
-                            month: 'short',
-                            year: 'numeric',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })
-                        : '---'}
+                  <tr key={i} className="hover:bg-surface-subtle-hover transition-colors">
+                    <td className="text-text-secondary px-4 py-2 font-mono text-xs">
+                      {formatDateSafe(t.timestamp || t.trade_date || t.date || t.created_at, {
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
                     </td>
-                    <td className="px-4 py-2 font-bold text-text-main">
+                    <td className="text-text-main px-4 py-2 font-bold">
                       {t.asset_code || t.symbol}
                     </td>
                     <td className="px-4 py-2">
@@ -123,14 +175,16 @@ export function TradeHistoryTable({
                     <td className="px-4 py-2 text-right font-mono text-sm">
                       {qtyNum.toLocaleString('tr-TR')}
                     </td>
-                    <td className="px-4 py-2 text-right font-mono text-sm">
-                      {priceNum.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}
+                    <td className="text-text-secondary px-4 py-2 text-right font-mono text-sm">
+                      {formatAssetPrice(priceNum, { includeSymbol: true })}
                     </td>
-                    <td className="px-4 py-2 text-right font-mono text-sm font-bold text-text-main">
-                      {(qtyNum * priceNum).toLocaleString('tr-TR', {
-                        style: 'currency',
-                        currency: 'TRY',
-                      })}
+                    <td className="text-text-main px-4 py-2 text-right font-mono text-sm font-bold">
+                      {formatAssetPrice(
+                        t.total_amount ? parseFloat(String(t.total_amount)) : qtyNum * priceNum,
+                        {
+                          includeSymbol: true,
+                        }
+                      )}
                     </td>
                   </tr>
                 );
@@ -139,7 +193,7 @@ export function TradeHistoryTable({
           </table>
         </div>
         {displayTrades.length > 5 && (
-          <div className="flex justify-center border-t border-border-subtle p-4">
+          <div className="border-border-subtle flex justify-center border-t p-4">
             <Button variant="ghost" size="sm" onClick={() => setShowAll(!showAll)}>
               {showAll ? 'Daralt' : 'Tümünü Gör'}
             </Button>

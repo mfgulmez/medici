@@ -30,7 +30,7 @@ export function Card({
         ease: [0.25, 0.46, 0.45, 0.94],
       }}
       className={cn(
-        'rounded-xl border border-border-card bg-surface-card p-5 backdrop-blur-xl transition-colors duration-300',
+        'border-border-card bg-surface-card rounded-xl border p-5 backdrop-blur-xl transition-colors duration-300',
         'hover:border-border-card-hover hover:bg-surface-card-hover hover:shadow-card-hover shadow-card',
         className
       )}
@@ -69,7 +69,7 @@ export function CardTitle({ children, className = '', ...props }: CardTitleProps
   return (
     <h3
       className={cn(
-        'font-heading text-xs font-bold tracking-widest text-text-secondary uppercase',
+        'font-heading text-text-secondary text-xs font-bold tracking-widest uppercase',
         className
       )}
       {...props}
@@ -86,7 +86,7 @@ export interface CardDescriptionProps extends React.HTMLAttributes<HTMLParagraph
 
 export function CardDescription({ children, className = '', ...props }: CardDescriptionProps) {
   return (
-    <p className={cn('mt-1 text-xs text-text-muted', className)} {...props}>
+    <p className={cn('text-text-muted mt-1 text-xs', className)} {...props}>
       {children}
     </p>
   );
@@ -113,7 +113,10 @@ export interface CardFooterProps extends React.HTMLAttributes<HTMLDivElement> {
 export function CardFooter({ children, className = '', ...props }: CardFooterProps) {
   return (
     <div
-      className={cn('mt-4 flex items-center justify-between border-t border-border-subtle pt-3', className)}
+      className={cn(
+        'border-border-subtle mt-4 flex items-center justify-between border-t pt-3',
+        className
+      )}
       {...props}
     >
       {children}
@@ -137,10 +140,7 @@ export function CardValue({
   return (
     <div>
       <div
-        className={cn(
-          'font-heading text-2xl font-bold tracking-tight text-text-main',
-          className
-        )}
+        className={cn('font-heading text-text-main text-2xl font-bold tracking-tight', className)}
       >
         {children}
       </div>

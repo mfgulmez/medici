@@ -25,4 +25,17 @@ describe('Modal Primitive', () => {
     expect(screen.queryByText('Gizli Modal')).not.toBeInTheDocument();
     expect(screen.queryByText('Gizli İçerik')).not.toBeInTheDocument();
   });
+
+  it('triggers onClose when close button is clicked', () => {
+    const onClose = vi.fn();
+    render(
+      <Modal isOpen={true} onClose={onClose} title="Test Başlık" description="Özel açıklama metni">
+        <p>Açık Modal</p>
+      </Modal>
+    );
+
+    const closeBtn = screen.getByRole('button', { name: 'Kapat' });
+    closeBtn.click();
+    expect(onClose).toHaveBeenCalled();
+  });
 });

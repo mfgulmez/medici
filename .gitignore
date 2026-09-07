@@ -58,6 +58,7 @@ graphify-out/
 dev.py
 test_bt.py
 node_modules/
+.turbo/
 
 # Security
 data/.session_secret

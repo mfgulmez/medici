@@ -63,4 +63,65 @@ describe('useSync hooks', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data?.length).toBe(1);
   });
+
+  it('useSyncConfig queries sync configuration', async () => {
+    (api.get as any).mockResolvedValueOnce({ email_enabled: true });
+    const { useSyncConfig } = await import('../useSync');
+
+    const { result } = renderHook(() => useSyncConfig(), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data?.email_enabled).toBe(true);
+  });
+
+  it('useBrowserSync triggers browser sync mutation', async () => {
+    (api.post as any).mockResolvedValueOnce({ status: 'queued' });
+    const { useBrowserSync } = await import('../useSync');
+
+    const { result } = renderHook(() => useBrowserSync(), {
+      wrapper: createWrapper(),
+    });
+
+    await result.current.mutateAsync();
+    expect(api.post).toHaveBeenCalledWith('/sync/browser');
+  });
+
+  it('usePasteSync sends pasted trade payloads', async () => {
+    (api.post as any).mockResolvedValueOnce({ parsed_count: 5 });
+    const { usePasteSync } = await import('../useSync');
+
+    const { result } = renderHook(() => usePasteSync(), {
+      wrapper: createWrapper(),
+    });
+
+    await result.current.mutateAsync({ text: 'THYAO 100 ALIS 310' });
+    expect(api.post).toHaveBeenCalledWith('/sync/paste', { text: 'THYAO 100 ALIS 310' });
+  });
+
+  it('useEmailSync triggers email sync fetch', async () => {
+    (api.post as any).mockResolvedValueOnce({ status: 'fetching' });
+    const { useEmailSync } = await import('../useSync');
+
+    const { result } = renderHook(() => useEmailSync(), {
+      wrapper: createWrapper(),
+    });
+
+    await result.current.mutateAsync();
+    expect(api.post).toHaveBeenCalledWith('/sync/email');
+  });
+
+  it('useApproveTrade and useRejectTrade post to trade endpoints', async () => {
+    (api.post as any).mockResolvedValue({ success: true });
+    const { useApproveTrade, useRejectTrade } = await import('../useSync');
+
+    const approveHook = renderHook(() => useApproveTrade(), { wrapper: createWrapper() });
+    await approveHook.result.current.mutateAsync(42);
+    expect(api.post).toHaveBeenCalledWith('/sync/approve/42');
+
+    const rejectHook = renderHook(() => useRejectTrade(), { wrapper: createWrapper() });
+    await rejectHook.result.current.mutateAsync(42);
+    expect(api.post).toHaveBeenCalledWith('/sync/reject/42');
+  });
 });

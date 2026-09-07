@@ -16,10 +16,22 @@ const getInitialState = (): Pick<AuthState, 'user' | 'token' | 'isAuthenticated'
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
       const parsed = JSON.parse(saved);
+      // Cleanse any legacy stored token from localStorage to prevent XSS exposure
+      if (parsed.token) {
+        delete parsed.token;
+        try {
+          localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify({ user: parsed.user || null, isAuthenticated: Boolean(parsed.user) })
+          );
+        } catch {
+          // ignore
+        }
+      }
       return {
         user: parsed.user || null,
-        token: parsed.token || null,
-        isAuthenticated: Boolean(parsed.token || parsed.user),
+        token: null, // HttpOnly Session Invariance: tokens are never stored on client
+        isAuthenticated: Boolean(parsed.user || parsed.isAuthenticated),
       };
     }
   } catch {
@@ -36,11 +48,17 @@ export const useAuthStore = create<AuthState>((set) => ({
   ...getInitialState(),
 
   setAuth: ({ user, token }) => {
-    const authData = { user: user || null, token: token || null, isAuthenticated: true };
+    const authData = {
+      user: user || null,
+      token: token || null,
+      isAuthenticated: Boolean(user || token),
+    };
     try {
+      // HttpOnly Session Invariance: Only persist non-sensitive user profile to localStorage.
+      // Token secrets are NEVER saved to localStorage.
       localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ user: authData.user, token: authData.token })
+        JSON.stringify({ user: authData.user, isAuthenticated: authData.isAuthenticated })
       );
     } catch {
       // Storage unavailable

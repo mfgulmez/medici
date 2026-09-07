@@ -6,6 +6,7 @@ import { Tabs } from '../ui/Tabs';
 import { Badge } from '../ui/Badge';
 import { StateView } from '../ui/StateView';
 import { STATUS_CONFIG, DEFAULT_CONFIG } from '../../constants/ipoStatus';
+import { formatAssetPrice } from '../../lib/formatters';
 import type { MarketData } from '../../types/market';
 
 export interface MarketOverviewProps {
@@ -42,12 +43,22 @@ export function MarketOverview({
     const search = (deferredSearch || '').toLowerCase();
 
     if (activeMarketTab === 'currencies') {
-      items = Object.entries(market?.currencies || {}).map(([c, r]) => ({
-        code: c,
-        name: c,
-        price: r,
-        isCurrency: true,
-      }));
+      const raw = market?.currencies;
+      if (Array.isArray(raw)) {
+        items = raw.map((item: any) => ({
+          code: item.code || item.symbol || '',
+          name: item.name || item.code || '',
+          price: item.current_price ?? item.price ?? 0,
+          isCurrency: true,
+        }));
+      } else if (raw && typeof raw === 'object') {
+        items = Object.entries(raw).map(([c, r]: [string, any]) => ({
+          code: c,
+          name: typeof r === 'object' ? r.name || c : c,
+          price: typeof r === 'object' ? (r.current_price ?? r.price ?? 0) : r,
+          isCurrency: true,
+        }));
+      }
       if (market?.gold) {
         items.unshift({ code: 'GOLD', name: 'Gram Altın', price: market.gold, isCurrency: true });
       }
@@ -90,7 +101,7 @@ export function MarketOverview({
 
   return (
     <Card title="Market Overview" className="min-h-[300px] md:col-span-3">
-      <div className="mb-4 flex flex-col items-start justify-between gap-4 border-b border-border-subtle pb-3 sm:flex-row sm:items-end">
+      <div className="border-border-subtle mb-4 flex flex-col items-start justify-between gap-4 border-b pb-3 sm:flex-row sm:items-end">
         <Tabs
           value={activeMarketTab}
           onValueChange={setActiveMarketTab}
@@ -100,12 +111,15 @@ export function MarketOverview({
         />
 
         <div className="relative w-full shrink-0 sm:w-48">
-          <Search className="absolute top-2.5 left-2.5 h-3.5 w-3.5 text-text-muted" aria-hidden="true" />
+          <Search
+            className="text-text-muted absolute top-2.5 left-2.5 h-3.5 w-3.5"
+            aria-hidden="true"
+          />
           <input
             type="text"
             placeholder="Ara..."
             aria-label="Piyasa verisi ara"
-            className="w-full rounded-md border border-border-card bg-surface-input py-1.5 pr-3 pl-8 text-xs text-text-main transition-colors focus:border-border-focus focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="border-border-card bg-surface-input text-text-main focus:border-border-focus focus-visible:ring-primary w-full rounded-md border py-1.5 pr-3 pl-8 text-xs transition-colors focus:outline-none focus-visible:ring-2"
             value={marketSearch}
             onChange={(e) => setMarketSearch(e.target.value)}
           />
@@ -132,7 +146,7 @@ export function MarketOverview({
           role="region"
           aria-label="Piyasa listesi"
         >
-          <div className="sticky top-0 z-10 flex justify-between border-b border-border-card bg-surface-elevated/90 px-3 py-2 text-2xs font-semibold tracking-widest text-text-secondary uppercase backdrop-blur-md">
+          <div className="border-border-card bg-surface-elevated/90 text-2xs text-text-secondary sticky top-0 z-10 flex justify-between border-b px-3 py-2 font-semibold tracking-widest uppercase backdrop-blur-md">
             <div>Sembol</div>
             <div className="text-right">Fiyat</div>
           </div>
@@ -173,7 +187,9 @@ export function MarketOverview({
               }
             }
 
-            const isPriceZero = parseFloat(item.price || 0) <= 0;
+            const numPrice =
+              typeof item.price === 'number' ? item.price : parseFloat(String(item.price || 0));
+            const isPriceZero = isNaN(numPrice) || numPrice <= 0;
 
             return (
               <div
@@ -181,7 +197,7 @@ export function MarketOverview({
                 role="button"
                 tabIndex={0}
                 aria-label={`View details for ${item.code}`}
-                className="group flex cursor-pointer items-center justify-between border-b border-border-subtle px-3 py-2.5 transition-colors hover:bg-surface-subtle-hover focus-visible:bg-surface-subtle-hover focus-visible:outline-none"
+                className="group border-border-subtle hover:bg-surface-subtle-hover focus-visible:bg-surface-subtle-hover flex cursor-pointer items-center justify-between border-b px-3 py-2.5 transition-colors focus-visible:outline-none"
                 onClick={() => onItemClick?.(activeMarketTab, item)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
@@ -192,12 +208,12 @@ export function MarketOverview({
               >
                 <div className="flex min-w-0 flex-1 flex-col">
                   <div className="flex items-center">
-                    <span className="font-heading font-bold tracking-tight text-text-main group-hover:text-primary transition-colors">
+                    <span className="font-heading text-text-main group-hover:text-primary font-bold tracking-tight transition-colors">
                       {item.code}
                     </span>
                     {badge}
                   </div>
-                  <span className="truncate pr-4 text-2xs text-text-muted" title={item.name}>
+                  <span className="text-2xs text-text-muted truncate pr-4" title={item.name}>
                     {item.name}
                   </span>
                 </div>
@@ -208,20 +224,21 @@ export function MarketOverview({
                 >
                   {isPriceZero
                     ? '---'
-                    : item.isCurrency
-                      ? parseFloat(item.price).toLocaleString('tr-TR', { minimumFractionDigits: 4 })
-                      : parseFloat(item.price).toLocaleString('tr-TR', {
-                          style: 'currency',
-                          currency: 'TRY',
-                          minimumFractionDigits: activeMarketTab === 'bist' ? 2 : 4,
-                        })}
+                    : formatAssetPrice(numPrice, {
+                        assetType:
+                          activeMarketTab === 'currencies'
+                            ? 'CURRENCY'
+                            : activeMarketTab === 'funds'
+                              ? 'TEFAS'
+                              : 'BIST',
+                      })}
                 </div>
               </div>
             );
           })}
         </div>
       </StateView>
-      <div className="mt-3 text-right text-2xs text-text-muted">
+      <div className="text-2xs text-text-muted mt-3 text-right">
         TCMB Politika Faizi: %{market?.policy_rate || '---'}
       </div>
     </Card>

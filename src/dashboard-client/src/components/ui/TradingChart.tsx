@@ -220,7 +220,7 @@ export function TradingChart({ data = [], trades = [], height = 400 }: TradingCh
 
   if (error) {
     return (
-      <div className="rounded-xl border border-danger-border bg-danger-subtle p-4 text-xs text-danger">
+      <div className="border-danger-border bg-danger-subtle text-danger rounded-xl border p-4 text-xs">
         Grafik Yüklenemedi: {error}
       </div>
     );
@@ -234,7 +234,7 @@ export function TradingChart({ data = [], trades = [], height = 400 }: TradingCh
             onClick={() => setShowTrades(!showTrades)}
             className={`cursor-pointer rounded-md border px-3 py-1.5 text-xs font-semibold shadow-sm backdrop-blur-md transition-all duration-200 ${
               showTrades
-                ? 'border-primary bg-primary text-white hover:brightness-110 shadow-glow-primary'
+                ? 'border-primary bg-primary shadow-glow-primary text-white hover:brightness-110'
                 : 'border-border-card bg-surface-subtle text-text-muted hover:border-border-card-hover hover:bg-surface-subtle-hover hover:text-text-main'
             }`}
           >

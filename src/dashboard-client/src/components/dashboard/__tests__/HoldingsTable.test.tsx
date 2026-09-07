@@ -39,10 +39,13 @@ describe('HoldingsTable Component', () => {
       />
     );
 
-    expect(screen.getByText('THYAO')).toBeInTheDocument();
-    expect(screen.getByText('BIST')).toBeInTheDocument();
+    const thyaoElements = screen.getAllByText('THYAO');
+    expect(thyaoElements.length).toBeGreaterThan(0);
+    expect(screen.getAllByText('BIST').length).toBeGreaterThan(0);
 
-    fireEvent.click(screen.getByText('THYAO'));
+    // Clicking table row triggers onAssetClick
+    const tableRow = screen.getByRole('row', { name: /THYAO/i });
+    fireEvent.click(tableRow);
     expect(handleAssetClick).toHaveBeenCalledWith('THYAO', true, 'BIST');
   });
 });

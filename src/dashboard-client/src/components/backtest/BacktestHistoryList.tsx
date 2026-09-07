@@ -93,15 +93,15 @@ export function BacktestHistoryList({
   if (isLoading) {
     return (
       <div className="space-y-2">
-        <div className="h-10 animate-pulse rounded bg-surface-subtle"></div>
-        <div className="h-10 animate-pulse rounded bg-surface-subtle"></div>
+        <div className="bg-surface-subtle h-10 animate-pulse rounded"></div>
+        <div className="bg-surface-subtle h-10 animate-pulse rounded"></div>
       </div>
     );
   }
 
   if (!history || history.length === 0) {
     return (
-      <div className="py-4 text-center text-xs text-text-muted">
+      <div className="text-text-muted py-4 text-center text-xs">
         {mode === 'optimize'
           ? 'Kayıtlı optimizasyon çalışması yok.'
           : 'Kayıtlı geçmiş test bulunamadı.'}
@@ -148,13 +148,13 @@ export function BacktestHistoryList({
                       if (e.key === 'Escape') handleCancelRename(e);
                     }}
                     placeholder="İsim girin..."
-                    className="w-full rounded-md border border-warning-border bg-surface-input px-2 py-0.5 text-xs text-text-main focus:ring-1 focus:ring-warning focus:outline-none"
+                    className="border-warning-border bg-surface-input text-text-main focus:ring-warning w-full rounded-md border px-2 py-0.5 text-xs focus:ring-1 focus:outline-none"
                   />
                   <button
                     type="button"
                     title="Kaydet"
                     aria-label="Kaydet"
-                    className="rounded bg-success-muted p-1 text-success hover:bg-success/20 cursor-pointer"
+                    className="bg-success-muted text-success hover:bg-success/20 cursor-pointer rounded p-1"
                     onClick={(e) => handleSaveRename(e, h.id)}
                   >
                     <Check className="h-3.5 w-3.5" />
@@ -163,7 +163,7 @@ export function BacktestHistoryList({
                     type="button"
                     title="İptal"
                     aria-label="İptal"
-                    className="rounded bg-surface-subtle p-1 text-text-muted hover:bg-surface-subtle-hover cursor-pointer"
+                    className="bg-surface-subtle text-text-muted hover:bg-surface-subtle-hover cursor-pointer rounded p-1"
                     onClick={handleCancelRename}
                   >
                     <X className="h-3.5 w-3.5" />
@@ -172,16 +172,16 @@ export function BacktestHistoryList({
               ) : (
                 <div className="mb-1 flex items-center justify-between">
                   <span
-                    className="mr-1 flex items-center gap-1.5 truncate text-xs font-bold text-text-main"
+                    className="text-text-main mr-1 flex items-center gap-1.5 truncate text-xs font-bold"
                     title={title}
                   >
-                    <span className="shrink-0 rounded bg-warning-muted px-1.5 py-0.5 font-mono text-2xs text-warning uppercase">
+                    <span className="bg-warning-muted text-2xs text-warning shrink-0 rounded px-1.5 py-0.5 font-mono uppercase">
                       {method.slice(0, 4)}
                     </span>
                     <span className="truncate">{title}</span>
                   </span>
                   <div className="flex shrink-0 items-center gap-1.5">
-                    <span className="text-xs font-bold text-warning font-mono">
+                    <span className="text-warning font-mono text-xs font-bold">
                       {h.objective === 'return'
                         ? `%${bestScore.toFixed(1)}`
                         : `SR ${bestScore.toFixed(2)}`}
@@ -191,7 +191,7 @@ export function BacktestHistoryList({
                         type="button"
                         aria-label="Optimizasyon kaydını yeniden adlandır"
                         title="Yeniden adlandır"
-                        className="cursor-pointer rounded p-0.5 text-text-muted opacity-60 transition-opacity group-hover:opacity-100 hover:text-primary"
+                        className="text-text-muted hover:text-primary cursor-pointer rounded p-0.5 opacity-60 transition-opacity group-hover:opacity-100"
                         onClick={(e) => handleStartRename(e, h, title)}
                       >
                         <Pencil className="h-3.5 w-3.5" />
@@ -202,7 +202,7 @@ export function BacktestHistoryList({
                         type="button"
                         aria-label="Optimizasyon kaydını sil"
                         title="Kaydı sil"
-                        className="cursor-pointer rounded p-0.5 text-text-muted opacity-60 transition-opacity group-hover:opacity-100 hover:text-danger"
+                        className="text-text-muted hover:text-danger cursor-pointer rounded p-0.5 opacity-60 transition-opacity group-hover:opacity-100"
                         onClick={(e) => {
                           e.stopPropagation();
                           onDelete(h.id);
@@ -214,7 +214,7 @@ export function BacktestHistoryList({
                   </div>
                 </div>
               )}
-              <div className="flex items-center justify-between text-2xs text-text-muted">
+              <div className="text-2xs text-text-muted flex items-center justify-between">
                 <span>
                   {combinations} kombinasyon{' '}
                   {h.plateau_breadth !== undefined && h.plateau_breadth !== null
@@ -265,13 +265,13 @@ export function BacktestHistoryList({
                     if (e.key === 'Escape') handleCancelRename(e);
                   }}
                   placeholder="İsim girin..."
-                  className="w-full rounded-md border border-primary/50 bg-surface-input px-2 py-0.5 text-xs text-text-main focus:ring-1 focus:ring-primary focus:outline-none"
+                  className="border-primary/50 bg-surface-input text-text-main focus:ring-primary w-full rounded-md border px-2 py-0.5 text-xs focus:ring-1 focus:outline-none"
                 />
                 <button
                   type="button"
                   title="Kaydet"
                   aria-label="Kaydet"
-                  className="rounded bg-success-muted p-1 text-success hover:bg-success/20 cursor-pointer"
+                  className="bg-success-muted text-success hover:bg-success/20 cursor-pointer rounded p-1"
                   onClick={(e) => handleSaveRename(e, h.id)}
                 >
                   <Check className="h-3.5 w-3.5" />
@@ -280,7 +280,7 @@ export function BacktestHistoryList({
                   type="button"
                   title="İptal"
                   aria-label="İptal"
-                  className="rounded bg-surface-subtle p-1 text-text-muted hover:bg-surface-subtle-hover cursor-pointer"
+                  className="bg-surface-subtle text-text-muted hover:bg-surface-subtle-hover cursor-pointer rounded p-1"
                   onClick={handleCancelRename}
                 >
                   <X className="h-3.5 w-3.5" />
@@ -288,7 +288,7 @@ export function BacktestHistoryList({
               </div>
             ) : (
               <div className="mb-1 flex items-center justify-between">
-                <span className="mr-1 truncate text-xs font-bold text-text-main" title={title}>
+                <span className="text-text-main mr-1 truncate text-xs font-bold" title={title}>
                   {title}
                 </span>
                 <div className="flex shrink-0 items-center gap-1.5">
@@ -306,7 +306,7 @@ export function BacktestHistoryList({
                       type="button"
                       aria-label="Backtest kaydını yeniden adlandır"
                       title="Yeniden adlandır"
-                      className="cursor-pointer rounded p-0.5 text-text-muted opacity-60 transition-opacity group-hover:opacity-100 hover:text-primary"
+                      className="text-text-muted hover:text-primary cursor-pointer rounded p-0.5 opacity-60 transition-opacity group-hover:opacity-100"
                       onClick={(e) => handleStartRename(e, h, title)}
                     >
                       <Pencil className="h-3.5 w-3.5" />
@@ -317,7 +317,7 @@ export function BacktestHistoryList({
                       type="button"
                       aria-label="Backtest kaydını sil"
                       title="Kaydı sil"
-                      className="cursor-pointer rounded p-0.5 text-text-muted opacity-60 transition-opacity group-hover:opacity-100 hover:text-danger"
+                      className="text-text-muted hover:text-danger cursor-pointer rounded p-0.5 opacity-60 transition-opacity group-hover:opacity-100"
                       onClick={(e) => {
                         e.stopPropagation();
                         onDelete(h.id);
@@ -329,7 +329,7 @@ export function BacktestHistoryList({
                 </div>
               </div>
             )}
-            <div className="line-clamp-1 text-2xs text-text-muted">
+            <div className="text-2xs text-text-muted line-clamp-1">
               {funds} {dateRange ? `| ${dateRange}` : ''}
             </div>
           </div>

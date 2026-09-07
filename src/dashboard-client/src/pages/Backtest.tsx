@@ -215,12 +215,7 @@ export default function Backtest() {
       {/* Sidebar Configuration & History */}
       <div className="space-y-6 lg:col-span-1">
         <Card title="Mod">
-          <Tabs
-            value={mode}
-            onValueChange={setMode}
-            tabs={modeTabs}
-            ariaLabel="Backtest Modları"
-          />
+          <Tabs value={mode} onValueChange={setMode} tabs={modeTabs} ariaLabel="Backtest Modları" />
         </Card>
 
         {mode !== 'compare' && (

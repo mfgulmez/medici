@@ -24,7 +24,9 @@
 
     /* Path aliases */
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@medici/shared": ["../../packages/shared/src/index.ts"],
+      "@medici/shared/*": ["../../packages/shared/src/*"]
     }
   },
   "include": ["src"],

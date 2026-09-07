@@ -32,12 +32,11 @@ export function KapDetailModal({ isOpen, onClose, kapData, onTrade }: KapDetailM
 
   if (!kapData) return null;
 
-  const sentimentVariant =
-    kapData.sentiment?.includes('POSITIVE')
-      ? 'success'
-      : kapData.sentiment?.includes('NEGATIVE')
-        ? 'danger'
-        : 'warning';
+  const sentimentVariant = kapData.sentiment?.includes('POSITIVE')
+    ? 'success'
+    : kapData.sentiment?.includes('NEGATIVE')
+      ? 'danger'
+      : 'warning';
 
   return (
     <Modal
@@ -50,10 +49,12 @@ export function KapDetailModal({ isOpen, onClose, kapData, onTrade }: KapDetailM
       maxWidth="max-w-xl"
     >
       <div className="space-y-4">
-        <div className="rounded-xl border border-border-card bg-surface-card p-4">
+        <div className="border-border-card bg-surface-card rounded-xl border p-4">
           <div className="mb-4 flex items-start justify-between">
             <div>
-              <h3 className="font-heading text-lg font-bold text-text-main">{kapData.stock_code}</h3>
+              <h3 className="font-heading text-text-main text-lg font-bold">
+                {kapData.stock_code}
+              </h3>
               <p className="text-2xs text-text-muted">
                 {kapData.publish_date
                   ? new Date(kapData.publish_date).toLocaleString('tr-TR')
@@ -70,17 +71,17 @@ export function KapDetailModal({ isOpen, onClose, kapData, onTrade }: KapDetailM
             )}
           </div>
 
-          <div className="mb-2 text-sm font-semibold text-text-main">
+          <div className="text-text-main mb-2 text-sm font-semibold">
             {kapData.subject || kapData.title}
           </div>
 
           {!showRaw ? (
-            <div className="border-t border-border-subtle pt-3 text-sm leading-relaxed whitespace-pre-wrap text-text-secondary">
+            <div className="border-border-subtle text-text-secondary border-t pt-3 text-sm leading-relaxed whitespace-pre-wrap">
               {kapData.summary_tr || kapData.summary}
             </div>
           ) : (
-            <div className="mt-3 border-t border-border-subtle pt-3">
-              <h4 className="mb-2 text-2xs font-bold tracking-wider text-text-secondary uppercase">
+            <div className="border-border-subtle mt-3 border-t pt-3">
+              <h4 className="text-2xs text-text-secondary mb-2 font-bold tracking-wider uppercase">
                 Ham Bildirim Detayı
               </h4>
               {isRawLoading ? (
@@ -88,38 +89,38 @@ export function KapDetailModal({ isOpen, onClose, kapData, onTrade }: KapDetailM
                   <Skeleton variant="card" height="120px" />
                 </div>
               ) : rawData ? (
-                <div className="max-h-[40vh] space-y-3 overflow-y-auto overscroll-contain rounded-lg border border-border-subtle bg-surface-input p-3">
+                <div className="border-border-subtle bg-surface-input max-h-[40vh] space-y-3 overflow-y-auto overscroll-contain rounded-lg border p-3">
                   {Array.isArray(rawData) ? (
                     rawData.length > 0 ? (
                       rawData.map((item: any, idx: number) => (
                         <div
                           key={idx}
-                          className="border-b border-border-subtle pb-3 last:border-b-0 last:pb-0"
+                          className="border-border-subtle border-b pb-3 last:border-b-0 last:pb-0"
                         >
-                          <div className="mb-1 flex items-center justify-between text-2xs text-text-muted">
-                            <span className="font-bold text-text-main">
+                          <div className="text-2xs text-text-muted mb-1 flex items-center justify-between">
+                            <span className="text-text-main font-bold">
                               #{item.disclosureIndex || idx + 1} {item.disclosureType || ''}
                             </span>
                             <span>{item.publishDate || item.publish_date || ''}</span>
                           </div>
-                          <div className="mb-1 text-xs font-semibold text-text-main">
+                          <div className="text-text-main mb-1 text-xs font-semibold">
                             {item.title || item.subject || ''}
                           </div>
                           {item.summary && (
-                            <p className="text-2xs whitespace-pre-wrap text-text-muted">
+                            <p className="text-2xs text-text-muted whitespace-pre-wrap">
                               {item.summary}
                             </p>
                           )}
                           {item.raw_html && (
                             <div
-                              className="prose prose-invert prose-sm mt-1 text-xs text-text-secondary"
+                              className="prose prose-invert prose-sm text-text-secondary mt-1 text-xs"
                               dangerouslySetInnerHTML={{
                                 __html: DOMPurify.sanitize(item.raw_html),
                               }}
                             />
                           )}
                           {item.content && (
-                            <pre className="mt-1 font-mono text-2xs whitespace-pre-wrap text-text-muted">
+                            <pre className="text-2xs text-text-muted mt-1 font-mono whitespace-pre-wrap">
                               {item.content}
                             </pre>
                           )}
@@ -132,7 +133,7 @@ export function KapDetailModal({ isOpen, onClose, kapData, onTrade }: KapDetailM
                                     href={att.url}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="rounded border border-border-subtle bg-surface-subtle px-2 py-1 text-2xs text-text-main hover:bg-surface-subtle-hover transition-colors"
+                                    className="border-border-subtle bg-surface-subtle text-2xs text-text-main hover:bg-surface-subtle-hover rounded border px-2 py-1 transition-colors"
                                   >
                                     📎 {att.name || `Ek ${i + 1}`}
                                   </a>
@@ -149,13 +150,13 @@ export function KapDetailModal({ isOpen, onClose, kapData, onTrade }: KapDetailM
                     )
                   ) : (rawData as any).raw_html ? (
                     <div
-                      className="prose prose-invert prose-sm max-w-none text-xs text-text-secondary"
+                      className="prose prose-invert prose-sm text-text-secondary max-w-none text-xs"
                       dangerouslySetInnerHTML={{
                         __html: DOMPurify.sanitize((rawData as any).raw_html),
                       }}
                     />
                   ) : (rawData as any).content ? (
-                    <pre className="font-mono text-2xs whitespace-pre-wrap text-text-muted">
+                    <pre className="text-2xs text-text-muted font-mono whitespace-pre-wrap">
                       {(rawData as any).content}
                     </pre>
                   ) : (
@@ -165,7 +166,7 @@ export function KapDetailModal({ isOpen, onClose, kapData, onTrade }: KapDetailM
                   )}
                 </div>
               ) : (
-                <div className="text-xs text-danger">Ham veri alınamadı.</div>
+                <div className="text-danger text-xs">Ham veri alınamadı.</div>
               )}
             </div>
           )}

@@ -153,18 +153,11 @@ def _record_login_attempt(client_ip: str) -> None:
     _LOGIN_ATTEMPTS[client_ip].append(now)
 
 
-SECURITY_HEADERS = {
-    "X-Content-Type-Options": "nosniff",
-    "X-Frame-Options": "DENY",
-    "X-XSS-Protection": "1; mode=block",
-    "Referrer-Policy": "strict-origin-when-cross-origin",
-    "Permissions-Policy": "geolocation=(), microphone=()",
-    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
-    "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline';",
-}
-
-
 from src.dashboard.middleware.rate_limiter import RedisRateLimiter
+from src.dashboard.middleware.security_headers import (
+    SECURITY_HEADERS,
+    SecurityHeadersMiddleware,
+)
 
 _RATE_LIMITER = RedisRateLimiter(max_requests=10, window_seconds=60)
 
@@ -300,6 +293,7 @@ def create_app(
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Content-Type", "X-API-Key", "Authorization", "X-CSRF-Token"],
     )
+    app.add_middleware(SecurityHeadersMiddleware)
 
     static_dir = os.path.join(os.path.dirname(__file__), "static")
 
@@ -360,8 +354,12 @@ def create_app(
                 response.headers[header] = value
             return response
 
-        # Check session cookie
-        session_token = request.cookies.get("medici_session", "")
+        # Check session cookie or Authorization Bearer header fallback
+        session_token = request.cookies.get("medici_session", "").strip()
+        if not session_token:
+            auth_header = request.headers.get("Authorization", "").strip()
+            if auth_header.startswith("Bearer "):
+                session_token = auth_header[7:].strip()
         has_valid_session = _validate_session(session_token)
 
         # Check API Key

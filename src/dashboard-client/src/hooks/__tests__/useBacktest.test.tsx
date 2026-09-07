@@ -8,7 +8,9 @@ import {
   useOptimizerHistory,
   useOptimizerResult,
   useRunBacktest,
+  useExportBacktest,
   useRunOptimizer,
+  useCompareBacktests,
   useDeleteBacktest,
   useRenameBacktest,
   useDeleteOptimizer,
@@ -121,5 +123,38 @@ describe('useBacktest hooks', () => {
     await act(async () => {
       await renOpt.current.mutateAsync({ resultId: 'opt_1', label: 'Renamed Opt' });
     });
+  });
+
+  it('useExportBacktest posts export payload with responseType blob', async () => {
+    (api.post as any).mockResolvedValueOnce(new Blob());
+    const { result } = renderHook(() => useExportBacktest(), { wrapper: createWrapper() });
+    await act(async () => {
+      await result.current.mutateAsync({ id: 'bt_1' });
+    });
+    expect(api.post).toHaveBeenCalledWith(
+      '/backtest/export/csv',
+      { id: 'bt_1' },
+      { responseType: 'blob' }
+    );
+  });
+
+  it('useCompareBacktests fetches comparison data when ids provided', async () => {
+    (api.get as any).mockResolvedValueOnce({ comparison: { diff: 1.5 } });
+    const { result } = renderHook(() => useCompareBacktests('bt_1', 'bt_2'), {
+      wrapper: createWrapper(),
+    });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data?.diff).toBe(1.5);
+  });
+
+  it('deduplicates history handling non-array, missing ids, and duplicates', async () => {
+    (api.get as any).mockResolvedValueOnce([
+      { id: '1', val: 'a' },
+      { id: '1', val: 'duplicate' },
+      { val: 'no-id' },
+    ]);
+    const { result } = renderHook(() => useBacktestHistory(), { wrapper: createWrapper() });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data).toHaveLength(2);
   });
 });

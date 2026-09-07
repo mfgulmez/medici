@@ -255,19 +255,19 @@ export function CurrencyDetailModal({
         </div>
       ) : (
         <div className="space-y-3">
-          <div className="relative overflow-hidden rounded-xl border border-border-card bg-surface-card p-4 transition-all duration-300">
+          <div className="border-border-card bg-surface-card relative overflow-hidden rounded-xl border p-4 transition-all duration-300">
             <div className="bg-primary absolute top-0 left-0 h-1 w-full" />
 
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-primary-muted text-primary">
+                <div className="border-primary/30 bg-primary-muted text-primary flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border">
                   <CurrencyIcon className="h-5 w-5" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="font-heading text-base leading-tight font-bold tracking-tight text-text-main">
+                  <h3 className="font-heading text-text-main text-base leading-tight font-bold tracking-tight">
                     {info.name}
                   </h3>
-                  <p className="mt-0.5 truncate text-xs text-text-muted" title={info.description}>
+                  <p className="text-text-muted mt-0.5 truncate text-xs" title={info.description}>
                     {info.description}
                   </p>
                 </div>
@@ -278,12 +278,12 @@ export function CurrencyDetailModal({
               </Badge>
             </div>
 
-            <div className="mt-3 grid grid-cols-12 items-center gap-2 border-t border-border-subtle pt-2.5">
+            <div className="border-border-subtle mt-3 grid grid-cols-12 items-center gap-2 border-t pt-2.5">
               <div className="col-span-6 sm:col-span-5">
-                <div className="text-2xs font-medium tracking-wider text-text-muted uppercase">
+                <div className="text-2xs text-text-muted font-medium tracking-wider uppercase">
                   Anlık Gösterge Fiyatı
                 </div>
-                <div className="mt-0.5 flex items-center gap-1.5 font-mono text-base font-bold tracking-tight text-text-main">
+                <div className="text-text-main mt-0.5 flex items-center gap-1.5 font-mono text-base font-bold tracking-tight">
                   <span>
                     {currentPrice > 0
                       ? currentPrice.toLocaleString('tr-TR', {
@@ -301,20 +301,16 @@ export function CurrencyDetailModal({
                 </div>
               </div>
 
-              <div className="col-span-6 grid grid-cols-3 gap-1 rounded-lg border border-border-subtle bg-surface-subtle p-1.5 text-center sm:col-span-7">
+              <div className="border-border-subtle bg-surface-subtle col-span-6 grid grid-cols-3 gap-1 rounded-lg border p-1.5 text-center sm:col-span-7">
                 <div>
-                  <div className="text-2xs text-text-muted uppercase">
-                    {selectedTf.label} Düşük
-                  </div>
-                  <div className="font-mono text-xs font-bold text-text-main">
+                  <div className="text-2xs text-text-muted uppercase">{selectedTf.label} Düşük</div>
+                  <div className="text-text-main font-mono text-xs font-bold">
                     {stats.min > 0 ? stats.min.toFixed(4) : '—'}
                   </div>
                 </div>
                 <div>
-                  <div className="text-2xs text-text-muted uppercase">
-                    {selectedTf.label} Ort.
-                  </div>
-                  <div className="font-mono text-xs font-bold text-text-main">
+                  <div className="text-2xs text-text-muted uppercase">{selectedTf.label} Ort.</div>
+                  <div className="text-text-main font-mono text-xs font-bold">
                     {stats.avg > 0 ? stats.avg.toFixed(4) : '—'}
                   </div>
                 </div>
@@ -322,7 +318,7 @@ export function CurrencyDetailModal({
                   <div className="text-2xs text-text-muted uppercase">
                     {selectedTf.label} Yüksek
                   </div>
-                  <div className="font-mono text-xs font-bold text-text-main">
+                  <div className="text-text-main font-mono text-xs font-bold">
                     {stats.max > 0 ? stats.max.toFixed(4) : '—'}
                   </div>
                 </div>
@@ -330,15 +326,15 @@ export function CurrencyDetailModal({
             </div>
           </div>
 
-          <div className="rounded-xl border border-border-card bg-surface-card p-3.5">
+          <div className="border-border-card bg-surface-card rounded-xl border p-3.5">
             <div className="mb-2 flex items-center justify-between">
-              <h4 className="flex items-center gap-1.5 text-2xs font-bold tracking-wider text-text-secondary uppercase">
-                <Scale className="h-3.5 w-3.5 text-primary" /> Hızlı Dönüştürücü
+              <h4 className="text-2xs text-text-secondary flex items-center gap-1.5 font-bold tracking-wider uppercase">
+                <Scale className="text-primary h-3.5 w-3.5" /> Hızlı Dönüştürücü
               </h4>
               <button
                 type="button"
                 onClick={toggleDirection}
-                className="flex cursor-pointer items-center gap-1 text-2xs font-medium text-primary hover:underline"
+                className="text-2xs text-primary flex cursor-pointer items-center gap-1 font-medium hover:underline"
               >
                 <ArrowRightLeft className="h-3 w-3" /> Yönü Değiştir
               </button>
@@ -354,19 +350,19 @@ export function CurrencyDetailModal({
                   type="number"
                   step="any"
                   {...register('amount')}
-                  className="w-full rounded-lg border border-border-card bg-surface-input px-3 py-1.5 pr-14 font-mono text-xs text-text-main transition-colors focus:border-border-focus focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="border-border-card bg-surface-input text-text-main focus:border-border-focus focus-visible:ring-primary w-full rounded-lg border px-3 py-1.5 pr-14 font-mono text-xs transition-colors focus:outline-none focus-visible:ring-2"
                   placeholder="Tutar..."
                 />
-                <span className="absolute top-2 right-2.5 text-2xs font-bold text-text-secondary">
+                <span className="text-2xs text-text-secondary absolute top-2 right-2.5 font-bold">
                   {watchDirection === 'CURRENCY_TO_TRY' ? info.symbol : 'TRY'}
                 </span>
               </div>
 
-              <div className="flex h-[34px] min-w-0 items-center justify-between rounded-lg border border-border-card bg-surface-input px-3 py-1.5">
-                <span className="shrink-0 text-2xs font-medium text-text-muted uppercase">
+              <div className="border-border-card bg-surface-input flex h-[34px] min-w-0 items-center justify-between rounded-lg border px-3 py-1.5">
+                <span className="text-2xs text-text-muted shrink-0 font-medium uppercase">
                   Karşılığı:
                 </span>
-                <span className="ml-2 truncate font-mono text-xs font-bold text-success">
+                <span className="text-success ml-2 truncate font-mono text-xs font-bold">
                   {calculatedResult ? calculatedResult.formatted : '—'}
                 </span>
               </div>

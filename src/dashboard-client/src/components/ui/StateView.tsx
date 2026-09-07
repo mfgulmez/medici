@@ -55,16 +55,14 @@ export function StateView({
     return (
       <div
         className={cn(
-          'flex flex-col items-center justify-center rounded-xl border border-danger-border bg-danger-subtle p-6 text-center text-danger',
+          'border-danger-border bg-danger-subtle text-danger flex flex-col items-center justify-center rounded-xl border p-6 text-center',
           className
         )}
         role="alert"
       >
-        <AlertCircle className="mb-2 h-8 w-8 text-danger" />
-        <h4 className="font-heading text-sm font-bold text-text-main">
-          Veri Yüklenemedi
-        </h4>
-        <p className="mt-1 max-w-md text-xs text-text-muted">{errorMessage}</p>
+        <AlertCircle className="text-danger mb-2 h-8 w-8" />
+        <h4 className="font-heading text-text-main text-sm font-bold">Veri Yüklenemedi</h4>
+        <p className="text-text-muted mt-1 max-w-md text-xs">{errorMessage}</p>
         {onRetry && (
           <Button
             variant="secondary"
@@ -84,15 +82,13 @@ export function StateView({
     return (
       <div
         className={cn(
-          'flex flex-col items-center justify-center rounded-xl border border-border-subtle bg-surface-subtle p-8 text-center',
+          'border-border-subtle bg-surface-subtle flex flex-col items-center justify-center rounded-xl border p-8 text-center',
           className
         )}
       >
-        {emptyIcon || <Inbox className="mb-3 h-10 w-10 text-text-muted/60" />}
-        <h4 className="font-heading text-sm font-semibold text-text-secondary">
-          {emptyTitle}
-        </h4>
-        <p className="mt-1 max-w-sm text-xs text-text-muted">{emptyMessage}</p>
+        {emptyIcon || <Inbox className="text-text-muted/60 mb-3 h-10 w-10" />}
+        <h4 className="font-heading text-text-secondary text-sm font-semibold">{emptyTitle}</h4>
+        <p className="text-text-muted mt-1 max-w-sm text-xs">{emptyMessage}</p>
         {emptyAction && <div className="mt-4">{emptyAction}</div>}
       </div>
     );

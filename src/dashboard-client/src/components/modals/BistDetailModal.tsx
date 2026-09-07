@@ -54,19 +54,22 @@ export function BistDetailModal({ isOpen, onClose, stockCode, onTrade }: BistDet
       >
         {data && (
           <div className="space-y-3">
-            <div className="relative overflow-hidden rounded-xl border border-border-card bg-surface-card p-4">
+            <div className="border-border-card bg-surface-card relative overflow-hidden rounded-xl border p-4">
               <div className="bg-primary absolute top-0 left-0 h-1 w-full" />
 
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
-                  <div className="border border-primary/30 bg-primary-muted text-primary flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
+                  <div className="border-primary/30 bg-primary-muted text-primary flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border">
                     <Landmark className="h-5 w-5" />
                   </div>
                   <div className="min-w-0">
-                    <h3 className="font-heading text-lg leading-tight font-bold tracking-tight text-text-main">
+                    <h3 className="font-heading text-text-main text-lg leading-tight font-bold tracking-tight">
                       {data.symbol}
                     </h3>
-                    <p className="mt-0.5 truncate text-xs text-text-muted" title={data.details?.name}>
+                    <p
+                      className="text-text-muted mt-0.5 truncate text-xs"
+                      title={data.details?.name}
+                    >
                       {data.details?.name || 'BİST Hisse Senedi'}
                     </p>
                   </div>
@@ -77,12 +80,12 @@ export function BistDetailModal({ isOpen, onClose, stockCode, onTrade }: BistDet
                 </Badge>
               </div>
 
-              <div className="mt-3 flex items-end justify-between border-t border-border-subtle pt-2.5">
+              <div className="border-border-subtle mt-3 flex items-end justify-between border-t pt-2.5">
                 <div>
-                  <div className="text-2xs font-medium tracking-wider text-text-muted uppercase">
+                  <div className="text-2xs text-text-muted font-medium tracking-wider uppercase">
                     Son Fiyat
                   </div>
-                  <div className="mt-0.5 font-mono text-xl font-bold tracking-tight text-text-main">
+                  <div className="text-text-main mt-0.5 font-mono text-xl font-bold tracking-tight">
                     {currentPrice > 0
                       ? currentPrice.toLocaleString('tr-TR', {
                           style: 'currency',
@@ -120,8 +123,8 @@ export function BistDetailModal({ isOpen, onClose, stockCode, onTrade }: BistDet
               dataLabel="Fiyat"
             />
 
-            <div className="flex items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-subtle p-2 text-2xs text-text-muted">
-              <ShieldCheck className="h-3.5 w-3.5 text-success shrink-0" />
+            <div className="border-border-subtle bg-surface-subtle text-2xs text-text-muted flex items-center gap-1.5 rounded-lg border p-2">
+              <ShieldCheck className="text-success h-3.5 w-3.5 shrink-0" />
               <span>
                 Borsa İstanbul (BİST) verileri 15 dakika gecikmeli olarak gösterilmektedir.
               </span>

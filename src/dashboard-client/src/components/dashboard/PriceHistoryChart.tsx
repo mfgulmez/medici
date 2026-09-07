@@ -36,13 +36,13 @@ export function PriceHistoryChart({
   const chartTheme = useChartTheme();
 
   return (
-    <div className="rounded-xl border border-border-card bg-surface-card p-3.5">
+    <div className="border-border-card bg-surface-card rounded-xl border p-3.5">
       <div className="mb-2 flex items-center justify-between">
-        <h4 className="text-2xs font-bold tracking-wider text-text-secondary uppercase">
+        <h4 className="text-2xs text-text-secondary font-bold tracking-wider uppercase">
           {selectedTf.title} Fiyat Trendi
         </h4>
         <div
-          className="flex gap-1 rounded-lg border border-border-subtle bg-surface-input p-1"
+          className="border-border-subtle bg-surface-input flex gap-1 rounded-lg border p-1"
           role="group"
           aria-label="Zaman Aralığı"
         >
@@ -51,7 +51,7 @@ export function PriceHistoryChart({
               key={tf.id}
               type="button"
               onClick={() => setTimeframe(tf.id)}
-              className={`cursor-pointer rounded px-2 py-0.5 text-2xs font-bold transition-colors ${
+              className={`text-2xs cursor-pointer rounded px-2 py-0.5 font-bold transition-colors ${
                 timeframe === tf.id
                   ? 'bg-primary text-white shadow-sm'
                   : 'text-text-muted hover:text-text-main'
@@ -133,7 +133,7 @@ export function PriceHistoryChart({
       ) : fallbackNode ? (
         fallbackNode
       ) : (
-        <div className="flex h-40 items-center justify-center text-xs text-text-muted">
+        <div className="text-text-muted flex h-40 items-center justify-center text-xs">
           Geçmiş veri bulunamadı.
         </div>
       )}

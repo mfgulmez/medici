@@ -17,7 +17,7 @@ interface InfoCellProps {
 function InfoCell({ label, value, valueColorClass, mono }: InfoCellProps) {
   return (
     <div>
-      <div className="mb-1 text-2xs font-medium tracking-wider text-text-muted uppercase">
+      <div className="text-2xs text-text-muted mb-1 font-medium tracking-wider uppercase">
         {label}
       </div>
       <div
@@ -87,20 +87,20 @@ export function IpoDetailModal({ isOpen, onClose, ipoData, onTrade }: IpoDetailM
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Halka Arz Detayı" maxWidth="max-w-xl">
       <div className="space-y-3">
-        <div className="relative overflow-hidden rounded-xl border border-border-card bg-surface-card p-4 transition-all duration-300">
+        <div className="border-border-card bg-surface-card relative overflow-hidden rounded-xl border p-4 transition-all duration-300">
           <div className="bg-primary absolute top-0 left-0 h-1 w-full" />
 
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-primary-muted text-primary">
+              <div className="border-primary/30 bg-primary-muted text-primary flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border">
                 {cfg.icon}
               </div>
 
               <div className="min-w-0">
-                <h3 className="font-heading text-base leading-tight font-bold tracking-tight text-text-main">
+                <h3 className="font-heading text-text-main text-base leading-tight font-bold tracking-tight">
                   {assetCode}
                 </h3>
-                <p className="mt-0.5 truncate text-xs text-text-muted" title={companyName}>
+                <p className="text-text-muted mt-0.5 truncate text-xs" title={companyName}>
                   {companyName}
                 </p>
               </div>
@@ -112,7 +112,7 @@ export function IpoDetailModal({ isOpen, onClose, ipoData, onTrade }: IpoDetailM
           </div>
         </div>
 
-        <div className="rounded-xl border border-border-card bg-surface-card p-3.5">
+        <div className="border-border-card bg-surface-card rounded-xl border p-3.5">
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
             <InfoCell label="BİST Kodu" value={assetCode} mono />
             <InfoCell label="Talep Toplama" value={bookDates || 'Tamamlandı'} />
@@ -158,11 +158,11 @@ export function IpoDetailModal({ isOpen, onClose, ipoData, onTrade }: IpoDetailM
             colorVar="--color-primary"
             fallbackColor="#3B82F6"
             fallbackNode={
-              <div className="flex h-36 flex-col items-center justify-center rounded-xl border border-border-subtle bg-surface-subtle px-4 py-3 text-center">
-                <p className="mb-1 text-xs font-medium text-text-main">
+              <div className="border-border-subtle bg-surface-subtle flex h-36 flex-col items-center justify-center rounded-xl border px-4 py-3 text-center">
+                <p className="text-text-main mb-1 text-xs font-medium">
                   {price > 0 ? `Halka Arz Fiyatı: ${priceFormatted}` : 'Fiyat Bilgisi Hazırlanıyor'}
                 </p>
-                <p className="max-w-xs text-2xs leading-relaxed text-text-muted">
+                <p className="text-2xs text-text-muted max-w-xs leading-relaxed">
                   {status === 'ACTIVE'
                     ? 'Talep toplama sürecindedir. BİST borsa kotede işlem görmeye başladığında trend grafiği aktifleşecektir.'
                     : 'Borsa İstanbul canlı işlem verileri akmaya başladığında 30 günlük trend eğrisi otomatik güncellenecektir.'}
@@ -200,7 +200,7 @@ export function IpoDetailModal({ isOpen, onClose, ipoData, onTrade }: IpoDetailM
 
         {status === 'UPCOMING' && (
           <div className="py-2 text-center">
-            <p className="text-xs text-text-muted">
+            <p className="text-text-muted text-xs">
               Talep toplama başladığında bilgilendirileceksiniz.
             </p>
           </div>

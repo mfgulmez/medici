@@ -34,7 +34,7 @@ export function Tabs({
     >
       <RadixTabs.List
         aria-label={ariaLabel}
-        className="flex border-b border-border-subtle gap-2 overflow-x-auto scrollbar-none"
+        className="border-border-subtle flex scrollbar-none gap-2 overflow-x-auto border-b"
       >
         {tabs.map((tab) => (
           <RadixTabs.Trigger
@@ -42,9 +42,9 @@ export function Tabs({
             value={tab.id}
             onClick={() => onValueChange(tab.id)}
             className={cn(
-              'group relative flex items-center gap-2 px-3 py-2 text-xs font-bold tracking-wider uppercase transition-all duration-200 cursor-pointer',
-              'text-text-secondary hover:text-text-main focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-t-md',
-              'data-[state=active]:text-primary data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:bg-primary-subtle'
+              'group relative flex cursor-pointer items-center gap-2 px-3 py-2 text-xs font-bold tracking-wider uppercase transition-all duration-200',
+              'text-text-secondary hover:text-text-main focus-visible:ring-primary rounded-t-md focus-visible:ring-2 focus-visible:outline-none',
+              'data-[state=active]:text-primary data-[state=active]:border-primary data-[state=active]:bg-primary-subtle data-[state=active]:border-b-2'
             )}
           >
             {tab.icon && <span className="shrink-0">{tab.icon}</span>}
@@ -52,7 +52,7 @@ export function Tabs({
             {tab.count !== undefined && (
               <span
                 className={cn(
-                  'rounded-full px-1.5 py-0.2 text-2xs font-mono font-medium transition-colors',
+                  'py-0.2 text-2xs rounded-full px-1.5 font-mono font-medium transition-colors',
                   'bg-surface-subtle-hover text-text-muted group-data-[state=active]:bg-primary-muted group-data-[state=active]:text-primary'
                 )}
               >

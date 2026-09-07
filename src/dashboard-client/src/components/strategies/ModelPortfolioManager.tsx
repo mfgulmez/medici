@@ -14,7 +14,9 @@ export function ModelPortfolioManager() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [name, setName] = useState('');
   const [driftThreshold, setDriftThreshold] = useState(0.05);
-  const [assetWeightsRaw, setAssetWeightsRaw] = useState('{"GLD": 0.40, "THYAO": 0.30, "TIV": 0.30}');
+  const [assetWeightsRaw, setAssetWeightsRaw] = useState(
+    '{"GLD": 0.40, "THYAO": 0.30, "TIV": 0.30}'
+  );
 
   // 1. Fetch all model portfolios
   const { data: portfoliosData, isLoading } = useQuery<{
@@ -108,77 +110,91 @@ export function ModelPortfolioManager() {
       <Card title="Aktif Model Portföy (Strategic Asset Allocation)">
         {activePortfolio ? (
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-3">
+            <div className="border-border-subtle flex flex-wrap items-center justify-between gap-3 border-b pb-3">
               <div>
                 <div className="flex items-center gap-2">
-                  <h4 className="font-heading text-base font-bold text-text-main">
+                  <h4 className="font-heading text-text-main text-base font-bold">
                     {activePortfolio.name}
                   </h4>
                   <Badge variant="success" size="sm">
-                    <CheckCircle className="h-3 w-3 mr-1" />
+                    <CheckCircle className="mr-1 h-3 w-3" />
                     Aktif
                   </Badge>
                 </div>
-                <p className="text-2xs font-mono text-text-muted mt-0.5">
-                  ID: {activePortfolio.id} {activePortfolio.source_study_id ? `• Kaynak: ${activePortfolio.source_study_id}` : ''}
+                <p className="text-2xs text-text-muted mt-0.5 font-mono">
+                  ID: {activePortfolio.id}{' '}
+                  {activePortfolio.source_study_id
+                    ? `• Kaynak: ${activePortfolio.source_study_id}`
+                    : ''}
                 </p>
               </div>
 
               <div className="flex items-center gap-2">
-                <span className="flex items-center gap-1 rounded border border-border-subtle bg-surface-subtle px-2 py-1 font-mono text-xs text-text-secondary">
-                  <Sliders className="h-3.5 w-3.5 text-primary" />
-                  Sapma Eşiği: %{(Number(activePortfolio.rebalance_drift_threshold || 0.05) * 100).toFixed(0)}
+                <span className="border-border-subtle bg-surface-subtle text-text-secondary flex items-center gap-1 rounded border px-2 py-1 font-mono text-xs">
+                  <Sliders className="text-primary h-3.5 w-3.5" />
+                  Sapma Eşiği: %
+                  {(Number(activePortfolio.rebalance_drift_threshold || 0.05) * 100).toFixed(0)}
                 </span>
               </div>
             </div>
 
             {/* Asset weights distribution */}
             <div>
-              <h5 className="text-2xs font-semibold uppercase tracking-wider text-text-secondary mb-2">
+              <h5 className="text-2xs text-text-secondary mb-2 font-semibold tracking-wider uppercase">
                 Hedef Varlık Dağılımı
               </h5>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-                {Object.entries(activePortfolio.asset_weights || {}).map(([ticker, data]: [string, any]) => {
-                  const targetW = typeof data === 'number' ? data : Number(data.target_weight || 0);
-                  const minW = typeof data === 'object' ? Number(data.min_weight || 0) : Math.max(0, targetW - 0.05);
-                  const maxW = typeof data === 'object' ? Number(data.max_weight || 0) : Math.min(1, targetW + 0.05);
-                  return (
-                    <div
-                      key={ticker}
-                      className="rounded-lg border border-border-subtle bg-surface-subtle p-2.5 flex flex-col justify-between"
-                    >
-                      <div className="flex items-center justify-between text-xs mb-1">
-                        <span className="font-mono font-bold text-text-main">{ticker}</span>
-                        <span className="font-mono font-bold text-primary">
-                          %{(targetW * 100).toFixed(1)}
-                        </span>
+                {Object.entries(activePortfolio.asset_weights || {}).map(
+                  ([ticker, data]: [string, any]) => {
+                    const targetW =
+                      typeof data === 'number' ? data : Number(data.target_weight || 0);
+                    const minW =
+                      typeof data === 'object'
+                        ? Number(data.min_weight || 0)
+                        : Math.max(0, targetW - 0.05);
+                    const maxW =
+                      typeof data === 'object'
+                        ? Number(data.max_weight || 0)
+                        : Math.min(1, targetW + 0.05);
+                    return (
+                      <div
+                        key={ticker}
+                        className="border-border-subtle bg-surface-subtle flex flex-col justify-between rounded-lg border p-2.5"
+                      >
+                        <div className="mb-1 flex items-center justify-between text-xs">
+                          <span className="text-text-main font-mono font-bold">{ticker}</span>
+                          <span className="text-primary font-mono font-bold">
+                            %{(targetW * 100).toFixed(1)}
+                          </span>
+                        </div>
+                        <div className="bg-surface-input mb-1.5 h-1.5 w-full overflow-hidden rounded-full">
+                          <div
+                            className="bg-primary h-1.5 rounded-full"
+                            style={{ width: `${Math.min(100, targetW * 100)}%` }}
+                          />
+                        </div>
+                        <div className="text-3xs text-text-muted flex justify-between font-mono">
+                          <span>Min: %{(minW * 100).toFixed(0)}</span>
+                          <span>Maks: %{(maxW * 100).toFixed(0)}</span>
+                        </div>
                       </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-input mb-1.5">
-                        <div
-                          className="h-1.5 rounded-full bg-primary"
-                          style={{ width: `${Math.min(100, targetW * 100)}%` }}
-                        />
-                      </div>
-                      <div className="text-3xs font-mono text-text-muted flex justify-between">
-                        <span>Min: %{(minW * 100).toFixed(0)}</span>
-                        <span>Maks: %{(maxW * 100).toFixed(0)}</span>
-                      </div>
-                    </div>
-                  );
-                })}
+                    );
+                  }
+                )}
               </div>
             </div>
           </div>
         ) : (
-          <div className="rounded-xl border border-success/30 bg-success-muted/30 p-4 flex items-start gap-3">
-            <CheckCircle className="h-5 w-5 text-success shrink-0 mt-0.5" />
+          <div className="border-success/30 bg-success-muted/30 flex items-start gap-3 rounded-xl border p-4">
+            <CheckCircle className="text-success mt-0.5 h-5 w-5 shrink-0" />
             <div>
-              <h4 className="text-sm font-semibold text-text-main">
+              <h4 className="text-text-main text-sm font-semibold">
                 Zero-State Drift Invariance Aktif (Salt Taktik Mod)
               </h4>
-              <p className="text-xs text-text-secondary mt-1">
-                Şu an aktif bir Model Portföy hedef dağılımı tanımlı değil. Sistem portföyünüzü zoraki rebalancing
-                satışlarına maruz bırakmaz ve tamamen fırsatçı (alfa) alım-satım sinyallerine odaklanır.
+              <p className="text-text-secondary mt-1 text-xs">
+                Şu an aktif bir Model Portföy hedef dağılımı tanımlı değil. Sistem portföyünüzü
+                zoraki rebalancing satışlarına maruz bırakmaz ve tamamen fırsatçı (alfa) alım-satım
+                sinyallerine odaklanır.
               </p>
             </div>
           </div>
@@ -188,8 +204,8 @@ export function ModelPortfolioManager() {
       {/* Model Portfolios List */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h3 className="font-heading text-sm font-semibold text-text-main flex items-center gap-2">
-            <PieChart className="h-4 w-4 text-primary" />
+          <h3 className="font-heading text-text-main flex items-center gap-2 text-sm font-semibold">
+            <PieChart className="text-primary h-4 w-4" />
             <span>Kayıtlı Model Portföyler ({portfolios.length})</span>
           </h3>
 
@@ -205,10 +221,11 @@ export function ModelPortfolioManager() {
         </div>
 
         {isLoading ? (
-          <div className="text-xs text-text-muted">Portföyler yükleniyor...</div>
+          <div className="text-text-muted text-xs">Portföyler yükleniyor...</div>
         ) : portfolios.length === 0 ? (
-          <div className="rounded-xl border border-border-card bg-surface-card p-6 text-center text-xs text-text-muted">
-            Henüz kayıtlı bir model portföy bulunmuyor. Optimizasyon ekranından HRP sonuçlarını terfi edebilir veya yeni bir model oluşturabilirsiniz.
+          <div className="border-border-card bg-surface-card text-text-muted rounded-xl border p-6 text-center text-xs">
+            Henüz kayıtlı bir model portföy bulunmuyor. Optimizasyon ekranından HRP sonuçlarını
+            terfi edebilir veya yeni bir model oluşturabilirsiniz.
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -225,10 +242,10 @@ export function ModelPortfolioManager() {
                       : 'border-border-card bg-surface-card hover:border-border-subtle'
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-2 mb-2">
+                  <div className="mb-2 flex items-start justify-between gap-2">
                     <div>
-                      <h4 className="font-heading text-sm font-bold text-text-main">{p.name}</h4>
-                      <p className="text-3xs font-mono text-text-muted">{p.id}</p>
+                      <h4 className="font-heading text-text-main text-sm font-bold">{p.name}</h4>
+                      <p className="text-3xs text-text-muted font-mono">{p.id}</p>
                     </div>
                     {isActive ? (
                       <Badge variant="success" size="sm">
@@ -241,9 +258,16 @@ export function ModelPortfolioManager() {
                     )}
                   </div>
 
-                  <div className="my-3 flex items-center justify-between text-xs text-text-secondary border-t border-b border-border-subtle py-2">
-                    <span>Varlık Sayısı: <strong>{assetCount}</strong></span>
-                    <span>Sapma: <strong>%{(Number(p.rebalance_drift_threshold || 0.05) * 100).toFixed(0)}</strong></span>
+                  <div className="text-text-secondary border-border-subtle my-3 flex items-center justify-between border-t border-b py-2 text-xs">
+                    <span>
+                      Varlık Sayısı: <strong>{assetCount}</strong>
+                    </span>
+                    <span>
+                      Sapma:{' '}
+                      <strong>
+                        %{(Number(p.rebalance_drift_threshold || 0.05) * 100).toFixed(0)}
+                      </strong>
+                    </span>
                   </div>
 
                   <div className="flex items-center justify-end gap-2 pt-1">
@@ -283,44 +307,46 @@ export function ModelPortfolioManager() {
       >
         <div className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-text-secondary mb-1">Portföy Adı</label>
+            <label className="text-text-secondary mb-1 block text-xs font-semibold">
+              Portföy Adı
+            </label>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Örn: 2026 Makro Dengeli Portföy"
-              className="w-full rounded-lg border border-border-input bg-surface-input px-3 py-2 text-xs text-text-main focus:border-primary focus:outline-none"
+              className="border-border-input bg-surface-input text-text-main focus:border-primary w-full rounded-lg border px-3 py-2 text-xs focus:outline-none"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-text-secondary mb-1">
+            <label className="text-text-secondary mb-1 block text-xs font-semibold">
               Rebalance Sapma Eşiği (Drift Threshold)
             </label>
             <select
               value={driftThreshold}
               onChange={(e) => setDriftThreshold(Number(e.target.value))}
-              className="w-full rounded-lg border border-border-input bg-surface-input px-3 py-2 text-xs text-text-main focus:border-primary focus:outline-none"
+              className="border-border-input bg-surface-input text-text-main focus:border-primary w-full rounded-lg border px-3 py-2 text-xs focus:outline-none"
             >
               <option value={0.03}>%3 (Hassas Rebalance)</option>
               <option value={0.05}>%5 (Standart - Önerilen)</option>
               <option value={0.07}>%7 (Gevşek Rebalance)</option>
-              <option value={0.10}>%10 (Geniş Bant)</option>
+              <option value={0.1}>%10 (Geniş Bant)</option>
             </select>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-text-secondary mb-1">
+            <label className="text-text-secondary mb-1 block text-xs font-semibold">
               Varlık Ağırlıkları (JSON Formatında)
             </label>
             <textarea
               rows={4}
               value={assetWeightsRaw}
               onChange={(e) => setAssetWeightsRaw(e.target.value)}
-              className="w-full rounded-lg border border-border-input bg-surface-input font-mono p-2.5 text-xs text-text-main focus:border-primary focus:outline-none"
+              className="border-border-input bg-surface-input text-text-main focus:border-primary w-full rounded-lg border p-2.5 font-mono text-xs focus:outline-none"
             />
             <p className="text-3xs text-text-muted mt-1">
-              Örnek: {"{\"GLD\": 0.40, \"THYAO\": 0.30, \"TIV\": 0.30}"}
+              Örnek: {'{"GLD": 0.40, "THYAO": 0.30, "TIV": 0.30}'}
             </p>
           </div>
 

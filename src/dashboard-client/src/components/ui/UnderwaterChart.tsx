@@ -138,7 +138,7 @@ export function UnderwaterChart({ data = [], height = 250 }: UnderwaterChartProp
 
   if (error) {
     return (
-      <div className="rounded-xl border border-danger-border bg-danger-subtle p-4 text-xs text-danger">
+      <div className="border-danger-border bg-danger-subtle text-danger rounded-xl border p-4 text-xs">
         Kayıp Grafiği Yüklenemedi: {error}
       </div>
     );

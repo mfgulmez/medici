@@ -16,37 +16,39 @@ import {
 } from '../components/strategies/StrategyProfileList';
 import { Button } from '../components/ui/Button';
 import { Tabs } from '../components/ui/Tabs';
-import { portfolioApi, shadowApi, strategyApi } from '../services/api';
+import { shadowApi, strategyApi } from '../services/api';
+import { useKillSwitch } from '../hooks/useKillSwitch';
 
 export default function Strategies() {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<'signals' | 'portfolios'>('signals');
   const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null);
 
-  // 1. Fetch Kill-Switch Status
-  const { data: killSwitchData } = useQuery({
-    queryKey: ['killSwitchStatus'],
-    queryFn: async () => {
-      const res: any = await portfolioApi.getKillSwitch();
-      return res;
-    },
-    refetchInterval: 10000,
-  });
+  // 1. Kill-Switch Status & Control
+  const {
+    isTripped,
+    killSwitchData,
+    toggleKillSwitch,
+    isToggling: isKillSwitchToggling,
+  } = useKillSwitch();
 
   // 2. Fetch Strategy Profiles
   const { data: profiles = [], isLoading: _isProfilesLoading } = useQuery<StrategyProfileItem[]>({
     queryKey: ['strategyProfiles'],
     queryFn: async () => {
       const res: any = await strategyApi.getProfiles();
-      return (res || []) as StrategyProfileItem[];
+      if (Array.isArray(res)) return res as StrategyProfileItem[];
+      if (res && Array.isArray(res.profiles)) return res.profiles as StrategyProfileItem[];
+      return [] as StrategyProfileItem[];
     },
   });
 
   // Default selected profile for shadow telemetry (first staged or first active)
+  const safeProfiles = Array.isArray(profiles) ? profiles : [];
   const activeSelectedId =
     selectedProfileId ||
-    profiles.find((p) => p.status === 'STAGED')?.id ||
-    profiles[0]?.id ||
+    safeProfiles.find((p) => p.status === 'STAGED')?.id ||
+    safeProfiles[0]?.id ||
     '';
 
   // 3. Fetch Shadow Telemetry for selected profile
@@ -64,23 +66,6 @@ export default function Strategies() {
   });
 
   // Mutations
-  const toggleKillSwitchMutation = useMutation({
-    mutationFn: async ({ tripped, reason }: { tripped: boolean; reason?: string }) => {
-      return portfolioApi.setKillSwitch(tripped, reason);
-    },
-    onSuccess: (_, vars) => {
-      queryClient.invalidateQueries({ queryKey: ['killSwitchStatus'] });
-      if (vars.tripped) {
-        toast.error('Acil Durum Kilidi (Kill-Switch) DEVREYE ALINDI! Tüm alış emirleri durduruldu.');
-      } else {
-        toast.success('Acil Durum Kilidi kaldırıldı. Normal emir akışı aktif.');
-      }
-    },
-    onError: (err: any) => {
-      toast.error(`İşlem başarısız: ${err?.response?.data?.detail || err.message}`);
-    },
-  });
-
   const activateProfileMutation = useMutation({
     mutationFn: async (profileId: string) => {
       return strategyApi.activateProfile(profileId);
@@ -113,7 +98,9 @@ export default function Strategies() {
     },
     onSuccess: (data: any) => {
       queryClient.invalidateQueries({ queryKey: ['shadowTelemetry'] });
-      toast.success(`Gölge değerleme döngüsü tamamlandı (${data?.snapshots_recorded || 0} profil).`);
+      toast.success(
+        `Gölge değerleme döngüsü tamamlandı (${data?.snapshots_recorded || 0} profil).`
+      );
     },
   });
 
@@ -122,12 +109,13 @@ export default function Strategies() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="font-heading text-2xl font-bold tracking-tight text-text-main flex items-center gap-2.5">
-            <Shield className="h-6 w-6 text-primary" />
+          <h2 className="font-heading text-text-main flex items-center gap-2.5 text-2xl font-bold tracking-tight">
+            <Shield className="text-primary h-6 w-6" />
             <span>Strateji Yönetimi & Model Kaydı</span>
           </h2>
-          <p className="text-xs text-text-secondary mt-1">
-            4-Gate onaylı optimizasyon çalışmalarını gölge işlemde test edin, canlıya alın veya tek tıkla geri alın.
+          <p className="text-text-secondary mt-1 text-xs">
+            4-Gate onaylı optimizasyon çalışmalarını gölge işlemde test edin, canlıya alın veya tek
+            tıkla geri alın.
           </p>
         </div>
 
@@ -138,21 +126,22 @@ export default function Strategies() {
           onClick={() => runShadowCycleMutation.mutate()}
           className="flex items-center gap-1.5 text-xs"
         >
-          <RefreshCw className={`h-3.5 w-3.5 ${runShadowCycleMutation.isPending ? 'animate-spin' : ''}`} />
+          <RefreshCw
+            className={`h-3.5 w-3.5 ${runShadowCycleMutation.isPending ? 'animate-spin' : ''}`}
+          />
           <span>Gölge Döngü Çalıştır</span>
         </Button>
       </div>
 
-      {/* Kill-Switch Banner */}
+      {/* Institutional Kill-Switch Card */}
       <KillSwitchControl
-        isTripped={Boolean(killSwitchData?.is_tripped)}
+        variant="card"
+        isTripped={isTripped}
         trippedAt={killSwitchData?.tripped_at}
         trippedBy={killSwitchData?.tripped_by}
         reason={killSwitchData?.reason}
-        onToggle={async (tripped, reason) => {
-          await toggleKillSwitchMutation.mutateAsync({ tripped, reason });
-        }}
-        isLoading={toggleKillSwitchMutation.isPending}
+        onToggle={toggleKillSwitch}
+        isLoading={isKillSwitchToggling}
       />
 
       {/* Navigation Tabs */}
@@ -178,13 +167,13 @@ export default function Strategies() {
         /* Main Grid: Profiles List + Shadow Telemetry */
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Left Column: Model Registry List */}
-          <div className="lg:col-span-7 space-y-4">
+          <div className="space-y-4 lg:col-span-7">
             <div className="flex items-center justify-between">
-              <h3 className="font-heading text-sm font-semibold text-text-main flex items-center gap-2">
-                <Layers className="h-4 w-4 text-primary" />
+              <h3 className="font-heading text-text-main flex items-center gap-2 text-sm font-semibold">
+                <Layers className="text-primary h-4 w-4" />
                 <span>Model Kayıt Defteri (Model Registry)</span>
               </h3>
-              <span className="text-2xs font-mono text-text-muted">
+              <span className="text-2xs text-text-muted font-mono">
                 Toplam: {profiles.length} Profil
               </span>
             </div>
@@ -202,10 +191,10 @@ export default function Strategies() {
           </div>
 
           {/* Right Column: Shadow Execution Telemetry */}
-          <div className="lg:col-span-5 space-y-4">
+          <div className="space-y-4 lg:col-span-5">
             <div className="flex items-center justify-between">
-              <h3 className="font-heading text-sm font-semibold text-text-main flex items-center gap-2">
-                <Activity className="h-4 w-4 text-success" />
+              <h3 className="font-heading text-text-main flex items-center gap-2 text-sm font-semibold">
+                <Activity className="text-success h-4 w-4" />
                 <span>Gölge İşlem Telemetrisi (Canary Drift)</span>
               </h3>
             </div>
@@ -217,9 +206,9 @@ export default function Strategies() {
                     key={p.id}
                     type="button"
                     onClick={() => setSelectedProfileId(p.id)}
-                    className={`cursor-pointer rounded-lg border px-2.5 py-1 text-2xs font-mono transition-colors ${
+                    className={`text-2xs cursor-pointer rounded-lg border px-2.5 py-1 font-mono transition-colors ${
                       activeSelectedId === p.id
-                        ? 'border-primary bg-primary text-white font-bold shadow-sm'
+                        ? 'border-primary bg-primary font-bold text-white shadow-sm'
                         : 'border-border-subtle bg-surface-subtle text-text-secondary hover:bg-surface-subtle-hover hover:text-text-main'
                     }`}
                   >

@@ -1,0 +1,7 @@
+packages:
+  - 'packages/*'
+  - 'apps/*'
+  - 'src/dashboard-client'
+allowBuilds:
+  '@sentry/cli': true
+  esbuild: true

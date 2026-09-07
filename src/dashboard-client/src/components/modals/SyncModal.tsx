@@ -74,11 +74,11 @@ export function SyncModal({ isOpen, onClose }: SyncModalProps) {
       <div role="tabpanel" className="max-h-[60vh] overflow-y-auto overscroll-contain pr-2">
         {activeTab === 'browser' && (
           <div className="space-y-4">
-            <div className="rounded-xl border border-border-card bg-surface-card p-4">
-              <h3 className="mb-2 font-heading text-base font-semibold text-text-main">
+            <div className="border-border-card bg-surface-card rounded-xl border p-4">
+              <h3 className="font-heading text-text-main mb-2 text-base font-semibold">
                 Otomatik Tarayıcı Senkronizasyonu
               </h3>
-              <p className="mb-4 text-xs leading-relaxed text-text-secondary">
+              <p className="text-text-secondary mb-4 text-xs leading-relaxed">
                 Playwright kullanarak açık olan Chrome oturumunuz üzerinden portföyünüzü otomatik
                 senkronize eder.
               </p>
@@ -98,7 +98,7 @@ export function SyncModal({ isOpen, onClose }: SyncModalProps) {
             <div>
               <label
                 htmlFor="sync-paste-input"
-                className="mb-2 block text-xs font-semibold text-text-secondary uppercase"
+                className="text-text-secondary mb-2 block text-xs font-semibold uppercase"
               >
                 İşCep Portföy Tablosunu Yapıştırın
               </label>
@@ -107,7 +107,7 @@ export function SyncModal({ isOpen, onClose }: SyncModalProps) {
                 value={pasteData}
                 onChange={(e) => setPasteData(e.target.value)}
                 rows={8}
-                className="w-full rounded-xl border border-border-card bg-surface-input p-3 font-mono text-xs text-text-main transition-colors focus:border-border-focus focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="border-border-card bg-surface-input text-text-main focus:border-border-focus focus-visible:ring-primary w-full rounded-xl border p-3 font-mono text-xs transition-colors focus:outline-none focus-visible:ring-2"
                 placeholder="Hisse senedi ve fon verilerinizi Excel veya web'den kopyalayıp buraya yapıştırın..."
               />
             </div>
@@ -124,11 +124,11 @@ export function SyncModal({ isOpen, onClose }: SyncModalProps) {
 
         {activeTab === 'email' && (
           <div className="space-y-4">
-            <div className="rounded-xl border border-border-card bg-surface-card p-4">
-              <h3 className="mb-2 font-heading text-base font-semibold text-text-main">
+            <div className="border-border-card bg-surface-card rounded-xl border p-4">
+              <h3 className="font-heading text-text-main mb-2 text-base font-semibold">
                 E-Posta Ekstresi Senkronizasyonu
               </h3>
-              <p className="mb-4 text-xs leading-relaxed text-text-secondary">
+              <p className="text-text-secondary mb-4 text-xs leading-relaxed">
                 IMAP üzerinden gelen aracı kurum PDF ekstrelerinizi okuyarak yeni işlemleri tespit
                 eder.
               </p>
@@ -146,21 +146,23 @@ export function SyncModal({ isOpen, onClose }: SyncModalProps) {
         {activeTab === 'pending' && (
           <div className="space-y-3">
             {!pending || pending.length === 0 ? (
-              <p className="py-8 text-center text-xs text-text-muted">Bekleyen işlem bulunmuyor.</p>
+              <p className="text-text-muted py-8 text-center text-xs">Bekleyen işlem bulunmuyor.</p>
             ) : (
               pending.map((trade: any) => (
                 <div
                   key={trade.id}
-                  className="flex items-center justify-between rounded-xl border border-border-card bg-surface-card p-3.5"
+                  className="border-border-card bg-surface-card flex items-center justify-between rounded-xl border p-3.5"
                 >
                   <div>
                     <div className="flex items-center gap-2">
                       <Badge variant={trade.action === 'BUY' ? 'success' : 'danger'} size="sm">
                         {trade.action}
                       </Badge>
-                      <span className="font-heading font-bold text-text-main">{trade.asset_code}</span>
+                      <span className="font-heading text-text-main font-bold">
+                        {trade.asset_code}
+                      </span>
                     </div>
-                    <div className="mt-1 font-mono text-xs text-text-secondary">
+                    <div className="text-text-secondary mt-1 font-mono text-xs">
                       {trade.quantity} Adet @{' '}
                       {parseFloat(trade.price || 0).toLocaleString('tr-TR', {
                         minimumFractionDigits: 2,
@@ -195,7 +197,7 @@ export function SyncModal({ isOpen, onClose }: SyncModalProps) {
         {activeTab === 'history' && (
           <div className="space-y-2">
             {!history || history.length === 0 ? (
-              <p className="py-8 text-center text-xs text-text-muted">
+              <p className="text-text-muted py-8 text-center text-xs">
                 Senkronizasyon geçmişi bulunmuyor.
               </p>
             ) : (
@@ -208,10 +210,10 @@ export function SyncModal({ isOpen, onClose }: SyncModalProps) {
                 return (
                   <div
                     key={item.id ?? i}
-                    className="flex justify-between border-b border-border-subtle p-2.5 text-xs"
+                    className="border-border-subtle flex justify-between border-b p-2.5 text-xs"
                   >
-                    <span className="font-mono text-text-muted">{formattedDate}</span>
-                    <span className="font-semibold text-text-main capitalize">{item.source}</span>
+                    <span className="text-text-muted font-mono">{formattedDate}</span>
+                    <span className="text-text-main font-semibold capitalize">{item.source}</span>
                     <span
                       className={`font-semibold ${
                         item.status === 'success' ? 'text-success' : 'text-danger'

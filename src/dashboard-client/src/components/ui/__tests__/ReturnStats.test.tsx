@@ -31,4 +31,16 @@ describe('ReturnStats Component', () => {
     expect(screen.getByText('-3.50%')).toBeInTheDocument();
     expect(screen.getByText('4.50%')).toBeInTheDocument();
   });
+
+  it('renders loading skeleton when isLoading is true', () => {
+    const { container } = render(<ReturnStats isLoading={true} />);
+    expect(container.querySelectorAll('.animate-pulse').length).toBeGreaterThan(0);
+  });
+
+  it('handles negative mean, positive skewness, and empty fallback values', () => {
+    render(<ReturnStats data={{ mean: -0.05, skewness: 0.2 }} />);
+    expect(screen.getByText('-5.00%')).toHaveClass('text-danger');
+    expect(screen.getByText('0.20')).toHaveClass('text-success');
+    expect(screen.getAllByText('0.00%').length).toBeGreaterThan(0);
+  });
 });

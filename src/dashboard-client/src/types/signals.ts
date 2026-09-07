@@ -15,7 +15,6 @@ export const SignalSchema = z.object({
   details: z.record(z.string(), z.any()).nullable().optional(),
 });
 
-
 export type Signal = z.infer<typeof SignalSchema>;
 
 export const SignalListResponseSchema = z.array(SignalSchema);

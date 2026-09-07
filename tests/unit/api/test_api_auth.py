@@ -154,3 +154,70 @@ def test_auth_register_and_login_flow(tmp_path):
         assert login_data["user"]["name"] == "Jane Quant"
         assert login_data["user"]["tier"] == "pro"
         assert login_data["user"]["subscription_status"] == "trialing"
+
+
+def test_auth_cookie_flags_and_logout_flow():
+    with patch.dict(os.environ, {"DASHBOARD_PASSWORD": "SuperSecretPassword123!"}):
+        app = create_app(router)
+        client = TestClient(app)
+
+        # 1. Login and assert Set-Cookie headers
+        login_res = client.post(
+            "/api/v1/auth/login", json={"password": "SuperSecretPassword123!"}
+        )
+        assert login_res.status_code == 200
+
+        # In TestClient/httpx, inspect raw Set-Cookie headers
+        set_cookie_headers = login_res.headers.get_list("set-cookie")
+        cookie_text = " ".join(set_cookie_headers).lower()
+
+        assert "medici_session=" in cookie_text
+        assert "samesite=strict" in cookie_text
+        assert "httponly" in cookie_text
+
+        # 2. Logout and assert cookies are cleared
+        logout_res = client.post("/api/v1/auth/logout")
+        assert logout_res.status_code == 200
+        logout_cookies = " ".join(logout_res.headers.get_list("set-cookie")).lower()
+        assert "medici_session" in logout_cookies
+        assert "samesite=strict" in logout_cookies
+
+
+def test_get_authenticated_user_dependency():
+    from fastapi import Depends
+
+    from src.dashboard.deps import get_authenticated_user
+
+    with patch.dict(os.environ, {"DASHBOARD_PASSWORD": "SuperSecretPassword123!"}):
+        app = create_app(router)
+
+        @app.get("/api/test-protected-user")
+        def protected_endpoint(user=Depends(get_authenticated_user)):
+            return {"user_id": user.id, "name": user.name}
+
+        client = TestClient(app)
+
+        # 1. Without credentials -> 401
+        res_unauth = client.get("/api/test-protected-user")
+        assert res_unauth.status_code == 401
+
+        # 2. Login to obtain session
+        login_res = client.post(
+            "/api/v1/auth/login", json={"password": "SuperSecretPassword123!"}
+        )
+        assert login_res.status_code == 200
+        token = login_res.json()["token"]
+
+        # 3. Via HttpOnly session cookie -> 200
+        res_cookie = client.get(
+            "/api/test-protected-user", cookies={"medici_session": token}
+        )
+        assert res_cookie.status_code == 200
+        assert res_cookie.json()["user_id"] == "usr_default_admin"
+
+        # 4. Via Authorization: Bearer fallback -> 200
+        res_bearer = client.get(
+            "/api/test-protected-user", headers={"Authorization": f"Bearer {token}"}
+        )
+        assert res_bearer.status_code == 200
+        assert res_bearer.json()["user_id"] == "usr_default_admin"

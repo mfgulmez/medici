@@ -21,8 +21,8 @@ export function ReturnStats({ data, isLoading = false }: ReturnStatsProps) {
     return (
       <div className="grid w-full grid-cols-2 gap-4 md:grid-cols-3">
         {Array.from({ length: 6 }).map((_, i) => (
-          <div key={i} className="rounded-xl border border-border-subtle bg-surface-card p-3.5">
-            <Skeleton variant="line" className="h-3 w-3/4 mb-2" />
+          <div key={i} className="border-border-subtle bg-surface-card rounded-xl border p-3.5">
+            <Skeleton variant="line" className="mb-2 h-3 w-3/4" />
             <Skeleton variant="line" className="h-6 w-1/2" />
           </div>
         ))}
@@ -51,45 +51,51 @@ export function ReturnStats({ data, isLoading = false }: ReturnStatsProps) {
 
   return (
     <div className="grid w-full grid-cols-2 gap-4 md:grid-cols-3">
-      <div className="rounded-xl border border-border-card bg-surface-card hover:bg-surface-card-hover p-3.5 transition-colors">
-        <div className="mb-1 text-2xs font-bold tracking-wider text-text-secondary uppercase">
+      <div className="border-border-card bg-surface-card hover:bg-surface-card-hover rounded-xl border p-3.5 transition-colors">
+        <div className="text-2xs text-text-secondary mb-1 font-bold tracking-wider uppercase">
           Ortalama Getiri (Günlük)
         </div>
-        <div className={`font-heading text-lg font-bold ${mean >= 0 ? 'text-success' : 'text-danger'}`}>
+        <div
+          className={`font-heading text-lg font-bold ${mean >= 0 ? 'text-success' : 'text-danger'}`}
+        >
           {(mean * 100).toFixed(2)}%
         </div>
       </div>
-      <div className="rounded-xl border border-border-card bg-surface-card hover:bg-surface-card-hover p-3.5 transition-colors">
-        <div className="mb-1 text-2xs font-bold tracking-wider text-text-secondary uppercase">
+      <div className="border-border-card bg-surface-card hover:bg-surface-card-hover rounded-xl border p-3.5 transition-colors">
+        <div className="text-2xs text-text-secondary mb-1 font-bold tracking-wider uppercase">
           Standart Sapma
         </div>
-        <div className="font-heading text-lg font-bold text-text-main">{(std * 100).toFixed(2)}%</div>
+        <div className="font-heading text-text-main text-lg font-bold">
+          {(std * 100).toFixed(2)}%
+        </div>
       </div>
-      <div className="rounded-xl border border-border-card bg-surface-card hover:bg-surface-card-hover p-3.5 transition-colors">
-        <div className="mb-1 text-2xs font-bold tracking-wider text-text-secondary uppercase">
+      <div className="border-border-card bg-surface-card hover:bg-surface-card-hover rounded-xl border p-3.5 transition-colors">
+        <div className="text-2xs text-text-secondary mb-1 font-bold tracking-wider uppercase">
           Çarpıklık (Skewness)
         </div>
-        <div className={`font-heading text-lg font-bold ${skewness >= 0 ? 'text-success' : 'text-danger'}`}>
+        <div
+          className={`font-heading text-lg font-bold ${skewness >= 0 ? 'text-success' : 'text-danger'}`}
+        >
           {skewness.toFixed(2)}
         </div>
       </div>
-      <div className="rounded-xl border border-border-card bg-surface-card hover:bg-surface-card-hover p-3.5 transition-colors">
-        <div className="mb-1 text-2xs font-bold tracking-wider text-text-secondary uppercase">
+      <div className="border-border-card bg-surface-card hover:bg-surface-card-hover rounded-xl border p-3.5 transition-colors">
+        <div className="text-2xs text-text-secondary mb-1 font-bold tracking-wider uppercase">
           Basıklık (Kurtosis)
         </div>
-        <div className="font-heading text-lg font-bold text-text-main">{kurtosis.toFixed(2)}</div>
+        <div className="font-heading text-text-main text-lg font-bold">{kurtosis.toFixed(2)}</div>
       </div>
-      <div className="rounded-xl border border-border-card bg-surface-card hover:bg-surface-card-hover p-3.5 transition-colors">
-        <div className="mb-1 text-2xs font-bold tracking-wider text-text-secondary uppercase">
+      <div className="border-border-card bg-surface-card hover:bg-surface-card-hover rounded-xl border p-3.5 transition-colors">
+        <div className="text-2xs text-text-secondary mb-1 font-bold tracking-wider uppercase">
           VaR %5 (Kötü Senaryo)
         </div>
-        <div className="font-heading text-lg font-bold text-danger">{(p5 * 100).toFixed(2)}%</div>
+        <div className="font-heading text-danger text-lg font-bold">{(p5 * 100).toFixed(2)}%</div>
       </div>
-      <div className="rounded-xl border border-border-card bg-surface-card hover:bg-surface-card-hover p-3.5 transition-colors">
-        <div className="mb-1 text-2xs font-bold tracking-wider text-text-secondary uppercase">
+      <div className="border-border-card bg-surface-card hover:bg-surface-card-hover rounded-xl border p-3.5 transition-colors">
+        <div className="text-2xs text-text-secondary mb-1 font-bold tracking-wider uppercase">
           P95 (İyi Senaryo)
         </div>
-        <div className="font-heading text-lg font-bold text-success">{(p95 * 100).toFixed(2)}%</div>
+        <div className="font-heading text-success text-lg font-bold">{(p95 * 100).toFixed(2)}%</div>
       </div>
     </div>
   );

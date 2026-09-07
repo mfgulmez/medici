@@ -27,9 +27,7 @@ describe('Tabs Primitive', () => {
 
   it('triggers onValueChange on tab click', async () => {
     const handleChange = vi.fn();
-    render(
-      <Tabs value="tab1" onValueChange={handleChange} tabs={mockTabs} />
-    );
+    render(<Tabs value="tab1" onValueChange={handleChange} tabs={mockTabs} />);
 
     const secondTab = screen.getByRole('tab', { name: /İkinci Sekme/ });
     await userEvent.click(secondTab);

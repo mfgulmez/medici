@@ -38,10 +38,7 @@ export function OptimizerResults({ optResult, onApplyOptParams }: OptimizerResul
     }
 
     const targetParams =
-      selectedParams ||
-      optResult.best_params ||
-      optResult.top_candidates?.[0]?.params ||
-      {};
+      selectedParams || optResult.best_params || optResult.top_candidates?.[0]?.params || {};
 
     try {
       setIsPromoting(true);
@@ -57,12 +54,12 @@ export function OptimizerResults({ optResult, onApplyOptParams }: OptimizerResul
       toast.success(
         <div>
           <p className="font-semibold">Strateji Staging'e Terfi Edildi! 🛡️</p>
-          <p className="mt-0.5 text-xs text-text-secondary">
+          <p className="text-text-secondary mt-0.5 text-xs">
             Model Registry ve Gölge İşlem ekranında test edebilirsiniz.
           </p>
           <button
             onClick={() => navigate('/strategies')}
-            className="mt-2 text-xs font-bold text-success underline cursor-pointer"
+            className="text-success mt-2 cursor-pointer text-xs font-bold underline"
           >
             Strateji Yönetimine Git &rarr;
           </button>
@@ -100,12 +97,12 @@ export function OptimizerResults({ optResult, onApplyOptParams }: OptimizerResul
       toast.success(
         <div>
           <p className="font-semibold">Model Portföy Kaydedildi! ⚖️</p>
-          <p className="mt-0.5 text-xs text-text-secondary">
+          <p className="text-text-secondary mt-0.5 text-xs">
             Strateji Yönetimi ekranından aktif edebilirsiniz.
           </p>
           <button
             onClick={() => navigate('/strategies')}
-            className="mt-2 text-xs font-bold text-success underline cursor-pointer"
+            className="text-success mt-2 cursor-pointer text-xs font-bold underline"
           >
             Strateji Yönetimine Git &rarr;
           </button>
@@ -122,17 +119,18 @@ export function OptimizerResults({ optResult, onApplyOptParams }: OptimizerResul
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <span className="font-heading font-bold text-text-main">
+          <span className="font-heading text-text-main font-bold">
             {optResult.message || 'Optimizasyon Sonuçları'}
           </span>
-          <span className="rounded-md border border-border-subtle bg-surface-subtle px-2 py-0.5 font-mono text-2xs text-text-muted">
+          <span className="border-border-subtle bg-surface-subtle text-2xs text-text-muted rounded-md border px-2 py-0.5 font-mono">
             ID: {effectiveStudyId}
           </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant={optResult.is_statistically_significant ? 'success' : 'warning'} size="sm">
-            {optResult.is_statistically_significant ? '🟢 Anlamlı Sonuç' : '🟡 Olasılık Faktörü'} (p=
+            {optResult.is_statistically_significant ? '🟢 Anlamlı Sonuç' : '🟡 Olasılık Faktörü'}{' '}
+            (p=
             {optResult.p_value !== undefined && optResult.p_value !== null
               ? optResult.p_value.toFixed(4)
               : 'N/A'}
@@ -141,7 +139,7 @@ export function OptimizerResults({ optResult, onApplyOptParams }: OptimizerResul
 
           {optResult.plateau_breadth !== undefined && optResult.plateau_breadth !== null && (
             <span
-              className="rounded-md border border-primary/30 bg-primary-muted px-2 py-0.5 font-mono text-2xs font-semibold text-primary"
+              className="border-primary/30 bg-primary-muted text-2xs text-primary rounded-md border px-2 py-0.5 font-mono font-semibold"
               title="Plato Genişliği: Parametre uzayında optimal performansın >=%50'sini koruyan konfigürasyon oranı"
             >
               🏔️ Plato: %{(Number(optResult.plateau_breadth) * 100).toFixed(0)}
@@ -150,7 +148,7 @@ export function OptimizerResults({ optResult, onApplyOptParams }: OptimizerResul
 
           {optResult.cliff_risk !== undefined && optResult.cliff_risk !== null && (
             <span
-              className={`rounded-md border px-2 py-0.5 font-mono text-2xs font-semibold ${
+              className={`text-2xs rounded-md border px-2 py-0.5 font-mono font-semibold ${
                 Number(optResult.cliff_risk) > 0.3
                   ? 'border-danger-border bg-danger-muted text-danger'
                   : 'border-success-border bg-success-muted text-success'
@@ -164,7 +162,7 @@ export function OptimizerResults({ optResult, onApplyOptParams }: OptimizerResul
           {optResult.deflated_sharpe_ratio !== undefined &&
             optResult.deflated_sharpe_ratio !== null && (
               <span
-                className="rounded-md border border-purple-500/30 bg-purple-500/15 px-2 py-0.5 font-mono text-2xs font-semibold text-purple-300"
+                className="text-2xs rounded-md border border-purple-500/30 bg-purple-500/15 px-2 py-0.5 font-mono font-semibold text-purple-300"
                 title="Deflated Sharpe Ratio (DSR): Çoklu test seçim yanlılığı düzeltilmiş Sharpe güven düzeyi"
               >
                 DSR: %{(Number(optResult.deflated_sharpe_ratio) * 100).toFixed(1)}
@@ -176,7 +174,9 @@ export function OptimizerResults({ optResult, onApplyOptParams }: OptimizerResul
             variant="success"
             onClick={() => {
               setProfileName(`Model ${effectiveStudyId.slice(-12)}`);
-              setSelectedParams(optResult.best_params || optResult.top_candidates?.[0]?.params || null);
+              setSelectedParams(
+                optResult.best_params || optResult.top_candidates?.[0]?.params || null
+              );
               setIsPromoteModalOpen(true);
             }}
             className="flex items-center gap-1.5"
@@ -188,9 +188,9 @@ export function OptimizerResults({ optResult, onApplyOptParams }: OptimizerResul
       </div>
 
       {optResult.optimal_weights && (
-        <div className="mb-6 rounded-xl border border-border-card bg-surface-card p-4">
+        <div className="border-border-card bg-surface-card mb-6 rounded-xl border p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h4 className="flex items-center gap-2 font-heading text-sm font-semibold text-text-main">
+            <h4 className="font-heading text-text-main flex items-center gap-2 text-sm font-semibold">
               <span>⚖️</span> HRP Optimal Portföy Ağırlıkları (Hierarchical Risk Parity)
             </h4>
             <Button
@@ -198,7 +198,7 @@ export function OptimizerResults({ optResult, onApplyOptParams }: OptimizerResul
               variant="primary"
               isLoading={isPromotingMp}
               onClick={handlePromoteModelPortfolio}
-              className="flex items-center gap-1.5 text-2xs"
+              className="text-2xs flex items-center gap-1.5"
             >
               <span>⚖️ Model Portföy Olarak Terfi Et</span>
             </Button>
@@ -208,17 +208,17 @@ export function OptimizerResults({ optResult, onApplyOptParams }: OptimizerResul
               ([asset, weight]) => (
                 <div
                   key={asset}
-                  className="flex flex-col justify-between rounded-lg border border-border-subtle bg-surface-subtle p-2.5"
+                  className="border-border-subtle bg-surface-subtle flex flex-col justify-between rounded-lg border p-2.5"
                 >
                   <div className="mb-1.5 flex items-center justify-between text-xs">
-                    <span className="font-mono font-bold text-text-main">{asset}</span>
-                    <span className="font-mono font-bold text-primary">
+                    <span className="text-text-main font-mono font-bold">{asset}</span>
+                    <span className="text-primary font-mono font-bold">
                       %{(Number(weight) * 100).toFixed(1)}
                     </span>
                   </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-input">
+                  <div className="bg-surface-input h-1.5 w-full overflow-hidden rounded-full">
                     <div
-                      className="h-1.5 rounded-full bg-primary"
+                      className="bg-primary h-1.5 rounded-full"
                       style={{ width: `${Math.min(100, Math.max(0, Number(weight) * 100))}%` }}
                     />
                   </div>
@@ -229,9 +229,9 @@ export function OptimizerResults({ optResult, onApplyOptParams }: OptimizerResul
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-border-subtle">
+      <div className="border-border-subtle overflow-x-auto rounded-xl border">
         <table className="w-full text-left text-xs">
-          <thead className="border-b border-border-card bg-surface-subtle text-2xs font-semibold tracking-wider text-text-secondary uppercase">
+          <thead className="border-border-card bg-surface-subtle text-2xs text-text-secondary border-b font-semibold tracking-wider uppercase">
             <tr>
               <th className="px-4 py-2.5">Sıra</th>
               <th className="px-4 py-2.5">Strateji Parametreleri</th>
@@ -242,7 +242,7 @@ export function OptimizerResults({ optResult, onApplyOptParams }: OptimizerResul
               <th className="px-4 py-2.5 text-right">İşlemler</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-border-subtle">
+          <tbody className="divide-border-subtle divide-y">
             {optResult.top_candidates?.map((cand: any, idx: number) => {
               const p = cand.params || {};
               const scoreVal =
@@ -252,9 +252,9 @@ export function OptimizerResults({ optResult, onApplyOptParams }: OptimizerResul
               const tradesVal =
                 cand.total_trades ?? cand.total_trades_executed ?? cand.trades_count ?? '-';
               return (
-                <tr key={idx} className="transition-colors hover:bg-surface-subtle-hover">
-                  <td className="px-4 py-2.5 font-bold text-success">#{idx + 1}</td>
-                  <td className="px-4 py-2.5 text-text-main">
+                <tr key={idx} className="hover:bg-surface-subtle-hover transition-colors">
+                  <td className="text-success px-4 py-2.5 font-bold">#{idx + 1}</td>
+                  <td className="text-text-main px-4 py-2.5">
                     <div className="flex flex-col font-mono text-xs">
                       <span>
                         RSI: {p.rsi_oversold ?? 30} | Dip: {p.dip_buy_atr_multiplier ?? 2.0}x | Kar:{' '}
@@ -266,21 +266,21 @@ export function OptimizerResults({ optResult, onApplyOptParams }: OptimizerResul
                         {p.enable_trend_filter !== false ? 'Açık' : 'Kapalı'}
                         {cand.probabilistic_sharpe_ratio !== undefined &&
                           cand.probabilistic_sharpe_ratio !== null && (
-                            <span className="ml-1.5 font-semibold text-info">
+                            <span className="text-info ml-1.5 font-semibold">
                               | PSR: %{(Number(cand.probabilistic_sharpe_ratio) * 100).toFixed(0)}
                             </span>
                           )}
                       </span>
                     </div>
                   </td>
-                  <td className="px-4 py-2.5 font-bold font-mono text-success">
+                  <td className="text-success px-4 py-2.5 font-mono font-bold">
                     %{returnVal.toFixed(1)}
                   </td>
-                  <td className="px-4 py-2.5 font-bold font-mono text-primary">
+                  <td className="text-primary px-4 py-2.5 font-mono font-bold">
                     {Number(scoreVal).toFixed(2)}
                   </td>
-                  <td className="px-4 py-2.5 font-mono text-danger">%{maxDdVal.toFixed(1)}</td>
-                  <td className="px-4 py-2.5 font-mono text-text-secondary">{tradesVal}</td>
+                  <td className="text-danger px-4 py-2.5 font-mono">%{maxDdVal.toFixed(1)}</td>
+                  <td className="text-text-secondary px-4 py-2.5 font-mono">{tradesVal}</td>
                   <td className="px-4 py-2.5">
                     <div className="flex items-center justify-end gap-2">
                       <Button
@@ -320,13 +320,17 @@ export function OptimizerResults({ optResult, onApplyOptParams }: OptimizerResul
         maxWidth="max-w-md"
       >
         <div className="space-y-4">
-          <p className="text-xs text-text-secondary">
-            Bu çalışma 4-Gate metrikleriyle doğrulanarak Model Registry'de <strong>STAGED</strong> durumuna alınacak ve Gölge İşlem (Shadow Trading) kuluçkasına dahil edilecektir.
+          <p className="text-text-secondary text-xs">
+            Bu çalışma 4-Gate metrikleriyle doğrulanarak Model Registry'de <strong>STAGED</strong>{' '}
+            durumuna alınacak ve Gölge İşlem (Shadow Trading) kuluçkasına dahil edilecektir.
           </p>
 
           <div className="space-y-3">
             <div>
-              <label htmlFor="promote-profile-name" className="mb-1 block text-xs font-semibold text-text-secondary uppercase">
+              <label
+                htmlFor="promote-profile-name"
+                className="text-text-secondary mb-1 block text-xs font-semibold uppercase"
+              >
                 Model / Profil İsmi
               </label>
               <input
@@ -335,19 +339,22 @@ export function OptimizerResults({ optResult, onApplyOptParams }: OptimizerResul
                 value={profileName}
                 onChange={(e) => setProfileName(e.target.value)}
                 placeholder="Örn: Defansif Makro Plato Modeli Q3"
-                className="w-full rounded-lg border border-border-card bg-surface-input px-3 py-2 text-sm text-text-main transition-colors focus:border-border-focus focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="border-border-card bg-surface-input text-text-main focus:border-border-focus focus-visible:ring-primary w-full rounded-lg border px-3 py-2 text-sm transition-colors focus:outline-none focus-visible:ring-2"
               />
             </div>
 
             <div>
-              <label htmlFor="promote-taxonomy" className="mb-1 block text-xs font-semibold text-text-secondary uppercase">
+              <label
+                htmlFor="promote-taxonomy"
+                className="text-text-secondary mb-1 block text-xs font-semibold uppercase"
+              >
                 Varlık Taksonomisi (Taxonomy Cluster)
               </label>
               <select
                 id="promote-taxonomy"
                 value={taxonomy}
                 onChange={(e) => setTaxonomy(e.target.value)}
-                className="w-full rounded-lg border border-border-card bg-surface-input px-3 py-2 text-sm text-text-main transition-colors focus:border-border-focus focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="border-border-card bg-surface-input text-text-main focus:border-border-focus focus-visible:ring-primary w-full rounded-lg border px-3 py-2 text-sm transition-colors focus:outline-none focus-visible:ring-2"
               >
                 <option value="DEFENSIVE_MACRO">DEFENSIVE_MACRO (Defansif / Fon Ağırlıklı)</option>
                 <option value="BIST_EQUITY">BIST_EQUITY (BIST Spot Hisse)</option>
@@ -357,13 +364,30 @@ export function OptimizerResults({ optResult, onApplyOptParams }: OptimizerResul
               </select>
             </div>
 
-            <div className="rounded-xl border border-border-subtle bg-surface-subtle p-3 text-xs font-mono space-y-1 text-text-muted">
-              <div>Kaynak Çalışma ID: <span className="font-bold text-text-main">{effectiveStudyId}</span></div>
-              <div>Plato Genişliği: <span className="text-info">%{((optResult.plateau_breadth || 0) * 100).toFixed(0)}</span></div>
-              <div>DSR p-değeri: <span className="text-success">{(optResult.p_value ?? optResult.dsr_p_value ?? 0).toFixed(4)}</span></div>
+            <div className="border-border-subtle bg-surface-subtle text-text-muted space-y-1 rounded-xl border p-3 font-mono text-xs">
+              <div>
+                Kaynak Çalışma ID:{' '}
+                <span className="text-text-main font-bold">{effectiveStudyId}</span>
+              </div>
+              <div>
+                Plato Genişliği:{' '}
+                <span className="text-info">
+                  %{((optResult.plateau_breadth || 0) * 100).toFixed(0)}
+                </span>
+              </div>
+              <div>
+                DSR p-değeri:{' '}
+                <span className="text-success">
+                  {(optResult.p_value ?? optResult.dsr_p_value ?? 0).toFixed(4)}
+                </span>
+              </div>
               {selectedParams && (
-                <div className="mt-2 border-t border-border-subtle pt-2 text-2xs text-text-secondary">
-                  <div>RSI: {selectedParams.rsi_oversold} | Dip: {selectedParams.dip_buy_atr_multiplier}x | Kar: {selectedParams.profit_take_atr_multiplier}x</div>
+                <div className="border-border-subtle text-2xs text-text-secondary mt-2 border-t pt-2">
+                  <div>
+                    RSI: {selectedParams.rsi_oversold} | Dip:{' '}
+                    {selectedParams.dip_buy_atr_multiplier}x | Kar:{' '}
+                    {selectedParams.profit_take_atr_multiplier}x
+                  </div>
                 </div>
               )}
             </div>

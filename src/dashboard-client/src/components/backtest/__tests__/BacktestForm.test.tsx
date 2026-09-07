@@ -109,7 +109,6 @@ describe('BacktestForm Component', () => {
     expect(screen.getByLabelText(/İzleyen Stop ATR Çarpanı/i)).toHaveValue('2.15,2.25,2.35');
   });
 
-
   it('rounds high-precision floats to 2 decimals upon externalParams hydration', () => {
     const mockParams = {
       trailing_stop_atr_multiplier: 2.330106953236829,

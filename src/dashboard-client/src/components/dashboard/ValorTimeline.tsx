@@ -14,7 +14,11 @@ export interface ValorTimelineItem {
 }
 
 export function ValorTimeline() {
-  const { data: timeline, isLoading, isError } = useQuery<ValorTimelineItem[]>({
+  const {
+    data: timeline,
+    isLoading,
+    isError,
+  } = useQuery<ValorTimelineItem[]>({
     queryKey: ['valor-timeline'],
     queryFn: async () => {
       const res = await axios.get('/api/portfolio/valor-timeline');
@@ -26,9 +30,11 @@ export function ValorTimeline() {
   if (isLoading) {
     return (
       <Card className="p-4">
-        <div className="flex items-center gap-2 mb-3">
-          <Clock className="h-4 w-4 text-primary" />
-          <h3 className="font-heading text-sm font-bold text-text-main">Takas & Valör Zaman Çizelgesi</h3>
+        <div className="mb-3 flex items-center gap-2">
+          <Clock className="text-primary h-4 w-4" />
+          <h3 className="font-heading text-text-main text-sm font-bold">
+            Takas & Valör Zaman Çizelgesi
+          </h3>
         </div>
         <Skeleton className="h-20 w-full" />
       </Card>
@@ -41,15 +47,17 @@ export function ValorTimeline() {
 
   return (
     <Card className="p-4">
-      <div className="flex items-center justify-between mb-3">
+      <div className="mb-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Clock className="h-4 w-4 text-primary" />
-          <h3 className="font-heading text-sm font-bold text-text-main">Takas & Valör Zaman Çizelgesi (T+N)</h3>
+          <Clock className="text-primary h-4 w-4" />
+          <h3 className="font-heading text-text-main text-sm font-bold">
+            Takas & Valör Zaman Çizelgesi (T+N)
+          </h3>
         </div>
         <span className="text-2xs text-text-muted font-mono">BIST (T+2) / TEFAS (T+1..3)</span>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-4">
         {timeline.map((item, idx) => {
           const isT0 = item.lag === 'T+0';
           const hasReceivables = item.unsettled_receivables > 0;
@@ -57,21 +65,28 @@ export function ValorTimeline() {
           return (
             <div
               key={idx}
-              className={`rounded-lg border p-2.5 flex flex-col justify-between transition-all ${
+              className={`flex flex-col justify-between rounded-lg border p-2.5 transition-all ${
                 isT0
                   ? 'border-primary/30 bg-primary/5'
                   : hasReceivables
-                  ? 'border-warning/30 bg-warning/5'
-                  : 'border-border-subtle bg-surface-subtle'
+                    ? 'border-warning/30 bg-warning/5'
+                    : 'border-border-subtle bg-surface-subtle'
               }`}
             >
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="font-mono font-bold text-xs text-text-main flex items-center gap-1">
-                  {isT0 ? <CheckCircle2 className="h-3 w-3 text-success" /> : <ArrowRight className="h-3 w-3 text-text-muted" />}
+              <div className="mb-1.5 flex items-center justify-between">
+                <span className="text-text-main flex items-center gap-1 font-mono text-xs font-bold">
+                  {isT0 ? (
+                    <CheckCircle2 className="text-success h-3 w-3" />
+                  ) : (
+                    <ArrowRight className="text-text-muted h-3 w-3" />
+                  )}
                   {item.lag}
                 </span>
                 <span className="text-2xs text-text-muted">
-                  {new Date(item.date).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })}
+                  {new Date(item.date).toLocaleDateString('tr-TR', {
+                    day: 'numeric',
+                    month: 'short',
+                  })}
                 </span>
               </div>
 
@@ -79,18 +94,27 @@ export function ValorTimeline() {
                 {isT0 ? (
                   <div>
                     <div className="text-2xs text-text-muted">Kullanılabilir Nakit</div>
-                    <div className="font-mono text-xs font-bold text-success">
-                      {item.settled_amount.toLocaleString('tr-TR', { style: 'currency', currency: 'TRY' })}
+                    <div className="text-success font-mono text-xs font-bold">
+                      {item.settled_amount.toLocaleString('tr-TR', {
+                        style: 'currency',
+                        currency: 'TRY',
+                      })}
                     </div>
                   </div>
                 ) : (
                   <div>
                     <div className="text-2xs text-text-muted">Beklenen Takas</div>
-                    <div className="font-mono text-xs font-bold text-warning">
-                      {item.unsettled_receivables.toLocaleString('tr-TR', { style: 'currency', currency: 'TRY' })}
+                    <div className="text-warning font-mono text-xs font-bold">
+                      {item.unsettled_receivables.toLocaleString('tr-TR', {
+                        style: 'currency',
+                        currency: 'TRY',
+                      })}
                     </div>
                     {item.tickers.length > 0 && (
-                      <div className="text-3xs text-text-secondary truncate mt-0.5" title={item.tickers.join(', ')}>
+                      <div
+                        className="text-3xs text-text-secondary mt-0.5 truncate"
+                        title={item.tickers.join(', ')}
+                      >
                         {item.tickers.join(', ')}
                       </div>
                     )}

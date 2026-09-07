@@ -33,8 +33,9 @@ export const StrategyProfileList: React.FC<StrategyProfileListProps> = ({
 }) => {
   if (!profiles || profiles.length === 0) {
     return (
-      <div className="rounded-xl border border-border-card bg-surface-card p-6 text-center text-xs text-text-muted">
-        Kayıtlı strateji profili bulunamadı. Optimizasyon sonuçlarından 4-Gate onaylı bir çalışmayı terfi ettirebilirsiniz.
+      <div className="border-border-card bg-surface-card text-text-muted rounded-xl border p-6 text-center text-xs">
+        Kayıtlı strateji profili bulunamadı. Optimizasyon sonuçlarından 4-Gate onaylı bir çalışmayı
+        terfi ettirebilirsiniz.
       </div>
     );
   }
@@ -54,25 +55,25 @@ export const StrategyProfileList: React.FC<StrategyProfileListProps> = ({
               isActive
                 ? 'border-primary/40 bg-primary-muted'
                 : isStaged
-                ? 'border-warning-border bg-warning-subtle'
-                : 'border-border-card bg-surface-card opacity-75'
+                  ? 'border-warning-border bg-warning-subtle'
+                  : 'border-border-card bg-surface-card opacity-75'
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <span className="font-heading text-sm font-semibold text-text-main">
+                  <span className="font-heading text-text-main text-sm font-semibold">
                     {p.name}
                   </span>
                   <Badge variant={statusVariant} size="sm">
                     {p.status}
                   </Badge>
-                  <span className="rounded-md border border-border-subtle bg-surface-subtle px-1.5 py-0.5 font-mono text-2xs text-text-muted">
+                  <span className="border-border-subtle bg-surface-subtle text-2xs text-text-muted rounded-md border px-1.5 py-0.5 font-mono">
                     {p.taxonomy}
                   </span>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3 text-2xs text-text-muted">
+                <div className="text-2xs text-text-muted flex flex-wrap items-center gap-3">
                   {p.plateau_breadth !== undefined && p.plateau_breadth !== null && (
                     <span>🏔️ Plato: %{(p.plateau_breadth * 100).toFixed(0)}</span>
                   )}
@@ -107,7 +108,7 @@ export const StrategyProfileList: React.FC<StrategyProfileListProps> = ({
                     size="sm"
                     isLoading={isLoading}
                     onClick={() => onRollback(p.taxonomy)}
-                    className="flex items-center gap-1.5 text-warning border-warning-border bg-warning-muted hover:bg-warning-subtle"
+                    className="text-warning border-warning-border bg-warning-muted hover:bg-warning-subtle flex items-center gap-1.5"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     <span>Geri Al (Rollback)</span>
@@ -117,15 +118,17 @@ export const StrategyProfileList: React.FC<StrategyProfileListProps> = ({
             </div>
 
             {/* Parameter snippet */}
-            <div className="mt-3 flex flex-wrap gap-1.5 border-t border-border-subtle pt-2">
-              {Object.entries(p.params || {}).slice(0, 6).map(([k, v]) => (
-                <span
-                  key={k}
-                  className="rounded-md border border-border-subtle bg-surface-input px-1.5 py-0.5 font-mono text-2xs text-text-secondary"
-                >
-                  {k}: {typeof v === 'number' ? Number(v.toFixed(2)) : String(v)}
-                </span>
-              ))}
+            <div className="border-border-subtle mt-3 flex flex-wrap gap-1.5 border-t pt-2">
+              {Object.entries(p.params || {})
+                .slice(0, 6)
+                .map(([k, v]) => (
+                  <span
+                    key={k}
+                    className="border-border-subtle bg-surface-input text-2xs text-text-secondary rounded-md border px-1.5 py-0.5 font-mono"
+                  >
+                    {k}: {typeof v === 'number' ? Number(v.toFixed(2)) : String(v)}
+                  </span>
+                ))}
             </div>
           </div>
         );
