@@ -16,6 +16,7 @@ class TierEntitlements:
     max_portfolios: int
     max_holdings_per_portfolio: int
     daily_backtest_quota: int
+    daily_ai_chat_quota: int
     max_backtest_history_years: int
     allowed_optimization_methods: set[str]
     features: set[str]
@@ -28,6 +29,7 @@ TIER_ENTITLEMENTS: dict[UserTier, TierEntitlements] = {
         max_portfolios=1,
         max_holdings_per_portfolio=10,
         daily_backtest_quota=5,
+        daily_ai_chat_quota=5,
         max_backtest_history_years=2,
         allowed_optimization_methods={"grid"},
         features={
@@ -42,6 +44,7 @@ TIER_ENTITLEMENTS: dict[UserTier, TierEntitlements] = {
         max_portfolios=5,
         max_holdings_per_portfolio=9999,
         daily_backtest_quota=50,
+        daily_ai_chat_quota=100,
         max_backtest_history_years=20,
         allowed_optimization_methods={"grid", "optuna", "bayesian", "walk_forward"},
         features={
@@ -58,6 +61,7 @@ TIER_ENTITLEMENTS: dict[UserTier, TierEntitlements] = {
             "trade_csv_export",
             "webhook_alerts",
             "live_browser_sync",
+            "ai_agent_chat",
         },
     ),
     UserTier.ADMIN: TierEntitlements(
@@ -66,6 +70,7 @@ TIER_ENTITLEMENTS: dict[UserTier, TierEntitlements] = {
         max_portfolios=9999,
         max_holdings_per_portfolio=9999,
         daily_backtest_quota=9999,
+        daily_ai_chat_quota=9999,
         max_backtest_history_years=50,
         allowed_optimization_methods={"grid", "optuna", "bayesian", "walk_forward"},
         features={
@@ -83,6 +88,7 @@ TIER_ENTITLEMENTS: dict[UserTier, TierEntitlements] = {
             "webhook_alerts",
             "system_admin",
             "live_browser_sync",
+            "ai_agent_chat",
         },
     ),
 }
@@ -130,11 +136,12 @@ class EntitlementManager:
         Returns: (is_allowed, current_count_after_increment, max_quota_limit)
         """
         entitlements = self.get_entitlements(user)
-        max_limit = (
-            entitlements.daily_backtest_quota
-            if quota_key == "daily_backtests"
-            else 9999
-        )
+        if quota_key == "daily_backtests":
+            max_limit = entitlements.daily_backtest_quota
+        elif quota_key == "daily_ai_chat":
+            max_limit = entitlements.daily_ai_chat_quota
+        else:
+            max_limit = 9999
 
         today_str = date.today().isoformat()
 

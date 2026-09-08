@@ -4,31 +4,31 @@ from fastapi import Request
 
 
 def get_portfolio_valuator(request: Request) -> Any:
-    return request.app.state.portfolio_valuator
+    return getattr(request.app.state, "portfolio_valuator", None)
 
 
 def get_signal_engine(request: Request) -> Any:
-    return request.app.state.signal_engine
+    return getattr(request.app.state, "signal_engine", None)
 
 
 def get_storage(request: Request) -> Any:
-    return request.app.state.storage
+    return getattr(request.app.state, "storage", None)
 
 
 def get_market_service(request: Request) -> Any:
-    return request.app.state.market_service
+    return getattr(request.app.state, "market_service", None)
 
 
 def get_portfolio_tracker(request: Request) -> Any:
-    return request.app.state.portfolio_tracker
+    return getattr(request.app.state, "portfolio_tracker", None)
 
 
 def get_rebalancer(request: Request) -> Any:
-    return request.app.state.rebalancer
+    return getattr(request.app.state, "rebalancer", None)
 
 
 def get_config(request: Request) -> Any:
-    return request.app.state.config
+    return getattr(request.app.state, "config", None)
 
 
 def get_kap_adapter(request: Request) -> Any:
