@@ -127,6 +127,19 @@ export function Header() {
             <Button
               variant="secondary"
               size="sm"
+              onClick={() => openModal('agent')}
+              aria-haspopup="dialog"
+              aria-expanded={activeModal === 'agent'}
+              className="border-primary/40 text-primary hover:bg-primary-muted inline-flex items-center gap-1.5"
+              aria-label={t('aria.agentTrigger', 'AI Asistanı Aç')}
+              data-testid="agent-chat-trigger-btn"
+            >
+              <Sparkles className="h-4 w-4" />
+              <span className="hidden sm:inline">{t('agent.title', 'AI Asistan')}</span>
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={() => openModal('sync')}
               aria-haspopup="dialog"
               aria-expanded={activeModal === 'sync'}

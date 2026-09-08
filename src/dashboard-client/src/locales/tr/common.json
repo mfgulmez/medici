@@ -43,7 +43,17 @@
     "bottomTabs": "Mobil Alt Menü",
     "retryButton": "İşlemi tekrar dene",
     "chartCanvas": "Finansal Fiyat Grafiği",
-    "searchMarketData": "Piyasa verisi ara"
+    "searchMarketData": "Piyasa verisi ara",
+    "agentTrigger": "AI Asistanı Aç",
+    "agentDrawer": "Medici AI Asistan Paneli"
+  },
+  "agent": {
+    "title": "Medici AI Asistan",
+    "placeholder": "Bir hisse veya soru sorun (örn: THYAO analiz et)...",
+    "send": "Gönder",
+    "stop": "Durdur",
+    "badge": "Pro AI Ajanı",
+    "disclaimer": "AI analizleri yatırım tavsiyesi niteliğinde olmayıp kantitatif model çıktılarıdır."
   },
   "units": {
     "try": "TL",

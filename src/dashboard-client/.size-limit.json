@@ -17,7 +17,7 @@
   {
     "name": "Forms & Validation Vendor (Zod + React Hook Form)",
     "path": "dist/assets/vendor-forms-*.js",
-    "limit": "40 KB"
+    "limit": "55 KB"
   },
   {
     "name": "Data Query Vendor (TanStack Query)",

@@ -2,6 +2,7 @@ import React from 'react';
 import { Header } from './Header';
 import { BottomTabBar } from '../ui/BottomTabBar';
 import { UpgradeModal } from '../modals/UpgradeModal';
+import { AgentChatDrawer } from '../agent/AgentChatDrawer';
 import { useModalStore } from '../../stores/useModalStore';
 
 export interface LayoutProps {
@@ -26,6 +27,7 @@ export function Layout({ children }: LayoutProps) {
         isOpen={activeModal === 'upgrade' || activeModal === 'subscription'}
         onClose={closeModal}
       />
+      <AgentChatDrawer isOpen={activeModal === 'agent'} onClose={closeModal} />
     </div>
   );
 }

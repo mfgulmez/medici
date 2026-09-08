@@ -43,7 +43,17 @@
     "bottomTabs": "Mobile Bottom Tabs",
     "retryButton": "Retry action",
     "chartCanvas": "Financial Price Chart",
-    "searchMarketData": "Search market data"
+    "searchMarketData": "Search market data",
+    "agentTrigger": "Open AI Assistant",
+    "agentDrawer": "Medici AI Assistant Panel"
+  },
+  "agent": {
+    "title": "Medici AI Assistant",
+    "placeholder": "Ask about a stock or strategy (e.g. analyze THYAO)...",
+    "send": "Send",
+    "stop": "Stop",
+    "badge": "Pro AI Agent",
+    "disclaimer": "AI analysis outputs are quantitative model projections and not financial advice."
   },
   "units": {
     "try": "TRY",
