@@ -178,8 +178,12 @@ def get_portfolio_allocation(valuator: Any) -> dict[str, Any]:
             if hasattr(h.asset_type, "value")
             else str(h.asset_type)
         )
-        val = float(h.total_value)
-        weight_pct = round(val / total_val * 100, 2) if total_val > 0 else 0.0
+        val = float(getattr(h, "current_value", getattr(h, "total_value", 0.0)))
+        weight_pct = (
+            round(float(h.weight), 2)
+            if hasattr(h, "weight") and h.weight
+            else (round(val / total_val * 100, 2) if total_val > 0 else 0.0)
+        )
         allocations[asset_type] = round(
             allocations.get(asset_type, 0.0) + weight_pct, 2
         )
@@ -193,9 +197,9 @@ def get_portfolio_allocation(valuator: Any) -> dict[str, Any]:
                 "total_value": val,
                 "weight_pct": weight_pct,
                 "return_pct": (
-                    round(float(h.return_pct), 2)
-                    if hasattr(h, "return_pct")
-                    else 0.0
+                    round(float(h.pnl_pct), 2)
+                    if hasattr(h, "pnl_pct")
+                    else round(float(getattr(h, "return_pct", 0.0)), 2)
                 ),
             }
         )
