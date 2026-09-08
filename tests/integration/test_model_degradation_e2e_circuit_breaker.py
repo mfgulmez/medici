@@ -7,11 +7,8 @@ import pytest
 from src.core.models import (
     AssetTaxonomy,
     PortfolioSnapshot,
-    Signal,
-    SignalType,
     StrategyProfile,
     StrategyProfileStatus,
-    TradeAction,
 )
 from src.persistence.adapters.sqlite_adapter import SQLiteAdapter
 from src.persistence.strategy_repository import StrategyProfileRepository

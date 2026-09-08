@@ -5,3 +5,5 @@ packages:
 allowBuilds:
   '@sentry/cli': true
   esbuild: true
+minimumReleaseAgeExclude:
+  - react-native-worklets@0.12.2

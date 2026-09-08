@@ -52,6 +52,7 @@ def test_stochastic():
 
 def test_adx():
     import pytest
+
     from src.core.exceptions import ValidationError
 
     prices = [Decimal(str(100 + i * 2)) for i in range(35)]

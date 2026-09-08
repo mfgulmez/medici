@@ -59,6 +59,8 @@ dev.py
 test_bt.py
 node_modules/
 .turbo/
+dist/
+.expo/
 
 # Security
 data/.session_secret

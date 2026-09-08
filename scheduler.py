@@ -40,24 +40,24 @@ class MediciScheduler:
 
     def __init__(self, components: dict[typing.Any, typing.Any]):
         self._components = components
-        self._market = components.get("market_service") or components.get("market")
-        self._tracker = components.get("tracker")
-        self._valuator = components.get("valuator")
-        self._rebalancer = components.get("rebalancer")
-        self._signal_engine = components.get("signal_engine")
-        self._notification = components.get("notification_service") or components.get(
+        self._market: typing.Any = components.get("market_service") or components.get("market")
+        self._tracker: typing.Any = components.get("tracker")
+        self._valuator: typing.Any = components.get("valuator")
+        self._rebalancer: typing.Any = components.get("rebalancer")
+        self._signal_engine: typing.Any = components.get("signal_engine")
+        self._notification: typing.Any = components.get("notification_service") or components.get(
             "notification"
         )
-        self._storage = components.get("storage")
-        self._repository = components.get("repository")
-        self._config = components.get("config")
-        self._shadow_service = components.get("shadow_service")
-        self._strategy_repo = components.get("strategy_repository")
-        self._kap_adapter = components.get("kap_adapter")
-        self._kap_analyzer = components.get("kap_analyzer")
+        self._storage: typing.Any = components.get("storage")
+        self._repository: typing.Any = components.get("repository")
+        self._config: typing.Any = components.get("config")
+        self._shadow_service: typing.Any = components.get("shadow_service")
+        self._strategy_repo: typing.Any = components.get("strategy_repository")
+        self._kap_adapter: typing.Any = components.get("kap_adapter")
+        self._kap_analyzer: typing.Any = components.get("kap_analyzer")
         from src.portfolio.risk_manager import RiskManager
 
-        self._risk_manager = components.get("risk_manager") or RiskManager()
+        self._risk_manager: typing.Any = components.get("risk_manager") or RiskManager()
 
         from src.signals.regime_detector import CompositeRegimeDetector
 

@@ -128,7 +128,7 @@ async def on_job_failure(ctx: dict[str, Any], job_id: str, exc: Exception) -> No
     logger.error(f"Worker job {job_id} failed with error: {exc}", exc_info=exc)
     try:
         scheduler = get_scheduler(ctx)
-        if hasattr(scheduler, "_notification"):
+        if hasattr(scheduler, "_notification") and scheduler._notification is not None:
             scheduler._notification.send_system_alert(
                 f"Worker Job Failure: {job_id}",
                 f"Background task {job_id} encountered an unhandled exception:\n\n{exc}",
