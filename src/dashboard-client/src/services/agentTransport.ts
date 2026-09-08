@@ -1,16 +1,13 @@
 import { HttpChatTransport, UIMessage } from 'ai';
+import { getCookie, getCsrfToken } from './csrf';
 
-export function getCookie(name: string): string | null {
-  if (typeof document === 'undefined') return null;
-  const match = document.cookie.match(new RegExp('(^| )' + name + '=([^;]+)'));
-  if (match) return decodeURIComponent(match[2]);
-  return null;
-}
+export { getCookie, getCsrfToken };
 
 export interface MediciChatTransportOptions {
   api?: string;
   contextTicker?: string;
   fetch?: typeof fetch;
+  csrfToken?: string;
 }
 
 /**
@@ -19,18 +16,44 @@ export interface MediciChatTransportOptions {
  */
 export class MediciChatTransport extends HttpChatTransport<UIMessage> {
   constructor(options: MediciChatTransportOptions = {}) {
-    const csrfToken = getCookie('medici_csrf');
-    const headers: Record<string, string> = {};
-    if (csrfToken) {
-      headers['X-CSRF-Token'] = csrfToken;
-    }
-
     super({
       api: options.api || '/api/agent/chat',
       credentials: 'include',
-      headers,
+      headers: (): Record<string, string> => {
+        const token = options.csrfToken || getCsrfToken();
+        const headers: Record<string, string> = {};
+        if (token) {
+          headers['X-CSRF-Token'] = token;
+        }
+        return headers;
+      },
       fetch: options.fetch,
-      prepareSendMessagesRequest: ({ messages, body }: { messages: any[]; body: any }) => {
+      prepareSendMessagesRequest: ({
+        messages,
+        body,
+        headers,
+      }: {
+        messages: any[];
+        body: any;
+        headers?: any;
+      }) => {
+        const csrfToken = options.csrfToken || getCsrfToken();
+        const reqHeaders: Record<string, string> = {};
+
+        if (headers) {
+          if (typeof (headers as any).forEach === 'function') {
+            (headers as any).forEach((value: string, key: string) => {
+              reqHeaders[key] = value;
+            });
+          } else if (typeof headers === 'object') {
+            Object.assign(reqHeaders, headers);
+          }
+        }
+
+        if (csrfToken) {
+          reqHeaders['X-CSRF-Token'] = csrfToken;
+        }
+
         const normalizedMessages = (messages || []).map((m: any) => {
           let textContent = m.content || '';
           if (!textContent && Array.isArray(m.parts)) {
@@ -46,6 +69,7 @@ export class MediciChatTransport extends HttpChatTransport<UIMessage> {
         });
 
         return {
+          headers: reqHeaders,
           body: {
             ...body,
             messages: normalizedMessages,

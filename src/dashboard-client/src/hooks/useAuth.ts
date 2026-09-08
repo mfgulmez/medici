@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import api from '../services/api';
+import { setStoredCsrfToken, clearStoredCsrfToken } from '../services/csrf';
 import { useAuthStore } from '../stores/useAuthStore';
 import type { LoginCredentials, RegisterCredentials, User } from '../types/auth';
 
@@ -12,6 +13,9 @@ export function useCurrentUser() {
     queryFn: async () => {
       try {
         const data: any = await api.get('/v1/auth/me');
+        if (data?.csrf_token) {
+          setStoredCsrfToken(data.csrf_token);
+        }
         if (data?.user) {
           setAuth({ user: data.user, token: data.token || null });
         }
@@ -20,6 +24,7 @@ export function useCurrentUser() {
         // If unauthenticated, clear store
         if (err?.response?.status === 401) {
           logout();
+          clearStoredCsrfToken();
         }
         throw err;
       }
@@ -47,6 +52,9 @@ export function useLogin() {
       }
     },
     onSuccess: (data: any) => {
+      if (data?.csrf_token) {
+        setStoredCsrfToken(data.csrf_token);
+      }
       const user = data?.user || { name: 'Kullanıcı' };
       const token = data?.token || 'session_active';
       setAuth({ user, token });
@@ -79,6 +87,9 @@ export function useRegister() {
       }
     },
     onSuccess: (data: any, variables: RegisterCredentials) => {
+      if (data?.csrf_token) {
+        setStoredCsrfToken(data.csrf_token);
+      }
       const user = data?.user || { name: variables.username };
       const token = data?.token || 'session_active';
       setAuth({ user, token });
@@ -108,6 +119,7 @@ export function useLogout() {
     },
     onSettled: () => {
       logout();
+      clearStoredCsrfToken();
       queryClient.clear();
       toast.info('Oturum kapatıldı.');
     },

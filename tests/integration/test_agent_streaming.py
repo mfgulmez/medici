@@ -10,19 +10,23 @@ from src.persistence.adapters.sqlite_adapter import SQLiteAdapter
 
 
 def _get_authenticated_client():
-    with patch.dict(os.environ, {"DASHBOARD_PASSWORD": "SuperSecretPassword123!"}):
-        app = create_app(router)
-        storage = SQLiteAdapter(":memory:")
-        app.state.storage = storage
-        client = TestClient(app)
-        login_res = client.post(
-            "/api/v1/auth/login", json={"password": "SuperSecretPassword123!"}
-        )
-        assert login_res.status_code == 200
-        return client, app, storage
+    os.environ["DASHBOARD_PASSWORD"] = "SuperSecretPassword123!"
+    app = create_app(router)
+    storage = SQLiteAdapter(":memory:")
+    app.state.storage = storage
+    client = TestClient(app)
+    login_res = client.post(
+        "/api/v1/auth/login", json={"password": "SuperSecretPassword123!"}
+    )
+    assert login_res.status_code == 200
+    csrf_token = login_res.json().get("csrf_token") or client.cookies.get("medici_csrf")
+    if csrf_token:
+        client.headers["X-CSRF-Token"] = csrf_token
+    return client, app, storage
 
 
 def test_agent_chat_unauthenticated_rejected():
+    os.environ["DASHBOARD_PASSWORD"] = "SuperSecretPassword123!"
     app = create_app(router)
     client = TestClient(app)
 
@@ -31,6 +35,48 @@ def test_agent_chat_unauthenticated_rejected():
         json={"messages": [{"role": "user", "content": "Merhaba"}]},
     )
     assert response.status_code == 401
+
+
+def test_agent_chat_csrf_validation_rejected_and_accepted():
+    with patch.dict(
+        os.environ,
+        {"DASHBOARD_PASSWORD": "SuperSecretPassword123!", "ALLOW_UNAUTHENTICATED": "0"},
+        clear=False,
+    ):
+        pytest_var = os.environ.pop("PYTEST_CURRENT_TEST", None)
+        try:
+            client, app, storage = _get_authenticated_client()
+            csrf_token = client.headers.get("X-CSRF-Token")
+            assert csrf_token is not None
+
+            # 1. Missing CSRF header on authenticated POST should return 403
+            client_no_csrf = TestClient(app, cookies=client.cookies)
+            response_no_csrf = client_no_csrf.post(
+                "/api/agent/chat",
+                json={"messages": [{"role": "user", "content": "Merhaba"}]},
+            )
+            assert response_no_csrf.status_code == 403
+            assert response_no_csrf.json() == {"detail": "CSRF validation failed."}
+
+            # 2. Invalid CSRF header on authenticated POST should return 403
+            response_bad_csrf = client_no_csrf.post(
+                "/api/agent/chat",
+                headers={"X-CSRF-Token": "invalid_csrf_token_value"},
+                json={"messages": [{"role": "user", "content": "Merhaba"}]},
+            )
+            assert response_bad_csrf.status_code == 403
+            assert response_bad_csrf.json() == {"detail": "CSRF validation failed."}
+
+            # 3. Valid CSRF header should return 200
+            response_valid_csrf = client_no_csrf.post(
+                "/api/agent/chat",
+                headers={"X-CSRF-Token": csrf_token},
+                json={"messages": [{"role": "user", "content": "Merhaba"}]},
+            )
+            assert response_valid_csrf.status_code == 200
+        finally:
+            if pytest_var is not None:
+                os.environ["PYTEST_CURRENT_TEST"] = pytest_var
 
 
 def test_agent_chat_streaming_greeting():

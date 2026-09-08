@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { getCsrfToken, setStoredCsrfToken } from './csrf';
 
 const api = axios.create({
   baseURL: '/api',
@@ -6,16 +7,10 @@ const api = axios.create({
   withCredentials: true,
 });
 
-function getCookie(name: string): string | null {
-  const match = document.cookie.match(new RegExp('(^| )' + name + '=([^;]+)'));
-  if (match) return decodeURIComponent(match[2]);
-  return null;
-}
-
 api.interceptors.request.use((config) => {
   const method = config.method ? config.method.toUpperCase() : 'GET';
   if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
-    const csrfToken = getCookie('medici_csrf');
+    const csrfToken = getCsrfToken();
     if (csrfToken) {
       config.headers = config.headers || {};
       config.headers['X-CSRF-Token'] = csrfToken;
@@ -25,7 +20,12 @@ api.interceptors.request.use((config) => {
 });
 
 api.interceptors.response.use(
-  (response) => response.data,
+  (response) => {
+    if (response.data && typeof response.data === 'object' && response.data.csrf_token) {
+      setStoredCsrfToken(response.data.csrf_token);
+    }
+    return response.data;
+  },
   (error) => {
     // Optionally handle global errors here (e.g. redirect to login on 401)
     if (error.response?.status === 401) {
