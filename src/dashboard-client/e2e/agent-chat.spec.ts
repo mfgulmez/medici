@@ -79,4 +79,26 @@ test.describe('Vercel AI SDK Client Integration & AgentChatDrawer', () => {
     await closeBtn.click({ force: true });
     await expect(drawerTitle).not.toBeVisible();
   });
+
+  test('opens agent drawer contextually when widget trigger is clicked and auto-submits prompt', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await page.waitForLoadState('networkidle');
+
+    // Locate the contextual trigger on Asset Allocation card or Active Signals
+    const widgetTrigger = page
+      .getByRole('button', { name: /Portföy Dağılımını AI ile Değerlendir|Hakkında AI Analizi Al/i })
+      .first();
+    await expect(widgetTrigger).toBeVisible();
+    await widgetTrigger.click();
+
+    // Assert Agent Drawer opens
+    const drawerTitle = page.getByRole('heading', { name: /Medici AI (Asistan|Assistant)/i });
+    await expect(drawerTitle).toBeVisible();
+
+    // Assert tool execution card appears from auto-submitted prompt
+    const toolCard = page.getByTestId('tool-execution-card');
+    await expect(toolCard).toBeVisible({ timeout: 5000 });
+  });
 });

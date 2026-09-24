@@ -1,6 +1,7 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { PortfolioOverview } from '../PortfolioOverview';
+import { useModalStore } from '../../../stores/useModalStore';
 import React from 'react';
 
 // Mock chartjs components to avoid canvas context rendering in jsdom
@@ -33,5 +34,26 @@ describe('PortfolioOverview Component', () => {
     expect(screen.getByText(/Net Portföy Değeri|Total Value/i)).toBeInTheDocument();
     expect(screen.getByText(/Toplam Getiri|Total Return/i)).toBeInTheDocument();
     expect(screen.getByText('+23.78%')).toBeInTheDocument();
+  });
+
+  it('opens agent drawer with asset allocation prompt when AI Analizi clicked', () => {
+    useModalStore.getState().closeModal();
+
+    render(
+      <PortfolioOverview
+        portfolio={{ allocation: { BIST: 50, TEFAS: 50 } } as any}
+        isPortfolioLoading={false}
+      />
+    );
+
+    const aiBtn = screen.getByRole('button', {
+      name: /Portföy Dağılımını AI ile Değerlendir|AI Analizi/i,
+    });
+    expect(aiBtn).toBeInTheDocument();
+    fireEvent.click(aiBtn);
+
+    const state = useModalStore.getState();
+    expect(state.activeModal).toBe('agent');
+    expect(state.modalData?.initialPrompt).toContain('varlık dağılımımı');
   });
 });

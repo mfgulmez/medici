@@ -10,7 +10,7 @@ export interface LayoutProps {
 }
 
 export function Layout({ children }: LayoutProps) {
-  const { activeModal, closeModal, openModal } = useModalStore();
+  const { activeModal, modalData, closeModal, openModal } = useModalStore();
 
   return (
     <div className="mx-auto max-w-[1600px] px-4 py-4 pb-24 sm:px-6 sm:py-6 md:pb-6 lg:px-8">
@@ -27,7 +27,12 @@ export function Layout({ children }: LayoutProps) {
         isOpen={activeModal === 'upgrade' || activeModal === 'subscription'}
         onClose={closeModal}
       />
-      <AgentChatDrawer isOpen={activeModal === 'agent'} onClose={closeModal} />
+      <AgentChatDrawer
+        isOpen={activeModal === 'agent'}
+        onClose={closeModal}
+        contextTicker={modalData?.contextTicker}
+        initialPrompt={modalData?.initialPrompt}
+      />
     </div>
   );
 }

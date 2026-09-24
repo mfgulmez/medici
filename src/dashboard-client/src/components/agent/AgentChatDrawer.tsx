@@ -179,7 +179,7 @@ export function AgentChatDrawer({
             <Dialog.Close asChild>
               <button
                 className="text-text-muted hover:bg-surface-subtle-hover hover:text-text-main focus-visible:ring-primary cursor-pointer rounded-xl p-2 transition-colors focus-visible:ring-2 focus-visible:outline-none"
-                aria-label={t('actions.close', 'Kapat')}
+                aria-label={t('common:aria.closeModal', 'Pencereyi Kapat')}
                 data-testid="agent-drawer-close-btn"
               >
                 <X className="h-5 w-5" />
@@ -349,7 +349,7 @@ export function AgentChatDrawer({
                   'Bir hisse veya soru sorun (örn: THYAO analiz et)...'
                 )}
                 disabled={isStreaming}
-                aria-label="AI Asistan Mesaj Girişi"
+                aria-label={t('common:aria.agentInput', 'AI Asistan Mesaj Girişi')}
                 className="border-border-card bg-surface-card text-text-main placeholder:text-text-muted focus-visible:border-primary/60 focus-visible:ring-primary/20 h-11 flex-1 rounded-xl border px-3.5 text-xs shadow-inner focus-visible:ring-2 focus-visible:outline-none disabled:opacity-60"
               />
 

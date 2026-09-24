@@ -1,11 +1,12 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Line, Doughnut } from 'react-chartjs-2';
-import { Clock } from 'lucide-react';
+import { Clock, Sparkles } from 'lucide-react';
 import { Card, CardValue } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Skeleton } from '../ui/Skeleton';
 import { StateView } from '../ui/StateView';
+import { useModalStore } from '../../stores/useModalStore';
 import { useChartTheme } from '../../hooks/useChartTheme';
 import { formatDateSafe } from '../../lib/formatters';
 import type { PortfolioData } from '../../types/portfolio';
@@ -38,6 +39,7 @@ export function PortfolioOverview({
   onActionClick,
 }: PortfolioOverviewProps) {
   const { t } = useTranslation(['portfolio', 'common']);
+  const openModal = useModalStore((state) => state.openModal);
   const chartTheme = useChartTheme();
   const takasHolding = portfolio?.holdings?.find((h: any) => h.asset_code === 'TAKAS');
   const takasTutar = takasHolding ? parseFloat((takasHolding as any).current_value || '0') : 0;
@@ -103,7 +105,9 @@ export function PortfolioOverview({
           onRetry={onRetryPortfolio}
         >
           <div className="flex flex-col gap-3">
-            <CardValue subtitle={t('portfolio:valor.t0Cash', 'Kullanılabilir Serbest Bakiye')}>
+            <CardValue
+              subtitle={t('portfolio:valorTimeline.t0Cash', 'Kullanılabilir Serbest Bakiye')}
+            >
               {parseFloat(portfolio?.cash_balance || '0').toLocaleString('tr-TR', {
                 style: 'currency',
                 currency: 'TRY',
@@ -114,7 +118,7 @@ export function PortfolioOverview({
               <div className="border-warning-border bg-warning-subtle mt-1 flex items-center justify-between rounded-xl border p-2.5">
                 <span className="text-2xs text-warning flex items-center gap-1.5 font-semibold tracking-wider uppercase">
                   <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                  {t('portfolio:valor.pendingSettlements', 'Takas Alacağı (Valörlü)')}
+                  {t('portfolio:valorTimeline.pendingSettlements', 'Takas Alacağı (Valörlü)')}
                 </span>
                 <span className="text-text-main font-mono text-sm font-bold">
                   {takasTutar.toLocaleString('tr-TR', { style: 'currency', currency: 'TRY' })}
@@ -191,7 +195,30 @@ export function PortfolioOverview({
         </StateView>
       </Card>
 
-      <Card title="Asset Allocation" className="min-h-[300px]">
+      <Card
+        title="Asset Allocation"
+        titleAction={
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-primary hover:bg-primary/10 h-7 gap-1.5 px-2 text-xs"
+            aria-label={t('common:aria.explainWidget', {
+              name: t('common:aria.assetAllocation', 'Portföy Dağılımı'),
+              defaultValue: 'Portföy Dağılımını AI ile Değerlendir',
+            })}
+            onClick={() =>
+              openModal('agent', {
+                initialPrompt:
+                  'Mevcut portföy varlık dağılımımı, hisse/fon/nakit ağırlıklarımı ve risk konsantrasyonunu analiz et.',
+              })
+            }
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>AI Analizi</span>
+          </Button>
+        }
+        className="min-h-[300px]"
+      >
         <StateView
           isLoading={isPortfolioLoading}
           loadingSkeleton={
@@ -207,7 +234,7 @@ export function PortfolioOverview({
             {portfolio?.allocation && Object.keys(portfolio.allocation).length > 0 ? (
               <div
                 role="img"
-                aria-label="Portfolio asset allocation breakdown"
+                aria-label={t('common:aria.assetAllocation', 'Varlık Dağılım Grafiği')}
                 className="h-full w-full"
               >
                 <Doughnut

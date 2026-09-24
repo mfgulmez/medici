@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
-import { ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
+import { ChevronDown, ChevronUp, ExternalLink, Sparkles } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
+import { useModalStore } from '../../stores/useModalStore';
 import { Skeleton } from '../ui/Skeleton';
 import { StateView } from '../ui/StateView';
 import { formatCurrencyTRY, formatAssetPrice, formatNumericSafe } from '../../lib/formatters';
@@ -24,6 +26,8 @@ export function HoldingsTable({
   onRetry,
   onAssetClick,
 }: HoldingsTableProps) {
+  const { t } = useTranslation(['portfolio', 'common']);
+  const openModal = useModalStore((state) => state.openModal);
   const [showAll, setShowAll] = useState(false);
   const [expandedCardIndex, setExpandedCardIndex] = useState<number | null>(null);
 
@@ -31,7 +35,10 @@ export function HoldingsTable({
   const displayHoldings = showAll ? allHoldings : allHoldings.slice(0, 5);
 
   return (
-    <Card title="Current Holdings" className="min-h-[300px] md:col-span-3">
+    <Card
+      title={t('portfolio:holdings.currentHoldings', 'Current Holdings')}
+      className="min-h-[300px] md:col-span-3"
+    >
       <StateView
         isLoading={isPortfolioLoading}
         loadingSkeleton={
@@ -45,8 +52,11 @@ export function HoldingsTable({
         error={error}
         onRetry={onRetry}
         isEmpty={!isPortfolioLoading && !isError && allHoldings.length === 0}
-        emptyTitle="Portföyde Varlık Yok"
-        emptyMessage="Portföyünüzde henüz açık bir pozisyon bulunmamaktadır."
+        emptyTitle={t('portfolio:holdings.emptyTitle', 'Portföyde Varlık Yok')}
+        emptyMessage={t(
+          'portfolio:holdings.emptyMessage',
+          'Portföyünüzde henüz açık bir pozisyon bulunmamaktadır.'
+        )}
       >
         {/* 1. Mobile View: Progressive Disclosure Cards (sm:hidden) */}
         <div className="space-y-3 sm:hidden" role="list">
@@ -109,7 +119,11 @@ export function HoldingsTable({
                     className="text-2xs text-text-muted hover:text-text-secondary flex w-full cursor-pointer items-center justify-between py-1 font-medium"
                     aria-expanded={isExpanded}
                   >
-                    <span>{isExpanded ? 'Detayları Gizle' : 'Maliyet ve Aksiyonlar'}</span>
+                    <span>
+                      {isExpanded
+                        ? t('portfolio:holdings.hideDetails', 'Detayları Gizle')
+                        : t('portfolio:holdings.costAndActions', 'Maliyet ve Aksiyonlar')}
+                    </span>
                     {isExpanded ? (
                       <ChevronUp className="h-3.5 w-3.5" />
                     ) : (
@@ -120,19 +134,44 @@ export function HoldingsTable({
                   {isExpanded && (
                     <div className="border-border-card bg-surface-card mt-2 space-y-2.5 rounded-lg border p-2.5 text-xs">
                       <div className="flex justify-between">
-                        <span className="text-text-muted">Birim Maliyet:</span>
+                        <span className="text-text-muted">
+                          {t('portfolio:holdings.unitCost', 'Birim Maliyet:')}
+                        </span>
                         <span className="text-text-main font-mono">
                           {formatAssetPrice(h.cost_basis, { assetType: h.asset_type })}
                         </span>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => onAssetClick?.(h.asset_code, isBistOrIpo, h.asset_type)}
-                        className="border-primary/40 bg-primary-muted text-primary hover:bg-primary-subtle flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border py-2 text-xs font-semibold transition-all"
-                      >
-                        <span>Grafik ve Derinlik İncele</span>
-                        <ExternalLink className="h-3.5 w-3.5" />
-                      </button>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => onAssetClick?.(h.asset_code, isBistOrIpo, h.asset_type)}
+                          className="border-primary/40 bg-primary-muted text-primary hover:bg-primary-subtle flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border py-2 text-xs font-semibold transition-all"
+                        >
+                          <span>
+                            {t('portfolio:holdings.inspectChart', 'Grafik ve Derinlik İncele')}
+                          </span>
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-primary hover:bg-primary/10 border-border-card min-h-[44px] gap-1.5 border px-3 text-xs"
+                          aria-label={t('common:aria.explainWidget', {
+                            name: h.asset_code,
+                            defaultValue: `${h.asset_code} AI Analizi`,
+                          })}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openModal('agent', {
+                              contextTicker: h.asset_code,
+                              initialPrompt: `${h.asset_code} pozisyonumu, güncel maliyetimi ve kâr/zarar durumumu analiz et.`,
+                            });
+                          }}
+                        >
+                          <Sparkles className="h-3.5 w-3.5" />
+                          <span>AI Analizi</span>
+                        </Button>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -150,43 +189,49 @@ export function HoldingsTable({
                   scope="col"
                   className="text-2xs text-text-secondary px-4 py-3 font-semibold tracking-widest uppercase"
                 >
-                  Varlık
+                  {t('portfolio:holdings.headers.asset', 'Varlık')}
                 </th>
                 <th
                   scope="col"
                   className="text-2xs text-text-secondary px-4 py-3 font-semibold tracking-widest uppercase"
                 >
-                  Tür
+                  {t('portfolio:holdings.headers.type', 'Tür')}
                 </th>
                 <th
                   scope="col"
                   className="text-2xs text-text-secondary px-4 py-3 text-right font-semibold tracking-widest uppercase"
                 >
-                  Adet
+                  {t('portfolio:holdings.headers.quantity', 'Adet')}
                 </th>
                 <th
                   scope="col"
                   className="text-2xs text-text-secondary px-4 py-3 text-right font-semibold tracking-widest uppercase"
                 >
-                  Maliyet
+                  {t('portfolio:holdings.headers.cost', 'Maliyet')}
                 </th>
                 <th
                   scope="col"
                   className="text-2xs text-text-secondary px-4 py-3 text-right font-semibold tracking-widest uppercase"
                 >
-                  Güncel Fiyat
+                  {t('portfolio:holdings.headers.currentPrice', 'Güncel Fiyat')}
                 </th>
                 <th
                   scope="col"
                   className="text-2xs text-text-secondary px-4 py-3 text-right font-semibold tracking-widest uppercase"
                 >
-                  Toplam Değer
+                  {t('portfolio:holdings.headers.totalValue', 'Toplam Değer')}
                 </th>
                 <th
                   scope="col"
                   className="text-2xs text-text-secondary px-4 py-3 text-right font-semibold tracking-widest uppercase"
                 >
-                  Kâr/Zarar
+                  {t('portfolio:holdings.headers.pnl', 'Kâr/Zarar')}
+                </th>
+                <th
+                  scope="col"
+                  className="text-2xs text-text-secondary px-4 py-3 text-right font-semibold tracking-widest uppercase"
+                >
+                  {t('portfolio:holdings.actions', 'İşlemler')}
                 </th>
               </tr>
             </thead>
@@ -249,6 +294,29 @@ export function HoldingsTable({
                         {pnlPctNum.toFixed(2)}%)
                       </div>
                     </td>
+                    <td className="px-4 py-3 text-right">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-primary hover:bg-primary/10 h-7 gap-1.5 px-2 text-xs"
+                        aria-label={t('common:aria.explainWidget', {
+                          name: h.asset_code,
+                          defaultValue: `${h.asset_code} AI Analizi`,
+                        })}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openModal('agent', {
+                            contextTicker: h.asset_code,
+                            initialPrompt: `${h.asset_code} pozisyonumu, güncel maliyetimi ve kâr/zarar durumumu analiz et.`,
+                          });
+                        }}
+                      >
+                        <Sparkles className="h-3.5 w-3.5" />
+                        <span className="hidden lg:inline">
+                          {t('common:actions.aiAnalyze', 'AI Analizi')}
+                        </span>
+                      </Button>
+                    </td>
                   </tr>
                 );
               })}
@@ -259,7 +327,9 @@ export function HoldingsTable({
         {allHoldings.length > 5 && (
           <div className="border-border-subtle flex justify-center border-t p-4">
             <Button variant="ghost" size="sm" onClick={() => setShowAll(!showAll)}>
-              {showAll ? 'Daralt' : 'Tümünü Gör'}
+              {showAll
+                ? t('portfolio:holdings.showLess', 'Daralt')
+                : t('portfolio:holdings.showAll', 'Tümünü Gör')}
             </Button>
           </div>
         )}
