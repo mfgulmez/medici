@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { devtools } from 'zustand/middleware';
 import type { User } from '../types/auth';
 
 export interface AuthState {
@@ -44,34 +45,39 @@ const getInitialState = (): Pick<AuthState, 'user' | 'token' | 'isAuthenticated'
   };
 };
 
-export const useAuthStore = create<AuthState>((set) => ({
-  ...getInitialState(),
+export const useAuthStore = create<AuthState>()(
+  devtools(
+    (set) => ({
+      ...getInitialState(),
 
-  setAuth: ({ user, token }) => {
-    const authData = {
-      user: user || null,
-      token: token || null,
-      isAuthenticated: Boolean(user || token),
-    };
-    try {
-      // HttpOnly Session Invariance: Only persist non-sensitive user profile to localStorage.
-      // Token secrets are NEVER saved to localStorage.
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({ user: authData.user, isAuthenticated: authData.isAuthenticated })
-      );
-    } catch {
-      // Storage unavailable
-    }
-    set(authData);
-  },
+      setAuth: ({ user, token }) => {
+        const authData = {
+          user: user || null,
+          token: token || null,
+          isAuthenticated: Boolean(user || token),
+        };
+        try {
+          // HttpOnly Session Invariance: Only persist non-sensitive user profile to localStorage.
+          // Token secrets are NEVER saved to localStorage.
+          localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify({ user: authData.user, isAuthenticated: authData.isAuthenticated })
+          );
+        } catch {
+          // Storage unavailable
+        }
+        set(authData, false, 'auth/setAuth');
+      },
 
-  logout: () => {
-    try {
-      localStorage.removeItem(STORAGE_KEY);
-    } catch {
-      // Storage unavailable
-    }
-    set({ user: null, token: null, isAuthenticated: false });
-  },
-}));
+      logout: () => {
+        try {
+          localStorage.removeItem(STORAGE_KEY);
+        } catch {
+          // Storage unavailable
+        }
+        set({ user: null, token: null, isAuthenticated: false }, false, 'auth/logout');
+      },
+    }),
+    { name: 'AuthStore', enabled: Boolean(import.meta.env.DEV) }
+  )
+);
