@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useMemo, useState } from 'react';
 import { createChart, AreaSeries } from 'lightweight-charts';
+import { useTranslation } from 'react-i18next';
 import { useChartTheme } from '../../hooks/useChartTheme';
 
 export interface UnderwaterChartProps {
@@ -8,6 +9,7 @@ export interface UnderwaterChartProps {
 }
 
 export function UnderwaterChart({ data = [], height = 250 }: UnderwaterChartProps) {
+  const { t } = useTranslation();
   const chartContainerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<any>(null);
   const seriesRef = useRef<any>(null);
@@ -149,7 +151,7 @@ export function UnderwaterChart({ data = [], height = 250 }: UnderwaterChartProp
       <div
         ref={chartContainerRef}
         role="img"
-        aria-label="Underwater drawdown percentage chart"
+        aria-label={t('common:aria.drawdownChart', 'Sualtı Kayıp Oranı Grafiği')}
         className="h-full w-full"
       />
     </div>

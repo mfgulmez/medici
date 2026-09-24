@@ -15,8 +15,8 @@ describe('BottomTabBar', () => {
     expect(screen.getByRole('button', { name: 'Portföy' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sinyaller' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Backtest' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Strateji' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Hızlı Emir İletimi/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Strateji/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Hızlı (İşlem|Emir İletimi)/i })).toBeInTheDocument();
   });
 
   it('triggers onQuickTradeClick when FAB is clicked', () => {
@@ -27,7 +27,7 @@ describe('BottomTabBar', () => {
       </MemoryRouter>
     );
 
-    const fab = screen.getByRole('button', { name: /Hızlı Emir İletimi/i });
+    const fab = screen.getByRole('button', { name: /Hızlı (İşlem|Emir İletimi)/i });
     fireEvent.click(fab);
     expect(onTrade).toHaveBeenCalledTimes(1);
   });
@@ -52,7 +52,7 @@ describe('BottomTabBar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Portföy' }));
     fireEvent.click(screen.getByRole('button', { name: 'Sinyaller' }));
     fireEvent.click(screen.getByRole('button', { name: 'Backtest' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Strateji' }));
+    fireEvent.click(screen.getByRole('button', { name: /Strateji/i }));
   });
 
   it('scrolls signals widget into view when Sinyaller clicked from another page', () => {

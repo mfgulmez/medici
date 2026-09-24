@@ -21,7 +21,9 @@
     "close": "Close",
     "deposit": "Deposit",
     "withdraw": "Withdraw",
-    "upgrade": "Upgrade"
+    "upgrade": "Upgrade",
+    "analyze": "Analyze",
+    "aiAnalyze": "AI Analysis"
   },
   "status": {
     "active": "Active",
@@ -35,6 +37,7 @@
   "aria": {
     "brandHome": "Medici Home",
     "mainNav": "Main Navigation",
+    "logout": "Log Out",
     "killSwitchTrigger": "Emergency Kill-Switch Control",
     "syncTrigger": "Portfolio Synchronization",
     "languageToggle": "Language Switcher (TR/EN)",
@@ -45,7 +48,36 @@
     "chartCanvas": "Financial Price Chart",
     "searchMarketData": "Search market data",
     "agentTrigger": "Open AI Assistant",
-    "agentDrawer": "Medici AI Assistant Panel"
+    "agentDrawer": "Medici AI Assistant Panel",
+    "agentInput": "AI Assistant Message Input",
+    "explainWidget": "Get AI Analysis for {{name}}",
+    "rebalancingSignals": "Portfolio Rebalancing Signals",
+    "marketOpportunities": "Market Opportunities Signals",
+    "signalCard": "{{action}} signal for {{assetCode}}",
+    "assetAllocation": "Portfolio Asset Allocation Breakdown",
+    "equityCurveChart": "Portfolio Equity Curve Chart",
+    "drawdownChart": "Underwater Drawdown Percentage Chart",
+    "timeframeGroup": "Timeframe Selector",
+    "viewKapDisclosure": "View KAP disclosure for {{stockCode}}",
+    "viewDetails": "View details for {{code}}",
+    "searchMarket": "Search market data",
+    "marketList": "Market data list",
+    "tradeHistoryList": "Trade history list",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "showConfirmPassword": "Show confirm password",
+    "hideConfirmPassword": "Hide confirm password",
+    "closeModal": "Close dialog",
+    "membershipPlan": "Membership Plan",
+    "saveItem": "Save",
+    "cancelItem": "Cancel",
+    "renameOptimization": "Rename optimization run",
+    "deleteOptimization": "Delete optimization run",
+    "renameBacktest": "Rename backtest run",
+    "deleteBacktest": "Delete backtest run",
+    "navigationTabs": "Navigation Tabs",
+    "marketOverviewTabs": "Market Overview Tabs",
+    "backtestModes": "Backtest Modes"
   },
   "agent": {
     "title": "Medici AI Assistant",
@@ -65,5 +97,42 @@
     "copied": "Copied",
     "success": "Operation completed successfully",
     "error": "An error occurred during operation"
+  },
+  "market": {
+    "title": "Market Overview",
+    "searchPlaceholder": "Search...",
+    "tabs": {
+      "currencies": "Currencies",
+      "funds": "Mutual Funds",
+      "ipos": "IPOs",
+      "bist": "BIST Equities"
+    },
+    "headers": {
+      "symbol": "Symbol",
+      "price": "Price"
+    },
+    "emptyTitle": "No Assets Found",
+    "emptyMessage": "No market data matching your search criteria was found.",
+    "policyRate": "CBRT Policy Rate: %{{rate}}",
+    "goldName": "Gram Gold"
+  },
+  "signals": {
+    "title": "Active Signals",
+    "emptyTitle": "No Active Signals",
+    "emptyMessage": "New technical signals will be listed here when triggered.",
+    "rebalancing": "🚨 Portfolio Rebalancing",
+    "opportunities": "💡 Market Opportunities",
+    "confidenceScore": "Confidence Score",
+    "model": "Model: {{id}}",
+    "targetAllocationSapma": "Portfolio target allocation drift",
+    "targetAllocation": "Target Allocation",
+    "quickAction": "Quick Trade",
+    "unknown": "UNKNOWN"
+  },
+  "kap": {
+    "title": "Latest KAP Disclosures",
+    "emptyTitle": "No KAP Disclosures",
+    "emptyMessage": "New KAP analyses will be listed here when available.",
+    "badge": "KAP"
   }
 }

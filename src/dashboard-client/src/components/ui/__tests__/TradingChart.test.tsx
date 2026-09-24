@@ -30,6 +30,8 @@ describe('TradingChart Component', () => {
 
   it('renders chart container with accessible role and aria-label', () => {
     render(<TradingChart data={mockData} height={350} />);
-    expect(screen.getByRole('img', { name: /portfolio equity curve/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: /(portfolio equity curve|Portföy Özkaynak Eğrisi Grafiği)/i })
+    ).toBeInTheDocument();
   });
 });

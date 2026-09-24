@@ -57,7 +57,7 @@ export function Header() {
                   : 'border-success-border bg-success-muted text-success hover:bg-success-subtle'
             }`}
             title="Üyelik ve Plan Detayları"
-            aria-label="Üyelik Planı"
+            aria-label={t('common:aria.membershipPlan', 'Üyelik Planı')}
           >
             {tier === 'admin' ? (
               <>
@@ -182,7 +182,7 @@ export function Header() {
               onClick={() => logoutMutation.mutate()}
               disabled={logoutMutation.isPending}
               className="text-danger hover:bg-danger-muted hover:text-danger min-h-[38px] min-w-[38px] p-2"
-              aria-label={t('nav.logout', 'Çıkış Yap')}
+              aria-label={t('common:aria.logout', 'Çıkış Yap')}
             >
               <LogOut className="h-4 w-4" />
             </Button>

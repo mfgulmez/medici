@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import { createChart, AreaSeries, createSeriesMarkers } from 'lightweight-charts';
+import { useTranslation } from 'react-i18next';
 import { useChartTheme } from '../../hooks/useChartTheme';
 
 export interface TradingChartProps {
@@ -9,6 +10,7 @@ export interface TradingChartProps {
 }
 
 export function TradingChart({ data = [], trades = [], height = 400 }: TradingChartProps) {
+  const { t } = useTranslation();
   const chartContainerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<any>(null);
   const seriesRef = useRef<any>(null);
@@ -245,7 +247,7 @@ export function TradingChart({ data = [], trades = [], height = 400 }: TradingCh
       <div
         ref={chartContainerRef}
         role="img"
-        aria-label="Portfolio equity curve chart showing historical portfolio value"
+        aria-label={t('common:aria.equityCurveChart', 'Portföy Özkaynak Eğrisi Grafiği')}
         className="h-full w-full"
       />
     </div>

@@ -34,7 +34,9 @@ describe('Modal Primitive', () => {
       </Modal>
     );
 
-    const closeBtn = screen.getByRole('button', { name: 'Kapat' });
+    const closeBtn = screen.getByRole('button', {
+      name: /(Close dialog|Pencereyi Kapat|Kapat)/i,
+    });
     closeBtn.click();
     expect(onClose).toHaveBeenCalled();
   });

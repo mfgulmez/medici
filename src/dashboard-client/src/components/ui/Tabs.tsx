@@ -1,5 +1,6 @@
 import React from 'react';
 import * as RadixTabs from '@radix-ui/react-tabs';
+import { useTranslation } from 'react-i18next';
 import { cn } from '../../lib/utils';
 
 export interface TabItem {
@@ -24,8 +25,11 @@ export function Tabs({
   tabs,
   children,
   className = '',
-  ariaLabel = 'Navigation Tabs',
+  ariaLabel,
 }: TabsProps) {
+  const { t } = useTranslation();
+  const effectiveAriaLabel = ariaLabel || t('common:aria.navigationTabs', 'Sekmeler');
+
   return (
     <RadixTabs.Root
       value={value}
@@ -33,7 +37,7 @@ export function Tabs({
       className={cn('flex w-full flex-col', className)}
     >
       <RadixTabs.List
-        aria-label={ariaLabel}
+        aria-label={effectiveAriaLabel}
         className="border-border-subtle flex scrollbar-none gap-2 overflow-x-auto border-b"
       >
         {tabs.map((tab) => (

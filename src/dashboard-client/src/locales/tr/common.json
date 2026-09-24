@@ -21,7 +21,9 @@
     "close": "Kapat",
     "deposit": "Para Yatır",
     "withdraw": "Para Çek",
-    "upgrade": "Yükselt"
+    "upgrade": "Yükselt",
+    "analyze": "Analiz Et",
+    "aiAnalyze": "AI Analizi"
   },
   "status": {
     "active": "Aktif",
@@ -35,6 +37,7 @@
   "aria": {
     "brandHome": "Medici Ana Sayfa",
     "mainNav": "Ana Navigasyon",
+    "logout": "Çıkış Yap",
     "killSwitchTrigger": "Acil Durum Kill-Switch Kontrolü",
     "syncTrigger": "Portföy Senkronizasyonu",
     "languageToggle": "Dil Değiştirici (TR/EN)",
@@ -45,7 +48,36 @@
     "chartCanvas": "Finansal Fiyat Grafiği",
     "searchMarketData": "Piyasa verisi ara",
     "agentTrigger": "AI Asistanı Aç",
-    "agentDrawer": "Medici AI Asistan Paneli"
+    "agentDrawer": "Medici AI Asistan Paneli",
+    "agentInput": "AI Asistan Mesaj Girişi",
+    "explainWidget": "{{name}} Hakkında AI Analizi Al",
+    "rebalancingSignals": "Portföy Dengeleme Sinyalleri",
+    "marketOpportunities": "Piyasa Fırsat Sinyalleri",
+    "signalCard": "{{action}} sinyali: {{assetCode}}",
+    "assetAllocation": "Varlık Dağılım Grafiği",
+    "equityCurveChart": "Portföy Özkaynak Eğrisi Grafiği",
+    "drawdownChart": "Sualtı Kayıp Oranı Grafiği",
+    "timeframeGroup": "Zaman Aralığı Seçici",
+    "viewKapDisclosure": "{{stockCode}} KAP Bildirimini Görüntüle",
+    "viewDetails": "{{code}} Detaylarını İncele",
+    "searchMarket": "Piyasa Verisi Ara",
+    "marketList": "Piyasa Veri Listesi",
+    "tradeHistoryList": "Gerçekleşen Emir Listesi",
+    "showPassword": "Şifreyi göster",
+    "hidePassword": "Şifreyi gizle",
+    "showConfirmPassword": "Şifre tekrarını göster",
+    "hideConfirmPassword": "Şifre tekrarını gizle",
+    "closeModal": "Pencereyi Kapat",
+    "membershipPlan": "Üyelik Planı",
+    "saveItem": "Kaydet",
+    "cancelItem": "İptal",
+    "renameOptimization": "Optimizasyon kaydını yeniden adlandır",
+    "deleteOptimization": "Optimizasyon kaydını sil",
+    "renameBacktest": "Backtest kaydını yeniden adlandır",
+    "deleteBacktest": "Backtest kaydını sil",
+    "navigationTabs": "Sekmeler",
+    "marketOverviewTabs": "Piyasa Genel Bakış Sekmeleri",
+    "backtestModes": "Backtest Modları"
   },
   "agent": {
     "title": "Medici AI Asistan",
@@ -65,5 +97,42 @@
     "copied": "Kopyalandı",
     "success": "İşlem başarıyla tamamlandı",
     "error": "İşlem sırasında bir hata meydana geldi"
+  },
+  "market": {
+    "title": "Piyasa Genel Bakış",
+    "searchPlaceholder": "Ara...",
+    "tabs": {
+      "currencies": "Döviz / Emtia",
+      "funds": "TEFAS Fonları",
+      "ipos": "Halka Arzlar",
+      "bist": "BİST"
+    },
+    "headers": {
+      "symbol": "Sembol",
+      "price": "Fiyat"
+    },
+    "emptyTitle": "Varlık Bulunamadı",
+    "emptyMessage": "Arama kriterlerinize uygun piyasa verisi bulunamadı.",
+    "policyRate": "TCMB Politika Faizi: %{{rate}}",
+    "goldName": "Gram Altın"
+  },
+  "signals": {
+    "title": "Aktif Sinyaller",
+    "emptyTitle": "Aktif Sinyal Yok",
+    "emptyMessage": "Yeni teknik sinyaller oluştuğunda burada listelenecektir.",
+    "rebalancing": "🚨 Portföy Dengeleme",
+    "opportunities": "💡 Piyasa Fırsatları",
+    "confidenceScore": "Güven Skoru",
+    "model": "Model: {{id}}",
+    "targetAllocationSapma": "Portföy hedef dağılım sapması",
+    "targetAllocation": "Hedef Dağılım",
+    "quickAction": "Hızlı İşlem",
+    "unknown": "BİLİNMEYEN"
+  },
+  "kap": {
+    "title": "Son KAP Analizleri",
+    "emptyTitle": "KAP Bildirimi Yok",
+    "emptyMessage": "Yeni KAP analizi oluştuğunda burada listelenecektir.",
+    "badge": "KAP"
   }
 }

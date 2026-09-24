@@ -1,6 +1,7 @@
 import React from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { cn } from '../../lib/utils';
 
 export interface ModalProps {
@@ -20,6 +21,8 @@ export function Modal({
   children,
   maxWidth = 'max-w-xl',
 }: ModalProps) {
+  const { t } = useTranslation();
+
   return (
     <Dialog.Root open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>
@@ -41,7 +44,7 @@ export function Modal({
               <Dialog.Close asChild>
                 <button
                   className="text-text-muted hover:bg-surface-subtle-hover hover:text-text-main focus-visible:ring-primary cursor-pointer rounded-lg p-1.5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
-                  aria-label="Kapat"
+                  aria-label={t('common:aria.closeModal', 'Pencereyi Kapat')}
                 >
                   <X className="h-4 w-4" />
                 </button>

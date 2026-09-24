@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ShieldAlert, ShieldCheck, Power, AlertOctagon } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
 import { Modal } from '../ui/Modal';
@@ -31,6 +32,7 @@ export const KillSwitchControl: React.FC<KillSwitchControlProps> = ({
   variant = 'card',
   className = '',
 }) => {
+  const { t } = useTranslation();
   const [modalOpen, setModalOpen] = useState(false);
 
   // 1. Persistent Header Safety Pill
@@ -46,7 +48,7 @@ export const KillSwitchControl: React.FC<KillSwitchControlProps> = ({
               : 'border-border-card bg-surface-subtle text-text-secondary hover:border-success-border hover:bg-success-muted hover:text-success'
           } ${className}`}
           title="Algoritmik Emniyet Kilidi Durumu"
-          aria-label="Acil Durum Kilidi"
+          aria-label={t('common:aria.killSwitchTrigger', 'Acil Durum Kill-Switch Kontrolü')}
         >
           {isTripped ? (
             <>

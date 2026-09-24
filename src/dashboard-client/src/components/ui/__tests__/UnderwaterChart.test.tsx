@@ -28,6 +28,8 @@ describe('UnderwaterChart Component', () => {
 
   it('renders underwater drawdown chart with accessible role and aria-label', () => {
     render(<UnderwaterChart data={mockData} height={250} />);
-    expect(screen.getByRole('img', { name: /underwater drawdown/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: /(underwater drawdown|Sualtı Kayıp Oranı Grafiği)/i })
+    ).toBeInTheDocument();
   });
 });
