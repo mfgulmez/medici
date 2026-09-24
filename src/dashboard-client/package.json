@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint src/",
+    "lint:deps": "depcruise --config .dependency-cruiser.cjs src",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -20,11 +21,14 @@
     "storybook": "storybook dev -p 6006",
     "storybook:build": "storybook build",
     "size": "size-limit",
-    "validate": "npm run typecheck && npm run lint && npm run format:check && npm run test:coverage && npm run build && npm run size",
+    "validate": "npm run typecheck && npm run lint && npm run lint:deps && npm run format:check && npm run test:coverage && npm run build && npm run size",
     "validate:full": "npm run validate && npm run test:e2e"
   },
   "dependencies": {
     "@ai-sdk/react": "^4.0.96",
+    "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@fontsource-variable/outfit": "^5.3.0",
     "@hookform/resolvers": "^5.7.1",
     "@medici/shared": "workspace:*",
     "@radix-ui/react-dialog": "^1.1.23",
@@ -64,7 +68,9 @@
     "@storybook/addon-essentials": "^8.6.14",
     "@storybook/react": "^8.6.18",
     "@storybook/react-vite": "^8.6.18",
+    "@swc/core": "^1.16.2",
     "@tailwindcss/vite": "^4.3.3",
+    "@tanstack/react-query-devtools": "^5.103.2",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.3",
@@ -77,6 +83,7 @@
     "@vitest/coverage-v8": "^4.1.11",
     "autoprefixer": "^10.5.4",
     "babel-plugin-react-compiler": "^1.0.0",
+    "dependency-cruiser": "^18.4.0",
     "jest-axe": "^11.0.0",
     "jsdom": "^29.1.1",
     "oxlint": "^1.75.0",
@@ -88,6 +95,7 @@
     "tailwindcss": "^4.3.3",
     "typescript": "^7.0.2",
     "vite": "^8.2.0",
+    "vite-plugin-pwa": "^1.3.0",
     "vitest": "^4.1.10"
   }
 }
