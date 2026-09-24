@@ -4,6 +4,7 @@ packages:
   - 'src/dashboard-client'
 allowBuilds:
   '@sentry/cli': true
+  '@swc/core': true
   esbuild: true
 minimumReleaseAgeExclude:
   - react-native-worklets@0.12.2
