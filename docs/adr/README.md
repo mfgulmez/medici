@@ -49,6 +49,16 @@ What becomes easier or more difficult to do because of this change?
 - [0019 - Valör-Synchronized Clearing, Cash Earmarking, and Partial-Fill State Machine](./0019-valor-synchronized-clearing-and-partial-fill-state-machine.md)
 - [0020 - Point-in-Time Model Auditability, Parameter Hash Stamping, and Regulatory Traceability](./0020-point-in-time-model-auditability-and-parameter-provenance.md)
 - [0021 - Dynamic Model Portfolios and Legacy Target Deprecation](./0021-dynamic-model-portfolios-and-legacy-target-deprecation.md)
+- [0022 - Execution Telemetry Harness, Real Shadow Mark-to-Market Valuation, and Model Degradation Telemetry](./0022-execution-telemetry-harness-and-shadow-parity.md)
+- [0023 - Order Provenance Lineage, Parent-Child Hierarchy, and Internal Netting Attribution](./0023-order-provenance-and-netting-attribution.md)
+- [0024 - Multi-Dimensional Alpha, Volume-Flow Gating, and Sector-Neutral Fundamental Factor Scoring](./0024-multi-dimensional-alpha-and-factor-scoring.md)
+- [0025 - Stationary Block Bootstrap, Directional Movement Integrity, and High-Water-Mark Trailing Stops](./0025-statistical-rigor-and-mathematical-integrity.md)
+- [0026 - Fintech Ergonomics, Emergency Safety Architecture, and Responsive Hierarchy](./0026-fintech-ergonomics-and-emergency-safety-architecture.md)
+- [0027 - Widget Fault Domains, Resilience Isolation, and Reverse Trial Conversion Architecture](./0027-widget-fault-domains-and-reverse-trial-conversion.md)
+- [0028 - Financial Charting Engine Standardization and Battery-Aware Telemetry](./0028-financial-charting-engine-and-battery-aware-telemetry.md)
+- [0029 - Mobile-First Regression Testing, Zero Overflow Invariance, and Touch Target Standards](./0029-mobile-first-regression-testing-and-viewport-invariance.md)
+- [0030 - Frontend Audit Remediation Architecture](./0030-frontend-audit-remediation-architecture.md)
+- [0031 - Decoupled Out-of-Sample Monte Carlo Validation and Walk-Forward Analysis](./0031-decoupled-out-of-sample-monte-carlo-validation.md)
 
 
 

@@ -22,6 +22,7 @@ These rules prevent accidental data loss through destructive git operations.
   - Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `perf`
   - Scope: the Medici module affected (e.g., `signals`, `portfolio`, `dashboard`)
   - Example: `feat(signals): add RSI divergence detection`
+- Link related issues in commit message: use `Closes #<issue-id>` or `Fixes #<issue-id>` for resolved work, and `Refs #<issue-id>` for partial or ongoing changes
 - Respect `.gitignore` — never force-add ignored files
 
 ### Branch Naming

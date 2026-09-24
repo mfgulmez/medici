@@ -1,7 +1,7 @@
-# ADR 0026: Fintech Ergonomics, Emergency Safety Architecture, and Responsive Hierarchy
+# 0026 - Fintech Ergonomics, Emergency Safety Architecture, and Responsive Hierarchy
 
-## Status
-Accepted
+**Status**: Accepted  
+**Date**: 2026-09-04  
 
 ## Context
 A comprehensive UI/UX and visual audit of the Medici investment platform revealed critical usability and conversion shortcomings across desktop and mobile viewports:

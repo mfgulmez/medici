@@ -1,6 +1,13 @@
 # Product Requirements Document (PRD): Production Strategy Orchestration, Model Registry & Shadow Execution
 
-## 1. Problem Statement
+**Document ID:** `PRD-2026-006`  
+**Status:** In Review  
+**Target Release:** Medici v2.6  
+**Author:** AI Pair Programmer / Medici Architecture Team  
+**Date:** 2026-09-04  
+
+---
+
 Currently, Medici possesses an advanced quantitative backtest and Bayesian parameter optimization engine with statistical validation gates (DSR, WFE, Plateau Breadth, Cliff Risk). However, the live production strategy execution system (`src/signals/engine.py`, `src/signals/rules/`, `scheduler.py`, `src/worker.py`) is decoupled from these optimization outputs. It relies on hardcoded static default parameters or manual config overrides.
 
 To align with institutional quantitative asset management standards (GIPS, CFA Institute, Model Risk Management SR 11-7, SEC Rule 15c3-5, Basel III/IOSCO):

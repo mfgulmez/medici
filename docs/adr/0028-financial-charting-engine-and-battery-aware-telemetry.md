@@ -1,7 +1,7 @@
-# ADR 0028: Financial Charting Engine Standardization and Battery-Aware Telemetry
+# 0028 - Financial Charting Engine Standardization and Battery-Aware Telemetry
 
-## Status
-Accepted
+**Status**: Accepted  
+**Date**: 2026-09-04  
 
 ## Context
 1. **Canvas Performance Overhead**: The portfolio 30-day performance trend was rendered using `Chart.js` with Bezier curve smoothing. In mobile and touch-constrained environments, `Chart.js` introduces unnecessary CPU/GPU overhead, lacks native multi-touch pinch-to-zoom gestures, and struggles with high-density financial time-series.

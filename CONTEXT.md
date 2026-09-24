@@ -147,6 +147,21 @@ This document defines the shared vocabulary for the Medici project. Agents and d
 | **Bundle Size Budget Gate (Paket Boyut Bütçe Kapısı)** | CI pipeline quality gate using `size-limit` that fails the build when any JavaScript chunk exceeds a predefined byte budget, preventing silent bundle bloat from dependency additions or code changes. |
 | **Auto-Memoization Compiler (Otomatik Önbellekleme Derleyicisi)** | The React 19 Compiler (`babel-plugin-react-compiler`) that statically analyzes component render paths and automatically injects optimal `useMemo`/`useCallback`/`React.memo` boundaries, eliminating manual memoization boilerplate. |
 | **Namespace-Scoped Translation (Ad Alanı Kapsamlı Çeviri)** | i18n string extraction pattern organizing translation keys into per-feature JSON namespaces (e.g., `portfolio.json`, `backtest.json`) aligned with the application's module boundaries, enabling independent translation workflows. |
+| **Aggregated OOS Resampling (Birleşik Örneklem Dışı Yeniden Örnekleme)** | Post-walk-forward statistical validation technique (Pardo / López de Prado) executing Monte Carlo stationary block bootstrap directly on the stitched out-of-sample equity curve (`combined_oos_snapshots`) rather than nesting redundant simulations inside intermediate training folds. |
+| **Single-Pass Walk-Forward Memoization (Tek Geçişli İleriye Yürütme Önbelleklemesi)** | Performance optimization passing `top_n=0` to training optimizers during walk-forward folds to eliminate intermediate simulation overhead while memoizing evaluated candidate curves. |
+| **Deflated Sharpe Ratio (DSR)** | Bailey & López de Prado (2014) statistical metric correcting the observed Sharpe ratio for multiple testing selection bias, track record length, return skewness, and kurtosis. |
+| **Probabilistic Sharpe Ratio (PSR)** | Parametric statistical confidence metric calculating the probability that a strategy's observed Sharpe ratio exceeds a benchmark hurdle given return non-normality. |
+| **Plateau Breadth (Plato Genişliği)** | Quantitative stability metric measuring the proportion of neighboring parameter perturbations retaining $\ge 50\%$ of peak objective score. |
+| **Cliff Risk (Uçurum Riski)** | Inverted parameter stability score ($\max(0, 1 - \text{stability\_score})$) quantifying vulnerability to severe performance collapse under minor market shifts. |
+| **4-Stage Production Gate (4 Aşamalı Üretim Onay Kapısı)** | Institutional quantitative governance hurdle requiring $p_{\text{DSR}} < 0.05$, $\text{WFE} \ge 0.50$, $\text{Breadth} \ge 0.70$, $\text{Cliff} \le 0.20$, and $N_{\text{trades}} \ge 30$ before live deployment. |
+| **StrategyProfile (Strateji Profili)** | Versioned, immutable model registry entity managing model lifecycle states (`RESEARCH`, `STAGED`, `ACTIVE`, `ARCHIVED`) and cryptographic parameter provenance. |
+| **Algorithmic Kill-Switch (Algoritmik Emniyet Kilidi)** | Non-bypassable emergency circuit breaker halting active signal generation, liquidating risk assets to $T+0$ cash, and locking rebalances with Slide-to-Confirm authentication. |
+| **Intra-Bar Indicator Memoization (Bar İçi İndikatör Önbellekleme)** | Ephemeral bar-level feature caching mechanism in `SignalContext` preventing redundant indicator recalculations across multi-rule evaluations. |
+| **Pre-Flight Cache Integrity Validator (Ön Uçuş Önbellek Doğrulayıcısı)** | Automated pre-run data gate verifying 100% price cache alignment and completeness across all universe assets before initiating expensive backtest or optimization sweeps. |
+| **Partial Translation Degradation (Kısmi Çeviri Bozulması)** | A degraded user experience in multilingual applications where incomplete i18n migration leaves major UI components untranslated, creating a jarring, mixed-language interface upon locale switching that is worse than a consistent single-language default. |
+| **Self-Hosted Font Loading Invariance (Yerel Yazı Tipi Yükleme Değişmezliği)** | Architectural policy requiring custom typography (e.g. Outfit, JetBrains Mono) to be bundled and served as self-hosted WOFF2 packages (`@fontsource`), eliminating third-party CDN single points of failure, DNS/TLS overhead, and font-blocking layout shifts (CLS/LCP). |
+| **Contextual Agent Prompting (Bağlamsal Yapay Zekâ İstemleme)** | UI interaction pattern embedding inline triggers (e.g. `<Sparkles>`) directly onto data-display widgets (signals, holdings, charts) to invoke the AI agent drawer with pre-hydrated contextual prompts, eliminating manual typing. |
+| **Cryptographic CSP Nonce (Kriptografik CSP Tek Seferlik Değeri)** | Security pattern where the server generates a unique, cryptographically random token per request and embeds it in both the HTTP `Content-Security-Policy` header and authorized `<script>` elements, mitigating XSS while avoiding `unsafe-inline`. |
 
 
 
@@ -165,7 +180,9 @@ This document defines the shared vocabulary for the Medici project. Agents and d
 | `src/notifications/` | Alert and notification delivery |
 | `src/services/` | Cross-cutting service orchestration |
 | `src/dashboard/` | FastAPI routes and API endpoints |
-| `src/dashboard-client/` | React frontend (Vite) |
+| `src/dashboard-client/` | React frontend (Vite legacy root, transitioning to `apps/web/`) |
+| `packages/shared/` | Monorepo shared package (`@medici/shared`) with core schemas, stores, and API clients |
+| `packages/mobile/` | Expo React Native mobile application (`@medici/mobile`) |
 
 ## Abbreviations
 
@@ -194,3 +211,27 @@ This document defines the shared vocabulary for the Medici project. Agents and d
 | HMR | Hot Module Replacement |
 | MSW | Mock Service Worker |
 | i18n | Internationalization |
+| OEMS | Order and Execution Management System |
+| DSR | Deflated Sharpe Ratio |
+| PSR | Probabilistic Sharpe Ratio |
+| TCMB | Türkiye Cumhuriyet Merkez Bankası |
+| SPK | Sermaye Piyasası Kurulu |
+| BDDK | Bankacılık Düzenleme ve Denetleme Kurumu |
+| PPF | Para Piyasası Fonu (Money Market Fund) |
+| WFE | Walk-Forward Efficiency |
+| HRP | Hierarchical Risk Parity |
+| MAD | Median Absolute Deviation |
+| TTL | Time-To-Live |
+| FIFO | First-In, First-Out |
+| CAGR | Compound Annual Growth Rate |
+| VWAP | Volume-Weighted Average Price |
+| OBV | On-Balance Volume |
+| MFI | Money Flow Index |
+| ATR | Average True Range |
+| RSI | Relative Strength Index |
+| SMA | Simple Moving Average |
+| EMA | Exponential Moving Average |
+| MACD | Moving Average Convergence Divergence |
+| MiFID | Markets in Financial Instruments Directive |
+| EOD | End of Day |
+

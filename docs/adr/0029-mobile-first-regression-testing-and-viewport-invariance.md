@@ -1,7 +1,7 @@
-# ADR 0029: Mobile-First Regression Testing, Zero Overflow Invariance, and Touch Target Standards
+# 0029 - Mobile-First Regression Testing, Zero Overflow Invariance, and Touch Target Standards
 
-## Status
-Accepted
+**Status**: Accepted  
+**Date**: 2026-09-04  
 
 ## Context
 1. **Desktop-Biased CI Testing**: The automated Playwright test configuration (`playwright.config.ts`) tested exclusively against `Desktop Chrome`. Responsive mobile viewports (e.g. 390px width) were completely absent from automated regression suites.

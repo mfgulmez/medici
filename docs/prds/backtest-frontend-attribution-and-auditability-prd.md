@@ -1,6 +1,7 @@
 # PRD: Backtest Frontend Attribution, Tax Drag & Trade Auditability
 
-**Status:** Draft / Review  
+**Document ID:** `PRD-2026-002`  
+**Status:** In Review  
 **Author:** Antigravity  
 **Target Version:** v1.2.0  
 **Related Specs & ADRs:** [ADR 0008](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0008-corporate-action-execution-and-settlement-integrity.md), [ADR 0009](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0009-tefas-forward-pricing-and-stop-loss-gap-slippage.md), [ADR 0010](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0010-cash-overlay-attribution-and-dynamic-sweep-indexing.md)

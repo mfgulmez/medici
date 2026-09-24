@@ -1,7 +1,7 @@
-# ADR 0027: Widget Fault Domains, Resilience Isolation, and Reverse Trial Conversion Architecture
+# 0027 - Widget Fault Domains, Resilience Isolation, and Reverse Trial Conversion Architecture
 
-## Status
-Accepted
+**Status**: Accepted  
+**Date**: 2026-09-04  
 
 ## Context
 During interactive and automated end-to-end testing of the Medici dashboard:

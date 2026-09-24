@@ -1,7 +1,7 @@
-# ADR 0007: Dynamic and Statistical Bad-Tick Filtering Protocol
+# 0007 - Dynamic and Statistical Bad-Tick Filtering Protocol
 
-## Status
-Accepted
+**Status**: Accepted  
+**Date**: 2026-08-20  
 
 ## Context
 Market data adapters in Medici ingest prices from diverse third-party sources (TEFAS, BIST, TCMB, EVDS, Yahoo Finance). Inherent upstream data anomalies include:
