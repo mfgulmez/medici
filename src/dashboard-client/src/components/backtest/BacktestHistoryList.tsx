@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Trash2, Pencil, Check, X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 export interface BacktestHistoryListProps {
   history?: any[] | null;
@@ -59,6 +60,7 @@ export function BacktestHistoryList({
   onDelete,
   onRename,
 }: BacktestHistoryListProps) {
+  const { t } = useTranslation();
   const [editingId, setEditingId] = useState<string | number | null>(null);
   const [editValue, setEditValue] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -153,7 +155,7 @@ export function BacktestHistoryList({
                   <button
                     type="button"
                     title="Kaydet"
-                    aria-label="Kaydet"
+                    aria-label={t('common:aria.saveItem', 'Kaydet')}
                     className="bg-success-muted text-success hover:bg-success/20 cursor-pointer rounded p-1"
                     onClick={(e) => handleSaveRename(e, h.id)}
                   >
@@ -162,7 +164,7 @@ export function BacktestHistoryList({
                   <button
                     type="button"
                     title="İptal"
-                    aria-label="İptal"
+                    aria-label={t('common:aria.cancelItem', 'İptal')}
                     className="bg-surface-subtle text-text-muted hover:bg-surface-subtle-hover cursor-pointer rounded p-1"
                     onClick={handleCancelRename}
                   >
@@ -189,7 +191,10 @@ export function BacktestHistoryList({
                     {onRename && (
                       <button
                         type="button"
-                        aria-label="Optimizasyon kaydını yeniden adlandır"
+                        aria-label={t(
+                          'common:aria.renameOptimization',
+                          'Optimizasyon kaydını yeniden adlandır'
+                        )}
                         title="Yeniden adlandır"
                         className="text-text-muted hover:text-primary cursor-pointer rounded p-0.5 opacity-60 transition-opacity group-hover:opacity-100"
                         onClick={(e) => handleStartRename(e, h, title)}
@@ -200,7 +205,7 @@ export function BacktestHistoryList({
                     {onDelete && (
                       <button
                         type="button"
-                        aria-label="Optimizasyon kaydını sil"
+                        aria-label={t('common:aria.deleteOptimization', 'Optimizasyon kaydını sil')}
                         title="Kaydı sil"
                         className="text-text-muted hover:text-danger cursor-pointer rounded p-0.5 opacity-60 transition-opacity group-hover:opacity-100"
                         onClick={(e) => {
@@ -270,7 +275,7 @@ export function BacktestHistoryList({
                 <button
                   type="button"
                   title="Kaydet"
-                  aria-label="Kaydet"
+                  aria-label={t('common:aria.saveItem', 'Kaydet')}
                   className="bg-success-muted text-success hover:bg-success/20 cursor-pointer rounded p-1"
                   onClick={(e) => handleSaveRename(e, h.id)}
                 >
@@ -279,7 +284,7 @@ export function BacktestHistoryList({
                 <button
                   type="button"
                   title="İptal"
-                  aria-label="İptal"
+                  aria-label={t('common:aria.cancelItem', 'İptal')}
                   className="bg-surface-subtle text-text-muted hover:bg-surface-subtle-hover cursor-pointer rounded p-1"
                   onClick={handleCancelRename}
                 >
@@ -304,7 +309,10 @@ export function BacktestHistoryList({
                   {onRename && (
                     <button
                       type="button"
-                      aria-label="Backtest kaydını yeniden adlandır"
+                      aria-label={t(
+                        'common:aria.renameBacktest',
+                        'Backtest kaydını yeniden adlandır'
+                      )}
                       title="Yeniden adlandır"
                       className="text-text-muted hover:text-primary cursor-pointer rounded p-0.5 opacity-60 transition-opacity group-hover:opacity-100"
                       onClick={(e) => handleStartRename(e, h, title)}
@@ -315,7 +323,7 @@ export function BacktestHistoryList({
                   {onDelete && (
                     <button
                       type="button"
-                      aria-label="Backtest kaydını sil"
+                      aria-label={t('common:aria.deleteBacktest', 'Backtest kaydını sil')}
                       title="Kaydı sil"
                       className="text-text-muted hover:text-danger cursor-pointer rounded p-0.5 opacity-60 transition-opacity group-hover:opacity-100"
                       onClick={(e) => {

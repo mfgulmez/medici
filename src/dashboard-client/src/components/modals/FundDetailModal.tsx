@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { Skeleton } from '../ui/Skeleton';
@@ -17,6 +18,7 @@ export interface FundDetailModalProps {
 }
 
 export function FundDetailModal({ isOpen, onClose, fundCode, onTrade }: FundDetailModalProps) {
+  const { t, i18n } = useTranslation(['modals', 'common', 'portfolio']);
   const { timeframe, setTimeframe, selectedTf, startDate } = useTimeframe('1M');
 
   const {
@@ -36,7 +38,12 @@ export function FundDetailModal({ isOpen, onClose, fundCode, onTrade }: FundDeta
   const { normalizedHistory, stats } = usePriceHistoryStats(historyData, currentPrice, startDate);
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Fon Detayı" maxWidth="max-w-xl">
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={t('fundDetail.title', 'Fon Detayı')}
+      maxWidth="max-w-xl"
+    >
       <StateView
         isLoading={loading}
         loadingSkeleton={
@@ -49,8 +56,8 @@ export function FundDetailModal({ isOpen, onClose, fundCode, onTrade }: FundDeta
         error={error}
         onRetry={refetch}
         isEmpty={!loading && !isError && !data}
-        emptyTitle="Fon Bulunamadı"
-        emptyMessage="Seçilen TEFAS fonu detayları alınamadı."
+        emptyTitle={t('fundDetail.emptyTitle', 'Fon Bulunamadı')}
+        emptyMessage={t('fundDetail.emptyMessage', 'Seçilen TEFAS fonu detayları alınamadı.')}
       >
         {data && (
           <div className="space-y-3">
@@ -67,24 +74,24 @@ export function FundDetailModal({ isOpen, onClose, fundCode, onTrade }: FundDeta
                       {data.fund_code}
                     </h3>
                     <p className="text-text-muted mt-0.5 truncate text-xs" title={data.title}>
-                      {data.title || 'TEFAS Yatırım Fonu'}
+                      {data.title || `${t('fundDetail.badge', 'TEFAS')} Yatırım Fonu`}
                     </p>
                   </div>
                 </div>
 
                 <Badge variant="success" size="sm">
-                  TEFAS
+                  {t('fundDetail.badge', 'TEFAS')}
                 </Badge>
               </div>
 
               <div className="border-border-subtle mt-3 flex items-end justify-between border-t pt-2.5">
                 <div>
                   <div className="text-2xs text-text-muted font-medium tracking-wider uppercase">
-                    Cari Fiyat (NAV)
+                    {t('fundDetail.navPrice', 'Cari Fiyat (NAV)')}
                   </div>
                   <div className="text-text-main mt-0.5 font-mono text-xl font-bold tracking-tight">
                     {currentPrice > 0
-                      ? currentPrice.toLocaleString('tr-TR', {
+                      ? currentPrice.toLocaleString(i18n.language === 'en' ? 'en-US' : 'tr-TR', {
                           style: 'currency',
                           currency: 'TRY',
                           minimumFractionDigits: 4,
@@ -118,7 +125,7 @@ export function FundDetailModal({ isOpen, onClose, fundCode, onTrade }: FundDeta
               selectedTf={selectedTf}
               isHistoryLoading={isHistoryLoading}
               normalizedHistory={normalizedHistory}
-              dataLabel="Birim Pay Fiyatı (NAV)"
+              dataLabel={t('fundDetail.navLabel', 'Birim Pay Fiyatı (NAV)')}
               colorVar="--color-success"
               fallbackColor="#10B981"
             />
@@ -126,7 +133,7 @@ export function FundDetailModal({ isOpen, onClose, fundCode, onTrade }: FundDeta
             <div className="grid grid-cols-2 gap-2">
               <div className="border-border-subtle bg-surface-subtle rounded-lg border p-2.5">
                 <span className="text-2xs text-text-muted font-semibold uppercase">
-                  Alış Valörü
+                  {t('fundDetail.buyValor', 'Alış Valörü')}
                 </span>
                 <p className="text-text-main mt-0.5 font-mono text-sm font-bold">
                   T+{data.buy_valor_days ?? 1}
@@ -134,7 +141,7 @@ export function FundDetailModal({ isOpen, onClose, fundCode, onTrade }: FundDeta
               </div>
               <div className="border-border-subtle bg-surface-subtle rounded-lg border p-2.5">
                 <span className="text-2xs text-text-muted font-semibold uppercase">
-                  Satış Valörü
+                  {t('fundDetail.sellValor', 'Satış Valörü')}
                 </span>
                 <p className="text-text-main mt-0.5 font-mono text-sm font-bold">
                   T+{data.sell_valor_days ?? 2}
@@ -144,7 +151,12 @@ export function FundDetailModal({ isOpen, onClose, fundCode, onTrade }: FundDeta
 
             <div className="border-border-subtle bg-surface-subtle text-2xs text-text-muted flex items-center gap-1.5 rounded-lg border p-2">
               <ShieldCheck className="text-success h-3.5 w-3.5 shrink-0" />
-              <span>TEFAS ileri fiyatlama prensipleri gereğince valörlü işlem görür.</span>
+              <span>
+                {t(
+                  'fundDetail.valorNotice',
+                  'TEFAS ileri fiyatlama prensipleri gereğince valörlü işlem görür.'
+                )}
+              </span>
             </div>
 
             <div className="flex gap-2 pt-1">
@@ -156,7 +168,7 @@ export function FundDetailModal({ isOpen, onClose, fundCode, onTrade }: FundDeta
                   onClose();
                 }}
               >
-                Fon Alış Emri
+                {t('fundDetail.buyOrder', 'Fon Alış Emri')}
               </Button>
               <Button
                 variant="danger"
@@ -166,7 +178,7 @@ export function FundDetailModal({ isOpen, onClose, fundCode, onTrade }: FundDeta
                   onClose();
                 }}
               >
-                Fon Satış Emri
+                {t('fundDetail.sellOrder', 'Fon Satış Emri')}
               </Button>
             </div>
           </div>

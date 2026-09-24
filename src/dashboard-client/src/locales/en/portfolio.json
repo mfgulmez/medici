@@ -12,6 +12,7 @@
   },
   "holdings": {
     "title": "Asset Allocation & Holdings",
+    "currentHoldings": "Current Holdings",
     "searchPlaceholder": "Search equities, funds or fx...",
     "assetCode": "Asset Code",
     "assetType": "Type",
@@ -22,9 +23,25 @@
     "dailyReturn": "Daily",
     "totalReturn": "Total",
     "actions": "Actions",
-    "emptyState": "No open positions in your portfolio yet."
+    "unitCost": "Unit Cost:",
+    "hideDetails": "Hide Details",
+    "costAndActions": "Cost & Actions",
+    "inspectChart": "Inspect Chart & Depth",
+    "showLess": "Show Less",
+    "showAll": "View All",
+    "emptyTitle": "No Assets in Portfolio",
+    "emptyMessage": "No open positions currently exist in your portfolio.",
+    "headers": {
+      "asset": "Asset",
+      "type": "Type",
+      "quantity": "Quantity",
+      "cost": "Cost",
+      "currentPrice": "Current Price",
+      "totalValue": "Total Value",
+      "pnl": "P&L"
+    }
   },
-  "valor": {
+  "valorTimeline": {
     "title": "Settlement & Valor Timeline",
     "subtitle": "Cash and share settlements due across T+1 and T+2 windows",
     "pendingSettlements": "Pending Settlements",
@@ -35,10 +52,24 @@
   },
   "history": {
     "title": "Recent Trade History",
+    "emptyTitle": "No Trade History",
+    "emptyMessage": "No executed trades found in history.",
     "orderType": "Order Type",
     "price": "Price",
     "status": "Status",
     "date": "Date",
-    "emptyState": "No executed trades found in history."
-  }
+    "unitsAt": "{{qty}} lots @ {{price}}",
+    "showLess": "Show Less",
+    "showAll": "View All",
+    "headers": {
+      "date": "Date",
+      "asset": "Asset",
+      "action": "Action",
+      "quantity": "Quantity",
+      "price": "Price",
+      "total": "Total (Volume)"
+    }
+  },
+  "valor": "Value Date (Valör T+{{count}})",
+  "stopaj": "Withholding Tax (Stopaj %{{rate}})"
 }

@@ -79,7 +79,9 @@ describe('BacktestHistoryList Component', () => {
     );
 
     // Click rename pencil button
-    const renameBtn = screen.getByLabelText('Backtest kaydını yeniden adlandır');
+    const renameBtn = screen.getByLabelText(
+      /(Rename backtest run|Backtest kaydını yeniden adlandır)/i
+    );
     fireEvent.click(renameBtn);
 
     // Input should appear
@@ -91,7 +93,7 @@ describe('BacktestHistoryList Component', () => {
     fireEvent.change(input, { target: { value: 'Yeni Strateji' } });
 
     // Click save button (Check icon)
-    const saveBtn = screen.getByLabelText('Kaydet');
+    const saveBtn = screen.getByLabelText(/(Save|Kaydet)/i);
     fireEvent.click(saveBtn);
 
     expect(handleRename).toHaveBeenCalledWith('bt_20260101_TIE_sr1.50', 'Yeni Strateji');
@@ -112,7 +114,7 @@ describe('BacktestHistoryList Component', () => {
       />
     );
 
-    const deleteBtn = screen.getByLabelText('Backtest kaydını sil');
+    const deleteBtn = screen.getByLabelText(/(Delete backtest run|Backtest kaydını sil)/i);
     fireEvent.click(deleteBtn);
 
     expect(handleDelete).toHaveBeenCalledWith('bt_20260101_TIE_sr1.50');

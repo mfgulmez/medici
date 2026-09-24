@@ -1,5 +1,6 @@
 import React from 'react';
 import { Line } from 'react-chartjs-2';
+import { useTranslation } from 'react-i18next';
 import { formatChartLabel, formatChartTooltipTitle } from '../../lib/utils';
 import { TIMEFRAMES, type TimeframeConfig } from '../../hooks/usePriceHistoryStats';
 import { useChartTheme } from '../../hooks/useChartTheme';
@@ -33,6 +34,7 @@ export function PriceHistoryChart({
   fallbackColor,
   fallbackNode = null,
 }: PriceHistoryChartProps) {
+  const { t } = useTranslation();
   const chartTheme = useChartTheme();
 
   return (
@@ -44,7 +46,7 @@ export function PriceHistoryChart({
         <div
           className="border-border-subtle bg-surface-input flex gap-1 rounded-lg border p-1"
           role="group"
-          aria-label="Zaman Aralığı"
+          aria-label={t('common:aria.timeframeGroup', 'Zaman Aralığı Seçici')}
         >
           {TIMEFRAMES.map((tf) => (
             <button

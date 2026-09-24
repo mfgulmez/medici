@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { useLogin } from '../hooks/useAuth';
+import { useTranslation } from 'react-i18next';
 
 const loginSchema = z.object({
   email: z.string().min(1, 'E-posta veya kullanıcı adı gereklidir'),
@@ -24,6 +25,7 @@ const loginSchema = z.object({
 });
 
 export default function Login() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const shouldReduceMotion = useReducedMotion();
   const [showPassword, setShowPassword] = useState(false);
@@ -160,7 +162,11 @@ export default function Login() {
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   className="text-text-muted hover:text-text-main absolute inset-y-0 right-0 flex cursor-pointer items-center pr-3 transition-colors"
-                  aria-label={showPassword ? 'Şifreyi gizle' : 'Şifreyi göster'}
+                  aria-label={
+                    showPassword
+                      ? t('common:aria.hidePassword', 'Şifreyi gizle')
+                      : t('common:aria.showPassword', 'Şifreyi göster')
+                  }
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>

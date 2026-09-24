@@ -1,6 +1,7 @@
 import React, { useMemo, useDeferredValue } from 'react';
 import { Card } from '../ui/Card';
 import { Search } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Skeleton } from '../ui/Skeleton';
 import { Tabs } from '../ui/Tabs';
 import { Badge } from '../ui/Badge';
@@ -36,6 +37,7 @@ export function MarketOverview({
   setMarketSearch,
   onItemClick,
 }: MarketOverviewProps) {
+  const { t } = useTranslation(['common', 'portfolio']);
   const deferredSearch = useDeferredValue(marketSearch);
 
   const filtered = useMemo(() => {
@@ -60,7 +62,12 @@ export function MarketOverview({
         }));
       }
       if (market?.gold) {
-        items.unshift({ code: 'GOLD', name: 'Gram Altın', price: market.gold, isCurrency: true });
+        items.unshift({
+          code: 'GOLD',
+          name: t('common:market.goldName', 'Gram Altın'),
+          price: market.gold,
+          isCurrency: true,
+        });
       }
     } else if (activeMarketTab === 'funds') {
       items = Object.entries(market?.funds || {}).map(([c, v]: [string, any]) => ({
@@ -90,24 +97,27 @@ export function MarketOverview({
     return items.filter(
       (it) => it.code?.toLowerCase().includes(search) || it.name?.toLowerCase().includes(search)
     );
-  }, [market, activeMarketTab, deferredSearch]);
+  }, [market, activeMarketTab, deferredSearch, t]);
 
   const tabs = [
-    { id: 'currencies', label: 'Currencies' },
-    { id: 'funds', label: 'Mutual Funds' },
-    { id: 'ipos', label: 'IPOs' },
-    { id: 'bist', label: 'BİST' },
+    { id: 'currencies', label: t('common:market.tabs.currencies', 'Döviz / Emtia') },
+    { id: 'funds', label: t('common:market.tabs.funds', 'TEFAS Fonları') },
+    { id: 'ipos', label: t('common:market.tabs.ipos', 'Halka Arzlar') },
+    { id: 'bist', label: t('common:market.tabs.bist', 'BİST Hisseleri') },
   ];
 
   return (
-    <Card title="Market Overview" className="min-h-[300px] md:col-span-3">
+    <Card
+      title={t('common:market.title', 'Piyasa Genel Bakış')}
+      className="min-h-[300px] md:col-span-3"
+    >
       <div className="border-border-subtle mb-4 flex flex-col items-start justify-between gap-4 border-b pb-3 sm:flex-row sm:items-end">
         <Tabs
           value={activeMarketTab}
           onValueChange={setActiveMarketTab}
           tabs={tabs}
           className="w-full sm:w-auto"
-          ariaLabel="Market Overview Tabs"
+          ariaLabel={t('common:aria.marketOverviewTabs', 'Piyasa Genel Bakış Sekmeleri')}
         />
 
         <div className="relative w-full shrink-0 sm:w-48">
@@ -117,8 +127,8 @@ export function MarketOverview({
           />
           <input
             type="text"
-            placeholder="Ara..."
-            aria-label="Piyasa verisi ara"
+            placeholder={t('common:market.searchPlaceholder', 'Ara...')}
+            aria-label={t('common:aria.searchMarket', 'Piyasa Verisi Ara')}
             className="border-border-card bg-surface-input text-text-main focus:border-border-focus focus-visible:ring-primary w-full rounded-md border py-1.5 pr-3 pl-8 text-xs transition-colors focus:outline-none focus-visible:ring-2"
             value={marketSearch}
             onChange={(e) => setMarketSearch(e.target.value)}
@@ -138,17 +148,20 @@ export function MarketOverview({
         error={error}
         onRetry={onRetry}
         isEmpty={!isMarketLoading && !isError && filtered.length === 0}
-        emptyTitle="Varlık Bulunamadı"
-        emptyMessage="Arama kriterlerinize uygun piyasa verisi bulunamadı."
+        emptyTitle={t('common:market.emptyTitle', 'Varlık Bulunamadı')}
+        emptyMessage={t(
+          'common:market.emptyMessage',
+          'Arama kriterlerinize uygun piyasa verisi bulunamadı.'
+        )}
       >
         <div
           className="relative mt-2 flex max-h-[400px] flex-col overflow-y-auto overscroll-contain pr-2"
           role="region"
-          aria-label="Piyasa listesi"
+          aria-label={t('common:aria.marketList', 'Piyasa Veri Listesi')}
         >
           <div className="border-border-card bg-surface-elevated/90 text-2xs text-text-secondary sticky top-0 z-10 flex justify-between border-b px-3 py-2 font-semibold tracking-widest uppercase backdrop-blur-md">
-            <div>Sembol</div>
-            <div className="text-right">Fiyat</div>
+            <div>{t('common:market.headers.symbol', 'Sembol')}</div>
+            <div className="text-right">{t('common:market.headers.price', 'Fiyat')}</div>
           </div>
 
           {filtered.map((item, i) => {
@@ -196,7 +209,10 @@ export function MarketOverview({
                 key={i}
                 role="button"
                 tabIndex={0}
-                aria-label={`View details for ${item.code}`}
+                aria-label={t('common:aria.viewDetails', {
+                  code: item.code,
+                  defaultValue: `${item.code} Detaylarını İncele`,
+                })}
                 className="group border-border-subtle hover:bg-surface-subtle-hover focus-visible:bg-surface-subtle-hover flex cursor-pointer items-center justify-between border-b px-3 py-2.5 transition-colors focus-visible:outline-none"
                 onClick={() => onItemClick?.(activeMarketTab, item)}
                 onKeyDown={(e) => {
@@ -239,7 +255,10 @@ export function MarketOverview({
         </div>
       </StateView>
       <div className="text-2xs text-text-muted mt-3 text-right">
-        TCMB Politika Faizi: %{market?.policy_rate || '---'}
+        {t('common:market.policyRate', {
+          rate: market?.policy_rate || '---',
+          defaultValue: `TCMB Politika Faizi: %${market?.policy_rate || '---'}`,
+        })}
       </div>
     </Card>
   );

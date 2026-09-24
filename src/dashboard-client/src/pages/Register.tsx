@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { useRegister } from '../hooks/useAuth';
+import { useTranslation } from 'react-i18next';
 
 const registerSchema = z
   .object({
@@ -49,6 +50,7 @@ function calculatePasswordStrength(password?: string) {
 }
 
 export default function Register() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const shouldReduceMotion = useReducedMotion();
   const [showPassword, setShowPassword] = useState(false);
@@ -222,7 +224,11 @@ export default function Register() {
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   className="text-text-muted hover:text-text-main absolute inset-y-0 right-0 flex cursor-pointer items-center pr-3 transition-colors"
-                  aria-label={showPassword ? 'Şifreyi gizle' : 'Şifreyi göster'}
+                  aria-label={
+                    showPassword
+                      ? t('common:aria.hidePassword', 'Şifreyi gizle')
+                      : t('common:aria.showPassword', 'Şifreyi göster')
+                  }
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
@@ -276,7 +282,9 @@ export default function Register() {
                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                   className="text-text-muted hover:text-text-main absolute inset-y-0 right-0 flex cursor-pointer items-center pr-3 transition-colors"
                   aria-label={
-                    showConfirmPassword ? 'Şifre tekrarını gizle' : 'Şifre tekrarını göster'
+                    showConfirmPassword
+                      ? t('common:aria.hideConfirmPassword', 'Şifre tekrarını gizle')
+                      : t('common:aria.showConfirmPassword', 'Şifre tekrarını göster')
                   }
                 >
                   {showConfirmPassword ? (

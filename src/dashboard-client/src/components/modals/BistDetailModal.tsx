@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { Skeleton } from '../ui/Skeleton';
@@ -17,6 +18,7 @@ export interface BistDetailModalProps {
 }
 
 export function BistDetailModal({ isOpen, onClose, stockCode, onTrade }: BistDetailModalProps) {
+  const { t } = useTranslation(['modals', 'common']);
   const { timeframe, setTimeframe, selectedTf, startDate } = useTimeframe('1M');
 
   const {
@@ -36,7 +38,12 @@ export function BistDetailModal({ isOpen, onClose, stockCode, onTrade }: BistDet
   const { normalizedHistory, stats } = usePriceHistoryStats(historyData, currentPrice, startDate);
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Hisse Detayı" maxWidth="max-w-xl">
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={t('modals:bistDetail.title', 'Hisse Detayı')}
+      maxWidth="max-w-xl"
+    >
       <StateView
         isLoading={loading}
         loadingSkeleton={
@@ -49,8 +56,11 @@ export function BistDetailModal({ isOpen, onClose, stockCode, onTrade }: BistDet
         error={error}
         onRetry={refetch}
         isEmpty={!loading && !isError && !data}
-        emptyTitle="Hisse Bulunamadı"
-        emptyMessage="Seçilen hisse senedi detayları alınamadı."
+        emptyTitle={t('modals:bistDetail.emptyTitle', 'Hisse Bulunamadı')}
+        emptyMessage={t(
+          'modals:bistDetail.emptyMessage',
+          'Seçilen hisse senedi detayları alınamadı.'
+        )}
       >
         {data && (
           <div className="space-y-3">
@@ -83,7 +93,7 @@ export function BistDetailModal({ isOpen, onClose, stockCode, onTrade }: BistDet
               <div className="border-border-subtle mt-3 flex items-end justify-between border-t pt-2.5">
                 <div>
                   <div className="text-2xs text-text-muted font-medium tracking-wider uppercase">
-                    Son Fiyat
+                    {t('modals:bistDetail.lastPrice', 'Son Fiyat')}
                   </div>
                   <div className="text-text-main mt-0.5 font-mono text-xl font-bold tracking-tight">
                     {currentPrice > 0
@@ -120,13 +130,16 @@ export function BistDetailModal({ isOpen, onClose, stockCode, onTrade }: BistDet
               selectedTf={selectedTf}
               isHistoryLoading={isHistoryLoading}
               normalizedHistory={normalizedHistory}
-              dataLabel="Fiyat"
+              dataLabel={t('modals:bistDetail.priceLabel', 'Fiyat')}
             />
 
             <div className="border-border-subtle bg-surface-subtle text-2xs text-text-muted flex items-center gap-1.5 rounded-lg border p-2">
               <ShieldCheck className="text-success h-3.5 w-3.5 shrink-0" />
               <span>
-                Borsa İstanbul (BİST) verileri 15 dakika gecikmeli olarak gösterilmektedir.
+                {t(
+                  'modals:bistDetail.delayedNotice',
+                  'Borsa İstanbul (BİST) verileri 15 dakika gecikmeli olarak gösterilmektedir.'
+                )}
               </span>
             </div>
 
@@ -139,7 +152,7 @@ export function BistDetailModal({ isOpen, onClose, stockCode, onTrade }: BistDet
                   onClose();
                 }}
               >
-                Alış Emri
+                {t('modals:bistDetail.buyOrder', 'Alış Emri')}
               </Button>
               <Button
                 variant="danger"
@@ -149,7 +162,7 @@ export function BistDetailModal({ isOpen, onClose, stockCode, onTrade }: BistDet
                   onClose();
                 }}
               >
-                Satış Emri
+                {t('modals:bistDetail.sellOrder', 'Satış Emri')}
               </Button>
             </div>
           </div>

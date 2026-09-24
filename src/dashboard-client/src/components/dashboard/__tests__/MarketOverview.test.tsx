@@ -30,10 +30,10 @@ describe('MarketOverview Component', () => {
       />
     );
 
-    expect(screen.getByText('Currencies')).toBeInTheDocument();
-    expect(screen.getByText('BİST')).toBeInTheDocument();
+    expect(screen.getByText(/Currencies|Döviz/i)).toBeInTheDocument();
+    expect(screen.getByText(/BİST/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByText('BİST'));
+    fireEvent.click(screen.getByText(/BİST/i));
     expect(setActiveTab).toHaveBeenCalledWith('bist');
   });
 });

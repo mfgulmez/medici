@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ShieldCheck, Lock, RefreshCw, Zap, CheckCircle2 } from 'lucide-react';
 import { Modal } from '../ui/Modal';
@@ -12,6 +13,7 @@ export interface UpgradeModalProps {
 }
 
 export function UpgradeModal({ isOpen, onClose }: UpgradeModalProps) {
+  const { t } = useTranslation(['modals', 'common']);
   const queryClient = useQueryClient();
   const [billingInterval, setBillingInterval] = useState<'annual' | 'monthly'>('annual');
   const [voucherCode, setVoucherCode] = useState('');
@@ -42,13 +44,15 @@ export function UpgradeModal({ isOpen, onClose }: UpgradeModalProps) {
   const redeemMutation = useMutation({
     mutationFn: (code: string) => subscriptionApi.redeem(code),
     onSuccess: (data: any) => {
-      setRedeemSuccess(data.message || 'Kupon başarıyla uygulandı!');
+      setRedeemSuccess(data.message || t('upgrade.redeemSuccess', 'Kupon başarıyla uygulandı!'));
       setRedeemError('');
       setVoucherCode('');
       queryClient.invalidateQueries({ queryKey: ['subscriptionStatus'] });
     },
     onError: (err: any) => {
-      setRedeemError(err.response?.data?.detail || 'Geçersiz kupon kodu.');
+      setRedeemError(
+        err.response?.data?.detail || t('upgrade.invalidVoucher', 'Geçersiz kupon kodu.')
+      );
       setRedeemSuccess('');
     },
   });
@@ -59,24 +63,30 @@ export function UpgradeModal({ isOpen, onClose }: UpgradeModalProps) {
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Medici Quant Trader — Üyelik Planları"
+      title={t('upgrade.title', 'Medici Quant Trader — Üyelik Planları')}
       maxWidth="max-w-2xl"
     >
       <div className="space-y-6">
         {/* Current Tier Status Bar */}
         <div className="border-border-card bg-surface-card flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4">
           <div>
-            <p className="text-2xs text-text-muted">Mevcut Planınız</p>
+            <p className="text-2xs text-text-muted">
+              {t('upgrade.currentPlan', 'Mevcut Planınız')}
+            </p>
             <h3 className="font-heading text-text-main flex items-center gap-2 text-lg font-bold">
               {statusData?.tier_name || (isPro ? 'Quant Trader (Pro)' : 'Explorer')}
               <Badge variant={isPro ? 'success' : 'neutral'} size="sm">
-                {isPro ? 'PRO AKTİF' : 'ÜCRETSİZ'}
+                {isPro
+                  ? t('upgrade.proActiveBadge', 'PRO AKTİF')
+                  : t('upgrade.freeBadge', 'ÜCRETSİZ')}
               </Badge>
             </h3>
           </div>
           {(statusData?.trial_days_left ?? 0) > 0 && (
             <Badge variant="warning" size="md">
-              ⏳ {statusData?.trial_days_left} gün deneme süresi kaldı
+              {t('upgrade.trialDaysLeft', '⏳ {{days}} gün deneme süresi kaldı', {
+                days: statusData?.trial_days_left,
+              })}
             </Badge>
           )}
         </div>
@@ -93,9 +103,9 @@ export function UpgradeModal({ isOpen, onClose }: UpgradeModalProps) {
                   : 'text-text-secondary hover:text-text-main'
               }`}
             >
-              <span>Yıllık Faturalama</span>
+              <span>{t('upgrade.annualBilling', 'Yıllık Faturalama')}</span>
               <span className="bg-success/20 text-2xs text-success border-success/30 rounded border px-1.5 py-0.5 font-extrabold">
-                %20 Tasarruf
+                {t('upgrade.discount20', '%20 Tasarruf')}
               </span>
             </button>
             <button
@@ -107,7 +117,7 @@ export function UpgradeModal({ isOpen, onClose }: UpgradeModalProps) {
                   : 'text-text-secondary hover:text-text-main'
               }`}
             >
-              Aylık Faturalama
+              {t('upgrade.monthlyBilling', 'Aylık Faturalama')}
             </button>
           </div>
         </div>
@@ -120,7 +130,10 @@ export function UpgradeModal({ isOpen, onClose }: UpgradeModalProps) {
               <div className="mb-2 flex items-baseline justify-between">
                 <h4 className="font-heading text-text-main font-bold">Explorer (Free)</h4>
                 <span className="text-text-main font-mono text-xl font-bold">
-                  0 ₺<span className="text-text-muted font-sans text-xs font-normal">/ay</span>
+                  0 ₺
+                  <span className="text-text-muted font-sans text-xs font-normal">
+                    {t('upgrade.monthUnit', '/ay')}
+                  </span>
                 </span>
               </div>
               <p className="text-text-muted mb-4 text-xs">
@@ -147,7 +160,9 @@ export function UpgradeModal({ isOpen, onClose }: UpgradeModalProps) {
             </div>
             <div className="mt-6">
               <Button variant="secondary" className="w-full py-2.5 text-xs font-medium" disabled>
-                {isPro ? 'Daha Düşük Plan' : 'Mevcut Planınız'}
+                {isPro
+                  ? t('upgrade.lowerPlan', 'Daha Düşük Plan')
+                  : t('upgrade.currentPlanBtn', 'Mevcut Planınız')}
               </Button>
             </div>
           </div>
@@ -155,7 +170,7 @@ export function UpgradeModal({ isOpen, onClose }: UpgradeModalProps) {
           {/* Quant Trader Pro Plan */}
           <div className="border-primary/60 bg-primary-muted/15 shadow-glow-primary relative flex flex-col justify-between rounded-xl border-2 p-5">
             <span className="bg-primary text-2xs absolute -top-3 right-4 rounded-md px-2.5 py-0.5 font-bold tracking-wider text-white uppercase shadow-sm">
-              Önerilen & Popüler
+              {t('upgrade.recommendedBadge', 'Önerilen & Popüler')}
             </span>
             <div>
               <div className="mb-2 flex items-baseline justify-between">
@@ -165,15 +180,19 @@ export function UpgradeModal({ isOpen, onClose }: UpgradeModalProps) {
                     <div>
                       <span className="text-text-muted mr-1.5 text-xs line-through">999 ₺</span>
                       <span className="text-primary font-mono text-2xl font-bold">799 ₺</span>
-                      <span className="text-text-muted font-sans text-xs font-normal">/ay</span>
+                      <span className="text-text-muted font-sans text-xs font-normal">
+                        {t('upgrade.monthUnit', '/ay')}
+                      </span>
                       <p className="text-2xs text-text-muted font-mono">
-                        Yıllık 9.588 ₺ faturalandırılır
+                        {t('upgrade.annualBilledDesc', 'Yıllık 9.588 ₺ faturalandırılır')}
                       </p>
                     </div>
                   ) : (
                     <div>
                       <span className="text-primary font-mono text-2xl font-bold">999 ₺</span>
-                      <span className="text-text-muted font-sans text-xs font-normal">/ay</span>
+                      <span className="text-text-muted font-sans text-xs font-normal">
+                        {t('upgrade.monthUnit', '/ay')}
+                      </span>
                     </div>
                   )}
                 </div>
@@ -213,7 +232,9 @@ export function UpgradeModal({ isOpen, onClose }: UpgradeModalProps) {
                 isLoading={upgradeMutation.isPending}
                 onClick={() => upgradeMutation.mutate(billingInterval)}
               >
-                {isPro ? 'Mevcut Planınız (Pro Aktif)' : "Hemen Pro'ya Yükselt"}
+                {isPro
+                  ? t('upgrade.proActiveBtn', 'Mevcut Planınız (Pro Aktif)')
+                  : t('upgrade.upgradeToPro', "Hemen Pro'ya Yükselt")}
               </Button>
             </div>
           </div>
@@ -223,31 +244,31 @@ export function UpgradeModal({ isOpen, onClose }: UpgradeModalProps) {
         <div className="border-border-card bg-surface-subtle text-2xs text-text-secondary grid grid-cols-2 gap-2 rounded-xl border p-3 sm:grid-cols-4">
           <div className="flex items-center gap-1.5">
             <Lock className="text-success h-3.5 w-3.5 shrink-0" />
-            <span>256-bit SSL Güvenli</span>
+            <span>{t('upgrade.sslSecure', '256-bit SSL Güvenli')}</span>
           </div>
           <div className="flex items-center gap-1.5">
             <ShieldCheck className="text-primary h-3.5 w-3.5 shrink-0" />
-            <span>3D Secure Uyumlu</span>
+            <span>{t('upgrade.secure3d', '3D Secure Uyumlu')}</span>
           </div>
           <div className="flex items-center gap-1.5">
             <RefreshCw className="text-warning h-3.5 w-3.5 shrink-0" />
-            <span>14 Gün İade Garantisi</span>
+            <span>{t('upgrade.guarantee', '14 Gün İade Garantisi')}</span>
           </div>
           <div className="flex items-center gap-1.5">
             <CheckCircle2 className="text-info h-3.5 w-3.5 shrink-0" />
-            <span>Tek Tıkla Kolay İptal</span>
+            <span>{t('upgrade.easyCancel', 'Tek Tıkla Kolay İptal')}</span>
           </div>
         </div>
 
         {/* Coupon Code Section */}
         <div className="border-border-subtle border-t pt-4">
           <label className="text-text-secondary mb-1.5 block text-xs font-semibold uppercase">
-            Promosyon / Beta Kupon Kodu
+            {t('upgrade.voucherLabel', 'Promosyon / Beta Kupon Kodu')}
           </label>
           <div className="flex gap-2">
             <input
               type="text"
-              placeholder="Örn: BETA_PRO_2026"
+              placeholder={t('upgrade.voucherPlaceholder', 'Örn: BETA_PRO_2026')}
               value={voucherCode}
               onChange={(e) => setVoucherCode(e.target.value)}
               className="border-border-card bg-surface-input text-text-main focus:border-border-focus focus-visible:ring-primary min-h-[40px] flex-1 rounded-lg border px-3 py-2 font-mono text-xs uppercase transition-colors focus:outline-none focus-visible:ring-2"
@@ -259,7 +280,7 @@ export function UpgradeModal({ isOpen, onClose }: UpgradeModalProps) {
               isLoading={redeemMutation.isPending}
               onClick={() => redeemMutation.mutate(voucherCode)}
             >
-              Kuponu Kullan
+              {t('upgrade.redeemBtn', 'Kuponu Kullan')}
             </Button>
           </div>
           {redeemError && <p className="text-danger mt-1.5 text-xs">{redeemError}</p>}

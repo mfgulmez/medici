@@ -25,8 +25,10 @@ import { UpgradeModal } from '../components/modals/UpgradeModal';
 import { Skeleton } from '../components/ui/Skeleton';
 import { Tabs } from '../components/ui/Tabs';
 import { StateView } from '../components/ui/StateView';
+import { useTranslation } from 'react-i18next';
 
 export default function Backtest() {
+  const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const mode = (searchParams.get('mode') || 'backtest') as 'backtest' | 'optimize' | 'compare';
@@ -215,7 +217,12 @@ export default function Backtest() {
       {/* Sidebar Configuration & History */}
       <div className="space-y-6 lg:col-span-1">
         <Card title="Mod">
-          <Tabs value={mode} onValueChange={setMode} tabs={modeTabs} ariaLabel="Backtest Modları" />
+          <Tabs
+            value={mode}
+            onValueChange={setMode}
+            tabs={modeTabs}
+            ariaLabel={t('common:aria.backtestModes', 'Backtest Modları')}
+          />
         </Card>
 
         {mode !== 'compare' && (

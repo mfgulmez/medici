@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Skeleton } from '../ui/Skeleton';
@@ -34,12 +35,16 @@ export function TradeHistoryTable({
   error = null,
   onRetry,
 }: TradeHistoryTableProps) {
+  const { t, i18n } = useTranslation(['portfolio', 'common']);
   const [showAll, setShowAll] = useState(false);
   const displayTrades = trades ? [...trades].reverse() : [];
   const paginatedTrades = showAll ? displayTrades : displayTrades.slice(0, 5);
 
   return (
-    <Card title="Trade History" className="min-h-[300px] md:col-span-3">
+    <Card
+      title={t('portfolio:history.title', 'İşlem Geçmişi')}
+      className="min-h-[300px] md:col-span-3"
+    >
       <StateView
         isLoading={isTradesLoading}
         loadingSkeleton={
@@ -52,17 +57,24 @@ export function TradeHistoryTable({
         error={error}
         onRetry={onRetry}
         isEmpty={!isTradesLoading && !isError && displayTrades.length === 0}
-        emptyTitle="İşlem Geçmişi Yok"
-        emptyMessage="Henüz gerçekleşmiş bir alım-satım işlemi bulunmamaktadır."
+        emptyTitle={t('portfolio:history.emptyTitle', 'İşlem Geçmişi Yok')}
+        emptyMessage={t(
+          'portfolio:history.emptyMessage',
+          'Henüz gerçekleşmiş bir alım-satım işlemi bulunmamaktadır.'
+        )}
       >
         {/* 1. Mobile View: Compact Trade Cards (sm:hidden) */}
-        <div className="space-y-2.5 sm:hidden" role="list">
-          {paginatedTrades.map((t, i) => {
-            const qtyNum = parseFloat(String(t.quantity || 0));
-            const priceNum = parseFloat(String(t.price || 0));
-            const isBuy = t.action?.toUpperCase() === 'BUY';
-            const totalAmount = t.total_amount
-              ? parseFloat(String(t.total_amount))
+        <div
+          className="space-y-2.5 sm:hidden"
+          role="list"
+          aria-label={t('common:aria.tradeHistoryList', 'Gerçekleşen Emir Listesi')}
+        >
+          {paginatedTrades.map((tItem, i) => {
+            const qtyNum = parseFloat(String(tItem.quantity || 0));
+            const priceNum = parseFloat(String(tItem.price || 0));
+            const isBuy = tItem.action?.toUpperCase() === 'BUY';
+            const totalAmount = tItem.total_amount
+              ? parseFloat(String(tItem.total_amount))
               : qtyNum * priceNum;
 
             return (
@@ -74,10 +86,10 @@ export function TradeHistoryTable({
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Badge variant={isBuy ? 'success' : 'danger'} size="sm">
-                      {t.action}
+                      {tItem.action}
                     </Badge>
                     <span className="text-text-main text-sm font-bold">
-                      {t.asset_code || t.symbol}
+                      {tItem.asset_code || tItem.symbol}
                     </span>
                   </div>
                   <div className="text-text-main font-mono text-sm font-bold">
@@ -87,16 +99,22 @@ export function TradeHistoryTable({
 
                 <div className="text-text-secondary mt-1.5 flex items-center justify-between text-xs">
                   <span className="font-mono">
-                    {qtyNum.toLocaleString('tr-TR')} adet @{' '}
-                    {formatAssetPrice(priceNum, { includeSymbol: true })}
+                    {t('portfolio:history.unitsAt', {
+                      qty: qtyNum.toLocaleString(i18n.language === 'en' ? 'en-US' : 'tr-TR'),
+                      price: formatAssetPrice(priceNum, { includeSymbol: true }),
+                      defaultValue: `${qtyNum.toLocaleString('tr-TR')} adet @ ${formatAssetPrice(priceNum, { includeSymbol: true })}`,
+                    })}
                   </span>
                   <span className="text-2xs text-text-muted font-mono">
-                    {formatDateSafe(t.timestamp || t.trade_date || t.date || t.created_at, {
-                      day: '2-digit',
-                      month: 'short',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
+                    {formatDateSafe(
+                      tItem.timestamp || tItem.trade_date || tItem.date || tItem.created_at,
+                      {
+                        day: '2-digit',
+                        month: 'short',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      }
+                    )}
                   </span>
                 </div>
               </div>
@@ -106,44 +124,48 @@ export function TradeHistoryTable({
 
         {/* 2. Desktop View: Scrollable Table (hidden sm:block) */}
         <div className="border-border-subtle hidden max-h-[400px] overflow-x-auto overflow-y-auto overscroll-contain rounded-lg border sm:block">
-          <table className="w-full border-collapse text-left" role="table">
+          <table
+            className="w-full border-collapse text-left"
+            role="table"
+            aria-label={t('common:aria.tradeHistoryList', 'Gerçekleşen Emir Listesi')}
+          >
             <thead className="bg-surface-elevated/95 sticky top-0 z-10 backdrop-blur-md">
               <tr className="border-border-card border-b">
                 <th
                   scope="col"
                   className="text-2xs text-text-secondary px-4 py-3 font-semibold tracking-widest uppercase"
                 >
-                  Tarih
+                  {t('portfolio:history.headers.date', 'Tarih')}
                 </th>
                 <th
                   scope="col"
                   className="text-2xs text-text-secondary px-4 py-3 font-semibold tracking-widest uppercase"
                 >
-                  Varlık
+                  {t('portfolio:history.headers.asset', 'Varlık')}
                 </th>
                 <th
                   scope="col"
                   className="text-2xs text-text-secondary px-4 py-3 font-semibold tracking-widest uppercase"
                 >
-                  İşlem
+                  {t('portfolio:history.headers.action', 'İşlem')}
                 </th>
                 <th
                   scope="col"
                   className="text-2xs text-text-secondary px-4 py-3 text-right font-semibold tracking-widest uppercase"
                 >
-                  Miktar
+                  {t('portfolio:history.headers.quantity', 'Miktar')}
                 </th>
                 <th
                   scope="col"
                   className="text-2xs text-text-secondary px-4 py-3 text-right font-semibold tracking-widest uppercase"
                 >
-                  Fiyat
+                  {t('portfolio:history.headers.price', 'Fiyat')}
                 </th>
                 <th
                   scope="col"
                   className="text-2xs text-text-secondary px-4 py-3 text-right font-semibold tracking-widest uppercase"
                 >
-                  Toplam (Hacim)
+                  {t('portfolio:history.headers.total', 'Toplam (Hacim)')}
                 </th>
               </tr>
             </thead>
@@ -195,7 +217,9 @@ export function TradeHistoryTable({
         {displayTrades.length > 5 && (
           <div className="border-border-subtle flex justify-center border-t p-4">
             <Button variant="ghost" size="sm" onClick={() => setShowAll(!showAll)}>
-              {showAll ? 'Daralt' : 'Tümünü Gör'}
+              {showAll
+                ? t('portfolio:history.showLess', 'Daralt')
+                : t('portfolio:history.showAll', 'Tümünü Gör')}
             </Button>
           </div>
         )}

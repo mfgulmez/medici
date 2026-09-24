@@ -18,6 +18,7 @@ import { Badge } from '../ui/Badge';
 import { useMarketOverview, useMarketHistorical } from '../../hooks/useDashboardData';
 import { useTimeframe, usePriceHistoryStats } from '../../hooks/usePriceHistoryStats';
 import { PriceHistoryChart } from '../dashboard/PriceHistoryChart';
+import { useTranslation } from 'react-i18next';
 
 const conversionSchema = z.object({
   amount: z
@@ -145,6 +146,7 @@ export function CurrencyDetailModal({
   currencyCode,
   onTrade,
 }: CurrencyDetailModalProps) {
+  const { t } = useTranslation(['modals', 'common']);
   const { timeframe, setTimeframe, selectedTf, startDate } = useTimeframe('1M');
 
   const rawCode =
@@ -247,7 +249,12 @@ export function CurrencyDetailModal({
   if (!codeUpper) return null;
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Döviz / Kur Detayı" maxWidth="max-w-xl">
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={t('modals:currencyDetail.title', 'Döviz / Kur Detayı')}
+      maxWidth="max-w-xl"
+    >
       {isMarketLoading ? (
         <div className="space-y-3 py-4" aria-busy="true">
           <Skeleton variant="card" height="100px" />
@@ -281,7 +288,7 @@ export function CurrencyDetailModal({
             <div className="border-border-subtle mt-3 grid grid-cols-12 items-center gap-2 border-t pt-2.5">
               <div className="col-span-6 sm:col-span-5">
                 <div className="text-2xs text-text-muted font-medium tracking-wider uppercase">
-                  Anlık Gösterge Fiyatı
+                  {t('modals:currencyDetail.instantRate', 'Anlık Gösterge Fiyatı')}
                 </div>
                 <div className="text-text-main mt-0.5 flex items-center gap-1.5 font-mono text-base font-bold tracking-tight">
                   <span>
@@ -303,20 +310,33 @@ export function CurrencyDetailModal({
 
               <div className="border-border-subtle bg-surface-subtle col-span-6 grid grid-cols-3 gap-1 rounded-lg border p-1.5 text-center sm:col-span-7">
                 <div>
-                  <div className="text-2xs text-text-muted uppercase">{selectedTf.label} Düşük</div>
+                  <div className="text-2xs text-text-muted uppercase">
+                    {t('modals:currencyDetail.low', {
+                      label: selectedTf.label,
+                      defaultValue: `${selectedTf.label} Düşük`,
+                    })}
+                  </div>
                   <div className="text-text-main font-mono text-xs font-bold">
                     {stats.min > 0 ? stats.min.toFixed(4) : '—'}
                   </div>
                 </div>
                 <div>
-                  <div className="text-2xs text-text-muted uppercase">{selectedTf.label} Ort.</div>
+                  <div className="text-2xs text-text-muted uppercase">
+                    {t('modals:currencyDetail.avg', {
+                      label: selectedTf.label,
+                      defaultValue: `${selectedTf.label} Ort.`,
+                    })}
+                  </div>
                   <div className="text-text-main font-mono text-xs font-bold">
                     {stats.avg > 0 ? stats.avg.toFixed(4) : '—'}
                   </div>
                 </div>
                 <div>
                   <div className="text-2xs text-text-muted uppercase">
-                    {selectedTf.label} Yüksek
+                    {t('modals:currencyDetail.high', {
+                      label: selectedTf.label,
+                      defaultValue: `${selectedTf.label} Yüksek`,
+                    })}
                   </div>
                   <div className="text-text-main font-mono text-xs font-bold">
                     {stats.max > 0 ? stats.max.toFixed(4) : '—'}
@@ -329,14 +349,16 @@ export function CurrencyDetailModal({
           <div className="border-border-card bg-surface-card rounded-xl border p-3.5">
             <div className="mb-2 flex items-center justify-between">
               <h4 className="text-2xs text-text-secondary flex items-center gap-1.5 font-bold tracking-wider uppercase">
-                <Scale className="text-primary h-3.5 w-3.5" /> Hızlı Dönüştürücü
+                <Scale className="text-primary h-3.5 w-3.5" />
+                {t('modals:currencyDetail.quickConverter', 'Hızlı Dönüştürücü')}
               </h4>
               <button
                 type="button"
                 onClick={toggleDirection}
                 className="text-2xs text-primary flex cursor-pointer items-center gap-1 font-medium hover:underline"
               >
-                <ArrowRightLeft className="h-3 w-3" /> Yönü Değiştir
+                <ArrowRightLeft className="h-3 w-3" />
+                {t('modals:currencyDetail.changeDirection', 'Yönü Değiştir')}
               </button>
             </div>
 
@@ -351,7 +373,7 @@ export function CurrencyDetailModal({
                   step="any"
                   {...register('amount')}
                   className="border-border-card bg-surface-input text-text-main focus:border-border-focus focus-visible:ring-primary w-full rounded-lg border px-3 py-1.5 pr-14 font-mono text-xs transition-colors focus:outline-none focus-visible:ring-2"
-                  placeholder="Tutar..."
+                  placeholder={t('modals:currencyDetail.amountPlaceholder', 'Tutar...')}
                 />
                 <span className="text-2xs text-text-secondary absolute top-2 right-2.5 font-bold">
                   {watchDirection === 'CURRENCY_TO_TRY' ? info.symbol : 'TRY'}
@@ -360,7 +382,7 @@ export function CurrencyDetailModal({
 
               <div className="border-border-card bg-surface-input flex h-[34px] min-w-0 items-center justify-between rounded-lg border px-3 py-1.5">
                 <span className="text-2xs text-text-muted shrink-0 font-medium uppercase">
-                  Karşılığı:
+                  {t('modals:currencyDetail.equivalent', 'Karşılığı:')}
                 </span>
                 <span className="text-success ml-2 truncate font-mono text-xs font-bold">
                   {calculatedResult ? calculatedResult.formatted : '—'}
@@ -375,7 +397,7 @@ export function CurrencyDetailModal({
             selectedTf={selectedTf}
             isHistoryLoading={isHistoryLoading}
             normalizedHistory={normalizedHistory}
-            dataLabel="Kur"
+            dataLabel={t('modals:currencyDetail.rateLabel', 'Kur')}
           />
 
           <Button
@@ -386,7 +408,8 @@ export function CurrencyDetailModal({
               if (onTrade) onTrade(codeUpper, 'BUY', currentPrice);
             }}
           >
-            <ShieldCheck className="h-4 w-4" /> Hızlı Alım / Satım Yap
+            <ShieldCheck className="h-4 w-4" />
+            {t('modals:currencyDetail.quickTrade', 'Hızlı Alım / Satım Yap')}
           </Button>
         </div>
       )}

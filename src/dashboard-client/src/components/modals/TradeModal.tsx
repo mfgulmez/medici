@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -31,6 +32,7 @@ export interface TradeModalProps {
 }
 
 export function TradeModal({ isOpen, onClose, initialData = null }: TradeModalProps) {
+  const { t, i18n } = useTranslation(['modals', 'common']);
   const queryClient = useQueryClient();
   const [tradeMode, setTradeMode] = useState<'AMOUNT' | 'QUANTITY'>('AMOUNT');
 
@@ -104,42 +106,55 @@ export function TradeModal({ isOpen, onClose, initialData = null }: TradeModalPr
 
       queryClient.invalidateQueries({ queryKey: ['portfolio'] });
       queryClient.invalidateQueries({ queryKey: ['trades'] });
+      const actionLabel =
+        values.action === 'BUY' ? t('common:buy', 'Alış') : t('common:sell', 'Satış');
       toast.success(
-        `${values.assetCode.toUpperCase()} için ${values.action === 'BUY' ? 'Alış' : 'Satış'} emri iletildi.`
+        t('trade.orderSuccess', '{{asset}} için {{action}} emri iletildi.', {
+          asset: values.assetCode.toUpperCase(),
+          action: actionLabel,
+        })
       );
       onClose();
     } catch (err: any) {
       console.error('Trade submit error:', err);
-      toast.error(`Emir iletimi başarısız: ${err?.response?.data?.detail || err.message}`);
+      toast.error(
+        t('trade.orderFailed', 'Emir iletimi başarısız: {{error}}', {
+          error: err?.response?.data?.detail || err.message,
+        })
+      );
     }
   };
 
   const calculatedEstimate = () => {
     if (tradeMode === 'AMOUNT' && watchedAmount && watchedPrice) {
       const qty = Number(watchedAmount) / Number(watchedPrice);
-      return `Tahmini Adet: ~${qty.toFixed(2)}`;
+      return t('trade.estQty', 'Tahmini Adet: ~{{qty}}', { qty: qty.toFixed(2) });
     }
     if (tradeMode === 'QUANTITY' && watchedQuantity && watchedPrice) {
       const total = Number(watchedQuantity) * Number(watchedPrice);
-      return `Tahmini Tutar: ~₺${total.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
+      return t('trade.estAmount', 'Tahmini Tutar: ~₺{{amount}}', {
+        amount: total.toLocaleString(i18n.language === 'en' ? 'en-US' : 'tr-TR', {
+          minimumFractionDigits: 2,
+        }),
+      });
     }
     return null;
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Hızlı İşlem (Emir İletimi)">
+    <Modal isOpen={isOpen} onClose={onClose} title={t('trade.title', 'Hızlı İşlem (Emir İletimi)')}>
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         <div>
           <label
             htmlFor="trade-asset"
             className="text-text-secondary mb-1 block text-xs font-semibold uppercase"
           >
-            Varlık (Hisse / Fon Kodu)
+            {t('trade.assetLabel', 'Varlık (Hisse / Fon Kodu)')}
           </label>
           <input
             id="trade-asset"
             type="text"
-            placeholder="örn: THYAO, TI2, USD"
+            placeholder={t('trade.assetPlaceholder', 'örn: THYAO, TI2, USD')}
             {...register('assetCode')}
             className="border-border-card bg-surface-input text-text-main focus:border-border-focus focus-visible:ring-primary w-full rounded-lg border px-3 py-2 text-sm uppercase transition-colors focus:outline-none focus-visible:ring-2"
           />
@@ -158,7 +173,7 @@ export function TradeModal({ isOpen, onClose, initialData = null }: TradeModalPr
             }`}
             onClick={() => setValue('action', 'BUY')}
           >
-            Alış Emri
+            {t('trade.buyOrder', 'Alış Emri')}
           </button>
           <button
             type="button"
@@ -169,7 +184,7 @@ export function TradeModal({ isOpen, onClose, initialData = null }: TradeModalPr
             }`}
             onClick={() => setValue('action', 'SELL')}
           >
-            Satış Emri
+            {t('trade.sellOrder', 'Satış Emri')}
           </button>
         </div>
 
@@ -183,7 +198,7 @@ export function TradeModal({ isOpen, onClose, initialData = null }: TradeModalPr
                 : 'border-border-subtle bg-surface-subtle text-text-muted'
             }`}
           >
-            Tutar ile İşlem (TRY)
+            {t('trade.modeAmount', 'Tutar ile İşlem (TRY)')}
           </button>
           <button
             type="button"
@@ -194,7 +209,7 @@ export function TradeModal({ isOpen, onClose, initialData = null }: TradeModalPr
                 : 'border-border-subtle bg-surface-subtle text-text-muted'
             }`}
           >
-            Adet ile İşlem (Lot)
+            {t('trade.modeQuantity', 'Adet ile İşlem (Lot)')}
           </button>
         </div>
 
@@ -204,7 +219,7 @@ export function TradeModal({ isOpen, onClose, initialData = null }: TradeModalPr
               htmlFor="trade-price"
               className="text-text-secondary mb-1 block text-xs font-semibold uppercase"
             >
-              Birim Fiyat (₺)
+              {t('trade.unitPrice', 'Birim Fiyat (₺)')}
             </label>
             <input
               id="trade-price"
@@ -225,7 +240,7 @@ export function TradeModal({ isOpen, onClose, initialData = null }: TradeModalPr
                   htmlFor="trade-amount"
                   className="text-text-secondary mb-1 block text-xs font-semibold uppercase"
                 >
-                  Toplam Tutar (₺)
+                  {t('trade.totalAmount', 'Toplam Tutar (₺)')}
                 </label>
                 <input
                   id="trade-amount"
@@ -243,7 +258,7 @@ export function TradeModal({ isOpen, onClose, initialData = null }: TradeModalPr
                   htmlFor="trade-qty"
                   className="text-text-secondary mb-1 block text-xs font-semibold uppercase"
                 >
-                  İşlem Adedi (Lot)
+                  {t('trade.tradeQty', 'İşlem Adedi (Lot)')}
                 </label>
                 <input
                   id="trade-qty"
@@ -271,7 +286,9 @@ export function TradeModal({ isOpen, onClose, initialData = null }: TradeModalPr
           className="mt-4 w-full"
           isLoading={isSubmitting}
         >
-          {action === 'BUY' ? 'Alış Emrini İlet' : 'Satış Emrini İlet'}
+          {action === 'BUY'
+            ? t('trade.submitBuy', 'Alış Emrini İlet')
+            : t('trade.submitSell', 'Satış Emrini İlet')}
         </Button>
       </form>
     </Modal>

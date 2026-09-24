@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import DOMPurify from 'dompurify';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
@@ -24,6 +25,7 @@ export interface KapDetailModalProps {
 }
 
 export function KapDetailModal({ isOpen, onClose, kapData, onTrade }: KapDetailModalProps) {
+  const { t, i18n } = useTranslation(['modals', 'common']);
   const [showRaw, setShowRaw] = useState(false);
 
   const { data: rawData, isLoading: isRawLoading } = useKapRaw(
@@ -31,6 +33,8 @@ export function KapDetailModal({ isOpen, onClose, kapData, onTrade }: KapDetailM
   );
 
   if (!kapData) return null;
+
+  const locale = i18n.language === 'en' ? 'en-US' : 'tr-TR';
 
   const sentimentVariant = kapData.sentiment?.includes('POSITIVE')
     ? 'success'
@@ -45,7 +49,7 @@ export function KapDetailModal({ isOpen, onClose, kapData, onTrade }: KapDetailM
         setShowRaw(false);
         onClose();
       }}
-      title="KAP Bildirim Analizi"
+      title={t('kapDetail.title', 'KAP Bildirim Analizi')}
       maxWidth="max-w-xl"
     >
       <div className="space-y-4">
@@ -57,9 +61,9 @@ export function KapDetailModal({ isOpen, onClose, kapData, onTrade }: KapDetailM
               </h3>
               <p className="text-2xs text-text-muted">
                 {kapData.publish_date
-                  ? new Date(kapData.publish_date).toLocaleString('tr-TR')
+                  ? new Date(kapData.publish_date).toLocaleString(locale)
                   : kapData.published_at
-                    ? new Date(kapData.published_at).toLocaleString('tr-TR')
+                    ? new Date(kapData.published_at).toLocaleString(locale)
                     : ''}
                 {kapData.disclosure_type ? ` - ${kapData.disclosure_type}` : ''}
               </p>
@@ -82,7 +86,7 @@ export function KapDetailModal({ isOpen, onClose, kapData, onTrade }: KapDetailM
           ) : (
             <div className="border-border-subtle mt-3 border-t pt-3">
               <h4 className="text-2xs text-text-secondary mb-2 font-bold tracking-wider uppercase">
-                Ham Bildirim Detayı
+                {t('kapDetail.rawDetails', 'Ham Bildirim Detayı')}
               </h4>
               {isRawLoading ? (
                 <div className="space-y-2 py-2" aria-busy="true">
@@ -135,7 +139,9 @@ export function KapDetailModal({ isOpen, onClose, kapData, onTrade }: KapDetailM
                                     rel="noopener noreferrer"
                                     className="border-border-subtle bg-surface-subtle text-2xs text-text-main hover:bg-surface-subtle-hover rounded border px-2 py-1 transition-colors"
                                   >
-                                    📎 {att.name || `Ek ${i + 1}`}
+                                    📎{' '}
+                                    {att.name ||
+                                      t('kapDetail.attachment', 'Ek {{index}}', { index: i + 1 })}
                                   </a>
                                 ) : null
                               )}
@@ -145,7 +151,7 @@ export function KapDetailModal({ isOpen, onClose, kapData, onTrade }: KapDetailM
                       ))
                     ) : (
                       <p className="text-2xs text-text-muted italic">
-                        Bu hisse için ham bildirim kaydı bulunamadı.
+                        {t('kapDetail.noRawRecord', 'Bu hisse için ham bildirim kaydı bulunamadı.')}
                       </p>
                     )
                   ) : (rawData as any).raw_html ? (
@@ -161,12 +167,17 @@ export function KapDetailModal({ isOpen, onClose, kapData, onTrade }: KapDetailM
                     </pre>
                   ) : (
                     <p className="text-2xs text-text-muted italic">
-                      Sadece eklentiden ibaret veya metin içeriği yok.
+                      {t(
+                        'kapDetail.attachmentOnly',
+                        'Sadece eklentiden ibaret veya metin içeriği yok.'
+                      )}
                     </p>
                   )}
                 </div>
               ) : (
-                <div className="text-danger text-xs">Ham veri alınamadı.</div>
+                <div className="text-danger text-xs">
+                  {t('kapDetail.rawFetchError', 'Ham veri alınamadı.')}
+                </div>
               )}
             </div>
           )}
@@ -178,7 +189,9 @@ export function KapDetailModal({ isOpen, onClose, kapData, onTrade }: KapDetailM
             className="flex-1 text-xs"
             onClick={() => setShowRaw(!showRaw)}
           >
-            {showRaw ? 'Özeti Göster' : 'Ham Detayı Getir'}
+            {showRaw
+              ? t('kapDetail.showSummary', 'Özeti Göster')
+              : t('kapDetail.fetchRaw', 'Ham Detayı Getir')}
           </Button>
           {kapData.link && isSafeUrl(kapData.link) && (
             <Button
@@ -186,7 +199,7 @@ export function KapDetailModal({ isOpen, onClose, kapData, onTrade }: KapDetailM
               className="flex-1 text-xs"
               onClick={() => window.open(kapData.link, '_blank', 'noopener,noreferrer')}
             >
-              KAP'ta Aç
+              {t('kapDetail.openInKap', "KAP'ta Aç")}
             </Button>
           )}
           <Button
@@ -198,7 +211,7 @@ export function KapDetailModal({ isOpen, onClose, kapData, onTrade }: KapDetailM
               onTrade?.(kapData.stock_code);
             }}
           >
-            İşlem Yap
+            {t('kapDetail.tradeAction', 'İşlem Yap')}
           </Button>
         </div>
       </div>

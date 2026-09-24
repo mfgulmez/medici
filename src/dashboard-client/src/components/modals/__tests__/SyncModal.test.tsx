@@ -43,14 +43,14 @@ describe('SyncModal History Tab', () => {
     );
 
     // Click on History tab
-    const historyTab = screen.getByRole('tab', { name: /History/i });
+    const historyTab = screen.getByRole('tab', { name: /History|Geçmiş/i });
     fireEvent.click(historyTab);
 
     // Should NOT display "Invalid Date"
     expect(screen.queryByText('Invalid Date')).not.toBeInTheDocument();
 
     // Should display source and status
-    expect(screen.getByText('Browser')).toBeInTheDocument();
+    expect(screen.getByText(/browser/i)).toBeInTheDocument();
     expect(screen.getByText('success')).toBeInTheDocument();
 
     // Should format the date properly
@@ -80,7 +80,7 @@ describe('SyncModal History Tab', () => {
       </QueryClientProvider>
     );
 
-    const historyTab = screen.getByRole('tab', { name: /History/i });
+    const historyTab = screen.getByRole('tab', { name: /History|Geçmiş/i });
     fireEvent.click(historyTab);
 
     expect(screen.queryByText('Invalid Date')).not.toBeInTheDocument();
@@ -110,7 +110,7 @@ describe('SyncModal History Tab', () => {
       </QueryClientProvider>
     );
 
-    const historyTab = screen.getByRole('tab', { name: /History/i });
+    const historyTab = screen.getByRole('tab', { name: /History|Geçmiş/i });
     fireEvent.click(historyTab);
 
     expect(screen.queryByText('Invalid Date')).not.toBeInTheDocument();
@@ -147,7 +147,7 @@ describe('SyncModal History Tab', () => {
       </QueryClientProvider>
     );
 
-    const pasteTab = screen.getByRole('tab', { name: /Paste/i });
+    const pasteTab = screen.getByRole('tab', { name: /Paste|Yapıştır/i });
     fireEvent.click(pasteTab);
 
     const textarea = screen.getByLabelText(/İşCep Portföy Tablosunu Yapıştırın/i);
@@ -192,7 +192,7 @@ describe('SyncModal History Tab', () => {
       </QueryClientProvider>
     );
 
-    const pendingTab = screen.getByRole('tab', { name: /Pending/i });
+    const pendingTab = screen.getByRole('tab', { name: /Pending|Bekleyen/i });
     fireEvent.click(pendingTab);
 
     expect(screen.getByText('KCHOL')).toBeInTheDocument();

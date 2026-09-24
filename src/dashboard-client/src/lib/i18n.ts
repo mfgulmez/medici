@@ -6,11 +6,13 @@ import trCommon from '../locales/tr/common.json';
 import trPortfolio from '../locales/tr/portfolio.json';
 import trBacktest from '../locales/tr/backtest.json';
 import trStrategies from '../locales/tr/strategies.json';
+import trModals from '../locales/tr/modals.json';
 
 import enCommon from '../locales/en/common.json';
 import enPortfolio from '../locales/en/portfolio.json';
 import enBacktest from '../locales/en/backtest.json';
 import enStrategies from '../locales/en/strategies.json';
+import enModals from '../locales/en/modals.json';
 
 export const defaultNS = 'common';
 export const resources = {
@@ -19,12 +21,14 @@ export const resources = {
     portfolio: trPortfolio,
     backtest: trBacktest,
     strategies: trStrategies,
+    modals: trModals,
   },
   en: {
     common: enCommon,
     portfolio: enPortfolio,
     backtest: enBacktest,
     strategies: enStrategies,
+    modals: enModals,
   },
 } as const;
 

@@ -9,6 +9,8 @@ import trBacktest from '../../locales/tr/backtest.json';
 import enBacktest from '../../locales/en/backtest.json';
 import trStrategies from '../../locales/tr/strategies.json';
 import enStrategies from '../../locales/en/strategies.json';
+import trModals from '../../locales/tr/modals.json';
+import enModals from '../../locales/en/modals.json';
 
 function getDeepKeys(obj: Record<string, any>, prefix = ''): string[] {
   return Object.keys(obj).reduce((res: string[], el: string) => {
@@ -40,6 +42,19 @@ describe('i18n Internationalization Engine', () => {
     expect(i18n.t('overview.netAssetValue', { ns: 'portfolio' })).toBe('Net Asset Value');
     expect(i18n.t('form.runBacktest', { ns: 'backtest' })).toBe('Run Backtest');
     expect(i18n.t('killSwitch.title', { ns: 'strategies' })).toBe('Emergency Kill-Switch');
+    expect(i18n.t('balance.title', { ns: 'modals' })).toBe('Cash Balance Transaction');
+  });
+
+  it('resolves bilingual financial glossing for Valör and Stopaj in TR and EN', async () => {
+    // Turkish
+    await i18n.changeLanguage('tr');
+    expect(i18n.t('valor', { ns: 'portfolio', count: 2 })).toBe('Valör (T+2)');
+    expect(i18n.t('stopaj', { ns: 'portfolio', rate: 10 })).toBe('Stopaj (%10)');
+
+    // English with Turkish domain retention
+    await i18n.changeLanguage('en');
+    expect(i18n.t('valor', { ns: 'portfolio', count: 2 })).toBe('Value Date (Valör T+2)');
+    expect(i18n.t('stopaj', { ns: 'portfolio', rate: 10 })).toBe('Withholding Tax (Stopaj %10)');
   });
 
   it('enforces 100% dictionary key parity between TR and EN common namespace', () => {
@@ -63,6 +78,12 @@ describe('i18n Internationalization Engine', () => {
   it('enforces 100% dictionary key parity between TR and EN strategies namespace', () => {
     const trKeys = getDeepKeys(trStrategies).sort();
     const enKeys = getDeepKeys(enStrategies).sort();
+    expect(trKeys).toEqual(enKeys);
+  });
+
+  it('enforces 100% dictionary key parity between TR and EN modals namespace', () => {
+    const trKeys = getDeepKeys(trModals).sort();
+    const enKeys = getDeepKeys(enModals).sort();
     expect(trKeys).toEqual(enKeys);
   });
 });

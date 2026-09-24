@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { useTranslation } from 'react-i18next';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import api from '../../services/api';
@@ -23,6 +24,7 @@ export interface BalanceModalProps {
 }
 
 export function BalanceModal({ isOpen, onClose }: BalanceModalProps) {
+  const { t } = useTranslation(['modals', 'common']);
   const queryClient = useQueryClient();
   const { data: portfolio } = usePortfolio();
 
@@ -66,18 +68,33 @@ export function BalanceModal({ isOpen, onClose }: BalanceModalProps) {
       queryClient.invalidateQueries({ queryKey: ['portfolio'] });
       toast.success(
         values.action === 'DEPOSIT'
-          ? `₺${values.amount.toLocaleString('tr-TR')} hesaba yatırıldı.`
-          : `₺${values.amount.toLocaleString('tr-TR')} hesaptan çekildi.`
+          ? t('modals:balance.successDeposit', {
+              amount: values.amount.toLocaleString('tr-TR'),
+              defaultValue: `₺${values.amount.toLocaleString('tr-TR')} hesaba yatırıldı.`,
+            })
+          : t('modals:balance.successWithdraw', {
+              amount: values.amount.toLocaleString('tr-TR'),
+              defaultValue: `₺${values.amount.toLocaleString('tr-TR')} hesaptan çekildi.`,
+            })
       );
       onClose();
     } catch (err: any) {
       console.error('Balance submit error:', err);
-      toast.error(`Bakiye işlemi başarısız: ${err?.response?.data?.detail || err.message}`);
+      toast.error(
+        t('modals:balance.error', {
+          error: err?.response?.data?.detail || err.message,
+          defaultValue: `Bakiye işlemi başarısız: ${err?.response?.data?.detail || err.message}`,
+        })
+      );
     }
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Nakit Bakiye İşlemi">
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={t('modals:balance.title', 'Nakit Bakiye İşlemi')}
+    >
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         <div className="border-border-card bg-surface-input flex rounded-lg border p-1">
           <button
@@ -89,7 +106,7 @@ export function BalanceModal({ isOpen, onClose }: BalanceModalProps) {
             }`}
             onClick={() => setValue('action', 'DEPOSIT')}
           >
-            Para Yatırma
+            {t('modals:balance.deposit', 'Para Yatırma')}
           </button>
           <button
             type="button"
@@ -100,7 +117,7 @@ export function BalanceModal({ isOpen, onClose }: BalanceModalProps) {
             }`}
             onClick={() => setValue('action', 'WITHDRAW')}
           >
-            Para Çekme
+            {t('modals:balance.withdraw', 'Para Çekme')}
           </button>
         </div>
 
@@ -109,7 +126,7 @@ export function BalanceModal({ isOpen, onClose }: BalanceModalProps) {
             htmlFor="balance-amount"
             className="text-text-secondary mb-1 block text-xs font-semibold uppercase"
           >
-            Tutar (TRY)
+            {t('modals:balance.amountLabel', 'Tutar (TRY)')}
           </label>
           <input
             id="balance-amount"
@@ -128,7 +145,7 @@ export function BalanceModal({ isOpen, onClose }: BalanceModalProps) {
             htmlFor="balance-date"
             className="text-text-secondary mb-1 block text-xs font-semibold uppercase"
           >
-            İşlem Tarihi
+            {t('modals:balance.dateLabel', 'İşlem Tarihi')}
           </label>
           <input
             id="balance-date"
@@ -145,7 +162,9 @@ export function BalanceModal({ isOpen, onClose }: BalanceModalProps) {
           className="mt-4 w-full"
           isLoading={isSubmitting}
         >
-          {action === 'DEPOSIT' ? 'Bakiyeyi Artır' : 'Bakiyeyi Azalt'}
+          {action === 'DEPOSIT'
+            ? t('modals:balance.submitDeposit', 'Bakiyeyi Artır')
+            : t('modals:balance.submitWithdraw', 'Bakiyeyi Azalt')}
         </Button>
       </form>
     </Modal>

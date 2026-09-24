@@ -12,6 +12,7 @@
   },
   "holdings": {
     "title": "Varlık Dağılımı ve Pozisyonlar",
+    "currentHoldings": "Mevcut Varlıklar",
     "searchPlaceholder": "Hisse, fon veya döviz ara...",
     "assetCode": "Varlık Kodu",
     "assetType": "Tür",
@@ -22,9 +23,25 @@
     "dailyReturn": "Günlük",
     "totalReturn": "Toplam",
     "actions": "İşlemler",
-    "emptyState": "Portföyünüzde henüz açık pozisyon bulunmuyor."
+    "unitCost": "Birim Maliyet:",
+    "hideDetails": "Detayları Gizle",
+    "costAndActions": "Maliyet ve Aksiyonlar",
+    "inspectChart": "Grafik ve Derinlik İncele",
+    "showLess": "Daralt",
+    "showAll": "Tümünü Gör",
+    "emptyTitle": "Portföyde Varlık Yok",
+    "emptyMessage": "Portföyünüzde henüz açık bir pozisyon bulunmamaktadır.",
+    "headers": {
+      "asset": "Varlık",
+      "type": "Tür",
+      "quantity": "Adet",
+      "cost": "Maliyet",
+      "currentPrice": "Güncel Fiyat",
+      "totalValue": "Toplam Değer",
+      "pnl": "Kâr/Zarar"
+    }
   },
-  "valor": {
+  "valorTimeline": {
     "title": "Valör ve Takas Çizelgesi",
     "subtitle": "T+1 ve T+2 takas vadesindeki nakit ve pay girişleri",
     "pendingSettlements": "Bekleyen Takaslar",
@@ -34,11 +51,25 @@
     "earmarkedCash": "Blokeli / Ayrılmış Nakit"
   },
   "history": {
-    "title": "Son İşlem Geçmişi",
+    "title": "İşlem Geçmişi",
+    "emptyTitle": "İşlem Geçmişi Yok",
+    "emptyMessage": "Henüz gerçekleşmiş bir alım-satım işlemi bulunmamaktadır.",
     "orderType": "İşlem Tipi",
     "price": "Fiyat",
     "status": "Durum",
     "date": "Tarih",
-    "emptyState": "Henüz gerçekleşmiş bir emir geçmişi yok."
-  }
+    "unitsAt": "{{qty}} adet @ {{price}}",
+    "showLess": "Daralt",
+    "showAll": "Tümünü Gör",
+    "headers": {
+      "date": "Tarih",
+      "asset": "Varlık",
+      "action": "İşlem",
+      "quantity": "Miktar",
+      "price": "Fiyat",
+      "total": "Toplam (Hacim)"
+    }
+  },
+  "valor": "Valör (T+{{count}})",
+  "stopaj": "Stopaj (%{{rate}})"
 }

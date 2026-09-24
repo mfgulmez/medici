@@ -28,9 +28,11 @@ test.describe('Internationalization & Language Toggle Verification', () => {
     await expect(langToggle).toBeVisible();
     await expect(langToggle).toContainText('TR');
 
-    // Assert Turkish navigation button exists
+    // Assert Turkish navigation button and dashboard widgets
     const portfolioNavTR = page.getByRole('button', { name: /Portföy/i }).first();
     await expect(portfolioNavTR).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Piyasa Genel Bakış' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Aktif Sinyaller' })).toBeVisible();
 
     // 2. Toggle to English
     await langToggle.click();
@@ -38,14 +40,18 @@ test.describe('Internationalization & Language Toggle Verification', () => {
     // Assert Language toggle now shows EN active
     await expect(langToggle).toContainText('EN');
 
-    // Assert English navigation button exists
+    // Assert English navigation button and dashboard widgets
     const portfolioNavEN = page.getByRole('button', { name: /Portfolio/i }).first();
     await expect(portfolioNavEN).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Market Overview' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Active Signals' })).toBeVisible();
 
     // 3. Toggle back to Turkish
     await langToggle.click();
     await expect(langToggle).toContainText('TR');
     await expect(portfolioNavTR).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Piyasa Genel Bakış' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Aktif Sinyaller' })).toBeVisible();
 
     // 4. Assert zero missing translation keys across execution
     expect(missingKeys).toEqual([]);

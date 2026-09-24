@@ -3,6 +3,7 @@ import { Card } from '../ui/Card';
 import { Skeleton } from '../ui/Skeleton';
 import { StateView } from '../ui/StateView';
 import { Badge } from '../ui/Badge';
+import { useTranslation } from 'react-i18next';
 
 export interface KapDisclosureItem {
   stock_code: string;
@@ -30,10 +31,14 @@ export function KapDisclosures({
   onRetry,
   onKapClick,
 }: KapDisclosuresProps) {
+  const { t, i18n } = useTranslation(['common']);
   const hasDisclosures = kapDisclosures && kapDisclosures.length > 0;
 
   return (
-    <Card title="Son KAP Analizleri" className="min-h-[200px] md:col-span-3">
+    <Card
+      title={t('common:kap.title', 'Son KAP Analizleri')}
+      className="min-h-[200px] md:col-span-3"
+    >
       <StateView
         isLoading={isKapLoading}
         loadingSkeleton={
@@ -46,8 +51,11 @@ export function KapDisclosures({
         error={error}
         onRetry={onRetry}
         isEmpty={!isKapLoading && !isError && !hasDisclosures}
-        emptyTitle="KAP Bildirimi Yok"
-        emptyMessage="Yeni KAP analizi oluştuğunda burada listelenecektir."
+        emptyTitle={t('common:kap.emptyTitle', 'KAP Bildirimi Yok')}
+        emptyMessage={t(
+          'common:kap.emptyMessage',
+          'Yeni KAP analizi oluştuğunda burada listelenecektir.'
+        )}
       >
         <div className="max-h-[300px] space-y-3 overflow-y-auto overscroll-contain pr-2">
           {kapDisclosures?.map((kap, i) => {
@@ -63,7 +71,10 @@ export function KapDisclosures({
                 key={i}
                 role="button"
                 tabIndex={0}
-                aria-label={`View KAP disclosure for ${kap.stock_code}`}
+                aria-label={t('common:aria.viewKapDisclosure', {
+                  stockCode: kap.stock_code,
+                  defaultValue: `${kap.stock_code} KAP Bildirimini Görüntüle`,
+                })}
                 className="group border-border-card bg-surface-card hover:border-border-card-hover hover:bg-surface-card-hover focus-visible:ring-primary flex cursor-pointer flex-col rounded-xl border p-3.5 transition-all duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:outline-none"
                 onClick={() => onKapClick?.(kap)}
                 onKeyDown={(e) => {
@@ -78,12 +89,15 @@ export function KapDisclosures({
                     {kap.stock_code}
                   </div>
                   <span className="text-2xs text-text-muted">
-                    {new Date(kap.publish_date).toLocaleString('tr-TR', {
-                      day: '2-digit',
-                      month: 'short',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
+                    {new Date(kap.publish_date).toLocaleString(
+                      i18n.language === 'en' ? 'en-US' : 'tr-TR',
+                      {
+                        day: '2-digit',
+                        month: 'short',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      }
+                    )}
                   </span>
                 </div>
                 {kap.sentiment && (
