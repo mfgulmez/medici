@@ -6,6 +6,10 @@ import { BrowserRouter } from 'react-router-dom';
 import { QueryClient } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister';
+import '@fontsource-variable/outfit';
+import '@fontsource-variable/inter';
+import '@fontsource-variable/jetbrains-mono';
+import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import './index.css';
 import App from './App';
 
@@ -38,6 +42,7 @@ if (rootElement) {
         <BrowserRouter>
           <App />
         </BrowserRouter>
+        {import.meta.env.DEV && <ReactQueryDevtools initialIsOpen={false} />}
       </PersistQueryClientProvider>
     </StrictMode>
   );
