@@ -7,11 +7,11 @@ import time
 import uuid
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import Any, TypeVar
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -155,11 +155,22 @@ def _record_login_attempt(client_ip: str) -> None:
 
 from src.dashboard.middleware.rate_limiter import RedisRateLimiter
 from src.dashboard.middleware.security_headers import (
-    SECURITY_HEADERS,
     SecurityHeadersMiddleware,
+    get_security_headers,
 )
 
 _RATE_LIMITER = RedisRateLimiter(max_requests=10, window_seconds=60)
+
+ResponseType = TypeVar("ResponseType", bound=Response)
+
+
+def _apply_security_headers(
+    response: ResponseType, request: Request | None = None
+) -> ResponseType:
+    nonce = getattr(request.state, "csp_nonce", None) if request is not None else None
+    for header, value in get_security_headers(nonce=nonce).items():
+        response.headers[header] = value
+    return response
 
 
 def _is_route_rate_limited(client_ip: str, path: str) -> bool:
@@ -206,9 +217,7 @@ def create_app(
                 "details": exc.details,
             },
         )
-        for header, value in SECURITY_HEADERS.items():
-            response.headers[header] = value
-        return response
+        return _apply_security_headers(response, request)
 
     @app.exception_handler(Exception)
     async def unhandled_exception_handler(
@@ -228,9 +237,7 @@ def create_app(
                 "error_id": error_id,
             },
         )
-        for header, value in SECURITY_HEADERS.items():
-            response.headers[header] = value
-        return response
+        return _apply_security_headers(response, request)
 
     @app.get("/health/liveness")
     async def liveness_check() -> dict[str, str]:
@@ -293,8 +300,6 @@ def create_app(
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Content-Type", "X-API-Key", "Authorization", "X-CSRF-Token"],
     )
-    app.add_middleware(SecurityHeadersMiddleware)
-
     static_dir = os.path.join(os.path.dirname(__file__), "static")
 
     @app.middleware("http")
@@ -315,9 +320,7 @@ def create_app(
                 },
                 headers={"Retry-After": "60", "X-Request-ID": req_id},
             )
-            for header, value in SECURITY_HEADERS.items():
-                response.headers[header] = value
-            return response
+            return _apply_security_headers(response, request)
 
         allow_unauthenticated = (
             os.environ.get("ALLOW_UNAUTHENTICATED", "").lower() in ("true", "1")
@@ -350,9 +353,7 @@ def create_app(
             or path.startswith("/assets/")
         ):
             response = await call_next(request)
-            for header, value in SECURITY_HEADERS.items():
-                response.headers[header] = value
-            return response
+            return _apply_security_headers(response, request)
 
         # Check session cookie or Authorization Bearer header fallback
         session_token = request.cookies.get("medici_session", "").strip()
@@ -397,22 +398,16 @@ def create_app(
                     response = JSONResponse(
                         status_code=403, content={"detail": "CSRF validation failed."}
                     )
-                    for header, value in SECURITY_HEADERS.items():
-                        response.headers[header] = value
-                    return response
+                    return _apply_security_headers(response, request)
 
             response = await call_next(request)
-            for header, value in SECURITY_HEADERS.items():
-                response.headers[header] = value
-            return response
+            return _apply_security_headers(response, request)
 
         # If no password configured and no session established
         if not current_password:
             if not path.startswith("/api/"):
                 response = await call_next(request)
-                for header, value in SECURITY_HEADERS.items():
-                    response.headers[header] = value
-                return response
+                return _apply_security_headers(response, request)
             else:
                 response = JSONResponse(
                     status_code=401,
@@ -420,21 +415,20 @@ def create_app(
                         "detail": "Authentication required. DASHBOARD_PASSWORD environment variable is not configured."
                     },
                 )
-                for header, value in SECURITY_HEADERS.items():
-                    response.headers[header] = value
-                return response
+                return _apply_security_headers(response, request)
 
         # Unauthorized access for protected routes
         if path.startswith("/api/"):
             response = JSONResponse(status_code=401, content={"detail": "Unauthorized"})
-            for header, value in SECURITY_HEADERS.items():
-                response.headers[header] = value
-            return response
+            return _apply_security_headers(response, request)
 
         redirect_response = RedirectResponse(url="/login", status_code=302)
-        for header, value in SECURITY_HEADERS.items():
-            redirect_response.headers[header] = value
-        return redirect_response
+        return _apply_security_headers(redirect_response, request)
+
+    # Register SecurityHeadersMiddleware after auth_middleware so it executes first on ingress
+    # and last on egress, ensuring request.state.csp_nonce is set and all responses (including
+    # early returns) receive fresh cryptographic CSP nonces.
+    app.add_middleware(SecurityHeadersMiddleware)
 
     @app.get("/login")
     async def login_page(request: Request) -> Any:
