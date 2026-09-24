@@ -85,7 +85,40 @@ export function MetricCard({ title, value, changePct, isLoading = false }: Metri
 - **Unit / Component Tests**: Vitest + React Testing Library (`*.test.tsx`).
 - **Hook Mocks**: In feature component tests, mock hooks directly (`vi.mock('../../hooks/useDashboardData')`).
 - **E2E Tests**: Playwright (`*.spec.ts`) using `page.route()` mock helpers in `e2e/fixtures/mock-api.ts`.
+- **Architectural Boundary Linting**: `dependency-cruiser` (`npm run lint:deps`) strictly enforces:
+  - Primitives in `src/components/ui/` cannot import domain widgets, pages, or modals (`no-ui-importing-domains`).
+  - State stores in `src/stores/` cannot import React hooks or query pipelines (`no-stores-importing-hooks`).
+  - Custom hooks in `src/hooks/` cannot import presentation components (`no-hooks-importing-components`).
+  - Circular module dependencies are strictly prohibited across `src/` (`no-circular-dependencies`).
 - **Sanity Check**: Always verify changes before committing:
   ```bash
   npm run validate
   ```
+
+---
+
+## 6. Developer Onboarding & Environment Setup
+
+When bootstrapping the frontend client locally or in CI environments:
+
+1. **Copy the Environment Template**:
+   ```bash
+   cp .env.example .env
+   ```
+
+2. **Configuration Variables Reference**:
+   | Variable | Default / Example | Purpose |
+   |:---|:---|:---|
+   | `VITE_API_PROXY_TARGET` | `http://127.0.0.1:8000` | Upstream FastAPI backend server target for Vite dev server (`/api/*` reverse proxy). |
+   | `VITE_ENABLE_MOCK_API` | `false` | Set to `true` for offline UI development and demo mode without running the Python backend. |
+   | `VITE_SENTRY_DSN` | *(empty in local dev)* | Sentry Error Monitoring & Session Replay DSN. Leave unset/empty to disable. |
+   | `VITE_ENV` | `development` | Active runtime environment name (`development`, `staging`, `production`). |
+   | `SENTRY_AUTH_TOKEN` | *(optional)* | Build-time Sentry auth token for release sourcemap uploads (`vite.config.js`). |
+   | `SENTRY_ORG` | `medici` | Build-time Sentry organization slug for sourcemap releases. |
+   | `SENTRY_PROJECT` | `medici-dashboard` | Build-time Sentry project identifier for sourcemap releases. |
+
+3. **Install & Run Dev Server**:
+   ```bash
+   npm install
+   npm run dev
+   ```
