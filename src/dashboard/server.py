@@ -57,11 +57,58 @@ def _get_instance_secret(data_dir: str = "data") -> bytes:
     return _INSTANCE_SECRET
 
 
+_SCRYPT_N = 16384
+_SCRYPT_R = 8
+_SCRYPT_P = 1
+_SCRYPT_DKLEN = 32
+
+
 def _hash_password(password: str) -> str:
+    """Hash a user password with salted scrypt for persistent storage."""
     if not password:
         return ""
+    salt = secrets.token_bytes(16)
+    dk = hashlib.scrypt(
+        password.encode("utf-8"),
+        salt=salt,
+        n=_SCRYPT_N,
+        r=_SCRYPT_R,
+        p=_SCRYPT_P,
+        dklen=_SCRYPT_DKLEN,
+    )
+    return f"scrypt${_SCRYPT_N}${_SCRYPT_R}${_SCRYPT_P}${salt.hex()}${dk.hex()}"
+
+
+def _verify_password_hash(password: str, stored_hash: str) -> bool:
+    """Verify a plaintext password against a stored scrypt (or legacy HMAC) hash."""
+    if not password or not stored_hash:
+        return False
+    if stored_hash.startswith("scrypt$"):
+        parts = stored_hash.split("$")
+        if len(parts) != 6:
+            return False
+        try:
+            n = int(parts[1])
+            r = int(parts[2])
+            p = int(parts[3])
+            salt = bytes.fromhex(parts[4])
+            expected_dk = bytes.fromhex(parts[5])
+        except ValueError:
+            return False
+        computed_dk = hashlib.scrypt(
+            password.encode("utf-8"),
+            salt=salt,
+            n=n,
+            r=r,
+            p=p,
+            dklen=len(expected_dk),
+        )
+        return secrets.compare_digest(computed_dk, expected_dk)
+
+    # Legacy fallback: unsalted HMAC-SHA256 keyed by instance secret
     secret = _get_instance_secret()
-    return hmac.new(secret, password.encode(), hashlib.sha256).hexdigest()
+    legacy_hmac = hmac.new(secret, password.encode(), hashlib.sha256).hexdigest()
+    return secrets.compare_digest(legacy_hmac, stored_hash)
 
 
 def _verify_password(provided: str, expected: str) -> bool:

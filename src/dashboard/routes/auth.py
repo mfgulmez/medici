@@ -1,5 +1,4 @@
 import os
-import secrets
 import uuid
 from datetime import datetime, timedelta
 from typing import Any
@@ -18,6 +17,7 @@ from src.dashboard.server import (
     _is_rate_limited,
     _record_login_attempt,
     _verify_password,
+    _verify_password_hash,
 )
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
@@ -57,8 +57,7 @@ async def auth_login(data: LoginData, request: Request) -> Any:
     if storage and login_id:
         db_user = storage.get_user_by_email(login_id)
         if db_user and db_user.password_hash:
-            computed_hash = _hash_password(password_input)
-            if secrets.compare_digest(computed_hash, db_user.password_hash):
+            if _verify_password_hash(password_input, db_user.password_hash):
                 is_valid = True
                 authenticated_user = db_user
 
