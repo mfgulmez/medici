@@ -83,7 +83,7 @@ src/
 │   ├── adapters/
 │   │   └── sqlite_adapter.py — SQLite implementation of all StoragePort protocols
 │   ├── repository.py   — Repository pattern facade
-│   └── migrations/      — Schema migration files (001_initial, 002_kap, 003_settlements)
+│   └── migrations/      — Schema migration files (001_initial through 014_universe_membership)
 ├── dashboard/       # FastAPI REST API & legacy static UI
 │   ├── server.py        — FastAPI application factory with auth & CORS middleware
 │   ├── api.py           — API router aggregation
@@ -142,7 +142,7 @@ src/
 ### Prerequisites
 
 - Python 3.11+
-- Node.js 20+ (for the React dashboard)
+- Node.js 20+ & [pnpm](https://pnpm.io/) 12+ (for the monorepo & React dashboard)
 - (Optional) Docker & Docker Compose — for containerized deployment
 - (Optional) Google Chrome — for İşBank browser sync
 - (Optional) Gmail App Password — for email notifications & IMAP sync
@@ -163,18 +163,16 @@ pip install uv
 uv sync --all-extras --dev
 ```
 
-**Frontend**:
+**Frontend & Monorepo** (using [pnpm](https://pnpm.io/)):
 
 ```bash
-cd src/dashboard-client
-npm install
-cd ../..
+pnpm install
 ```
 
-Or install everything at once:
+Or via the root script:
 
 ```bash
-npm run install:all
+pnpm run install:all
 ```
 
 ### 2. Configure Environment
@@ -524,9 +522,8 @@ locust -f tests/performance/locustfile.py
 
 | Tier | Location | Files | Scope |
 |:---|:---|:---:|:---|
-| Unit | `tests/unit/` | 61 | Signal rules, indicators, portfolio, adapters, parsers, backtest, config |
-| Unit (API) | `tests/unit/api/` | 4 | API route handler tests (portfolio, market, sync, KAP) |
-| Integration | `tests/integration/` | 4 | SQLite adapter, API contracts, portfolio workflow, KAP workflow |
+| Unit | `tests/unit/` | 194 | Signal rules, indicators, portfolio, adapters, parsers, backtest, config, API routes |
+| Integration | `tests/integration/` | 30 | SQLite adapter, API contracts, portfolio workflow, KAP workflow, intraday & optimizer |
 | Chaos | `tests/chaos/` | 1 | Circuit breaker, SQLite WAL locks, API 429/500 retries, storage quota retention |
 | Performance | `tests/performance/` | 1 | Locust load test simulating dashboard users |
 
@@ -571,7 +568,7 @@ Triggered automatically when a new release tag (e.g., `v1.0.0`) is pushed, or ma
 ### 🛡️ Hardening & Fault Tolerance Architecture
 
 The Medici platform incorporates multi-layer security and resilience mechanisms:
-- **Cryptographic Authentication**: Replaced static salt hashing with dynamic HMAC-SHA256 key derivation (`data/.session_secret`), opaque session tokens (`secrets.token_urlsafe`), and IP-bound login rate limiting (5 attempts per 5 minutes).
+- **Cryptographic Authentication**: Per-user salted `scrypt` password hashing (with legacy HMAC-SHA256 fallback), dynamic HMAC-SHA256 verification (`data/.session_secret`), opaque session tokens (`secrets.token_urlsafe`), CSRF validation, and IP-bound login rate limiting (5 attempts per 5 minutes).
 - **Security Headers & CORS**: Strict CORS method/header scoping and HTTP headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Content-Security-Policy`).
 - **Database Concurrency**: SQLite configured in `WAL` mode with a 5-second `busy_timeout` and automatic retry decorator (`@sqlite_retry`) for lock contention resilience.
 - **Circuit Breakers & Rate Limiters**: Adaptive `CircuitBreaker` context managers wrap external APIs (TEFAS, TCMB, BIST, Gold) with stale-cache fallback options. Gemini LLM calls use a `TokenBucketRateLimiter`, header-based key transmission (`x-goog-api-key`), prompt injection sanitization, and JSON Schema validation.
@@ -583,9 +580,9 @@ The Medici platform incorporates multi-layer security and resilience mechanisms:
 
 ## 🛠️ Data & Storage
 
-- **Database**: SQLite (`data/medici.db`) with auto-migration
-- **Schema**: 8 tables — `holdings`, `trades`, `signals`, `price_snapshots`, `portfolio_snapshots`, `cash_balance`, `pending_trades`, `sync_log`, plus KAP tables
-- **Migrations**: Versioned SQL files (`001_initial`, `002_kap_disclosures`, `003_pending_settlements`)
+- **Database**: SQLite (`data/medici.db`) via `sqlite3` / SQLAlchemy with auto-migration
+- **Schema**: Core tables (`holdings`, `trades`, `signals`, `price_snapshots`, `portfolio_snapshots`, `cash_balance`, `pending_trades`, `sync_log`, `users`, `model_portfolios`, `universe_membership`, etc.) plus KAP tables
+- **Migrations**: 14 versioned SQL files (`001_initial.sql` through `014_universe_membership.sql`)
 - **Historical Cache**: SQLite-backed price data cache for backtesting
 - **Market Cache**: In-memory TTL cache for live market data (configurable TTL)
 - **Backtest Store**: JSON-based result persistence under `data/reports/`
@@ -599,10 +596,10 @@ The Medici platform incorporates multi-layer security and resilience mechanisms:
 
 | Category | Packages |
 |:---|:---|
-| **HTTP & Scraping** | `httpx`, `beautifulsoup4` |
+| **HTTP & Scraping** | `httpx`, `beautifulsoup4`, `defusedxml` |
 | **Market Data** | `pytefas`, `isyatirimhisse`, `yfinance` |
-| **Data Processing** | `pandas`, `scipy`, `openpyxl` |
-| **Web Framework** | `fastapi`, `uvicorn`, `python-multipart`, `jinja2` |
+| **Data & Optimization** | `pandas`, `scipy`, `optuna`, `openpyxl`, `pdfplumber` |
+| **Web & Serialization** | `fastapi`, `uvicorn`, `python-multipart`, `jinja2`, `pyhumps`, `sqlalchemy` |
 | **Browser Automation** | `playwright`, `playwright-stealth` |
 | **Visualization** | `plotly` |
 | **Task Queue** | `arq`, `redis` |
@@ -638,21 +635,26 @@ investment/
 ├── main.py              # Composition root — wires all dependencies
 ├── scheduler.py         # Standalone scheduled task runner (continuous / single-shot)
 ├── run_backtest.py      # Standalone backtest runner (CLI)
-├── dev.py               # Development utilities
 ├── Dockerfile           # Multi-stage Python backend image
 ├── docker-compose.yml   # Full-stack: Backend + Worker + Frontend + Redis
-├── package.json         # Monorepo dev scripts (concurrently)
+├── package.json         # Monorepo scripts (pnpm + Turborepo + concurrently)
+├── pnpm-workspace.yaml  # pnpm workspace definition & security overrides
+├── pnpm-lock.yaml       # Locked JS/TS workspace dependencies
+├── turbo.json           # Turborepo task pipeline configuration
 ├── pyproject.toml       # Python project metadata, dependencies & tool config
 ├── uv.lock              # Locked Python dependency versions
 ├── .env.example         # Environment variable template
 ├── .github/
-│   └── workflows/       # CI/CD: ci.yml (lint+test) & test.yml (matrix+coverage)
+│   └── workflows/       # CI/CD: ci.yml (lint, test, SAST/Trivy) & cd.yml (GHCR, SBOM, Cosign)
 ├── config/
 │   └── settings.json    # Application configuration (auto-created)
 ├── data/
-│   ├── medici.db        # SQLite database
-│   ├── reports/         # Generated backtest reports
-│   └── raw/kap/         # Raw KAP disclosure data lake
+│   ├── medici.db        # SQLite database (local, gitignored)
+│   ├── reports/         # Generated backtest reports (local, gitignored)
+│   └── raw/kap/         # Raw KAP disclosure data lake (local, gitignored)
+├── packages/            # Shared & mobile workspace packages
+│   ├── shared/          #   Shared Zod schemas & Zustand stores
+│   └── mobile/          #   Expo / React Native mobile app
 ├── src/                 # Application source code (14 modules)
 │   ├── core/            #   Shared kernel (ports, models, config, taxonomy)
 │   ├── market/          #   Market data adapters
@@ -669,8 +671,9 @@ investment/
 │   ├── scripts/         #   Utility & diagnostic scripts
 │   └── worker.py        #   arq background worker
 ├── tests/               # Test suite
-│   ├── unit/            # 61 unit test files (incl. API tests)
-│   ├── integration/     # 4 integration test files
+│   ├── unit/            # 194 unit test files (incl. API tests)
+│   ├── integration/     # 30 integration test files
+│   ├── chaos/           # Resilience & fault-injection tests
 │   ├── performance/     # Locust load tests
 │   ├── fixtures/        # Test data fixtures
 │   └── conftest.py      # Shared pytest fixtures
