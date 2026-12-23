@@ -655,21 +655,7 @@ investment/
 ├── packages/            # Shared & mobile workspace packages
 │   ├── shared/          #   Shared Zod schemas & Zustand stores
 │   └── mobile/          #   Expo / React Native mobile app
-├── src/                 # Application source code (14 modules)
-│   ├── core/            #   Shared kernel (ports, models, config, taxonomy)
-│   ├── market/          #   Market data adapters
-│   ├── portfolio/       #   Portfolio management
-│   ├── signals/         #   Signal generation engine
-│   ├── backtest/        #   Backtesting suite
-│   ├── execution/       #   Order execution (OEMS)
-│   ├── sync/            #   İşBank statement sync
-│   ├── notifications/   #   Email notifications
-│   ├── persistence/     #   SQLite storage & migrations
-│   ├── dashboard/       #   FastAPI REST API & legacy static UI
-│   ├── dashboard-client/#   React 19 SPA (Vite + TailwindCSS 4)
-│   ├── services/        #   Application service layer
-│   ├── scripts/         #   Utility & diagnostic scripts
-│   └── worker.py        #   arq background worker
+├── src/                 # Application source code (14 modules — see Architecture above)
 ├── tests/               # Test suite
 │   ├── unit/            # 194 unit test files (incl. API tests)
 │   ├── integration/     # 30 integration test files
