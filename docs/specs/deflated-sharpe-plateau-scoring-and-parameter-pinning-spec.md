@@ -3,24 +3,24 @@
 **Document Version:** 1.0.0  
 **Status:** Ready for Implementation  
 **Related ADRs:** 
-- [ADR 0003: Optimizer Persistence & Parameter Provenance](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0003-optimizer-persistence-and-parameter-provenance.md)
-- [ADR 0004: Backtest System Hardening & Industry Standards](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0004-backtest-system-hardening-industry-standards.md)
-- [ADR 0012: Dynamic Universe Selection and Portfolio Weight Optimization](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0012-dynamic-universe-selection-and-portfolio-weight-optimization.md)  
+- [ADR 0003: Optimizer Persistence & Parameter Provenance](docs/adr/0003-optimizer-persistence-and-parameter-provenance.md)
+- [ADR 0004: Backtest System Hardening & Industry Standards](docs/adr/0004-backtest-system-hardening-industry-standards.md)
+- [ADR 0012: Dynamic Universe Selection and Portfolio Weight Optimization](docs/adr/0012-dynamic-universe-selection-and-portfolio-weight-optimization.md)  
 **Related Specs:** 
-- [walk-forward-optimization-performance-and-industry-standards-spec.md](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/specs/walk-forward-optimization-performance-and-industry-standards-spec.md)
-- [quantitative-strategy-optimization-and-payoff-engine-spec.md](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/specs/quantitative-strategy-optimization-and-payoff-engine-spec.md)
-- [dynamic-tcmb-rate-and-real-return-optimizer-spec.md](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/specs/dynamic-tcmb-rate-and-real-return-optimizer-spec.md)  
+- [walk-forward-optimization-performance-and-industry-standards-spec.md](docs/specs/walk-forward-optimization-performance-and-industry-standards-spec.md)
+- [quantitative-strategy-optimization-and-payoff-engine-spec.md](docs/specs/quantitative-strategy-optimization-and-payoff-engine-spec.md)
+- [dynamic-tcmb-rate-and-real-return-optimizer-spec.md](docs/specs/dynamic-tcmb-rate-and-real-return-optimizer-spec.md)  
 **Date:** 2026-09-01  
 
 ---
 
 ## 1. Technical Problem Statement
 
-Medici's strategy parameter and portfolio optimization engine in [`src/backtest/optimizer.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/optimizer.py) executes Grid, Random, Bayesian (Optuna TPE), and Walk-Forward searches over historical BIST and TEFAS data. However, the evaluation and statistical validation framework exhibits four critical deficiencies:
+Medici's strategy parameter and portfolio optimization engine in [`src/backtest/optimizer.py`](src/backtest/optimizer.py) executes Grid, Random, Bayesian (Optuna TPE), and Walk-Forward searches over historical BIST and TEFAS data. However, the evaluation and statistical validation framework exhibits four critical deficiencies:
 
 1. **Selection Bias & Multiple Testing Blindness (False Discovery):**
    - When evaluating $K$ parameter combinations (e.g. $K=50$ to $K=10,000$), standard point-estimate Sharpe ratios ($\hat{SR}$) are statistically biased upwards due to maximum-order selection.
-   - The current validation step in [`StrategyOptimizer._validate_top_candidates()`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/optimizer.py#L508-L602) relies solely on Monte Carlo trade-shuffling permutations ($p$-value). While trade shuffling evaluates *trade sequence luck*, it fails to correct for *multiple-testing selection bias* (trying many parameter trials until one passes by random chance).
+   - The current validation step in [`StrategyOptimizer._validate_top_candidates()`](src/backtest/optimizer.py#L508-L602) relies solely on Monte Carlo trade-shuffling permutations ($p$-value). While trade shuffling evaluates *trade sequence luck*, it fails to correct for *multiple-testing selection bias* (trying many parameter trials until one passes by random chance).
    - Consequently, optimization studies with modest sample sizes show high $p$-values ($p=0.33 \dots 0.96$), misclassifying genuine algorithmic edge as noise or failing to quantify true statistical confidence.
 
 2. **Absence of Probabilistic Sharpe Ratio (PSR) and Deflated Sharpe Ratio (DSR):**
@@ -28,11 +28,11 @@ Medici's strategy parameter and portfolio optimization engine in [`src/backtest/
      1. Number of trials executed ($K$) and variance of trial Sharpe ratios ($\sigma_{SR}^2$).
      2. Non-normality (skewness $\hat{\gamma}_3$ and kurtosis $\hat{\gamma}_4$) of strategy daily returns.
      3. Length of the empirical track record ($T$ daily return observations).
-   - Currently, [`PerformanceMetrics`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/metrics.py) lacks native vector-accelerated formulas for PSR and DSR.
+   - Currently, [`PerformanceMetrics`](src/backtest/metrics.py) lacks native vector-accelerated formulas for PSR and DSR.
 
 3. **Missing Quantitative Plateau Breadth & Cliff Risk Scoring:**
    - Optimization studies frequently discover isolated, sharp performance "peaks" (fragile overfit points that collapse in live trading) rather than broad, robust "plateaus" (wide regions of parameter space where neighboring settings remain profitable).
-   - Although [`SensitivityAnalyzer`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/sensitivity.py) can generate 2D parameter matrices, [`OptimizationResult`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/models.py) does not provide unified global `plateau_breadth` (fraction of parameter space retaining $\ge 50\%$ of peak score) and local `cliff_risk` (structural sensitivity of optimal parameters to neighborhood perturbations).
+   - Although [`SensitivityAnalyzer`](src/backtest/sensitivity.py) can generate 2D parameter matrices, [`OptimizationResult`](src/backtest/models.py) does not provide unified global `plateau_breadth` (fraction of parameter space retaining $\ge 50\%$ of peak score) and local `cliff_risk` (structural sensitivity of optimal parameters to neighborhood perturbations).
 
 4. **Curse of Dimensionality in Untuned Default Search Grids:**
    - Standard 8-parameter optimization sweeps define unconstrained combinatorial spaces of $\sim 432,000$ points. Over a fixed compute budget of 50 trials, sampling covers only $0.012\%$ of the manifold.

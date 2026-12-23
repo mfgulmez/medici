@@ -3,14 +3,14 @@
 **Document Version:** 1.0.0  
 **Status:** Ready for Implementation  
 **Related ADRs:**
-- [ADR 0003: Optimizer Persistence & Parameter Provenance](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0003-optimizer-persistence-and-parameter-provenance.md)
-- [ADR 0004: Backtest System Hardening & Industry Standards](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0004-backtest-system-hardening-industry-standards.md)
-- [ADR 0012: Dynamic Universe Selection and Portfolio Weight Optimization](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0012-dynamic-universe-selection-and-portfolio-weight-optimization.md)
-- [ADR 0014: Trend-Gated Alpha and Convex Payoff Scaling](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0014-trend-gated-alpha-and-convex-payoff-scaling.md)  
+- [ADR 0003: Optimizer Persistence & Parameter Provenance](docs/adr/0003-optimizer-persistence-and-parameter-provenance.md)
+- [ADR 0004: Backtest System Hardening & Industry Standards](docs/adr/0004-backtest-system-hardening-industry-standards.md)
+- [ADR 0012: Dynamic Universe Selection and Portfolio Weight Optimization](docs/adr/0012-dynamic-universe-selection-and-portfolio-weight-optimization.md)
+- [ADR 0014: Trend-Gated Alpha and Convex Payoff Scaling](docs/adr/0014-trend-gated-alpha-and-convex-payoff-scaling.md)  
 **Related Specs:**
-- [deflated-sharpe-plateau-scoring-and-parameter-pinning-spec.md](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/specs/deflated-sharpe-plateau-scoring-and-parameter-pinning-spec.md)
-- [dynamic-universe-and-asset-optimization-spec.md](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/specs/dynamic-universe-and-asset-optimization-spec.md)
-- [dynamic-tcmb-rate-and-real-return-optimizer-spec.md](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/specs/dynamic-tcmb-rate-and-real-return-optimizer-spec.md)  
+- [deflated-sharpe-plateau-scoring-and-parameter-pinning-spec.md](docs/specs/deflated-sharpe-plateau-scoring-and-parameter-pinning-spec.md)
+- [dynamic-universe-and-asset-optimization-spec.md](docs/specs/dynamic-universe-and-asset-optimization-spec.md)
+- [dynamic-tcmb-rate-and-real-return-optimizer-spec.md](docs/specs/dynamic-tcmb-rate-and-real-return-optimizer-spec.md)  
 **Date:** 2026-09-02  
 
 ---

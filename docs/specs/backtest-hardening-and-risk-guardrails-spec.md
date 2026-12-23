@@ -2,8 +2,8 @@
 
 **Document Version**: 1.1.0  
 **Status**: Ready for Implementation  
-**Related PRD**: [PRD-2026-001](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/prds/backtest-hardening-and-risk-guardrails-prd.md)  
-**Related ADRs**: [ADR 0008](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0008-corporate-action-execution-and-settlement-integrity.md), [ADR 0009](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0009-tefas-forward-pricing-and-stop-loss-gap-slippage.md), [ADR 0010](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0010-cash-overlay-attribution-and-dynamic-sweep-indexing.md), [ADR 0006](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0006-backtest-data-hygiene-and-execution-integrity.md), [ADR 0004](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0004-backtest-system-hardening-industry-standards.md)  
+**Related PRD**: [PRD-2026-001](docs/prds/backtest-hardening-and-risk-guardrails-prd.md)  
+**Related ADRs**: [ADR 0008](docs/adr/0008-corporate-action-execution-and-settlement-integrity.md), [ADR 0009](docs/adr/0009-tefas-forward-pricing-and-stop-loss-gap-slippage.md), [ADR 0010](docs/adr/0010-cash-overlay-attribution-and-dynamic-sweep-indexing.md), [ADR 0006](docs/adr/0006-backtest-data-hygiene-and-execution-integrity.md), [ADR 0004](docs/adr/0004-backtest-system-hardening-industry-standards.md)  
 **Date**: 2026-08-20  
 
 ---

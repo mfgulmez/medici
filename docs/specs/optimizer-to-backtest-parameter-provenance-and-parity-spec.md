@@ -2,7 +2,7 @@
 
 **Document Version**: 1.0.0  
 **Status**: Ready for Implementation  
-**Related ADRs**: [ADR 0003](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0003-optimizer-persistence-and-parameter-provenance.md), [ADR 0004](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0004-backtest-system-hardening-industry-standards.md)  
+**Related ADRs**: [ADR 0003](docs/adr/0003-optimizer-persistence-and-parameter-provenance.md), [ADR 0004](docs/adr/0004-backtest-system-hardening-industry-standards.md)  
 **Date**: 2026-08-24  
 
 ---
@@ -12,18 +12,18 @@
 In Medici's quantitative strategy optimization and backtesting pipeline, applying top candidate parameters from an optimization study (`POST /api/optimize/run`) to a standard backtest (`POST /api/backtest/run`) suffers from **critical parameter dropping, silent fallback drift, and UI/Engine desynchronization**:
 
 1. **Frontend Input Omission in `BacktestForm.jsx`:**
-   * When a user selects **"Uygula & Test Et"** on an optimizer candidate (e.g. Candidate #2 with `sma_short: 31, sma_long: 173, trailing_stop_atr_multiplier: 1.898x`), [`Backtest.jsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/pages/Backtest.jsx#L130-L137) passes these parameters to `BacktestForm.jsx` via `externalParams`.
-   * [`BacktestForm.jsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/backtest/BacktestForm.jsx#L143-L177) hydrates these values into `react-hook-form` state.
+   * When a user selects **"Uygula & Test Et"** on an optimizer candidate (e.g. Candidate #2 with `sma_short: 31, sma_long: 173, trailing_stop_atr_multiplier: 1.898x`), [`Backtest.jsx`](src/dashboard-client/src/pages/Backtest.jsx#L130-L137) passes these parameters to `BacktestForm.jsx` via `externalParams`.
+   * [`BacktestForm.jsx`](src/dashboard-client/src/components/backtest/BacktestForm.jsx#L143-L177) hydrates these values into `react-hook-form` state.
    * However, in the standard backtest configuration JSX accordion, **no `<input>` elements exist** for `sma_short`, `sma_long`, and `trailing_stop_atr_multiplier`.
    * As a result, upon form submission or user interaction, these unregistered fields are dropped or excluded from the serialized payload sent to the backend.
 
 2. **Silent Engine Fallback & Execution Drift (`src/services/backtest.py`):**
-   * In [`BacktestService.run_backtest()`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/services/backtest.py#L118-L137), when `req.sma_short`, `req.sma_long`, or `req.trailing_stop_atr_multiplier` are received as `None`, the service silently falls back to hardcoded defaults (`SMA 50`, `SMA 200`, `2.5x ATR`).
+   * In [`BacktestService.run_backtest()`](src/services/backtest.py#L118-L137), when `req.sma_short`, `req.sma_long`, or `req.trailing_stop_atr_multiplier` are received as `None`, the service silently falls back to hardcoded defaults (`SMA 50`, `SMA 200`, `2.5x ATR`).
    * **Real Impact:** For Candidate #2, running with `SMA 50/200` instead of `SMA 31/173` and `2.5x` trailing stop instead of `1.898x` altered trade entry/exit dates across the 3.6-year period, triggering 12 extra trades (718 vs 706) and turning an expected **+3.09% gain into a -1.81% loss**.
 
 3. **Loss of Provenance & Persistence Corruption (`BacktestConfig`):**
-   * [`BacktestService.run_backtest()`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/services/backtest.py#L62-L82) constructs `BacktestConfig` without passing `sma_short`, `sma_long`, `trailing_stop_atr_multiplier`, `profit_take_ratio`, or `cooldown_days`.
-   * Consequently, the persisted JSON record ([`data/backtest_results/bt_...json`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/data/backtest_results/bt_20260824_002608_3y-BIST30-bayesian-s_sr-6.87.json)) saves all these critical strategy parameters as `null`, destroying auditability and reproducibility.
+   * [`BacktestService.run_backtest()`](src/services/backtest.py#L62-L82) constructs `BacktestConfig` without passing `sma_short`, `sma_long`, `trailing_stop_atr_multiplier`, `profit_take_ratio`, or `cooldown_days`.
+   * Consequently, the persisted JSON record ([`data/backtest_results/bt_...json`](data/backtest_results/bt_20260824_002608_3y-BIST30-bayesian-s_sr-6.87.json)) saves all these critical strategy parameters as `null`, destroying auditability and reproducibility.
 
 4. **Inversion Vulnerability (`sma_short >= sma_long`):**
    * Neither the frontend form schema nor the backend Pydantic model currently validates that `sma_short < sma_long`. Inverted values crash trend gating logic and cause deadlock.
@@ -79,7 +79,7 @@ In Medici's quantitative strategy optimization and backtesting pipeline, applyin
 
 ## 3. Interface Definitions & Signatures
 
-### 3.1. `BacktestRequest` & `BacktestConfig` ([`src/backtest/models.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/models.py))
+### 3.1. `BacktestRequest` & `BacktestConfig` ([`src/backtest/models.py`](src/backtest/models.py))
 
 ```python
 class BacktestConfig(BaseModel):
@@ -134,7 +134,7 @@ class BacktestRequest(BaseModel):
             return None
 ```
 
-### 3.2. `BacktestService.run_backtest` ([`src/services/backtest.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/services/backtest.py))
+### 3.2. `BacktestService.run_backtest` ([`src/services/backtest.py`](src/services/backtest.py))
 
 ```python
 # Parameter Resolution Flow:
@@ -195,7 +195,7 @@ cfg = BacktestConfig(
 )
 ```
 
-### 3.3. `BacktestForm.jsx` UI Specification ([`BacktestForm.jsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/backtest/BacktestForm.jsx))
+### 3.3. `BacktestForm.jsx` UI Specification ([`BacktestForm.jsx`](src/dashboard-client/src/components/backtest/BacktestForm.jsx))
 
 ```javascript
 // Progressive Disclosure in Advanced Strategy Parameters:

@@ -4,8 +4,8 @@
 **Status:** Ready for Implementation  
 **Author:** Antigravity  
 **Target Version:** v1.3.0  
-**Related PRD:** [PRD-2026-007](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/prds/post-audit-frontend-remediation-prd.md)  
-**Related ADRs:** [ADR 0032](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0032-post-audit-remediation-remaining-gaps.md), [ADR 0030](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0030-frontend-audit-remediation-architecture.md), [ADR 0026](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0026-fintech-ergonomics-and-emergency-safety-architecture.md), [ADR 0027](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0027-widget-fault-domains-and-reverse-trial-conversion.md)
+**Related PRD:** [PRD-2026-007](docs/prds/post-audit-frontend-remediation-prd.md)  
+**Related ADRs:** [ADR 0032](docs/adr/0032-post-audit-remediation-remaining-gaps.md), [ADR 0030](docs/adr/0030-frontend-audit-remediation-architecture.md), [ADR 0026](docs/adr/0026-fintech-ergonomics-and-emergency-safety-architecture.md), [ADR 0027](docs/adr/0027-widget-fault-domains-and-reverse-trial-conversion.md)
 
 ---
 

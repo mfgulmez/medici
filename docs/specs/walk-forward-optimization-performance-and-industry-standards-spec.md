@@ -2,17 +2,17 @@
 
 **Document Version:** 1.0.0  
 **Status:** Ready for Implementation  
-**Related ADRs:** [ADR 0004: Backtest System Hardening & Industry Standards](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0004-backtest-system-hardening-industry-standards.md), [ADR 0012: Dynamic Universe & Asset Optimization](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0012-dynamic-universe-selection-and-portfolio-weight-optimization.md), [ADR 0013: Point-in-Time Signal Lifecycle](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0013-point-in-time-signal-lifecycle-and-execution-parity.md)  
+**Related ADRs:** [ADR 0004: Backtest System Hardening & Industry Standards](docs/adr/0004-backtest-system-hardening-industry-standards.md), [ADR 0012: Dynamic Universe & Asset Optimization](docs/adr/0012-dynamic-universe-selection-and-portfolio-weight-optimization.md), [ADR 0013: Point-in-Time Signal Lifecycle](docs/adr/0013-point-in-time-signal-lifecycle-and-execution-parity.md)  
 **Date:** 2026-09-01  
 
 ---
 
 ## 1. Technical Problem Statement
 
-Medici's **Walk-Forward Optimization (WFO)** and parameter search pipeline in [`src/backtest/`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/) suffer from severe computational inefficiencies and architecture bottlenecks:
+Medici's **Walk-Forward Optimization (WFO)** and parameter search pipeline in [`src/backtest/`](src/backtest/) suffer from severe computational inefficiencies and architecture bottlenecks:
 
 1. **Discarded Intermediate In-Sample Validation (Major Bottleneck):**
-   * During rolling Walk-Forward Analysis, on each rolling in-sample (IS) training window (e.g., 8 to 24 windows), [`WalkForwardAnalyzer.run()`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/walk_forward.py) calls [`train_optimizer.optimize(..., method="grid")`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/optimizer.py).
+   * During rolling Walk-Forward Analysis, on each rolling in-sample (IS) training window (e.g., 8 to 24 windows), [`WalkForwardAnalyzer.run()`](src/backtest/walk_forward.py) calls [`train_optimizer.optimize(..., method="grid")`](src/backtest/optimizer.py).
    * Upon completing the parameter sweep, `StrategyOptimizer.optimize` automatically triggers `_validate_top_candidates(top_n=5)`.
    * For every training window, `_validate_top_candidates`:
      * Re-runs full backtest simulations from scratch for the top 5 parameter candidates.
@@ -21,15 +21,15 @@ Medici's **Walk-Forward Optimization (WFO)** and parameter search pipeline in [`
    * **Flaw:** `WalkForwardAnalyzer` immediately discards all top candidate validations and stability reports, retaining only `best_params`. In our baseline profile (8 windows, 9 parameter combinations), this ran **40 redundant backtests** and **4,000 discarded Monte Carlo runs**, consuming **38% of total execution time (~8.47s)**.
 
 2. **Redundant Duplicate Simulation Passes across Grid, Random, and Bayesian Optimizers:**
-   * In [`StrategyOptimizer.optimize`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/optimizer.py), candidates are already simulated in the main loop (`res = engine.run(funds)`).
+   * In [`StrategyOptimizer.optimize`](src/backtest/optimizer.py), candidates are already simulated in the main loop (`res = engine.run(funds)`).
    * When `top_n > 0`, `_validate_top_candidates` re-instantiates `BacktestEngine` and re-runs `eng.run(funds)` a second time instead of reusing the already computed `BacktestResult` instances.
 
 3. **Intra-Bar Redundant Indicator Recalculation:**
-   * On every simulated bar, [`TechnicalIndicators.atr`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/signals/indicators.py) is invoked independently up to 4 times for the same asset with identical lookback windows (by `StrategyRules`, `StopLossRule`, and `PortfolioAllocator`).
+   * On every simulated bar, [`TechnicalIndicators.atr`](src/signals/indicators.py) is invoked independently up to 4 times for the same asset with identical lookback windows (by `StrategyRules`, `StopLossRule`, and `PortfolioAllocator`).
    * Each invocation executes list-comprehension float conversions (`[float(p) for p in prices]`) over hundreds of historical bars. In an 8-window WFO run, ATR alone was calculated **11,883 times**.
 
 4. **Inefficient Type Roundtripping in Market Regime Detection:**
-   * [`CompositeRegimeDetector.detect_regime`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/signals/regime_detector.py) performs `[Decimal(str(p.price)) for p in proxy_history]` on every daily step (9,338+ calls), incurring ~560,000 redundant `Decimal -> str -> Decimal` allocations.
+   * [`CompositeRegimeDetector.detect_regime`](src/signals/regime_detector.py) performs `[Decimal(str(p.price)) for p in proxy_history]` on every daily step (9,338+ calls), incurring ~560,000 redundant `Decimal -> str -> Decimal` allocations.
 
 ---
 
@@ -129,7 +129,7 @@ class SignalContext:
 ## 5. Interface Definitions & Data Models
 
 All external interfaces and schemas remain **100% backwards-compatible**:
-* `OptimizationResult` schema in [`src/backtest/models.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/models.py) remains unchanged.
+* `OptimizationResult` schema in [`src/backtest/models.py`](src/backtest/models.py) remains unchanged.
 * `WalkForwardResult` schema remains unchanged.
 * API route `/api/backtest/optimize` and `/api/backtest/run` contracts remain unchanged.
 

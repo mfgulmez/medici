@@ -3,9 +3,9 @@
 **Document Version**: 1.0.0  
 **Status**: Ready for Implementation  
 **Related Specs**: 
-- [api-driven-risk-free-rate-and-policy-rate-spec.md](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/specs/api-driven-risk-free-rate-and-policy-rate-spec.md)
-- [backtest-hardening-and-dynamic-inflation-spec.md](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/specs/backtest-hardening-and-dynamic-inflation-spec.md)
-- [optimizer-to-backtest-parameter-provenance-and-parity-spec.md](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/specs/optimizer-to-backtest-parameter-provenance-and-parity-spec.md)  
+- [api-driven-risk-free-rate-and-policy-rate-spec.md](docs/specs/api-driven-risk-free-rate-and-policy-rate-spec.md)
+- [backtest-hardening-and-dynamic-inflation-spec.md](docs/specs/backtest-hardening-and-dynamic-inflation-spec.md)
+- [optimizer-to-backtest-parameter-provenance-and-parity-spec.md](docs/specs/optimizer-to-backtest-parameter-provenance-and-parity-spec.md)  
 **Date**: 2026-08-24  
 
 ---
@@ -15,8 +15,8 @@
 In Medici's quantitative backtesting, portfolio tracking, and parameter optimization pipelines, macroeconomic interest rate dynamics and hurdle rate attribution exhibit three critical structural flaws:
 
 1. **Static Fallbacks & Hardcoded Policy Rates:**
-   * In [`TCMBAdapter.get_policy_rate()`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/market/adapters/tcmb_adapter.py#L106-L108), the method returns a hardcoded `Decimal("37.00")` because TCMB's standard XML endpoint (`today.xml`) only carries currency exchange rates, omitting the 1-week repo auction interest rate.
-   * In [`BacktestEngine._update_regime()`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/engine.py#L187), the composite regime detector is passed a static `policy_rate = Decimal("50.0")`.
+   * In [`TCMBAdapter.get_policy_rate()`](src/market/adapters/tcmb_adapter.py#L106-L108), the method returns a hardcoded `Decimal("37.00")` because TCMB's standard XML endpoint (`today.xml`) only carries currency exchange rates, omitting the 1-week repo auction interest rate.
+   * In [`BacktestEngine._update_regime()`](src/backtest/engine.py#L187), the composite regime detector is passed a static `policy_rate = Decimal("50.0")`.
 
 2. **Constant Multi-Year Hurdle Distortion in Sharpe & Sortino Calculations:**
    * Backtests covering multi-year intervals (e.g., 2023-01-01 to 2026-08-24) apply a **single static annualized risk-free rate** (e.g. $r_f = 0.50$ / 50.0%) across all 1,300+ simulation days.
@@ -30,7 +30,7 @@ In Medici's quantitative backtesting, portfolio tracking, and parameter optimiza
    * When `accrue_cash_yield` (PPF overlay) is enabled, unallocated cash compounds at a static user rate rather than floating with historical money market yields ($r_f(t) - \text{drag}$).
 
 4. **Missing Inflation-Adjusted Optimization Objectives:**
-   * While [`StrategyOptimizer`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/optimizer.py) supports `pure_alpha`, `sharpe`, `sortino`, `calmar`, and `return`, it lacks direct optimization objectives for **`real_return` (CPI-deflated real return)** and **`real_cagr`**, preventing algorithms from finding parameter sets that specifically maximize real purchasing power growth over TÜFE inflation.
+   * While [`StrategyOptimizer`](src/backtest/optimizer.py) supports `pure_alpha`, `sharpe`, `sortino`, `calmar`, and `return`, it lacks direct optimization objectives for **`real_return` (CPI-deflated real return)** and **`real_cagr`**, preventing algorithms from finding parameter sets that specifically maximize real purchasing power growth over TÜFE inflation.
 
 ---
 
@@ -104,7 +104,7 @@ CREATE TABLE IF NOT EXISTS policy_rate_history (
 CREATE INDEX IF NOT EXISTS idx_policy_rate_date ON policy_rate_history(date);
 ```
 
-### 3.2. `PolicyRateRepository` ([`src/persistence/policy_rate_repository.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/persistence/policy_rate_repository.py))
+### 3.2. `PolicyRateRepository` ([`src/persistence/policy_rate_repository.py`](src/persistence/policy_rate_repository.py))
 
 ```python
 class PolicyRateRepository:
@@ -144,7 +144,7 @@ class PolicyRateRepository:
         ...
 ```
 
-### 3.3. `EVDSAdapter` Extension ([`src/market/adapters/evds_adapter.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/market/adapters/evds_adapter.py))
+### 3.3. `EVDSAdapter` Extension ([`src/market/adapters/evds_adapter.py`](src/market/adapters/evds_adapter.py))
 
 ```python
 class EVDSAdapter:
@@ -170,7 +170,7 @@ class EVDSAdapter:
         ...
 ```
 
-### 3.4. `HistoricalDataLoader` Policy Rate Interface ([`src/backtest/data_loader.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/data_loader.py))
+### 3.4. `HistoricalDataLoader` Policy Rate Interface ([`src/backtest/data_loader.py`](src/backtest/data_loader.py))
 
 ```python
 class HistoricalDataLoader:
@@ -190,7 +190,7 @@ class HistoricalDataLoader:
         ...
 ```
 
-### 3.5. `PerformanceMetrics` Signature Update ([`src/backtest/metrics.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/metrics.py))
+### 3.5. `PerformanceMetrics` Signature Update ([`src/backtest/metrics.py`](src/backtest/metrics.py))
 
 ```python
 class PerformanceMetrics:
@@ -218,7 +218,7 @@ class PerformanceMetrics:
         ...
 ```
 
-### 3.6. `StrategyOptimizer` Objective Additions ([`src/backtest/optimizer.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/optimizer.py))
+### 3.6. `StrategyOptimizer` Objective Additions ([`src/backtest/optimizer.py`](src/backtest/optimizer.py))
 
 ```python
 def _get_objective_score(self, res: BacktestResult | None, objective: str) -> float:
@@ -253,7 +253,7 @@ def _get_objective_score(self, res: BacktestResult | None, objective: str) -> fl
 2. **Initial Seeding:**
    * Run `sync_policy_rate_data(force_full=True)` to seed historical policy rates from 2018 to the present day into `data/medici.db`.
 3. **Scheduler Integration:**
-   * Add `sync_policy_rate_data` to [`scheduler.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/scheduler.py) on a daily schedule (e.g. 14:30 TRT following TCMB MPC announcements).
+   * Add `sync_policy_rate_data` to [`scheduler.py`](scheduler.py) on a daily schedule (e.g. 14:30 TRT following TCMB MPC announcements).
 
 ---
 

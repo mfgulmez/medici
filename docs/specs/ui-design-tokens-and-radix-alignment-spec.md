@@ -2,7 +2,7 @@
 
 **Document Version**: 1.0.0  
 **Status**: Ready for Implementation  
-**Related ADRs**: [ADR 0015](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0015-design-token-invariance-and-primitive-alignment.md), [ADR 0011](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0011-frontend-performance-attribution-and-auditability.md), [ADR 0001](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0001-security-hardening-and-multi-user-iam.md)  
+**Related ADRs**: [ADR 0015](docs/adr/0015-design-token-invariance-and-primitive-alignment.md), [ADR 0011](docs/adr/0011-frontend-performance-attribution-and-auditability.md), [ADR 0001](docs/adr/0001-security-hardening-and-multi-user-iam.md)  
 **Date**: 2026-09-03  
 
 ---
@@ -13,25 +13,25 @@ A full-codebase audit of `src/dashboard-client/src/` revealed significant archit
 
 1. **Hardcoded Styling & Design Token Bypasses**:
    - Over **120+ instances** of raw Hex (`#3B82F6`, `#CBD5E1`, `#161b22`, `#dc2626`, `#059669`, `#d97706`, `#22C55E`, `#8B5CF6`) and RGBA literals scattered across component files.
-   - Over **20+ blocks** of raw inline `style={{ ... }}` objects, including **65+ lines** of hardcoded CSS in [`BacktestForm.tsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/backtest/BacktestForm.tsx#L572-L639) inside `react-select`.
+   - Over **20+ blocks** of raw inline `style={{ ... }}` objects, including **65+ lines** of hardcoded CSS in [`BacktestForm.tsx`](src/dashboard-client/src/components/backtest/BacktestForm.tsx#L572-L639) inside `react-select`.
    - Over **90+ instances** of raw CSS variable syntax inside Tailwind classnames (`bg-[var(--color-primary)]`, `border-[var(--color-card-border)]`, `text-[var(--color-text-main)]`) bypassing Tailwind CSS v4 `@theme` utility tokens.
    - Over **150+ arbitrary bracket classes** (`text-[10px]`, `text-[11px]`, `text-[13px]`, `bg-[rgba(...)]`, `shadow-[...]`, `h-[3px]`, `min-h-[85vh]`).
 
 2. **Typography Scale & Hierarchy Inconsistencies**:
-   - Heading font split between `font-['Outfit']` string literals ([`Modal.tsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/ui/Modal.tsx#L22), [`ErrorBoundary.tsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/ui/ErrorBoundary.tsx#L49), [`NotFound.tsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/pages/NotFound.tsx#L8)) and the tokenized `font-heading` utility class.
+   - Heading font split between `font-['Outfit']` string literals ([`Modal.tsx`](src/dashboard-client/src/components/ui/Modal.tsx#L22), [`ErrorBoundary.tsx`](src/dashboard-client/src/components/ui/ErrorBoundary.tsx#L49), [`NotFound.tsx`](src/dashboard-client/src/pages/NotFound.tsx#L8)) and the tokenized `font-heading` utility class.
    - Arbitrary pixel font sizes (`text-[8px]`, `text-[9px]`, `text-[10px]`, `text-[11px]`, `text-[13px]`) used instead of standardized typographic scale tokens (`text-2xs`, `text-xs`, `text-sm`, `text-base`).
    - Mismatched tracking and letter-spacing (`tracking-widest` vs `tracking-wider` vs `tracking-tight`) across identical table header and card title elements.
 
 3. **Incomplete 4-State Component Lifecycles**:
    - **18 component surfaces** lack explicit 4-state lifecycle handling (**Loading**, **Error**, **Empty**, **Data**).
-   - Core widgets ([`HoldingsTable.tsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/dashboard/HoldingsTable.tsx), [`ActiveSignals.tsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/dashboard/ActiveSignals.tsx), [`KapDisclosures.tsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/dashboard/KapDisclosures.tsx), [`MarketOverview.tsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/dashboard/MarketOverview.tsx), [`PortfolioOverview.tsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/dashboard/PortfolioOverview.tsx), [`TradeHistoryTable.tsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/dashboard/TradeHistoryTable.tsx)) do not handle query errors or provide recovery triggers.
-   - [`TradingChart.tsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/ui/TradingChart.tsx) and [`UnderwaterChart.tsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/ui/UnderwaterChart.tsx) render unstyled light-theme error containers (`bg-red-100 text-red-500`) in a dark dashboard.
-   - [`ReturnStats.tsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/ui/ReturnStats.tsx), [`Heatmap.tsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/ui/Heatmap.tsx), and [`TradeLogTable.tsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/ui/TradeLogTable.tsx) lack loading skeleton states.
+   - Core widgets ([`HoldingsTable.tsx`](src/dashboard-client/src/components/dashboard/HoldingsTable.tsx), [`ActiveSignals.tsx`](src/dashboard-client/src/components/dashboard/ActiveSignals.tsx), [`KapDisclosures.tsx`](src/dashboard-client/src/components/dashboard/KapDisclosures.tsx), [`MarketOverview.tsx`](src/dashboard-client/src/components/dashboard/MarketOverview.tsx), [`PortfolioOverview.tsx`](src/dashboard-client/src/components/dashboard/PortfolioOverview.tsx), [`TradeHistoryTable.tsx`](src/dashboard-client/src/components/dashboard/TradeHistoryTable.tsx)) do not handle query errors or provide recovery triggers.
+   - [`TradingChart.tsx`](src/dashboard-client/src/components/ui/TradingChart.tsx) and [`UnderwaterChart.tsx`](src/dashboard-client/src/components/ui/UnderwaterChart.tsx) render unstyled light-theme error containers (`bg-red-100 text-red-500`) in a dark dashboard.
+   - [`ReturnStats.tsx`](src/dashboard-client/src/components/ui/ReturnStats.tsx), [`Heatmap.tsx`](src/dashboard-client/src/components/ui/Heatmap.tsx), and [`TradeLogTable.tsx`](src/dashboard-client/src/components/ui/TradeLogTable.tsx) lack loading skeleton states.
 
 4. **Radix UI & Accessibility Misalignment**:
-   - [`Modal.tsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/ui/Modal.tsx) violates Radix UI a11y requirements by omitting `<Dialog.Description>` and using a raw inline SVG for close button.
-   - Multiple ad-hoc button tab bars ([`MarketOverview.tsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/dashboard/MarketOverview.tsx), [`SyncModal.tsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/modals/SyncModal.tsx), [`Backtest.tsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/pages/Backtest.tsx)) bypass `@radix-ui/react-tabs`.
-   - [`OptimizerResults.tsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/backtest/results/OptimizerResults.tsx#L271) renders a custom, unportalized modal box (`bg-[#161b22]`).
+   - [`Modal.tsx`](src/dashboard-client/src/components/ui/Modal.tsx) violates Radix UI a11y requirements by omitting `<Dialog.Description>` and using a raw inline SVG for close button.
+   - Multiple ad-hoc button tab bars ([`MarketOverview.tsx`](src/dashboard-client/src/components/dashboard/MarketOverview.tsx), [`SyncModal.tsx`](src/dashboard-client/src/components/modals/SyncModal.tsx), [`Backtest.tsx`](src/dashboard-client/src/pages/Backtest.tsx)) bypass `@radix-ui/react-tabs`.
+   - [`OptimizerResults.tsx`](src/dashboard-client/src/components/backtest/results/OptimizerResults.tsx#L271) renders a custom, unportalized modal box (`bg-[#161b22]`).
 
 ---
 

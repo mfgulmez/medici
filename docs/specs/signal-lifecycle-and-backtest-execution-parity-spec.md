@@ -2,8 +2,8 @@
 
 **Document Version**: 1.0.0  
 **Status**: Ready for Implementation  
-**Related PRD**: [PRD-2026-004](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/prds/signal-lifecycle-and-backtest-execution-parity-prd.md)  
-**Related ADRs**: [ADR 0004](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0004-backtest-system-hardening-industry-standards.md), [ADR 0006](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0006-backtest-data-hygiene-and-execution-integrity.md)  
+**Related PRD**: [PRD-2026-004](docs/prds/signal-lifecycle-and-backtest-execution-parity-prd.md)  
+**Related ADRs**: [ADR 0004](docs/adr/0004-backtest-system-hardening-industry-standards.md), [ADR 0006](docs/adr/0006-backtest-data-hygiene-and-execution-integrity.md)  
 **Date**: 2026-08-21  
 
 ---
@@ -13,13 +13,13 @@
 In Medici's event-driven backtesting engine and signal generation layer, long-horizon simulations (e.g. 2023 to 2026) suffer from complete trading paralysis after approximately 450–500 trading days:
 
 1. **Signal Deduplication Deadlock (`src/signals/engine.py`):**
-   * [`SignalEngine.evaluate()`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/signals/engine.py#L94-L153) checks active signals using `active_pairs = {(s.asset_code, s.signal_type) for s in active_signals}` to avoid duplicate notifications.
+   * [`SignalEngine.evaluate()`](src/signals/engine.py#L94-L153) checks active signals using `active_pairs = {(s.asset_code, s.signal_type) for s in active_signals}` to avoid duplicate notifications.
    * Because signals in storage have **no Time-To-Live (TTL) or expiration mechanism**, and are only deactivated on explicit opposite-direction signals (`BUY` vs `SELL`), every strategy rule (`RSI`, `SMA_CROSSOVER`, `BOLLINGER_BAND`, `MACD_CROSSOVER`, `DIP_BUY`) for all candidate assets accumulates indefinitely.
    * Once all `(asset_code, signal_type)` pairs enter `active_pairs`, candidate signals are filtered out $100\%$ of the time. This results in **Alpha Starvation**: zero new signals, zero trades, 100% idle cash, and a static, flat underwater drawdown line ($-0.97\%$) across 600+ simulation days.
 
 2. **Execution Parity Discrepancy (`src/backtest/simulator.py`):**
-   * In live mode, [`PortfolioTracker.record_trade()`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/portfolio/tracker.py#L82) calls `self._storage.deactivate_signals_for_asset(asset_code)` upon order fill.
-   * In backtest mode, [`MockOEMS.execute_trade()`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/simulator.py#L640-L750) bypasses `record_trade` and directly modifies holdings and cash without deactivating active signals for the traded asset.
+   * In live mode, [`PortfolioTracker.record_trade()`](src/portfolio/tracker.py#L82) calls `self._storage.deactivate_signals_for_asset(asset_code)` upon order fill.
+   * In backtest mode, [`MockOEMS.execute_trade()`](src/backtest/simulator.py#L640-L750) bypasses `record_trade` and directly modifies holdings and cash without deactivating active signals for the traded asset.
 
 3. **Look-Ahead Bias Risk in Temporal State Management:**
    * Evaluating signal expiration must adhere to strict Point-in-Time hygiene. Using wall-clock time (`datetime.now(UTC)`) leaks future information during historical backtesting. Signal age must be computed strictly relative to the simulation step date ($t$).
@@ -64,7 +64,7 @@ In Medici's event-driven backtesting engine and signal generation layer, long-ho
 
 ## 3. Interface Definitions & Signatures
 
-### 3.1. `SignalEngine` ([`src/signals/engine.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/signals/engine.py))
+### 3.1. `SignalEngine` ([`src/signals/engine.py`](src/signals/engine.py))
 
 ```python
 class SignalEngine:
@@ -105,7 +105,7 @@ class SignalEngine:
         ...
 ```
 
-### 3.2. `MockOEMS` ([`src/backtest/simulator.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/simulator.py))
+### 3.2. `MockOEMS` ([`src/backtest/simulator.py`](src/backtest/simulator.py))
 
 ```python
 class MockOEMS:
@@ -130,7 +130,7 @@ class MockOEMS:
         ...
 ```
 
-### 3.3. `MockStorage` In-Memory Updates ([`src/backtest/simulator.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/simulator.py))
+### 3.3. `MockStorage` In-Memory Updates ([`src/backtest/simulator.py`](src/backtest/simulator.py))
 
 ```python
 class MockStorage(StoragePort):
@@ -146,7 +146,7 @@ class MockStorage(StoragePort):
 
 ## 4. Test Seams and Acceptance Criteria
 
-### 4.1. Unit Test Coverage ([`tests/unit/test_signal_lifecycle.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/tests/unit/test_signal_lifecycle.py))
+### 4.1. Unit Test Coverage ([`tests/unit/test_signal_lifecycle.py`](tests/unit/test_signal_lifecycle.py))
 
 ```python
 def test_signal_engine_ttl_expiration():
@@ -164,7 +164,7 @@ def test_point_in_time_hygiene_no_future_leakage():
     ...
 ```
 
-### 4.2. End-to-End Regression Test ([`tests/integration/test_backtest_2023_2026_regression.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/tests/integration/test_backtest_2023_2026_regression.py))
+### 4.2. End-to-End Regression Test ([`tests/integration/test_backtest_2023_2026_regression.py`](tests/integration/test_backtest_2023_2026_regression.py))
 
 * **Continuous Execution Target:** Running the full multi-asset 2023–2026 backtest must produce continuous trade logs from `2023-01-03` to `2026-08-21`.
 * **Zero 30-Day Flatline Rule:** No continuous flatline in daily snapshots lasting $>30$ business days when signals are enabled.

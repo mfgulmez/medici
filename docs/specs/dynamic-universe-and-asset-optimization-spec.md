@@ -2,8 +2,8 @@
 
 **Document Version:** 1.0.0  
 **Status:** Ready for Implementation  
-**Related PRD:** [PRD-2026-003: Dynamic Universe Selection, Standardized Baskets, and Portfolio Optimization Engine](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/prds/dynamic-universe-and-asset-optimization-prd.md)  
-**Related ADRs:** [ADR 0004](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0004-backtest-system-hardening-industry-standards.md), [ADR 0008](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0008-corporate-action-execution-and-settlement-integrity.md), [ADR 0009](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0009-tefas-forward-pricing-and-stop-loss-gap-slippage.md), [ADR 0010](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0010-cash-overlay-attribution-and-dynamic-sweep-indexing.md)  
+**Related PRD:** [PRD-2026-003: Dynamic Universe Selection, Standardized Baskets, and Portfolio Optimization Engine](docs/prds/dynamic-universe-and-asset-optimization-prd.md)  
+**Related ADRs:** [ADR 0004](docs/adr/0004-backtest-system-hardening-industry-standards.md), [ADR 0008](docs/adr/0008-corporate-action-execution-and-settlement-integrity.md), [ADR 0009](docs/adr/0009-tefas-forward-pricing-and-stop-loss-gap-slippage.md), [ADR 0010](docs/adr/0010-cash-overlay-attribution-and-dynamic-sweep-indexing.md)  
 **Date:** 2026-08-20  
 
 ---
@@ -13,8 +13,8 @@
 Medici's backtesting, signal generation, and optimization systems suffer from tight coupling to hardcoded asset symbols across multiple architecture layers:
 
 1. **Static Invariant Asset Lists in Backtesting:**
-   * In [`BacktestForm.jsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/backtest/BacktestForm.jsx), `funds_to_trade` is seeded with `['MAC', 'TCD']`, and the dropdown contains 15 hardcoded options.
-   * In [`src/backtest/models.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/models.py), `BENCHMARK_FUNDS` is hardcoded to 9 specific TEFAS funds (`IPB`, `TIE`, `TTE`, `AFA`, `YAY`, `AYA`, `IPV`, `GLD`, `TCA`).
+   * In [`BacktestForm.jsx`](src/dashboard-client/src/components/backtest/BacktestForm.jsx), `funds_to_trade` is seeded with `['MAC', 'TCD']`, and the dropdown contains 15 hardcoded options.
+   * In [`src/backtest/models.py`](src/backtest/models.py), `BENCHMARK_FUNDS` is hardcoded to 9 specific TEFAS funds (`IPB`, `TIE`, `TTE`, `AFA`, `YAY`, `AYA`, `IPV`, `GLD`, `TCA`).
    * No API route exists to fetch curated market universes (e.g., BIST-30, BIST-100, TEFAS Hisse Yoğun, TEFAS Değişken).
 
 2. **Survivorship & Selection Bias:**
@@ -22,14 +22,14 @@ Medici's backtesting, signal generation, and optimization systems suffer from ti
    * The backtest engine cannot re-screen and rotate into top-performing assets periodically (e.g., monthly rolling Sharpe or momentum ranking).
 
 3. **Brittle String-Matching in Classification & Risk Guardrails:**
-   * [`TaxonomyRegistry`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/core/taxonomy.py) uses static dictionaries (`_asset_overrides` and `get_fund_asset_type`) for 12 funds (`TIE`, `TTE`, `AYA`, `YAS`, `HKH`, `MAC`, `TIV`, `IPB`, `PPF`, `AFA`, `YAY`, `IPV`), defaulting all other 3-letter tickers to generic `TEFAS_FUND`.
-   * [`RiskManager.evaluate_exit_guardrails`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/portfolio/risk_manager.py) performs literal string checks (`if asset_code in ("TI3", "TCD", "IPB", "TTE"):`) for trailing stop-losses.
+   * [`TaxonomyRegistry`](src/core/taxonomy.py) uses static dictionaries (`_asset_overrides` and `get_fund_asset_type`) for 12 funds (`TIE`, `TTE`, `AYA`, `YAS`, `HKH`, `MAC`, `TIV`, `IPB`, `PPF`, `AFA`, `YAY`, `IPV`), defaulting all other 3-letter tickers to generic `TEFAS_FUND`.
+   * [`RiskManager.evaluate_exit_guardrails`](src/portfolio/risk_manager.py) performs literal string checks (`if asset_code in ("TI3", "TCD", "IPB", "TTE"):`) for trailing stop-losses.
 
 4. **Single-Dimensional Strategy Optimizer:**
-   * [`StrategyOptimizer`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/optimizer.py) evaluates indicator thresholds (RSI, ATR) across the same static basket without supporting **Hierarchical Risk Parity (HRP)**, **Inverse Volatility Risk Parity**, or **Universe Screening**.
+   * [`StrategyOptimizer`](src/backtest/optimizer.py) evaluates indicator thresholds (RSI, ATR) across the same static basket without supporting **Hierarchical Risk Parity (HRP)**, **Inverse Volatility Risk Parity**, or **Universe Screening**.
 
 5. **In-Memory Corporate Actions Registry:**
-   * [`HistoricalDataLoader`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/data_loader.py) reads fund splits from an in-memory dictionary (`KNOWN_FUND_SPLITS = {"TI3": [...]}`).
+   * [`HistoricalDataLoader`](src/backtest/data_loader.py) reads fund splits from an in-memory dictionary (`KNOWN_FUND_SPLITS = {"TI3": [...]}`).
 
 ---
 

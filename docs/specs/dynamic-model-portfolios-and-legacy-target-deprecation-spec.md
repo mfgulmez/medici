@@ -2,7 +2,7 @@
 
 **Document Version:** 1.0.0  
 **Status:** Draft / Ready for Implementation  
-**Related ADR:** [ADR 0021: Dynamic Model Portfolios and Legacy Target Deprecation](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0021-dynamic-model-portfolios-and-legacy-target-deprecation.md)  
+**Related ADR:** [ADR 0021: Dynamic Model Portfolios and Legacy Target Deprecation](docs/adr/0021-dynamic-model-portfolios-and-legacy-target-deprecation.md)  
 **Related Standards:** ADR 0012 (HRP & Dynamic Universes), ADR 0017 (Signal Retirement), ADR 0018 (Tactical-Strategic Blending), ADR 0019 (Valör Clearing), ADR 0020 (Model Auditability)  
 
 ---
@@ -12,9 +12,9 @@
 In the legacy implementation of Medici, Strategic Asset Allocation (SAA) targets were hardcoded in `src/core/config.py` via `default_regime_targets`, specifying static fund tickers (`TIV (30%)`, `TIE (30%)`, `AFA (20%)`, `GLD (10%)`).
 
 This creates three critical operational and architectural defects:
-1. **Spurious Drift Signals & Dashboard Clutter**: Whenever a user trades individual BIST equities, custom TEFAS funds, or modernized asset taxonomies, [`Rebalancer.generate_rebalance_orders()`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/portfolio/rebalancer.py) calculates $0.00\%$ holdings for `TIE`, `AFA`, and `GLD` and continuously generates synthetic `BUY` drift orders (`Weight 0.00% below min 20.00%`), obscuring valid technical alpha signals.
+1. **Spurious Drift Signals & Dashboard Clutter**: Whenever a user trades individual BIST equities, custom TEFAS funds, or modernized asset taxonomies, [`Rebalancer.generate_rebalance_orders()`](src/portfolio/rebalancer.py) calculates $0.00\%$ holdings for `TIE`, `AFA`, and `GLD` and continuously generates synthetic `BUY` drift orders (`Weight 0.00% below min 20.00%`), obscuring valid technical alpha signals.
 2. **Coupling Violation of SAA and Source Code**: Asset management standards (BlackRock Aladdin, SimCorp Dimension, CFA SAA/TAA) mandate that policy benchmarks and model portfolios must be **versioned, user-configured, or quantitative-optimizer-derived data artifacts**, never static code constants.
-3. **Absence of a 1-Click Optimizer-to-Policy Bridge**: While the **Portfolio Weight Optimizer** ([`StrategyOptimizer`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/portfolio/allocator.py)) generates mathematically rigorous Hierarchical Risk Parity (HRP) and Core-Satellite asset allocations, there is no persistent relational entity to store, version, and activate these optimized weights as the live rebalancing policy.
+3. **Absence of a 1-Click Optimizer-to-Policy Bridge**: While the **Portfolio Weight Optimizer** ([`StrategyOptimizer`](src/portfolio/allocator.py)) generates mathematically rigorous Hierarchical Risk Parity (HRP) and Core-Satellite asset allocations, there is no persistent relational entity to store, version, and activate these optimized weights as the live rebalancing policy.
 
 ---
 
@@ -45,7 +45,7 @@ graph TD
 ```
 
 ### 2.1. Core Models (`src/core/models.py`)
-- Define [`ModelPortfolio`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/core/models.py) entity:
+- Define [`ModelPortfolio`](src/core/models.py) entity:
   ```python
   @dataclass
   class ModelPortfolio:
@@ -86,7 +86,7 @@ graph TD
 - **Repository**: Implement `ModelPortfolioRepository` in `src/persistence/model_portfolio_repository.py`.
 
 ### 2.4. Dynamic Rebalancer & Zero-State Drift Invariance (`src/portfolio/rebalancer.py`)
-- Refactor [`Rebalancer`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/portfolio/rebalancer.py):
+- Refactor [`Rebalancer`](src/portfolio/rebalancer.py):
   - Injects `ModelPortfolio | None`.
   - When `model_portfolio` is `None` or has empty `asset_weights`:
     - `check_drift()` returns `{}`.
@@ -95,7 +95,7 @@ graph TD
     - Calculates drift strictly against the active Model Portfolio's target bounds and drift threshold.
 
 ### 2.5. Tactical-Strategic Allocation Blender Integration (`src/portfolio/allocator.py`)
-- Update [`TacticalStrategicBlender`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/portfolio/allocator.py#L322-L408) to dynamically extract `taxonomy_bounds` from the active `ModelPortfolio`.
+- Update [`TacticalStrategicBlender`](src/portfolio/allocator.py#L322-L408) to dynamically extract `taxonomy_bounds` from the active `ModelPortfolio`.
 - Add export method to `StrategyOptimizer` to convert HRP / Capped HRP / Core-Satellite results into a valid `ModelPortfolio` payload.
 
 ### 2.6. API & Dashboard Route Layer (`src/dashboard/`)

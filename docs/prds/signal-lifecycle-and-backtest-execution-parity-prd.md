@@ -15,10 +15,10 @@ Historical backtest runs covering multi-year horizons (e.g., `2023-01-01` to `20
 Detailed architectural diagnosis revealed three interconnected root causes:
 
 1. **Permanent Signal Deduplication Lockout (`SignalEngine` State Accumulation):**
-   In [`SignalEngine.evaluate()`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/signals/engine.py#L94-L153), active signals are retrieved from storage and used to build an `active_pairs = {(s.asset_code, s.signal_type) for s in active_signals}` filter. Because signals have **no Time-To-Live (TTL) or expiration mechanism**, and are only deactivated when an explicit opposing-direction signal occurs, every single strategy rule (`RSI`, `SMA_CROSSOVER`, `BOLLINGER_BAND`, `MACD_CROSSOVER`, `DIP_BUY`) for all 28 BIST equities permanently accumulates in `active_pairs`. By November 2024, **100% of candidate signals are filtered out**, leading to complete "Alpha Starvation".
+   In [`SignalEngine.evaluate()`](src/signals/engine.py#L94-L153), active signals are retrieved from storage and used to build an `active_pairs = {(s.asset_code, s.signal_type) for s in active_signals}` filter. Because signals have **no Time-To-Live (TTL) or expiration mechanism**, and are only deactivated when an explicit opposing-direction signal occurs, every single strategy rule (`RSI`, `SMA_CROSSOVER`, `BOLLINGER_BAND`, `MACD_CROSSOVER`, `DIP_BUY`) for all 28 BIST equities permanently accumulates in `active_pairs`. By November 2024, **100% of candidate signals are filtered out**, leading to complete "Alpha Starvation".
 
 2. **Backtest-Live OMS Execution Discrepancy:**
-   While live trading in [`PortfolioTracker.record_trade()`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/portfolio/tracker.py#L82) calls `self._storage.deactivate_signals_for_asset(asset_code)` upon order execution, [`MockOEMS.execute_trade()`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/simulator.py#L640-L750) bypasses this call, meaning even executed trades in the backtest engine fail to clear active signals.
+   While live trading in [`PortfolioTracker.record_trade()`](src/portfolio/tracker.py#L82) calls `self._storage.deactivate_signals_for_asset(asset_code)` upon order execution, [`MockOEMS.execute_trade()`](src/backtest/simulator.py#L640-L750) bypasses this call, meaning even executed trades in the backtest engine fail to clear active signals.
 
 3. **Look-Ahead Bias in State Invalidation:**
    Any naive implementation using `datetime.now()` for signal expiration introduces simulation leakage and look-ahead bias into historical simulations. Expiration must be strictly point-in-time relative to the current simulation date bar ($t$).
@@ -77,13 +77,13 @@ sequenceDiagram
 
 ### 4.2. Detailed Module Specifications
 
-#### 1. `SignalEngine` Enhancements ([`src/signals/engine.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/signals/engine.py))
+#### 1. `SignalEngine` Enhancements ([`src/signals/engine.py`](src/signals/engine.py))
 * Add `signal_ttl_days: int = 5` to `SignalEngine.__init__`.
 * Update `get_active_signals(self, as_of_date: date | None = None) -> list[Signal]`:
   * If `as_of_date` is supplied (or inferred from context price history), filter out and deactivate signals whose age $(\text{as\_of\_date} - \text{sig.created\_at.date()}).\text{days} > \text{signal\_ttl\_days}$.
   * In live mode, default `as_of_date` to `datetime.now(UTC).date()`.
 
-#### 2. `MockOEMS` Parity Fix ([`src/backtest/simulator.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/simulator.py))
+#### 2. `MockOEMS` Parity Fix ([`src/backtest/simulator.py`](src/backtest/simulator.py))
 * In `MockOEMS.execute_trade()`, add:
   ```python
   try:
@@ -93,7 +93,7 @@ sequenceDiagram
   ```
 * Ensure `MockStorage.deactivate_signals_for_asset(asset_code)` marks matching signals as `is_active = False` in place.
 
-#### 3. `BacktestEngine` Integration ([`src/backtest/engine.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/engine.py))
+#### 3. `BacktestEngine` Integration ([`src/backtest/engine.py`](src/backtest/engine.py))
 * Pass `as_of_date=current_date` from `_process_market_event` into `self.signal_engine.evaluate(contexts, as_of_date=current_date)`.
 
 ---

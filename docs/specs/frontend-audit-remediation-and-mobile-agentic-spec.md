@@ -2,14 +2,14 @@
 
 **Document Version**: 1.0.0  
 **Status**: Ready for Implementation  
-**Related ADRs**: [ADR 0030](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0030-frontend-audit-remediation-architecture.md), [ADR 0001](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0001-security-hardening-and-multi-user-iam.md), [ADR 0015](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0015-design-token-invariance-and-primitive-alignment.md), [ADR 0026](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0026-fintech-ergonomics-and-emergency-safety-architecture.md), [ADR 0027](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0027-widget-fault-domains-and-reverse-trial-conversion.md), [ADR 0028](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0028-financial-charting-engine-and-battery-aware-telemetry.md), [ADR 0029](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0029-mobile-first-regression-testing-and-viewport-invariance.md)  
+**Related ADRs**: [ADR 0030](docs/adr/0030-frontend-audit-remediation-architecture.md), [ADR 0001](docs/adr/0001-security-hardening-and-multi-user-iam.md), [ADR 0015](docs/adr/0015-design-token-invariance-and-primitive-alignment.md), [ADR 0026](docs/adr/0026-fintech-ergonomics-and-emergency-safety-architecture.md), [ADR 0027](docs/adr/0027-widget-fault-domains-and-reverse-trial-conversion.md), [ADR 0028](docs/adr/0028-financial-charting-engine-and-battery-aware-telemetry.md), [ADR 0029](docs/adr/0029-mobile-first-regression-testing-and-viewport-invariance.md)  
 **Date**: 2026-09-08  
 
 ---
 
 ## 1. Technical Problem Statement
 
-A rigorous 14-dimension frontend audit across [`src/dashboard-client/`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/) and backend integration endpoints revealed critical regulatory vulnerabilities, performance blind spots, and architecture ceilings:
+A rigorous 14-dimension frontend audit across [`src/dashboard-client/`](src/dashboard-client/) and backend integration endpoints revealed critical regulatory vulnerabilities, performance blind spots, and architecture ceilings:
 
 1. **Authentication Token Storage & XSS Attack Surface (P0 Security Risk)**:
    - Auth tokens are persisted directly in browser `localStorage` (`src/stores/useAuthStore.ts`), violating BDDK/SPK security baselines and OWASP Top 10 guidelines. If an attacker exploits any HTML injection seam (such as un-sanitized raw KAP disclosure snippets in `KapDetailModal.tsx`), tokens can be trivially exfiltrated.

@@ -2,7 +2,7 @@
 
 **Document Version**: 1.0.0  
 **Status**: Ready for Implementation  
-**Related ADRs**: [ADR 0004](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0004-backtest-system-hardening-industry-standards.md), [ADR 0005](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0005-dynamic-inflation-fetching-and-cpi-deflation.md)  
+**Related ADRs**: [ADR 0004](docs/adr/0004-backtest-system-hardening-industry-standards.md), [ADR 0005](docs/adr/0005-dynamic-inflation-fetching-and-cpi-deflation.md)  
 **Date**: 2026-08-19  
 
 ---

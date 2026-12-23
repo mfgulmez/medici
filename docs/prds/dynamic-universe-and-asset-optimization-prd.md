@@ -13,8 +13,8 @@
 A quantitative architecture inspection of the backtesting and optimization engine in `src/backtest/`, `src/portfolio/`, and `src/dashboard-client/` revealed structural limitations in how assets and universes are defined and managed:
 
 1. **Hardcoded Asset Universes Across UI & Backend:**
-   * In [`BacktestForm.jsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/backtest/BacktestForm.jsx), `funds_to_trade` defaults to a hardcoded 2-fund array (`MAC`, `TCD`), and the dropdown search is pre-seeded with an arbitrary list of 15 assets.
-   * In [`models.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/models.py), benchmark funds (`BENCHMARK_FUNDS`) are hardcoded to 9 specific TEFAS funds.
+   * In [`BacktestForm.jsx`](src/dashboard-client/src/components/backtest/BacktestForm.jsx), `funds_to_trade` defaults to a hardcoded 2-fund array (`MAC`, `TCD`), and the dropdown search is pre-seeded with an arbitrary list of 15 assets.
+   * In [`models.py`](src/backtest/models.py), benchmark funds (`BENCHMARK_FUNDS`) are hardcoded to 9 specific TEFAS funds.
    * Users cannot execute backtests or optimization studies over standard market baskets (e.g., *BIST-30*, *TEFAS Hisse Senedi Yoğun*, *TEFAS Değişken Fonlar*) without manually looking up and typing individual ticker codes.
 
 2. **Severe Survivorship and Selection Bias:**
@@ -22,14 +22,14 @@ A quantitative architecture inspection of the backtesting and optimization engin
    * The system lacks a **Point-in-Time Universe** mechanism that dynamically determines which assets were active and eligible on historical date $T$.
 
 3. **Tight Coupling and Hardcoded String Classifications:**
-   * [`TaxonomyRegistry`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/core/taxonomy.py) and [`RiskManager`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/portfolio/risk_manager.py) rely on static string checks (e.g., `if asset_code in ("TI3", "TCD", "IPB", "TTE"):`) rather than inspecting dynamic fund umbrella types (*şemsiye fon türü*) or BIST sector taxonomy. Newly added funds do not inherit proper tax exemptions or trailing stop-loss guardrails.
+   * [`TaxonomyRegistry`](src/core/taxonomy.py) and [`RiskManager`](src/portfolio/risk_manager.py) rely on static string checks (e.g., `if asset_code in ("TI3", "TCD", "IPB", "TTE"):`) rather than inspecting dynamic fund umbrella types (*şemsiye fon türü*) or BIST sector taxonomy. Newly added funds do not inherit proper tax exemptions or trailing stop-loss guardrails.
 
 4. **Single-Dimensional Parameter Optimization vs. Institutional Portfolio Optimization:**
-   * [`StrategyOptimizer`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/optimizer.py) only optimizes technical indicator thresholds (RSI, ATR) across a static basket of assets.
+   * [`StrategyOptimizer`](src/backtest/optimizer.py) only optimizes technical indicator thresholds (RSI, ATR) across a static basket of assets.
    * It lacks support for **Universe Screening** (e.g., selecting the Top $K$ momentum/Sharpe funds each month), **Asset Rotation**, and **Mathematical Portfolio Weight Optimization** (*Hierarchical Risk Parity / HRP*, *Risk Parity*, *Mean-Variance*).
 
 5. **In-Memory Hardcoded Corporate Actions:**
-   * Stock and fund share splits (e.g., `KNOWN_FUND_SPLITS` in [`data_loader.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/data_loader.py)) reside in an in-memory dictionary rather than a persistent database table.
+   * Stock and fund share splits (e.g., `KNOWN_FUND_SPLITS` in [`data_loader.py`](src/backtest/data_loader.py)) reside in an in-memory dictionary rather than a persistent database table.
 
 ---
 
@@ -153,7 +153,7 @@ A new endpoint `GET /api/market/universes` will expose pre-curated and dynamic u
 
 ### 4.2. Metadata-Driven Taxonomy Resolution
 
-Refactor [`TaxonomyRegistry`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/core/taxonomy.py) to replace hardcoded ticker lists with dynamic metadata rules:
+Refactor [`TaxonomyRegistry`](src/core/taxonomy.py) to replace hardcoded ticker lists with dynamic metadata rules:
 
 1. **TEFAS Umbrella Type Inspection:**
    * `Hisse Senedi Şemsiye Fonu` $\rightarrow$ `AssetType.EQUITY`, `valor_buy=1`, `valor_sell=2`, `stopaj=0.00%` (per Geçici 67. Madde).
@@ -163,7 +163,7 @@ Refactor [`TaxonomyRegistry`](file:///c:/Users/mfgul/Antigravity%20Projects/inve
    * `Kıymetli Madenler Şemsiye Fonu` $\rightarrow$ `AssetType.GOLD`, `valor_buy=1`, `valor_sell=1..2`, `stopaj=10.00%`.
 
 2. **Adaptive Risk Guardrail Evaluation:**
-   * [`RiskManager.evaluate_exit_guardrails`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/portfolio/risk_manager.py) determines trailing stop applicability via `taxonomy.is_high_beta_variable` rather than checking hardcoded string tuples `("TI3", "TCD", "IPB", "TTE")`.
+   * [`RiskManager.evaluate_exit_guardrails`](src/portfolio/risk_manager.py) determines trailing stop applicability via `taxonomy.is_high_beta_variable` rather than checking hardcoded string tuples `("TI3", "TCD", "IPB", "TTE")`.
 
 ### 4.3. Universe Screener & Dynamic Rotation Pipeline
 
@@ -245,13 +245,13 @@ CREATE INDEX IF NOT EXISTS idx_corp_actions_asset_date ON corporate_actions(asse
 
 | Module | Files Impacted | Nature of Change |
 | :--- | :--- | :--- |
-| `src/core/` | [`taxonomy.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/core/taxonomy.py), [`config.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/core/config.py), [`models.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/core/models.py) | Dynamic classification, universe data models. |
-| `src/market/` | [`service.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/market/service.py), [`tefas_adapter.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/market/adapters/tefas_adapter.py), [`bist_adapter.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/market/adapters/bist_adapter.py) | Universe basket provider, TEFAS metadata extraction. |
-| `src/backtest/` | [`data_loader.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/data_loader.py), [`engine.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/engine.py), [`optimizer.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/optimizer.py), [`models.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/models.py), `universe_screener.py` | Screener, DB split loader, HRP optimization. |
-| `src/portfolio/` | [`risk_manager.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/portfolio/risk_manager.py), [`allocator.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/portfolio/allocator.py) | Dynamic trailing stop logic, HRP weight allocation. |
-| `src/persistence/` | `corporate_action_repository.py`, [`sqlite_adapter.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/persistence/adapters/sqlite_adapter.py) | SQLite table and repository for corporate actions. |
-| `src/dashboard/` | `routes/market.py`, [`routes/backtest.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard/routes/backtest.py) | New universe routes, request validation. |
-| `src/dashboard-client/`| [`BacktestForm.jsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/backtest/BacktestForm.jsx), `Backtest.jsx` | Quick universe preset chips, optimizer mode toggle. |
+| `src/core/` | [`taxonomy.py`](src/core/taxonomy.py), [`config.py`](src/core/config.py), [`models.py`](src/core/models.py) | Dynamic classification, universe data models. |
+| `src/market/` | [`service.py`](src/market/service.py), [`tefas_adapter.py`](src/market/adapters/tefas_adapter.py), [`bist_adapter.py`](src/market/adapters/bist_adapter.py) | Universe basket provider, TEFAS metadata extraction. |
+| `src/backtest/` | [`data_loader.py`](src/backtest/data_loader.py), [`engine.py`](src/backtest/engine.py), [`optimizer.py`](src/backtest/optimizer.py), [`models.py`](src/backtest/models.py), `universe_screener.py` | Screener, DB split loader, HRP optimization. |
+| `src/portfolio/` | [`risk_manager.py`](src/portfolio/risk_manager.py), [`allocator.py`](src/portfolio/allocator.py) | Dynamic trailing stop logic, HRP weight allocation. |
+| `src/persistence/` | `corporate_action_repository.py`, [`sqlite_adapter.py`](src/persistence/adapters/sqlite_adapter.py) | SQLite table and repository for corporate actions. |
+| `src/dashboard/` | `routes/market.py`, [`routes/backtest.py`](src/dashboard/routes/backtest.py) | New universe routes, request validation. |
+| `src/dashboard-client/`| [`BacktestForm.jsx`](src/dashboard-client/src/components/backtest/BacktestForm.jsx), `Backtest.jsx` | Quick universe preset chips, optimizer mode toggle. |
 
 ---
 

@@ -3,15 +3,15 @@
 **Document Version:** 1.0.0  
 **Status:** Ready for Implementation  
 **Related ADRs:**
-- [ADR 0020: Point-in-Time Model Auditability and Parameter Provenance](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0020-point-in-time-model-auditability-and-parameter-provenance.md)
-- [ADR 0022: Execution Telemetry Harness, Real Shadow Mark-to-Market Valuation, and Model Degradation Telemetry](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0022-execution-telemetry-harness-and-shadow-parity.md)
-- [ADR 0023: Order Provenance Lineage, Parent-Child Hierarchy, and Internal Netting Attribution](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0023-order-provenance-and-netting-attribution.md)
-- [ADR 0024: Multi-Dimensional Alpha, Volume-Flow Gating, and Sector-Neutral Fundamental Factor Scoring](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0024-multi-dimensional-alpha-and-factor-scoring.md)
-- [ADR 0025: Stationary Block Bootstrap, Directional Movement Integrity, and High-Water-Mark Trailing Stops](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0025-statistical-rigor-and-mathematical-integrity.md)  
+- [ADR 0020: Point-in-Time Model Auditability and Parameter Provenance](docs/adr/0020-point-in-time-model-auditability-and-parameter-provenance.md)
+- [ADR 0022: Execution Telemetry Harness, Real Shadow Mark-to-Market Valuation, and Model Degradation Telemetry](docs/adr/0022-execution-telemetry-harness-and-shadow-parity.md)
+- [ADR 0023: Order Provenance Lineage, Parent-Child Hierarchy, and Internal Netting Attribution](docs/adr/0023-order-provenance-and-netting-attribution.md)
+- [ADR 0024: Multi-Dimensional Alpha, Volume-Flow Gating, and Sector-Neutral Fundamental Factor Scoring](docs/adr/0024-multi-dimensional-alpha-and-factor-scoring.md)
+- [ADR 0025: Stationary Block Bootstrap, Directional Movement Integrity, and High-Water-Mark Trailing Stops](docs/adr/0025-statistical-rigor-and-mathematical-integrity.md)  
 **Related Specs:**
-- [taxonomy-adaptive-presets-and-institutional-risk-governance-spec.md](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/specs/taxonomy-adaptive-presets-and-institutional-risk-governance-spec.md)
-- [production-strategy-hydration-and-model-provenance-spec.md](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/specs/production-strategy-hydration-and-model-provenance-spec.md)
-- [production-strategy-orchestration-and-shadow-execution-spec.md](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/specs/production-strategy-orchestration-and-shadow-execution-spec.md)  
+- [taxonomy-adaptive-presets-and-institutional-risk-governance-spec.md](docs/specs/taxonomy-adaptive-presets-and-institutional-risk-governance-spec.md)
+- [production-strategy-hydration-and-model-provenance-spec.md](docs/specs/production-strategy-hydration-and-model-provenance-spec.md)
+- [production-strategy-orchestration-and-shadow-execution-spec.md](docs/specs/production-strategy-orchestration-and-shadow-execution-spec.md)  
 **Date:** 2026-09-04  
 
 ---

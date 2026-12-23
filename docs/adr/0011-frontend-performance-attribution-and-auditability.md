@@ -2,7 +2,7 @@
 
 **Status:** Accepted  
 **Date:** 2026-08-20  
-**Context:** [PRD: Backtest Frontend Attribution](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/prds/backtest-frontend-attribution-and-auditability-prd.md), [Spec: Backtest Frontend Attribution](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/specs/backtest-frontend-attribution-and-auditability-spec.md)  
+**Context:** [PRD: Backtest Frontend Attribution](docs/prds/backtest-frontend-attribution-and-auditability-prd.md), [Spec: Backtest Frontend Attribution](docs/specs/backtest-frontend-attribution-and-auditability-spec.md)  
 **Deciders:** Core Engineering Team, Medici Quantitative Lead  
 
 ---

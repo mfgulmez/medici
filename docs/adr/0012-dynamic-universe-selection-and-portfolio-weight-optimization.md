@@ -3,8 +3,8 @@
 **Status**: Accepted  
 **Date**: 2026-08-20  
 **Context**: Architectural stress-testing and institutional hardening of the multi-asset universe selection, taxonomy resolution, and portfolio optimization engine.  
-**Related PRD**: [PRD-2026-003](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/prds/dynamic-universe-and-asset-optimization-prd.md)  
-**Related Spec**: [dynamic-universe-and-asset-optimization-spec.md](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/specs/dynamic-universe-and-asset-optimization-spec.md)  
+**Related PRD**: [PRD-2026-003](docs/prds/dynamic-universe-and-asset-optimization-prd.md)  
+**Related Spec**: [dynamic-universe-and-asset-optimization-spec.md](docs/specs/dynamic-universe-and-asset-optimization-spec.md)  
 
 ---
 

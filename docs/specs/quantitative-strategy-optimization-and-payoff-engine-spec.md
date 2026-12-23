@@ -2,8 +2,8 @@
 
 **Document Version:** 1.0.0  
 **Status:** Ready for Implementation  
-**Related PRD:** [PRD-2026-005: Quantitative Strategy Optimization, Trend-Gated Alpha, and Payoff Asymmetry Engine](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/prds/quantitative-strategy-optimization-and-payoff-engine-prd.md)  
-**Related ADRs:** [ADR 0004](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0004-backtest-system-hardening-industry-standards.md), [ADR 0010](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0010-cash-overlay-attribution-and-dynamic-sweep-indexing.md), [ADR 0012](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0012-dynamic-universe-selection-and-portfolio-weight-optimization.md), [ADR 0013](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0013-point-in-time-signal-lifecycle-and-execution-parity.md)  
+**Related PRD:** [PRD-2026-005: Quantitative Strategy Optimization, Trend-Gated Alpha, and Payoff Asymmetry Engine](docs/prds/quantitative-strategy-optimization-and-payoff-engine-prd.md)  
+**Related ADRs:** [ADR 0004](docs/adr/0004-backtest-system-hardening-industry-standards.md), [ADR 0010](docs/adr/0010-cash-overlay-attribution-and-dynamic-sweep-indexing.md), [ADR 0012](docs/adr/0012-dynamic-universe-selection-and-portfolio-weight-optimization.md), [ADR 0013](docs/adr/0013-point-in-time-signal-lifecycle-and-execution-parity.md)  
 **Date:** 2026-08-22  
 
 ---
@@ -13,15 +13,15 @@
 Medici's backtest engine, signal rules, and strategy optimizer exhibit mathematical and structural limitations during pure trading alpha evaluation (`accrue_cash_yield: false`):
 
 1. **Rigid Profit-Taking & Payoff Truncation:**
-   * [`StrategyRules`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/signals/rules.py) supports only full position exits when price hits `profit_take_atr_multiplier`. In strong multi-month uptrends (e.g. `FROTO`, `BIMAS`), positions are closed at minor $+3\%$ to $+5\%$ gains, truncating the fat right-tail. In contrast, losing positions drift to stop-loss levels, creating a compressed **Profit Factor of 1.08** despite a **68.74% win rate**.
+   * [`StrategyRules`](src/signals/rules.py) supports only full position exits when price hits `profit_take_atr_multiplier`. In strong multi-month uptrends (e.g. `FROTO`, `BIMAS`), positions are closed at minor $+3\%$ to $+5\%$ gains, truncating the fat right-tail. In contrast, losing positions drift to stop-loss levels, creating a compressed **Profit Factor of 1.08** despite a **68.74% win rate**.
 2. **Missing Macro Trend-Gating:**
    * `dip_buy_atr_multiplier` and `rsi_oversold` evaluate mean-reversion in isolation without evaluating whether the asset is above or below its long-term moving average ($\text{SMA}_{200}$). In multi-year structural laggards (`HEKTS`, `GUBRF`, `SASA`, `SISE`), the engine repeatedly buys falling knives, generating **-11,159 TL in cumulative losses**.
 3. **Execution Churn & Excessive Commission Drag:**
    * Rapid buy-sell cycling without a mandatory post-exit cooldown window generated **909 trades paying 2,339.41 TL in commissions**, consuming **44.4% of gross trading profit**.
 4. **Constrained Optimizer Search Bounds & Metric Selection:**
-   * [`StrategyOptimizer`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/optimizer.py) only exposes `rsi_oversold`, `dip_buy_atr_multiplier`, and `profit_take_atr_multiplier`. Trend filters and partial scaling parameters cannot be optimized. Furthermore, when cash sweep is disabled, the optimizer lacks native objective scoring for **Sortino Ratio** (downside semi-deviation), **Calmar Ratio** ($\text{CAGR} / \text{MaxDD}$), and **Profit Factor**.
+   * [`StrategyOptimizer`](src/backtest/optimizer.py) only exposes `rsi_oversold`, `dip_buy_atr_multiplier`, and `profit_take_atr_multiplier`. Trend filters and partial scaling parameters cannot be optimized. Furthermore, when cash sweep is disabled, the optimizer lacks native objective scoring for **Sortino Ratio** (downside semi-deviation), **Calmar Ratio** ($\text{CAGR} / \text{MaxDD}$), and **Profit Factor**.
 5. **Silent Pre-Flight Cache Failures:**
-   * [`HistoricalDataLoader`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/data_loader.py) returns `None` for un-cached tickers without aborting or flagging data gaps. In the latest run, `KOZAL` had 0 rows in `historical_prices.db` and was silently skipped during the 500-second optimization run.
+   * [`HistoricalDataLoader`](src/backtest/data_loader.py) returns `None` for un-cached tickers without aborting or flagging data gaps. In the latest run, `KOZAL` had 0 rows in `historical_prices.db` and was silently skipped during the 500-second optimization run.
 
 ---
 
@@ -400,7 +400,7 @@ To record optimization study provenance and expanded parameter sets, update `opt
 * **`numpy` & `scipy`**: Vectorized rolling moving averages, ATR calculations, and Sortino/Calmar down-side deviation formulas.
 * **`pydantic` v2**: Input validation, parameter bounds checking, and API serialization.
 * **Medici Guardrails Compliance**:
-  * Strict Decimal execution in [`MockOEMS`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/engine.py).
+  * Strict Decimal execution in [`MockOEMS`](src/backtest/engine.py).
   * Strict integer share lot quantization (`math.floor`).
   * 100% Type-safe with `mypy --strict` compliance.
 

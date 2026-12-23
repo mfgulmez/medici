@@ -37,6 +37,7 @@ Thumbs.db
 
 # Coverage & Debug Dumps
 coverage.json
+coverage.xml
 data/*.txt
 data/isbank_menu_debug.html
 data/chrome_profile_debug_menu/
@@ -69,3 +70,6 @@ data/.session_secret
 *errors.txt
 mypy_*.txt
 task.md
+debug.cjs
+debug.js
+dump.html

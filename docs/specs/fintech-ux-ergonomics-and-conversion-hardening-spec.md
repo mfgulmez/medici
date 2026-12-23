@@ -2,7 +2,7 @@
 
 **Document Version**: 1.0.0  
 **Status**: Ready for Implementation  
-**Related ADRs**: [ADR 0026](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0026-fintech-ergonomics-and-emergency-safety-architecture.md), [ADR 0027](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0027-widget-fault-domains-and-reverse-trial-conversion.md), [ADR 0028](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0028-financial-charting-engine-and-battery-aware-telemetry.md), [ADR 0029](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0029-mobile-first-regression-testing-and-viewport-invariance.md), [ADR 0015](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0015-design-token-invariance-and-primitive-alignment.md)  
+**Related ADRs**: [ADR 0026](docs/adr/0026-fintech-ergonomics-and-emergency-safety-architecture.md), [ADR 0027](docs/adr/0027-widget-fault-domains-and-reverse-trial-conversion.md), [ADR 0028](docs/adr/0028-financial-charting-engine-and-battery-aware-telemetry.md), [ADR 0029](docs/adr/0029-mobile-first-regression-testing-and-viewport-invariance.md), [ADR 0015](docs/adr/0015-design-token-invariance-and-primitive-alignment.md)  
 **Date**: 2026-09-04  
 
 ---
@@ -12,30 +12,30 @@
 A thorough visual and automated Playwright audit across Desktop (1440×900) and Mobile (390×844) viewports revealed critical interface regressions, regulatory friction, and conversion-killing barriers in `src/dashboard-client/`:
 
 1. **Mobile Viewport Overflow & Thumb Zone Failure**:
-   - [`Layout.tsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/layout/Layout.tsx#L14) enforces hardcoded `px-8 py-6` padding. On a 390px mobile viewport, 64px is lost to side margins (16.4% of screen width).
-   - [`Header.tsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/layout/Header.tsx#L71) arranges 7 action buttons in an unconstrained horizontal flex row. On mobile, the header expands beyond viewport boundaries, pushing core actions (`+ Quick Log Trade`, `İşCep Sync`, `Planlar`, User Badge, Logout) completely off-screen.
+   - [`Layout.tsx`](src/dashboard-client/src/components/layout/Layout.tsx#L14) enforces hardcoded `px-8 py-6` padding. On a 390px mobile viewport, 64px is lost to side margins (16.4% of screen width).
+   - [`Header.tsx`](src/dashboard-client/src/components/layout/Header.tsx#L71) arranges 7 action buttons in an unconstrained horizontal flex row. On mobile, the header expands beyond viewport boundaries, pushing core actions (`+ Quick Log Trade`, `İşCep Sync`, `Planlar`, User Badge, Logout) completely off-screen.
    - Core navigation violates Steven Hoober's **Thumb Zone Ergonomics** by placing interactive controls in the unreachable top-right screen area rather than the natural lower thumb reach zone.
    - Unauthenticated users on `/login` and `/register` see internal app navigation buttons that reload the page and bounce back to login.
 
 2. **Algorithmic Kill-Switch Alert Fatigue**:
-   - [`KillSwitchControl.tsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/strategies/KillSwitchControl.tsx) renders as a dominant, high-contrast red block at the top of the dashboard. While compliant in intent, its permanent alert state violates ISO 9241-110 HCI standards, inducing operator cognitive desensitization during nominal operations.
+   - [`KillSwitchControl.tsx`](src/dashboard-client/src/components/strategies/KillSwitchControl.tsx) renders as a dominant, high-contrast red block at the top of the dashboard. While compliant in intent, its permanent alert state violates ISO 9241-110 HCI standards, inducing operator cognitive desensitization during nominal operations.
    - Emergency halt lacks a **Slide-to-Confirm** mechanism, creating fat-finger operational risk during volatile market conditions.
 
 3. **Missing Widget Fault Domains & Runtime Vulnerabilities**:
-   - [`Strategies.tsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/pages/Strategies.tsx#L48) invokes `profiles.find(...)` without defensive array coercions. An unexpected object response from `/api/strategies/profiles` crashes the entire screen into a global React Error Boundary.
-   - [`PortfolioOverview.tsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/dashboard/PortfolioOverview.tsx#L142) fails to parse disparate date keys (`timestamp` vs `date`), rendering an `Invalid Date` X-axis and broken canvas lines.
-   - [`MarketOverview.tsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/dashboard/MarketOverview.tsx#L45) calls `Object.entries()` on an array-shaped currency payload, rendering indices `0, 1, 2` and `NaN` prices.
+   - [`Strategies.tsx`](src/dashboard-client/src/pages/Strategies.tsx#L48) invokes `profiles.find(...)` without defensive array coercions. An unexpected object response from `/api/strategies/profiles` crashes the entire screen into a global React Error Boundary.
+   - [`PortfolioOverview.tsx`](src/dashboard-client/src/components/dashboard/PortfolioOverview.tsx#L142) fails to parse disparate date keys (`timestamp` vs `date`), rendering an `Invalid Date` X-axis and broken canvas lines.
+   - [`MarketOverview.tsx`](src/dashboard-client/src/components/dashboard/MarketOverview.tsx#L45) calls `Object.entries()` on an array-shaped currency payload, rendering indices `0, 1, 2` and `NaN` prices.
 
 4. **Data Truncation & Formatting Noise**:
-   - 7-column tabular layouts in [`HoldingsTable.tsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/dashboard/HoldingsTable.tsx) clip essential columns (PnL and Current Price) on mobile screens without scroll affordances.
+   - 7-column tabular layouts in [`HoldingsTable.tsx`](src/dashboard-client/src/components/dashboard/HoldingsTable.tsx) clip essential columns (PnL and Current Price) on mobile screens without scroll affordances.
    - Hardcoded 4-decimal precision (`342,0000 ₺`) in equity prices creates visual noise for standard BIST stocks.
 
 5. **Monetization & Conversion Friction**:
-   - [`UpgradeModal.tsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/modals/UpgradeModal.tsx) displays conflicting state ("Explorer PRO AKTİF") and disables the upgrade button ("Mevcut Planınız") for Free users.
+   - [`UpgradeModal.tsx`](src/dashboard-client/src/components/modals/UpgradeModal.tsx) displays conflicting state ("Explorer PRO AKTİF") and disables the upgrade button ("Mevcut Planınız") for Free users.
    - Lack of an **Annual Billing Anchor** (%20 discount toggle) and missing trust signals (SSL, 3D Secure, 14-day refund guarantee) degrades subscription conversion velocity.
 
 6. **Desktop-Biased CI Test Matrix**:
-   - [`playwright.config.ts`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/playwright.config.ts#L15) tests strictly on Desktop Chrome, allowing mobile layout regressions to pass CI unnoticed.
+   - [`playwright.config.ts`](src/dashboard-client/playwright.config.ts#L15) tests strictly on Desktop Chrome, allowing mobile layout regressions to pass CI unnoticed.
 
 ---
 
@@ -157,12 +157,12 @@ export interface PlanPricing {
 
 ### 4.1. Layout & Header Responsive Architecture
 
-#### [`Layout.tsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/layout/Layout.tsx)
+#### [`Layout.tsx`](src/dashboard-client/src/components/layout/Layout.tsx)
 - Modify root container padding from `px-8 py-6` to `px-4 py-4 sm:px-6 sm:py-6 lg:px-8 max-w-[1600px] mx-auto`.
 - Add responsive bottom padding `pb-24 md:pb-6` ensuring mobile content is not occluded by the fixed bottom tab bar.
 - Mount `<BottomTabBar onQuickTradeClick={() => openModal('trade')} />` conditionally for authenticated sessions on screen widths `< 768px`.
 
-#### [`Header.tsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/layout/Header.tsx)
+#### [`Header.tsx`](src/dashboard-client/src/components/layout/Header.tsx)
 - On `/login` and `/register`, completely hide all dashboard navigation buttons.
 - For desktop (`>= 768px`):
   - Centered navigation pill: `Dashboard`, `Backtest`, `Strateji & Risk`.
@@ -175,7 +175,7 @@ export interface PlanPricing {
 
 ### 4.2. Kill-Switch Safety Architecture
 
-#### [`KillSwitchControl.tsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/strategies/KillSwitchControl.tsx)
+#### [`KillSwitchControl.tsx`](src/dashboard-client/src/components/strategies/KillSwitchControl.tsx)
 - Remove the full-width red card from the main `Dashboard.tsx` content stream.
 - Render as a global header component:
   - **Nominal State (`isTripped: false`)**: Subtle emerald indicator `[🟢 Sistem Nominal | Emniyet Kilidi]`. Clicking opens a high-friction confirmation dialog featuring `<SlideToConfirm variant="danger" label="Acil Durdurmak İçin Kaydırın" onConfirm={...} />`.
@@ -183,19 +183,19 @@ export interface PlanPricing {
 
 ### 4.3. Data Hygiene & Parsing Hardening
 
-#### [`PortfolioOverview.tsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/dashboard/PortfolioOverview.tsx)
+#### [`PortfolioOverview.tsx`](src/dashboard-client/src/components/dashboard/PortfolioOverview.tsx)
 - Replace direct `p.timestamp` date conversion with `formatDateSafe(p.timestamp || p.date || p.created_at)`.
 - Replace `parseFloat(p.total_value)` with fallback numeric coercion `typeof p.total_value === 'number' ? p.total_value : parseFloat(String(p.total_value || 0))`.
 - If `performance` array is empty or contains zero valid entries, render `<StateView isEmpty={true} emptyTitle="Performans Geçmişi Yok" emptyMessage="Portföyünüzün 30 günlük getiri eğrisi işlem yaptıkça burada çizilecektir." />`.
 - Migrate line chart to TradingView `lightweight-charts` primitive (`TradingChart.tsx`).
 
-#### [`MarketOverview.tsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/dashboard/MarketOverview.tsx)
+#### [`MarketOverview.tsx`](src/dashboard-client/src/components/dashboard/MarketOverview.tsx)
 - Defensive branching on `market?.currencies`:
   - If `Array.isArray(market.currencies)`: Map array items directly (`item.code`, `item.name`, `item.current_price ?? item.price`).
   - If `typeof market.currencies === 'object'`: Map via `Object.entries()`.
 - Apply `formatAssetPrice(item.price, { assetType: 'CURRENCY' })` ensuring zero `NaN` occurrences.
 
-#### [`Strategies.tsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/pages/Strategies.tsx)
+#### [`Strategies.tsx`](src/dashboard-client/src/pages/Strategies.tsx)
 - Wrap profile derivation in array guards:
   ```typescript
   const safeProfiles = Array.isArray(profiles) ? profiles : [];
@@ -208,7 +208,7 @@ export interface PlanPricing {
 
 ### 4.4. Mobile Progressive Disclosure Lists
 
-#### [`HoldingsTable.tsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/dashboard/HoldingsTable.tsx)
+#### [`HoldingsTable.tsx`](src/dashboard-client/src/components/dashboard/HoldingsTable.tsx)
 - Dual-mode layout using Tailwind breakpoints:
   - **Desktop (`hidden sm:block`)**: Standard 7-column table with `formatAssetPrice`.
   - **Mobile (`block sm:hidden`)**: Stacked cards rendering:

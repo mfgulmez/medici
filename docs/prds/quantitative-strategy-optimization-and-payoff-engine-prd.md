@@ -5,7 +5,7 @@
 **Target Release:** Medici v2.6  
 **Author:** Antigravity / Medici Architecture & Quantitative Research Team  
 **Date:** 2026-08-22  
-**Related Specs & ADRs:** [ADR 0004](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0004-backtest-system-hardening-industry-standards.md), [ADR 0010](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0010-cash-overlay-attribution-and-dynamic-sweep-indexing.md), [ADR 0012](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0012-dynamic-universe-selection-and-portfolio-weight-optimization.md), [ADR 0013](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0013-point-in-time-signal-lifecycle-and-execution-parity.md)
+**Related Specs & ADRs:** [ADR 0004](docs/adr/0004-backtest-system-hardening-industry-standards.md), [ADR 0010](docs/adr/0010-cash-overlay-attribution-and-dynamic-sweep-indexing.md), [ADR 0012](docs/adr/0012-dynamic-universe-selection-and-portfolio-weight-optimization.md), [ADR 0013](docs/adr/0013-point-in-time-signal-lifecycle-and-execution-parity.md)
 
 ---
 
@@ -31,10 +31,10 @@ A rigorous empirical audit of the latest 3-year optimization study (`opt_2026082
 ## 2. Goals and Non-Goals
 
 ### Goals
-* **G1 (Trend-Gated Dip-Buy Filter):** Implement a structural trend-regime filter in [`StrategyRules`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/signals/rules.py) (e.g., `Price > SMA200` or `SMA50 > SMA200`) to completely prohibit dip-buying in multi-month downtrends.
+* **G1 (Trend-Gated Dip-Buy Filter):** Implement a structural trend-regime filter in [`StrategyRules`](src/signals/rules.py) (e.g., `Price > SMA200` or `SMA50 > SMA200`) to completely prohibit dip-buying in multi-month downtrends.
 * **G2 (Convex Payoff Scaling & Trailing Stops):** Support partial profit taking (`profit_take_ratio`) at the initial target while enabling an **ATR-based Trailing Stop** on runner lots to harvest right-tail market trends.
 * **G3 (Turnover & Commission Reduction):** Integrate holding cooldown rules (`cooldown_days`, minimum holding bar threshold) to cut trade churn by $\ge 30\%$ and reduce commission drag below $20\%$ of gross profit.
-* **G4 (Expanded Multi-Objective Optimizer):** Expand [`StrategyOptimizer`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/optimizer.py) to support:
+* **G4 (Expanded Multi-Objective Optimizer):** Expand [`StrategyOptimizer`](src/backtest/optimizer.py) to support:
   * Tunable parameters: `sma_short`, `sma_long`, `profit_take_ratio`, `cooldown_days`, `dip_buy_atr_multiplier`, `profit_take_atr_multiplier`.
   * Downside-risk objective functions: **Sortino Ratio**, **Calmar Ratio**, **Profit Factor**, and **Pure Alpha Yield**.
   * Bayesian Optimization (Optuna TPE) and Walk-Forward Efficiency (WFE) verification.
@@ -104,7 +104,7 @@ graph TD
 
 ### 4.1. Trend-Gated Signal Logic & Strategy Rules
 
-Extend [`StrategyRules`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/signals/rules.py) with trend-gating and exit parameters:
+Extend [`StrategyRules`](src/signals/rules.py) with trend-gating and exit parameters:
 
 ```python
 class StrategyRules(BaseModel):
@@ -143,7 +143,7 @@ class StrategyRules(BaseModel):
 
 ### 4.2. Multi-Objective Downside-Risk Optimization
 
-In [`StrategyOptimizer`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/optimizer.py), expand objective scoring functions:
+In [`StrategyOptimizer`](src/backtest/optimizer.py), expand objective scoring functions:
 
 | Objective Key | Formula / Description | Ideal Use Case |
 | :--- | :--- | :--- |
@@ -205,11 +205,11 @@ class PreFlightValidator:
 
 | Module | Impacted Files | Scope of Change |
 | :--- | :--- | :--- |
-| `src/signals/` | [`rules.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/signals/rules.py), [`engine.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/signals/engine.py), [`technical.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/signals/technical.py) | Trend filter calculation, partial profit-take signal generation. |
-| `src/backtest/` | [`engine.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/engine.py), [`optimizer.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/optimizer.py), [`metrics.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/metrics.py), [`data_loader.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/data_loader.py), [`models.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/models.py) | Expanded parameter space, Sortino/Calmar objectives, Pre-flight validation. |
-| `src/portfolio/` | [`risk_manager.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/portfolio/risk_manager.py), [`allocator.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/portfolio/allocator.py) | Partial lot liquidation, dynamic ATR trailing stops. |
-| `src/dashboard/` | [`routes/backtest.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard/routes/backtest.py), [`deps.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard/deps.py) | Objective enum expansion, parameter overrides schema. |
-| `src/dashboard-client/` | [`BacktestForm.jsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/backtest/BacktestForm.jsx), `OptimizerView.jsx` | Objective selectors (Sortino/Calmar), trend filter toggle UI. |
+| `src/signals/` | [`rules.py`](src/signals/rules.py), [`engine.py`](src/signals/engine.py), [`technical.py`](src/signals/technical.py) | Trend filter calculation, partial profit-take signal generation. |
+| `src/backtest/` | [`engine.py`](src/backtest/engine.py), [`optimizer.py`](src/backtest/optimizer.py), [`metrics.py`](src/backtest/metrics.py), [`data_loader.py`](src/backtest/data_loader.py), [`models.py`](src/backtest/models.py) | Expanded parameter space, Sortino/Calmar objectives, Pre-flight validation. |
+| `src/portfolio/` | [`risk_manager.py`](src/portfolio/risk_manager.py), [`allocator.py`](src/portfolio/allocator.py) | Partial lot liquidation, dynamic ATR trailing stops. |
+| `src/dashboard/` | [`routes/backtest.py`](src/dashboard/routes/backtest.py), [`deps.py`](src/dashboard/deps.py) | Objective enum expansion, parameter overrides schema. |
+| `src/dashboard-client/` | [`BacktestForm.jsx`](src/dashboard-client/src/components/backtest/BacktestForm.jsx), `OptimizerView.jsx` | Objective selectors (Sortino/Calmar), trend filter toggle UI. |
 
 ---
 

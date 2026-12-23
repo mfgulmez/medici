@@ -2,7 +2,7 @@
 
 **Document Version**: 1.0.0  
 **Status**: Ready for Implementation  
-**Related ADRs**: [ADR 0001](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0001-fastapi-backend-architecture.md), [ADR 0005](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0005-react-frontend-architecture.md)  
+**Related ADRs**: [ADR 0001](docs/adr/0001-fastapi-backend-architecture.md), [ADR 0005](docs/adr/0005-react-frontend-architecture.md)  
 **Date**: 2026-08-31  
 
 ---

@@ -2,7 +2,7 @@
 
 **Document Version**: 1.0.0  
 **Status**: Ready for Implementation  
-**Related ADRs**: [ADR 0006](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0006-backtest-data-hygiene-and-execution-integrity.md), [ADR 0004](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/adr/0004-backtest-system-hardening-industry-standards.md)  
+**Related ADRs**: [ADR 0006](docs/adr/0006-backtest-data-hygiene-and-execution-integrity.md), [ADR 0004](docs/adr/0004-backtest-system-hardening-industry-standards.md)  
 **Date**: 2026-08-20  
 
 ---

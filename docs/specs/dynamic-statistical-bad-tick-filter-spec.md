@@ -42,20 +42,20 @@ graph TD
 ```
 
 ### Modified Modules
-1. **[`src/core/models.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/core/models.py)**:
+1. **[`src/core/models.py`](src/core/models.py)**:
    - Introduce `AnomalyType` enum (`SINGLE_DAY_SPIKE`, `STATUTORY_VIOLATION`, `MULTI_DAY_ANOMALY`, `UNRECORDED_SPLIT`).
    - Introduce `AnomalyResolution` enum (`AUTO_CORRECTED`, `QUARANTINED`, `CONFIRMED_SPLIT`, `FEED_HALTED`).
    - Introduce `PriceAnomalyRecord` dataclass.
-2. **[`src/market/bad_tick_filter.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/market/bad_tick_filter.py) [NEW]**:
+2. **[`src/market/bad_tick_filter.py`](src/market/bad_tick_filter.py) [NEW]**:
    - Implement `ModifiedZScoreCalculator` (rolling log-returns with taxonomy priors).
    - Implement `TemporalReversionAnalyzer` (3-point lookahead reversion test).
    - Implement `BadTickFilter` service coordinating Tier 1, 2, and 3 validation.
-3. **[`src/persistence/adapters/sqlite_adapter.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/persistence/adapters/sqlite_adapter.py)**:
+3. **[`src/persistence/adapters/sqlite_adapter.py`](src/persistence/adapters/sqlite_adapter.py)**:
    - Add `price_anomalies` table and schema creation.
    - Implement `PriceAnomalyRepositoryPort` methods: `save_anomalies()`, `get_anomalies_by_asset()`, `get_unresolved_quarantines()`.
-4. **[`src/backtest/data_loader.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/data_loader.py)**:
+4. **[`src/backtest/data_loader.py`](src/backtest/data_loader.py)**:
    - Integrate `BadTickFilter.clean_series()` during in-memory preloading so all backtest strategies run on verified clean continuous series.
-5. **[`src/market/historical_cache.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/market/historical_cache.py)**:
+5. **[`src/market/historical_cache.py`](src/market/historical_cache.py)**:
    - Integrate `BadTickFilter` to filter dirty ticks before writing to disk cache.
 
 ---

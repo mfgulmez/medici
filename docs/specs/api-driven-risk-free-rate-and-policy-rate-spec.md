@@ -2,7 +2,7 @@
 
 **Document Version**: 1.0.0  
 **Status**: Ready for Implementation  
-**Related Specs**: [optimizer-to-backtest-parameter-provenance-and-parity-spec.md](file:///c:/Users/mfgul/Antigravity%20Projects/investment/docs/specs/optimizer-to-backtest-parameter-provenance-and-parity-spec.md)  
+**Related Specs**: [optimizer-to-backtest-parameter-provenance-and-parity-spec.md](docs/specs/optimizer-to-backtest-parameter-provenance-and-parity-spec.md)  
 **Date**: 2026-08-24  
 
 ---
@@ -68,7 +68,7 @@ In Medici's quantitative backtesting and strategy optimization pipelines, the **
 
 ## 3. Interface Definitions & Signatures
 
-### 3.1. `BacktestRequest` and `OptimizeRequest` ([`src/backtest/models.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/backtest/models.py))
+### 3.1. `BacktestRequest` and `OptimizeRequest` ([`src/backtest/models.py`](src/backtest/models.py))
 
 ```python
 class BacktestRequest(BaseModel):
@@ -93,7 +93,7 @@ class OptimizeRequest(BaseModel):
     )
 ```
 
-### 3.2. `BacktestService` Dynamic Resolution ([`src/services/backtest.py`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/services/backtest.py))
+### 3.2. `BacktestService` Dynamic Resolution ([`src/services/backtest.py`](src/services/backtest.py))
 
 ```python
 def _resolve_risk_free_rate(self, requested_rate: float | None) -> float:
@@ -117,7 +117,7 @@ def _resolve_risk_free_rate(self, requested_rate: float | None) -> float:
     return get_default_risk_free_rate()
 ```
 
-### 3.3. `BacktestForm.jsx` UI Specification ([`BacktestForm.jsx`](file:///c:/Users/mfgul/Antigravity%20Projects/investment/src/dashboard-client/src/components/backtest/BacktestForm.jsx))
+### 3.3. `BacktestForm.jsx` UI Specification ([`BacktestForm.jsx`](src/dashboard-client/src/components/backtest/BacktestForm.jsx))
 
 ```javascript
 // Zod Schema definition
